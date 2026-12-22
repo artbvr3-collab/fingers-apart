@@ -1,12 +1,13 @@
 /* Reads the pad once per frame: raw state for the check screen, sticks and actions for the game,
    and moves through menus. The pad touched last wins when several are connected. */
 import { Buttons, stick, family } from './core/bindings.js';
+import { standardPad } from './core/pads.js';
 import { store } from './store.js';
 
 const REPEAT_FIRST = .38, REPEAT = .11;
 export class Input {
   constructor() { this.buttons = new Buttons(); this.index = null; this.raw = null; this.profile = null; this.held = {}; this.pressed = []; this.nav = []; this.sticks = { lx: 0, ly: 0, rx: 0, ry: 0 }; this.navHeld = {}; this.navTime = {}; this.standard = false; }
-  list() { try { return [...navigator.getGamepads()].filter(p => p && p.connected !== false && (p.buttons.length > 3 || p.axes.length > 1)); } catch { return []; } }
+  list() { try { return [...navigator.getGamepads()].filter(p => p && p.connected !== false && (p.buttons.length > 3 || p.axes.length > 1)).map(standardPad); } catch { return []; } }
   poll(dt) {
     const pads = this.list(); this.nav = []; this.pressed = [];
     const busy = pads.find(p => p.index !== this.index && p.buttons.some(b => b.pressed)); let pad = pads.find(p => p.index === this.index);
