@@ -7,9 +7,12 @@ import { Duel, Dodge } from '../js/modes/duel.js';
 import { Hold } from '../js/modes/hold.js';
 import { Precise } from '../js/modes/precise.js';
 import { Balls, KIT, SMG, PISTOL } from '../js/modes/balls.js';
+import { Rooms, reachOf } from '../js/modes/rooms.js';
+import { building, use, Nav, SIZE, CAMERA } from '../js/core/rooms.js';
+import { Foe, foeTune } from '../js/core/foe.js';
 import { Free } from '../js/modes/free.js';
 import { FEEL, SWAP, QUICK } from '../js/core/player.js';
-import { floor, BLOCKS, HALF_X, HALF_Z, cast } from '../js/core/world.js';
+import { floor, BLOCKS, HALF_X, HALF_Z, cast, clear } from '../js/core/world.js';
 import { defaultSettings, cleanSettings, upgrade, verticalFov } from '../js/core/settings.js';
 import { taxTable } from '../js/core/tax.js';
 import { rng } from '../js/core/util.js';
@@ -115,4 +118,45 @@ test('rays and settings', () => {
   assert.ok(Math.abs(cast(0, 1, 11, 1, 0, 0, 99) - 12.5) < 9); assert.ok(Math.abs(cast(0, .5, 11, 1, 0, 0, 99) - 5.9) < 1e-6);
   const s = cleanSettings({ fov: 999, sensX: 'x', invertY: true, junk: 1 }); assert.equal(s.fov, 110); assert.equal(s.sensX, defaultSettings().sensX); assert.deepEqual(upgrade({ sensX: 200, sensY: 90 }), { sensY: 90 }); assert.equal(s.invertY, true); assert.equal('junk' in s, false); assert.deepEqual(cleanSettings(null), defaultSettings());
   assert.ok(Math.abs(verticalFov(90) * 180 / Math.PI - 58.7) < .1);
+});
+
+/* a run with the first room open; then alone with whoever the test puts there */
+const inside = (o = {}) => { const e = fresh(Rooms, o); go(e, 3.1); return e; };
+const wallIn = (s, x, y, z, pad = 0) => s.some(b => x > b.x0 - pad && x < b.x1 + pad && z > b.z0 - pad && z < b.z1 + pad && y < b.y1);
+test('rooms: every run can be walked, two or three rooms are empty, openings alternate, spots are free', () => {
+  const names = new Set(); for (let seed = 0; seed < 40; seed++) {
+    const l = building(rng(seed)), { rooms, doors } = l; names.add(rooms.map(r => r.name).join()); assert.equal(rooms.length, SIZE.rooms + 2); const empty = rooms.filter(r => r.empty).length; assert.ok(empty >= SIZE.empty[0] && empty <= SIZE.empty[1], `${empty}`);
+    for (let i = 1; i <= SIZE.rooms; i++) {
+      const r = rooms[i], a = doors[i], b = doors[i + 1]; assert.ok(a.x * b.x < 0); a.k = 1; if (a.window) a.window.k = 1; use(l, i - 1, i); const n = new Nav(l.solid, -r.w, r.w, r.z0, r.z1 + 2), f = n.field(a.x, a.z), at = (x, z) => f[n.cell(x, z)];
+      assert.ok(at(b.x, b.z + .8) > 5, `${seed} ${r.name}: exit`); for (const s of r.spots) for (const q of [s, s.out]) { assert.ok(at(q.x, q.z) > 0, `${seed} ${r.name}: spot`); assert.ok(!wallIn(l.solid, q.x, .5, q.z, .3), `${r.name} ${q.x} ${q.z}: in a wall`); }
+      for (const x of [-.8, 0, .8]) assert.ok(clear({ x: a.x + x, y: 1, z: a.z + 1 }, { x: a.x + x, y: 1, z: a.z - 1.5 }), `${r.name}: something in the doorway`);
+    }
+  } assert.ok(names.size > 35);
+});
+test('rooms: whole runs end, nobody gets into a wall, the camera stays inside and does not jump', () => {
+  for (let i = 1; i < 5; i++) {
+    const e = fresh(Rooms, { rand: rng(i), level: i }), bot = new Bot({ skill: .7 }); let was = null, jumps = 0, n = 0;
+    bot.watch = e => { const { cam: c, p } = e.view(), s = e.level.solid; assert.ok(!wallIn(s, c.x, c.y, c.z), `camera in a wall ${c.x} ${c.y} ${c.z}`); assert.ok(c.y > .1 && c.y < CAMERA.top + .01, `${c.y}`); assert.ok(!wallIn(s, p.x, p.y + .4, p.z), 'body'); for (const f of e.foes) assert.ok(!wallIn(s, f.p.x, .4, f.p.z), 'foe'); n++; if (was && Math.abs(c.far - was) > .9) jumps++; was = c.far; };
+    const r = play(e, bot); assert.equal(r.rooms, SIZE.rooms, JSON.stringify(r)); assert.ok(r.kills >= 5 && r.landed <= r.fired && r.seconds < 400); assert.ok(jumps / n < .01, `${jumps} of ${n}`);
+  }
+});
+test('rooms: a bullet hits the nearest of several enemies and nobody behind a wall', () => {
+  const e = inside(), m = e.mode, P = e.player; m.level.solid = [{ x0: -9, x1: 9, z0: -99, z1: -98, y0: -1, y1: 4 }]; m.window = () => {}; P.p = { x: 0, y: 0, z: -90 }; e.face(0); go(e, .2);
+  const put = (x, z) => { const f = new Foe('camper', { x, z, out: { x, z } }, 100, rng(1), { x: 0, z: -90 }); f.step = () => {}; return f; }, near = put(.56, -94), far = put(.56, -96), side = put(3, -94); e.foes = [far, side, near]; go(e, .05); assert.equal(e.enemy, near); assert.ok(e.on);
+  P.pitch = -.05; go(e, .05, { held: { fire: true }, pressed: ['fire'] }); assert.ok(near.hp < 100); assert.equal(far.hp, 100); assert.equal(side.hp, 100); const hp = near.hp;
+  go(e, .5); m.level.solid.push({ x0: -1, x1: 2, z0: -93, z1: -92.8, y0: -1, y1: 3 }); go(e, .3, { held: { fire: true }, pressed: ['fire'] }); assert.equal(near.hp, hp); assert.ok(!e.on && !near.vis && side.vis);
+});
+test('rooms: an enemy sees the body and not the camera, bullets stop at walls, nobody dies at once', () => {
+  const e = inside({ level: 10 }), m = e.mode, P = e.player, back = { x0: -9, x1: 9, z0: -99, z1: -98, y0: -1, y1: 4 }, wall = { x0: -3, x1: .3, z0: -91.2, z1: -91, y0: -1, y1: 3.5 }; m.window = () => {}; P.p = { x: -.15, y: 0, z: -90 }; e.face(0);
+  const f = new Foe('camper', { x: .5, z: -96, out: { x: .5, z: -96 } }, 1e9, rng(1), { x: 0, z: -90 }); f.up = true; e.foes = [f]; m.level.solid = [back, wall]; m.taken = 0; m.diff.level = 10; go(e, 3); assert.ok(f.vis, 'the camera looks past the edge'); assert.ok(!f.see); assert.equal(m.taken, 0); go(e, .5, { pressed: ['shoulder'] }); assert.ok(!f.vis, 'the other shoulder does not'); go(e, .5, { pressed: ['shoulder'] }); assert.ok(f.vis);
+  m.shots = [{ x: -.15, y: 1.3, z: -94, vx: 0, vy: 0, vz: 38, t: 0 }]; go(e, .3); assert.equal(m.taken, 0, 'the wall takes the bullet');
+  m.level.solid = [back]; let t = 0; for (; !m.deaths && t < 30; t += 1 / 60) { m.diff.level = 10; e.frame(1 / 60, idle); } assert.ok(t > 2.5 && t < 12, `one enemy at the highest level needs ${t} s`);
+});
+test('rooms: a knockdown starts the same room again, out of sight', () => {
+  for (let i = 0; i < 12; i++) { const e = inside({ rand: rng(i), level: 6 }), m = e.mode, P = e.player, at = m.at, cast = m.level.rooms[at].cast, spots = JSON.stringify(m.level.rooms.map(r => r.spots.map(s => [s.x, s.z]))); if (!cast) continue;
+    const n = cast.length; P.hp = 1; m.wound(5, { x: 0, z: 0, vx: 0, vz: 0 }); go(e, 1.6); assert.equal(m.deaths, 1); assert.equal(m.at, at); assert.equal(e.foes.length, n); assert.equal(m.level.rooms[at].cast, cast); assert.equal(JSON.stringify(m.level.rooms.map(r => r.spots.map(s => [s.x, s.z]))), spots); assert.equal(P.hp, 100); assert.ok(P.p.z > m.level.doors[at].z); assert.ok(!e.foes.some(f => f.see)); }
+});
+test('rooms: the SMG fades with distance, higher levels are harder, and the pool is back afterwards', () => {
+  assert.ok(reachOf(SMG, 3) > 1 && reachOf(SMG, 10) < .5 && reachOf(PISTOL, 10) === 1); assert.ok(foeTune(10).react < foeTune(0).react);
+  const e = inside(); assert.equal(floor(0, -20), 0); const s = e.level.solid.length; const f = fresh(Balls); go(f, .1); assert.equal(f.level, null); assert.ok(floor(0, -20) < -1.7); assert.ok(Math.abs(cast(0, .5, 11, 1, 0, 0, 99) - 5.9) < 1e-6); go(e, .1); assert.equal(e.level.solid.length, s); f.view(); assert.ok(floor(0, -20) < -1.7);
 });

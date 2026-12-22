@@ -3,7 +3,11 @@
 import { smooth } from './util.js';
 
 export const HALF_X = 12.5, HALF_Z = 25, DEEP = -1.8, RIM = 2.6;
-export const floor = (x, z) => DEEP * smooth(7, -9, z);
+/* Another place instead of the pool, with a flat floor and its own list of boxes: { solid: [...] }.
+   It belongs to an engine, which puts it in force before it moves or shows anything. */
+let level = null;
+export const setLevel = l => { level = l; };
+export const floor = (x, z) => level ? 0 : DEEP * smooth(7, -9, z);
 export const slope = z => (floor(0, z + .05) - floor(0, z - .05)) / .1;   // d floor / dz
 
 export function block([x, z, w, d, h]) { const y = floor(x, z); return { x0: x - w, x1: x + w, z0: z - d, z1: z + d, y0: y - .4, y1: y + h }; }
@@ -20,13 +24,13 @@ export const setCover = b => { SOLID.length = BLOCKS.length; if (b) SOLID.push(b
 /* The surface that would carry somebody whose feet are at `y`. */
 export function support(x, z, y, r = 0) {
   let best = floor(x, z);
-  for (const b of SOLID) if (x > b.x0 - r && x < b.x1 + r && z > b.z0 - r && z < b.z1 + r && b.y1 <= y + .3 && b.y1 > best) best = b.y1;
+  for (const b of level ? level.solid : SOLID) if (x > b.x0 - r && x < b.x1 + r && z > b.z0 - r && z < b.z1 + r && b.y1 <= y + .3 && b.y1 > best) best = b.y1;
   return best;
 }
 /* Pushes a standing cylinder out of walls and blocks and takes away the speed into them. */
 export function resolve(p, v, r, tall) {
   let hit = false;
-  for (const b of SOLID) {
+  for (const b of level ? level.solid : SOLID) {
     if (p.y >= b.y1 - .3 || p.y + tall <= b.y0) continue;
     const cx = Math.max(b.x0, Math.min(p.x, b.x1)), cz = Math.max(b.z0, Math.min(p.z, b.z1));
     let dx = p.x - cx, dz = p.z - cz, d = Math.hypot(dx, dz);
@@ -38,6 +42,7 @@ export function resolve(p, v, r, tall) {
     const into = v.x * dx + v.z * dz; if (into < 0) { v.x -= into * dx; v.z -= into * dz; }
     hit = true;
   }
+  if (level) return hit;
   const X = HALF_X - r, Z = HALF_Z - r;
   if (Math.abs(p.x) > X) { p.x = Math.sign(p.x) * X; if (v.x * p.x > 0) v.x = 0; hit = true; }
   if (Math.abs(p.z) > Z) { p.z = Math.sign(p.z) * Z; if (v.z * p.z > 0) v.z = 0; hit = true; }
@@ -45,20 +50,20 @@ export function resolve(p, v, r, tall) {
 }
 /* How far a ray (o + d·t, d of length 1) runs before it meets a block or a pool wall; at most `max`. */
 export function cast(ox, oy, oz, dx, dy, dz, max, pad = 0, walls = true) {
-  let best = max;
-  for (const b of SOLID) {
-    let a = 0, z = best, ok = true;
-    for (const [o, d, lo, hi] of [[ox, dx, b.x0 - pad, b.x1 + pad], [oy, dy, b.y0 - pad, b.y1 + pad], [oz, dz, b.z0 - pad, b.z1 + pad]]) {
-      if (Math.abs(d) < 1e-9) { if (o < lo || o > hi) { ok = false; break; } continue; }
-      let t0 = (lo - o) / d, t1 = (hi - o) / d; if (t0 > t1) [t0, t1] = [t1, t0];
-      a = Math.max(a, t0); z = Math.min(z, t1); if (a > z) { ok = false; break; }
-    }
-    if (ok && a < best) best = a;
+  let best = max; const flatX = Math.abs(dx) < 1e-9, flatY = Math.abs(dy) < 1e-9, flatZ = Math.abs(dz) < 1e-9;
+  for (const b of level ? level.solid : SOLID) {
+    let a = 0, z = best, p, q;
+    if (flatX) { if (ox < b.x0 - pad || ox > b.x1 + pad) continue; } else { p = (b.x0 - pad - ox) / dx; q = (b.x1 + pad - ox) / dx; a = Math.max(a, Math.min(p, q)); z = Math.min(z, Math.max(p, q)); if (a > z) continue; }
+    if (flatZ) { if (oz < b.z0 - pad || oz > b.z1 + pad) continue; } else { p = (b.z0 - pad - oz) / dz; q = (b.z1 + pad - oz) / dz; a = Math.max(a, Math.min(p, q)); z = Math.min(z, Math.max(p, q)); if (a > z) continue; }
+    if (flatY) { if (oy < b.y0 - pad || oy > b.y1 + pad) continue; } else { p = (b.y0 - pad - oy) / dy; q = (b.y1 + pad - oy) / dy; a = Math.max(a, Math.min(p, q)); z = Math.min(z, Math.max(p, q)); if (a > z) continue; }
+    if (a < best) best = a;
   }
-  if (walls) {
+  if (walls && !level) {
     const X = HALF_X - pad, Z = HALF_Z - pad;
     if (dx) best = Math.min(best, Math.max(0, ((dx > 0 ? X : -X) - ox) / dx));
     if (dz) best = Math.min(best, Math.max(0, ((dz > 0 ? Z : -Z) - oz) / dz));
   }
   return best;
 }
+/* Is there nothing solid between two points? */
+export const clear = (o, q, pad = 0) => { const x = q.x - o.x, y = q.y - o.y, z = q.z - o.z, l = Math.hypot(x, y, z) || 1; return cast(o.x, o.y, o.z, x / l, y / l, z / l, l, pad, false) > l - .01; };

@@ -144,16 +144,36 @@ export class Player {
   startReload(emit) { const w = this.arms[this.weapon], left = this.ammo[this.weapon]; if (this.strict && left >= w.mag) return; this.fast = left > 0; this.reload = w.reload * (this.fast ? QUICK : 1); emit('reload', { time: this.reload }); }
 }
 
-/* Over the shoulder (`side` 1 is the right one, −1 the left); closer when aiming. Never goes through a wall. */
+/* Over the shoulder (`side` 1 is the right one, −1 the left); closer when aiming. Never goes through a wall.
+   `room` holds the numbers for indoors (CAMERA in rooms.js); there `p.reach` says how far out the camera may be now. */
 export const OUT = .56;
-export function cameraOf(p, cast) {
+export function cameraOf(p, cast, room = null) {
   const s = Math.sin(p.yaw + p.punch.x), c = Math.cos(p.yaw + p.punch.x), pitch = p.pitch + p.punch.y, cp = Math.cos(pitch), sp = Math.sin(pitch), a = p.ads;
-  const f = { x: s * cp, y: sp, z: -c * cp }, side = OUT * Math.abs(p.side), to = p.side < 0 ? -1 : 1, back = 3 - 1.0 * a, up = .16 - .02 * a;
+  const f = { x: s * cp, y: sp, z: -c * cp }, side = (room ? room.shoulder : OUT) * Math.abs(p.side), to = p.side < 0 ? -1 : 1, back = room ? room.back - room.closer * a : 3 - 1.0 * a, up = .16 - .02 * a;
   let x = p.p.x, y = p.p.y + p.eye + up - p.dip, z = p.p.z;
+  if (room) return indoors(p, cast, room, { x, y, z }, f, { x: c * to, z: s * to }, side, back);
   const out = Math.max(0, Math.min(side, cast(x, y, z, c * to, 0, s * to, side + .2, .05) - .2)) * to; x += c * out; z += s * out;
   let far = Math.max(.04, Math.min(back, cast(x, y, z, -f.x, -f.y, -f.z, back + .2, .05) - .2));
   /* the floor behind may be higher or the look may go up from below: stop where the ray meets it */
   const over = t => y - f.y * t - floor(x - f.x * t, z - f.z * t) - .22; let clear = 0;
   for (let i = 1; i <= 6; i++) { const t = far * i / 6, o = over(t); if (o < 0) { const q = over(clear); far = q > 0 ? clear + (t - clear) * q / (q - o) : clear; break; } clear = t; }
   return { x: x - f.x * far, y: y - f.y * far, z: z - f.z * far, f, far };
+}
+/* Between walls: a flat floor, a height the camera never passes, and a sideways distance that gives way
+   where it would leave no room behind (a door frame). Pulls in at once; follow() lets it out again. */
+function indoors(p, cast, room, o, f, r, side, back) {
+  const reach = p.reach || { side: 1, far: back, lift: 0 }, y = Math.min(o.y + reach.lift * room.lift, room.top - .05), { pad, gap } = room;
+  const wide = Math.max(0, Math.min(side, cast(o.x, y, o.z, r.x, 0, r.z, side + gap, pad) - gap));
+  const behind = (out, dx = 0, dz = 0) => { const x = o.x + dx + r.x * out, z = o.z + dz + r.z * out; let far = Math.min(back, cast(x, y, z, -f.x, -f.y, -f.z, back + gap, pad) - gap); if (f.y < 0) far = Math.min(far, (room.top - y) / -f.y); else if (f.y > 0) far = Math.min(far, (y - .22) / f.y); return Math.max(.04, far); };
+  const out = Math.min(wide, side * reach.side), full = behind(out), far = Math.min(full, reach.far);
+  return { x: o.x + r.x * out - f.x * far, y: y - f.y * far, z: o.z + r.z * out - f.z * far, f, far, out, full, wide, side, behind };
+}
+/* once a step, before cameraOf(): where the camera wants to be, approached smoothly */
+export function follow(p, cast, room, h) {
+  const reach = p.reach ||= { side: 1, far: room.back, lift: 0 }, c = cameraOf(p, cast, room); let want = 1;
+  if (c.side > .05) { const top = c.wide / c.side, tries = [1, .8, .6, .4, .2, 0].map(k => { const at = Math.min(top, k); return [at, c.behind(at * c.side)]; }), most = Math.max(...tries.map(t => t[1])); want = tries.find(t => t[1] >= most * .7)[0]; }
+  reach.side = ease(reach.side, want, room.sideways, h); reach.lift = ease(reach.lift, 1 - want, room.sideways, h);
+  /* a frame the body walks past would cut the view in one picture: look where the body will be and start earlier */
+  let goal = c.full; const pace = p.speed; if (pace > .5) { const run = cast(p.p.x, p.p.y + 1, p.p.z, p.v.x / pace, 0, p.v.z / pace, pace * .3); for (const t of [.06, .12, .2, .3]) if (pace * t < run - .05) goal = Math.min(goal, c.behind(c.out, p.v.x * t, p.v.z * t) + room.early * t); }
+  reach.far = Math.min(c.full, goal < reach.far ? Math.max(goal, reach.far - room.early * h) : ease(reach.far, goal, room.out, h));
 }

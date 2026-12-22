@@ -1,6 +1,7 @@
 /* Turns the state of the engine into things to draw. Reads the game, never changes it. */
 import { Renderer, STRIDE } from './gl.js';
-import { C, hex, pool, capsule, cube, lathe, BUOY, BEACH, YELLOW, markCanvas } from './shapes.js';
+import { C, hex, pool, house, capsule, cube, lathe, BUOY, BEACH, YELLOW, markCanvas } from './shapes.js';
+import { SIZE } from './core/rooms.js';
 import { figure } from './figure.js';
 import { floor } from './core/world.js';
 import { WAVE, BLAST } from './modes/duel.js';
@@ -10,11 +11,14 @@ import { verticalFov } from './core/settings.js';
 const WARN = { burst: hex('#ff4a22'), low: hex('#ffb400'), high: hex('#0d3fd0'), bomb: hex('#e0208a') }, RING = 72, MANY = 130;
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
 
+const FOE = { suit: hex('#c22a17'), cap: C.white, pack: C.navy, eyes: C.navy, shoes: C.navy }, NEAR = [.6, 1.15];   // metres from the camera at which the figure is gone and fully there, indoors
 const HITS = [C.red, C.white, C.sun], DUST = [C.white, C.tile, C.aqua], BRASS = [C.sun];
 
 export class Scene {
   constructor(canvas) { this.canvas = canvas; this.r = new Renderer(canvas, markCanvas()); this.pool = this.r.mesh(pool()); this.cap = this.r.mesh(capsule()); this.buoy = this.r.mesh(lathe(BUOY)); this.ball = this.r.mesh(lathe(BEACH, 20)); this.yellow = this.r.mesh(lathe(YELLOW, 20)); this.post = this.r.mesh(cube(C.aqua)); this.cap2 = this.r.mesh(cube(C.white)); this.rings = []; this.reset(); }
-  reset() { this.pose = {}; this.sparks = []; this.tracers = []; this.blasts = []; this.flash = 0; this.fx = { zoom: 0, roll: 0, shake: 0, t: 0 }; }
+  /* the picture of a level is made once and kept until the next one */
+  building(level) { if (this.shown !== level) { this.shown = level; this.house ??= this.r.mesh([]); this.r.update(this.house, new Float32Array(house(level))); } return this.house; }
+  reset() { this.pose = {}; this.poses = new WeakMap(); this.sparks = []; this.tracers = []; this.blasts = []; this.flash = 0; this.fx = { zoom: 0, roll: 0, shake: 0, t: 0 }; }
   event(e) {
     /* the camera is pushed along the look and tilted around it, never turned: the reticle stays where the aim is */
     const { fx } = this, big = e.weapon ? 1 : .42, m = this.pose.muzzle;
@@ -30,12 +34,12 @@ export class Scene {
   burst(p, n, v, colours, size = 1) { for (let i = 0; i < n && this.sparks.length < MANY; i++) { const a = Math.random() * 6.28, u = Math.random() * 1.6 - .5; this.sparks.push({ x: p.x, y: p.y, z: p.z, vx: Math.cos(a) * v * (.4 + Math.random()), vy: u * v, vz: Math.sin(a) * v * (.4 + Math.random()), t: 0, c: colours[i % colours.length], size }); } }
 
   draw(eng, dt, { hideTarget = false } = {}) {
-    const { p, e, cam } = eng.view(), P = eng.player, items = [{ mesh: this.pool }], cap = this.cap, E = eng.enemy, m = eng.mode;
-    if (cam.far > .55) figure(items, cap, P, p, dt, this.pose); else this.pose.muzzle = [p.x, p.y + 1.3, p.z];
-    if (e && !(E.dead > 0) && !hideTarget) this.target(items, E, e, m, P);
+    const { p, e, cam, foes } = eng.view(), P = eng.player, indoors = eng.level, items = [{ mesh: indoors ? this.building(indoors) : this.pool }], cap = this.cap, E = eng.enemy, m = eng.mode;
+    if (indoors) { this.indoors(items, eng, p, cam, foes, dt); } else if (cam.far > .55) figure(items, cap, P, p, dt, this.pose); else this.pose.muzzle = [p.x, p.y + 1.3, p.z];
+    if (e && !foes && !(E.dead > 0) && !hideTarget) this.target(items, E, e, m, P);
     if (m?.cover) { const { b, k } = m.cover, w = b.x1 - b.x0, tall = b.y1 - b.y0, y = b.y0 - (1 - smooth(0, 1, k)) * tall, solid = (mesh, sx, sy, cy) => items.push({ mesh, m: new Float32Array([sx, 0, 0, 0, 0, sy, 0, 0, 0, 0, sx, 0, (b.x0 + b.x1) / 2, cy, (b.z0 + b.z1) / 2, 1]), size: [sx, sy, sx] }); solid(this.post, w, tall - .1, y + (tall - .1) / 2); solid(this.cap2, w + .06, .1, y + tall - .05); }
     if (this.flash > 0 && this.pose.muzzle && cam.far > .55) { const o = this.pose.muzzle, k = this.flash, d = this.pose.dir, big = P.weapon ? 1.8 : 1.4; items.push({ mesh: cap, a: o, b: o.map((v, i) => v + d[i] * .34 * big * k), r: [.075 * big * k, .01], glow: [3, 2.3, 1, 1], noShadow: true }); for (let i = 0; i < 3; i++) { const a = this.star + i * 2.1, u = [-d[2] * Math.cos(a), Math.sin(a), d[0] * Math.cos(a)]; items.push({ mesh: cap, a: o, b: o.map((v, j) => v + (u[j] + d[j] * .5) * .2 * big * k), r: [.03 * k, .004], glow: [3, 1.8, .6, 1], noShadow: true }); } this.flash = Math.max(0, this.flash - dt / .05); }
-    for (const s of m?.shots || []) { const k = Math.min(s.t, .03); items.push({ mesh: cap, a: [s.x - s.vx * k, s.y - s.vy * k, s.z - s.vz * k], b: [s.x, s.y, s.z], r: [.05, .13], glow: [1.5, .16, .03, 1], noShadow: true }); }
+    for (const s of m?.shots || []) { const k = Math.min(s.t, .03); items.push({ mesh: cap, a: [s.x - s.vx * k, s.y - s.vy * k, s.z - s.vz * k], b: [s.x, s.y, s.z], r: indoors ? [.018, .045] : [.05, .13], glow: [1.5, .16, .03, 1], noShadow: true }); }
     this.tracers = this.tracers.filter(t => { t.t += dt; const k = t.t / .06; if (k > 1) return false; const a = t.a || [p.x, p.y + 1.2, p.z], b = [t.to.x, t.to.y, t.to.z], at = q => a.map((v, i) => v + (b[i] - v) * q); items.push({ mesh: cap, a: at(clamp(k - .3, 0, 1)), b: at(clamp(k + .25, 0, 1)), r: [.012 + .012 * t.big, .02 + .02 * t.big], glow: [2.6, 2.1, 1, 1], noShadow: true }); return true; });
     this.sparks = this.sparks.filter(s => { s.t += dt; s.vy -= 16 * dt; s.x += s.vx * dt; s.y += s.vy * dt; s.z += s.vz * dt; const f = floor(s.x, s.z) + .05; if (s.y < f) { s.y = f; s.vy *= -.4; s.vx *= .6; s.vz *= .6; } const k = (1 - s.t / .8) * s.size; if (k <= 0) return false; items.push({ mesh: cap, a: [s.x, s.y, s.z], b: [s.x - s.vx * .02, s.y - s.vy * .02, s.z - s.vz * .02], r: [.05 * k, .04 * k], tint: s.c, noShadow: true }); return true; });
     let used = 0; const hoop = (x, z, r, from, to, inset, glow, alpha) => { const mesh = this.rings[used++] ??= this.r.mesh([], true); this.r.update(mesh, ring(x, z, r, from, to, inset)); items.push({ mesh, glow, alpha, noShadow: true }); };
@@ -47,6 +51,13 @@ export class Scene {
     const q = fx.shake * fx.shake * .06 * power, sx = Math.sin(fx.t * 71) * q, sy = Math.sin(fx.t * 97 + 1) * q, flat = Math.hypot(cam.f.x, cam.f.z) || 1, rx = -cam.f.z / flat, rz = cam.f.x / flat, tilt = (fx.roll + Math.sin(fx.t * 53) * q * .5) * power;
     const wide = 1 + .07 * smooth(0, 1, P.rush) * (power ? 1 : 0) - fx.zoom * power, fovY = 2 * Math.atan(Math.tan(verticalFov(eng.s.fov, P.ads) / 2) * wide);
     this.r.frame({ eye: [cam.x + rx * sx, cam.y + sy, cam.z + rz * sx], f: [cam.f.x, cam.f.y, cam.f.z], up: [rx * tilt, 1, rz * tilt], fovY, focus: [p.x + cam.f.x * 8, p.y, p.z + cam.f.z * 8], items });
+  }
+  indoors(items, eng, p, cam, foes, dt) {
+    const P = eng.player, own = [], close = Math.hypot(cam.x - p.x, cam.z - p.z, Math.max(0, cam.y - p.y - 1.75)), k = P.down > 0 ? 1 : smooth(...NEAR, close); figure(own, this.cap, P, p, dt, this.pose);
+    if (k > .02) for (const i of own) items.push(k < .98 ? { ...i, alpha: k } : i);
+    eng.foes.forEach((f, n) => { let pose = this.poses.get(f); if (!pose) this.poses.set(f, pose = {}); const from = items.length, at = foes[n], sink = f.dead > 0 ? smooth(.45, 0, f.dead) : 0; figure(items, this.cap, f, { x: at.x, y: at.y - sink * 1.4, z: at.z }, dt, pose, FOE);
+      if (f.flash > 0) for (let i = from; i < items.length; i++) items[i].glow = [2.2, 2.1, 1.7, f.flash * .5]; if (f.kick > .5 && !f.dead) items.push({ mesh: this.cap, a: pose.muzzle, b: pose.muzzle.map((v, i) => v + pose.dir[i] * .3), r: [.08 * f.kick, .01], glow: [3, 1.6, .6, 1], noShadow: true }); });
+    for (const d of eng.level.gates) if (d.k < 1) { const { x0, x1, z0, z1, y1 } = d.box, w = x1 - x0, shift = Math.sign(d.x) * w * smooth(0, 1, d.k), slab = (sx, sy, sz, y, tint) => items.push({ mesh: this.cap2, m: new Float32Array([sx, 0, 0, 0, 0, sy, 0, 0, 0, 0, sz, 0, (x0 + x1) / 2 + shift, y, (z0 + z1) / 2, 1]), size: [sx, sy, sz], tint }); slab(w, y1, z1 - z0, y1 / 2, C.navy); slab(w, .12, z1 - z0 + .02, SIZE.low + .25, C.white); }
   }
   target(items, E, e, m, P) {
     if (E.life) { const r = E.shape.r * smooth(0, .12, E.pop) * (E.age > E.life - .5 ? .8 + .2 * Math.cos((E.life - E.age) * 40) : 1), c = Math.cos(E.pop * 3) * r, s = Math.sin(E.pop * 3) * r; items.push({ mesh: E.gun === 0 ? this.yellow : this.ball, m: new Float32Array([c, s, 0, 0, -s * .8, c * .8, r * .6, 0, s * .6, -c * .6, r * .8, 0, e.x, e.y, e.z, 1]), size: [r, r, r], glow: E.flash > 0 ? [2, 2, 1.8, E.flash * .6] : undefined }); return; }

@@ -6,7 +6,7 @@ import { deadzone, curve } from './core/stick.js';
 import { taxTable, MIN_PRESSES } from './core/tax.js';
 import { audible } from './audio.js';
 
-export const MODE_NAME = { balls: 'Balls', track: 'Target and commands', duel: 'Duel on the move', hold: 'Pure tracking', precise: 'Precise shot', dodge: 'Dodging' };
+export const MODE_NAME = { balls: 'Balls', rooms: 'Rooms', track: 'Target and commands', duel: 'Duel on the move', hold: 'Pure tracking', precise: 'Precise shot', dodge: 'Dodging' };
 const TAXED = new Set(['track', 'duel', 'dodge']);   // where presses are part of the job
 const root = document.getElementById('ui');
 export function h(tag, props = {}, ...kids) {
@@ -17,6 +17,7 @@ export function h(tag, props = {}, ...kids) {
 const NS = 'http://www.w3.org/2000/svg', svg = (t, a = {}, ...kids) => { const e = document.createElementNS(NS, t); for (const [k, v] of Object.entries(a)) e.setAttribute(k, v); e.append(...kids); return e; };
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 export const dec = v => v.toFixed(1);
+const clock = s => `${Math.floor(Math.round(s) / 60)}:${String(Math.round(s) % 60).padStart(2, '0')}`;
 const btn = (text, onclick, plain) => h(plain ? 'button.btn.plain' : 'button.btn', { type: 'button', onclick }, text);
 
 export class UI {
@@ -44,9 +45,9 @@ export class UI {
   menu() {
     const { app } = this, pad = this.padLine(), item = (title, text, go, note, small) => h(small ? 'button.go.small' : 'button.go', { type: 'button', onclick: go }, h('b', {}, title), note && h('em', {}, note), text && h('span', {}, text));
     const lvl = m => store.last(m, 1).length ? `difficulty ${dec(store.levels[m] || 0)}` : '';
-    const test = item('Gamepad check', store.checked ? 'Sticks, buttons, layout' : 'Start here: is the gamepad detected, does every button work', () => this.check()), balls = item(MODE_NAME.balls, 'Two weapons, small magazines, balls behind pillars, 90 seconds', () => app.start('balls'), lvl('balls'));
+    const test = item('Gamepad check', store.checked ? 'Sticks, buttons, layout' : 'Start here: is the gamepad detected, does every button work', () => this.check()), balls = item(MODE_NAME.balls, 'Two weapons, small magazines, balls behind pillars, 90 seconds', () => app.start('balls'), lvl('balls')), rooms = item(MODE_NAME.rooms, 'Eight rooms, enemies in the corners, about three minutes', () => app.start('rooms'), lvl('rooms'));
     this.show('menu', h('section.sign.side', {}, h('h1', {}, 'Fingers apart'), h('p.lead', {}, 'Reload, swap weapons and switch shoulders between shots until your fingers do it by themselves.'), pad.el,
-      h('.list', {}, test, balls, item('Other modes', '', () => this.others(), '', true)),
+      h('.list', {}, test, balls, rooms, item('Other modes', '', () => this.others(), '', true)),
       h('.list.across', {}, item('Settings', '', () => this.settings(), '', true), item('Warm-up', '', () => app.start('free'), '', true), store.runs.length ? item('Past results', '', () => this.history(), '', true) : null)), { tick: pad.tick, focus: store.checked ? balls : test });
   }
   others() {
@@ -134,6 +135,10 @@ export class UI {
     else if (run.mode === 'balls') {
       facts.push(fact(`${run.hits} of ${run.balls}`, 'balls popped' + (was('hits') !== null ? `, last time ${prev.hits} of ${prev.balls}` : '')), run.pace !== null && fact(times(run.pace), 'per ball' + (was('pace') !== null ? `, last time ${times(was('pace'))}` : '')), run.fired > 0 && fact(`${Math.round(run.landed / run.fired * 100)}%`, 'shots that hit'),
         fact(`${run.quicks} of ${run.reloads}`, 'reloads were quick'), fact(run.dry, 'times the trigger clicked empty'), fact(run.wrong, 'hits with the wrong weapon'), run.corners > 0 && fact(`${run.peeked} of ${run.corners}`, 'balls behind pillars' + (run.spotted ? `, spotted ${run.spotted}` : '')));
+    } else if (run.mode === 'rooms') {
+      const each = r => r.rooms ? r.seconds / r.rooms : null, last = prev && prev !== run ? each(prev) : null;
+      facts.push(fact(`${run.rooms} of ${run.of}`, 'rooms cleared'), fact(clock(run.seconds), 'time' + (was('seconds') !== null && prev.rooms === prev.of ? `, last time ${clock(prev.seconds)}` : '')), each(run) !== null && fact(`${dec(each(run))} s`, 'per room' + (last !== null ? `, last time ${dec(last)} s` : '')), fact(run.deaths, 'times knocked down' + (was('deaths') !== null ? `, last time ${prev.deaths}` : '')), fact(run.taken, 'damage taken' + (was('taken') !== null ? `, last time ${prev.taken}` : '')),
+        fact(run.kills, 'enemies down'), run.pace !== null && fact(times(run.pace), 'from seeing an enemy to downing it' + (was('pace') !== null ? `, last time ${times(prev.pace)}` : '')), run.fired > 0 && fact(`${Math.round(run.landed / run.fired * 100)}%`, 'shots that hit'), fact(`${run.quicks} of ${run.reloads}`, 'reloads were quick'));
     } else if (run.mode === 'precise') facts.push(fact(`${run.hits} of ${run.fired}`, 'shots on target'), fact(run.lost, 'balls got away'), run.pace !== null && fact(times(run.pace), 'per ball' + (was('pace') !== null ? `, last time ${times(was('pace'))}` : '')));
     else if (run.mode === 'dodge') facts.push(fact(run.taken, 'hits taken' + (was('taken') !== null ? `, last time ${was('taken')}` : '')), fact(run.dodged, 'attacks dodged'), fact(`${Math.floor(run.best)} s`, 'longest without being hit'), fact(run.falls, 'knockdowns'));
     else if (c) { const n = c.ok + c.aim + c.wrong + c.late; facts.push(fact(`${c.ok} of ${n}`, 'commands cleared')); if (n > c.ok) facts.push(fact(n - c.ok, 'missed: ' + [c.aim && `lost the target ${c.aim}`, c.late && `too late ${c.late}`, c.wrong && `wrong button ${c.wrong}`].filter(Boolean).join(', '))); } else facts.push(fact(run.kills, 'buoys sunk'), fact(run.taken, 'hits taken'), fact(run.falls, 'knockdowns'));
@@ -143,6 +148,6 @@ export class UI {
   }
   history() {
     const modes = Object.keys(MODE_NAME).filter(m => store.last(m).length);
-    this.show('history', h('section.sign.wide', {}, h('h2', {}, 'Past results'), ...modes.map(m => { const runs = store.last(m), t = TAXED.has(m) && this.taxBlock(runs), value = m === 'hold' ? r => `${Math.round(r.share * 100)}%` : m === 'balls' ? r => `${r.hits} of ${r.balls}` : m === 'precise' ? r => `${r.hits} of ${r.fired}` : m === 'dodge' ? r => r.taken : r => { const v = taxTable([r.tax]).baseline; return v === null ? '—' : Math.round(v) + '%'; }, what = m === 'hold' ? 'Time on target' : m === 'balls' ? 'Balls popped' : m === 'precise' ? 'Hits' : m === 'dodge' ? 'Hits taken' : 'On target without presses'; return h('.', { style: 'display:grid;gap:1rem' }, h('h2', { style: 'font-size:1.5rem' }, MODE_NAME[m]), h('p.lead', {}, `Recent runs: ${runs.length}. ${what}, oldest to newest: ${runs.map(value).join(', ')}.`), t && t.el); }), h('.bar', {}, btn('Main menu', () => this.menu()))), { back: () => this.menu() });
+    this.show('history', h('section.sign.wide', {}, h('h2', {}, 'Past results'), ...modes.map(m => { const runs = store.last(m), t = TAXED.has(m) && this.taxBlock(runs), value = m === 'hold' ? r => `${Math.round(r.share * 100)}%` : m === 'balls' ? r => `${r.hits} of ${r.balls}` : m === 'rooms' ? r => r.rooms === r.of ? clock(r.seconds) : `${r.rooms} of ${r.of} rooms` : m === 'precise' ? r => `${r.hits} of ${r.fired}` : m === 'dodge' ? r => r.taken : r => { const v = taxTable([r.tax]).baseline; return v === null ? '—' : Math.round(v) + '%'; }, what = m === 'hold' ? 'Time on target' : m === 'balls' ? 'Balls popped' : m === 'rooms' ? 'Time' : m === 'precise' ? 'Hits' : m === 'dodge' ? 'Hits taken' : 'On target without presses'; return h('.', { style: 'display:grid;gap:1rem' }, h('h2', { style: 'font-size:1.5rem' }, MODE_NAME[m]), h('p.lead', {}, `Recent runs: ${runs.length}. ${what}, oldest to newest: ${runs.map(value).join(', ')}.`), t && t.el); }), h('.bar', {}, btn('Main menu', () => this.menu()))), { back: () => this.menu() });
   }
 }

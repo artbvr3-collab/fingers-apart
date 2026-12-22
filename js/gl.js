@@ -29,12 +29,12 @@ float band(float x, float at, float w){ float a = fwidth(x) + 1e-5; return 1. - 
 float sun(vec3 n){ vec3 q = (uSM * vec4(vP + n * .035, 1)).xyz * .5 + .5; if (any(lessThan(q, vec3(0))) || any(greaterThan(q, vec3(1)))) return 1.; float s = 0., r = 1.1 / float(textureSize(uSh, 0).x); for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) s += texture(uSh, vec3(q.xy + vec2(x, y) * r, q.z - .0007)); return s / 9.; }
 void main(){
   int m = int(vM + .5); vec3 n = normalize(vN), c = vC * uTint, v = normalize(uEye - vP), an = abs(n); float gloss = .15;
-  if (m == 1 || m == 3) {                                  // glazed tiles
+  if (m == 1 || m == 3 || m == 4) {                        // glazed tiles, 4: a floor without lanes
     if (m == 3) c = vec3(.653, .820, .790);
     vec2 u = an.y > .6 ? vP.xz : an.x > an.z ? vP.zy : vP.xy; float id = h1(floor(u * 4. + .001)), far = smoothstep(38., 8., length(uEye - vP));
     c *= 1. + (id - .5) * .13 * far; c = mix(c, vec3(.52, .70, .71), max(line(u.x, .25, .006), line(u.y, .25, .006)) * .75 * far); c = mix(c, vec3(.40, .60, .63), max(line(u.x, 2.5, .016), line(u.y, 2.5, .016)) * .7); gloss = .5;
     if (m == 3) { float t = texture(uText, vC.xy).r; c = mix(c, vec3(.012, .05, .12), t); }
-    if (an.y > .6 && vC.r > .5) {                          // swimming lanes on the floor
+    if (m == 1 && an.y > .6 && vC.r > .5) {                          // swimming lanes on the floor
       float lane = line(vP.x + 1.25, 2.5, .13) * step(abs(vP.x), 11.6) * (1. - step(22., abs(vP.z))); float t = band(abs(vP.z), 22., .13) * step(abs(fract((vP.x + 1.25) / 2.5 + .5) - .5) * 2.5, .5) * step(abs(vP.x), 12.);
       c = mix(c, vec3(.018, .085, .20), max(lane, t) * .93);
     }

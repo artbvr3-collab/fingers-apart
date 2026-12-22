@@ -11,13 +11,14 @@ import { Duel, Dodge } from './modes/duel.js';
 import { Hold } from './modes/hold.js';
 import { Precise } from './modes/precise.js';
 import { Balls } from './modes/balls.js';
+import { Rooms } from './modes/rooms.js';
 import { Free } from './modes/free.js';
 import { UI } from './ui.js';
 import { Hud } from './hud.js';
 import { Scene } from './scene.js';
 import { play, setVolume } from './audio.js';
 
-const MODES = { track: Track, duel: Duel, hold: Hold, precise: Precise, balls: Balls, dodge: Dodge, free: Free }, params = new URLSearchParams(location.search), canvas = document.getElementById('view'), fpsBox = document.getElementById('fps'), hudBox = document.getElementById('hud');
+const MODES = { track: Track, duel: Duel, hold: Hold, precise: Precise, balls: Balls, rooms: Rooms, dodge: Dodge, free: Free }, params = new URLSearchParams(location.search), canvas = document.getElementById('view'), fpsBox = document.getElementById('fps'), hudBox = document.getElementById('hud');
 /* strong motor, milliseconds, weak motor */
 const RUMBLE = { shot: e => e.weapon ? [.55, 70, .8] : [.22, 45, .5], kill: e => e.small ? null : [.8, 140, .8], hurt: () => [.9, 160, .7], down: () => [1, 350, 1], boom: e => e.far < 8 ? [1 - e.far / 9, 180, .5] : null, land: () => [.25, 50, 0] };
 let scene = null; try { scene = new Scene(canvas); } catch (e) { if (e.message !== 'no webgl2') throw e; }
@@ -28,7 +29,7 @@ const app = {
   start(id) {
     if (!this.input.raw) { ui.check(); return; }
     const runs = store.last('track', 6), counts = {}; for (const r of runs) for (const [a, v] of Object.entries(r.tax.acts)) counts[a] = (counts[a] || 0) + v.n;
-    this.eng = new Engine(this.settings); new MODES[id](this.eng, { level: nextStart(store.levels[id] ?? (id === 'balls' ? store.levels.precise : 0)), counts }); scene.reset(); this.go(); this.wait = 0;
+    this.eng = new Engine(this.settings); new MODES[id](this.eng, { level: nextStart(store.levels[id] ?? (id === 'balls' ? store.levels.precise : id === 'rooms' ? store.levels.balls * .5 : 0)), counts }); scene.reset(); this.go(); this.wait = 0;
   },
   go() { ui.hide(); hudBox.hidden = false; document.body.classList.add('play'); this.state = 'play'; this.sharp = 1; this.times.length = 0; },
   stop() { hudBox.hidden = true; document.body.classList.remove('play'); this.still = true; },

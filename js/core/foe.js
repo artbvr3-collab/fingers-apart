@@ -1,0 +1,83 @@
+/* An enemy of the rooms. It sees the body of the player and never the camera, needs a moment to react
+   after it has seen somebody, and aims like a human: worse at first, and worse at whoever moves.
+     camper: keeps to its hiding place and looks out of it
+     runner: goes from one place to another
+     pusher: comes to the player, at once when it hears a reload */
+import { clamp, ease, lerp, wrap } from './util.js';
+import { clear, resolve } from './world.js';
+import { MAX } from './difficulty.js';
+
+/* All numbers that decide how hard a fight is, from level 0 to level 10. */
+export const foeTune = level => {
+  const at = (a, b) => lerp(a, b, clamp(level / MAX, 0, 1));
+  return {
+    hp: at(55, 85), damage: at(6, 8),            // of the 100 of the player, per bullet
+    react: at(.75, .36), error: at(.085, .036),  // seconds; radians
+    lead: at(.1, .7), rest: at(1.05, .6),        // how well it leads a runner; seconds between bursts
+    burst: Math.round(at(3, 4)), speed: at(2, 3.7), turn: at(4.5, 9),
+    more: at(.3, .9), third: at(-.1, .6),     // chances of a second and a third enemy in a room
+  };
+};
+export const RADIUS = .32, SIGHT = 80 * Math.PI / 180, HEAR = { reload: 9, run: 5 }, BULLET = 38;
+const GAP = .15, STAY = [1.3, 2.6], HIDE = [.7, 1.5];
+
+export class Foe {
+  shape = { r: .3, from: .25, to: 1.55, mid: 1.1 };
+  /* what figure() reads */
+  state = 'run'; grounded = true; down = 0; running = false; spring = 0; dip = 0; lean = 0; side = 1; ads = 1; reload = 0; swap = 0; kick = 0; weapon = 0; pitch = 0; time = 0; stride = 0;
+  constructor(kind, spot, hp, rand, watch) {
+    Object.assign(this, { kind, spot, rand, watch, hp, full: hp }); this.up = kind === 'camper' && !spot.low && rand() < .5; const p = this.up ? spot.out : spot; this.p = { x: p.x, y: 0, z: p.z }; this.v = { x: 0, y: 0, z: 0 };
+    this.low = spot.low && kind === 'camper' ? 1 : 0; this.yaw = this.body = this.to(watch); this.dead = this.flash = 0; this.see = this.alert = this.vis = false; this.tick = rand() / 30; this.eye = 0; this.lost = 9; this.wait = 0; this.burst = 0; this.gap = 0; this.timer = this.between(STAY); this.rush = 0; this.met = null; this.stuck = 0; this.sway = rand() < .5 ? -1 : 1;
+  }
+  get speed() { return Math.hypot(this.v.x, this.v.z); }
+  get height() { return lerp(1.5, .95, this.low); }
+  to(q) { return Math.atan2(q.x - this.p.x, this.p.z - q.z); }
+  between([a, b]) { return a + this.rand() * (b - a); }
+  hear(at, soon) { this.alert = true; this.at ||= { x: at.x, z: at.z }; if (!this.see) this.at = { x: at.x, z: at.z }; if (soon) this.rush = 3; }
+  hit() { this.flash = 1; if (this.kind === 'camper' && this.up && this.rand() < .4) this.timer = Math.min(this.timer, .2); }
+
+  /* w: { P the player, nav, spots, free(spot), token(foe), shoot(foe, at) } */
+  step(h, k, w) {
+    this.flash = Math.max(0, this.flash - h * 9); this.kick = ease(this.kick, 0, 16, h); this.time += h;
+    if (this.dead > 0) { this.dead -= h; this.down = 1; return; }
+    const { P } = w, up = P.down <= 0, d = Math.hypot(P.p.x - this.p.x, P.p.z - this.p.z);
+    if ((this.tick -= h) <= 0) { this.tick += 1 / 30; this.see = up && this.look(P); }
+    if (this.see) { this.delay ??= k.react * (.8 + .5 * this.rand()); this.eye += h; this.lost = 0; this.alert = true; this.at = { x: P.p.x, z: P.p.z }; }
+    else { this.lost += h; if (this.lost > .3 && this.eye) { this.eye = 0; this.delay = k.react * (.5 + .3 * this.rand()); } if (this.lost > 4) this.delay = undefined; }
+    this.rush = Math.max(0, this.rush - h); this.move(h, k, w, d);
+
+    const watch = this.see ? this.to(P.p) : this.alert && this.at && this.speed < 1.2 ? this.to(this.at) : this.speed > .5 ? Math.atan2(this.v.x, -this.v.z) : this.alert && this.at ? this.to(this.at) : this.to(this.watch), off = wrap(watch - this.yaw);
+    this.yaw = wrap(this.yaw + clamp(off, -k.turn * h, k.turn * h)); this.body = this.yaw; this.pitch = this.see ? ease(this.pitch, Math.atan2(P.p.y + P.tall * .6 - this.height, d), 10, h) : ease(this.pitch, 0, 5, h);
+
+    this.wait -= h; if (this.burst > 0) { if (this.lost > .2 || !up) this.burst = 0; else if ((this.gap -= h) <= 0) { this.gap = GAP; this.burst--; this.kick = 1; w.shoot(this, this.aim); } if (!this.burst) this.wait = k.rest * (.7 + .6 * this.rand()); }
+    else if (this.see && this.eye > this.delay && Math.abs(off) < .2 && this.wait <= 0 && w.token(this)) { this.burst = k.burst; this.gap = 0; }
+  }
+  /* the chest or the head of the player; a little more than the wall itself counts as cover */
+  look(P) {
+    if (!this.alert && Math.abs(wrap(this.to(P.p) - this.yaw)) > SIGHT) return false; const from = { x: this.p.x, y: this.height, z: this.p.z };
+    for (const y of [P.tall * .6, Math.min(P.eye, P.tall - .1)]) if (clear(from, { x: P.p.x, y: P.p.y + y, z: P.p.z }, .08)) { this.aim = y; return true; } return false;
+  }
+  move(h, k, w, d) {
+    const { p, v } = this, { nav } = w; this.timer -= h; let goal = null, fast = k.speed, low = 0;
+    if (this.kind === 'camper') {
+      if (this.timer <= 0 && !this.burst && (this.alert || this.spot.low)) { this.up = !this.up; this.timer = this.between(this.up ? STAY : HIDE); }
+      goal = this.up ? this.spot.out : this.spot; low = this.spot.low && !this.up ? 1 : 0;
+    } else if (this.kind === 'runner') {
+      if (this.timer <= 0 && !this.burst) { const free = w.spots.filter(s => s !== this.spot && w.free(s)); if (free.length) this.spot = free[Math.floor(this.rand() * free.length)]; this.timer = 9; this.there = false; }
+      goal = this.spot.out; if (!this.alert) fast *= .7; if (!this.there && Math.hypot(goal.x - p.x, goal.z - p.z) < .3) { this.there = true; this.timer = this.between([.9, 2.2]); }
+    } else {
+      if (!this.alert) goal = this.spot; else if (d > 2.8 || !this.see) goal = w.P.p; else { goal = { x: p.x + (p.z - w.P.p.z) / d * this.sway, z: p.z - (p.x - w.P.p.x) / d * this.sway }; if (this.timer <= 0) { this.sway = -this.sway; this.timer = .6 + this.rand(); } }   // near enough: steps from side to side
+      if (this.rush) fast *= 1.35; else if (this.see) fast *= .75;
+    }
+    let tx = 0, tz = 0; const left = Math.hypot(goal.x - p.x, goal.z - p.z);
+    if (left > .12) {
+      let q = goal; if (left > .9 && !clear({ x: p.x, y: .5, z: p.z }, { x: goal.x, y: .5, z: goal.z }, RADIUS + .02)) {
+        this.path = (this.path || 0) - h; if (!this.way || this.path <= 0 || this.goal !== goal) { this.goal = goal; this.path = .35; this.way = nav.field(goal.x, goal.z); } q = nav.ahead(this.way, p.x, p.z) || goal; }
+      const x = q.x - p.x, z = q.z - p.z, l = Math.hypot(x, z) || 1, s = Math.min(fast, left * 7); tx = x / l * s; tz = z / l * s;
+    }
+    const a = Math.min(1, 16 * h / (Math.hypot(tx - v.x, tz - v.z) || 1)); v.x += (tx - v.x) * a; v.z += (tz - v.z) * a;
+    const x = p.x, z = p.z; p.x += v.x * h; p.z += v.z * h; resolve(p, v, RADIUS, 1.7); this.stride += this.speed * h; this.moved = Math.hypot(p.x - x, p.z - z) / h;
+    this.stuck = left > .4 && this.moved < .3 ? this.stuck + h : 0; if (this.stuck > 1) { this.stuck = 0; this.timer = 0; this.sway = -this.sway; }
+    this.low = low ? Math.min(1, this.low + h / .26) : Math.max(0, this.low - h / .32); this.shape.to = lerp(1.55, 1, this.low); this.shape.mid = lerp(1.1, .7, this.low);
+  }
+}

@@ -5,7 +5,7 @@
 import { Mode } from './mode.js';
 import { Ball } from '../core/enemy.js';
 import { WEAPONS, SWAP, cameraOf } from '../core/player.js';
-import { BLOCKS, HALF_X, HALF_Z, block, setCover, cast, support } from '../core/world.js';
+import { BLOCKS, HALF_X, HALF_Z, block, setCover, cast, clear, support } from '../core/world.js';
 import { RAD, clamp, lerp } from '../core/util.js';
 import { MAX } from '../core/difficulty.js';
 
@@ -15,7 +15,6 @@ export const JOIN = { near: 10, corner: 25 };                   // seconds into 
 const GAP = .35, RISE = .2, NOTICE = .8, HALF = .6;             // between balls; a pillar comes up; time to get into cover; half a pillar
 const NEAR = { r: .42, hp: 45, gun: SMG, quick: 1.25 }, FAR = { hp: 24, gun: PISTOL };
 
-const clear = (o, q, pad = 0) => { const x = q.x - o.x, y = q.y - o.y, z = q.z - o.z, l = Math.hypot(x, y, z); return cast(o.x, o.y, o.z, x / l, y / l, z / l, l, pad, false) > l - .01; };
 /* does the ball see the body? A little more than the pillar counts as cover */
 const exposed = (P, q) => clear({ x: P.p.x, y: P.p.y + P.eye, z: P.p.z }, q, .12);
 

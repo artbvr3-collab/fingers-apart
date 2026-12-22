@@ -1,4 +1,5 @@
 /* Meshes built in code: the pool and what stands around it, the buoy, simple solids. Colours are linear. */
+import { SIZE } from './core/rooms.js';
 import { floor, slope, HALF_X, HALF_Z, RIM, BLOCKS } from './core/world.js';
 export const hex = h => [1, 3, 5].map(i => Math.pow(parseInt(h.slice(i, i + 2), 16) / 255, 2.2));
 export const C = { tile: hex('#d3e9e6'), aqua: hex('#3f98a3'), navy: hex('#12345b'), red: hex('#e23d28'), sun: hex('#f2b820'), white: hex('#f6f7f2'), deck: hex('#c9cfc6'), grass: hex('#6f8f5a'), skin: hex('#c98f6b'), steel: hex('#8a979e') };
@@ -57,5 +58,21 @@ export function pool() {
   /* flags over the lanes */
   for (const q of [-10, 14]) { box(o, -X - .3, 5.32, q - .01, X + .3, 5.34, q + .01, C.navy); for (const s of [-1, 1]) box(o, s * (X + .3) - .05, RIM, q - .05, s * (X + .3) + .05, 5.4, q + .05, C.steel); for (let i = 0; i < 50; i++) { const x = -X + (i + .5) * .5, c = [C.red, C.white, C.sun, C.white][i % 4]; for (const n of [1, -1]) tri(o, [x - .17, 5.32, q], [x + .17, 5.32, q], [x, 4.92, q], [0, 0, n], c, 0); } }
   for (const b of BLOCKS) { const t = Math.min(.1, .1); box(o, b.x0, b.y0, b.z0, b.x1, b.y1 - t, b.z1, C.aqua, 1); box(o, b.x0 - .03, b.y1 - t, b.z0 - .03, b.x1 + .03, b.y1, b.z1 + .03, C.white); }
+  return o;
+}
+
+/* the building of the rooms: tiles with a navy line, a coloured foot that changes from room to room, beams instead of a ceiling */
+export function house(level) {
+  const o = [], foot = [C.aqua, hex('#7fb7a6'), hex('#5f8fb8')], line = SIZE.low, { high } = SIZE;
+  const wall = (b, col) => { box(o, b.x0, 0, b.z0, b.x1, line, b.z1, col, 1); box(o, b.x0 - .012, line, b.z0 - .012, b.x1 + .012, line + .09, b.z1 + .012, C.navy); box(o, b.x0, line + .09, b.z0, b.x1, high, b.z1, C.tile, 1, C.white); };
+  for (const r of level.rooms) {
+    const col = foot[r.i % 3], X = r.w; quad(o, [-X, 0, r.z0], [-X, 0, r.z1], [X, 0, r.z1], [X, 0, r.z0], [0, 1, 0], C.tile, 4);
+    for (const b of [...r.front, ...r.solids]) if (b.kind === 'head') box(o, b.x0, b.y0, b.z0, b.x1, b.y1, b.z1, C.tile, 1, C.white); else if (b.kind === 'low') { box(o, b.x0, 0, b.z0, b.x1, b.y1 - .1, b.z1, C.aqua, 1); box(o, b.x0 - .03, b.y1 - .1, b.z0 - .03, b.x1 + .03, b.y1, b.z1 + .03, C.white); } else wall(b, col);
+    for (let z = r.z1 - 1.7; z > r.z0 + .5; z -= 2.6) box(o, -X, high - .02, z - .07, X, high + .16, z + .07, C.white);
+  }
+  for (const { box: b, z } of level.gates) {   // thick white frames, tiles over a door
+    const door = b.y1 === SIZE.doorHigh, y = door ? 0 : line; if (door) box(o, b.x0, b.y1, z - .15, b.x1, high, z + .15, C.tile, 1, C.white);
+    for (const x of [b.x0, b.x1]) box(o, x - .07, y, z - .24, x + .07, b.y1 + .07, z + .24, C.white); box(o, b.x0 - .07, b.y1 - .07, z - .24, b.x1 + .07, b.y1 + .07, z + .24, C.white);
+  }
   return o;
 }

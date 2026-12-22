@@ -20,8 +20,18 @@ export class Bot {
       if (m.side) lx = ly = 0; const ready = this.t > (this.free || 0), act = a => { press(a); this.free = this.t + .3; };
       if (ready && !P.reload && !P.swap) { if (P.weapon !== e.gun) act('swap'); else if (m.side && m.side !== P.shoulder) act('shoulder'); else if (P.ammo[P.weapon] <= 1) act('reload'); }
     }
-    this.held.fire = this.shoot && (!!m.waves || m.id === 'precise' || (m.id === 'balls' && P.weapon === e.gun)) && eng.on && Math.floor(this.t * 6) % 2 === 0; if (this.held.fire && !this.was) press('fire'); this.was = this.held.fire;
+    if (m.id === 'rooms' && m.nav) ({ lx, ly, rx, ry } = this.explore(eng, dt, press, { lx, ly, rx, ry }));
+    this.held.fire = this.shoot && (!!m.waves || m.id === 'rooms' || m.id === 'precise' || (m.id === 'balls' && P.weapon === e.gun)) && eng.on && Math.floor(this.t * 6) % 2 === 0; if (this.held.fire && !this.was) press('fire'); this.was = this.held.fire;
     return { lx, ly, rx, ry, held: { ...this.held }, pressed };
   }
 }
+/* rooms: looks into the hiding places one after another, then out through the exit */
+Bot.prototype.explore = function (eng, dt, press, s) {
+  const P = eng.player, m = eng.mode, e = eng.enemy, { rooms, doors } = m.level, room = rooms[m.at], home = P.p.z > room.z1; if (!P.reload && !P.swap && (P.ammo[P.weapon] <= 1 || (!e && P.ammo[P.weapon] < 6)) && this.t > (this.free || 0)) { press('reload'); this.free = this.t + .3; }
+  if (this.room !== room || m.deaths !== this.died) { this.room = room; this.died = m.deaths; this.todo = room.spots.map(q => q.out); }
+  const last = room.i > 8, goal = home || !this.todo.length ? { x: doors[last || home ? m.at : m.at + 1].x, z: last ? room.z1 - 1.5 : (home ? room.z1 - .8 : room.z0 + 1.2) } : this.todo[0]; if (!home && this.todo.length && Math.hypot(goal.x - P.p.x, goal.z - P.p.z) < 1.2) this.todo.shift();
+  const q = m.nav.ahead(m.nav.field(goal.x, goal.z), P.p.x, P.p.z) || goal, dx = q.x - P.p.x, dz = q.z - P.p.z, d = Math.hypot(dx, dz) || 1, c = Math.cos(P.yaw), n = Math.sin(P.yaw), run = eng.valid ? 0 : 1; let { lx, ly, rx, ry } = s;
+  if (!eng.valid) { rx = clamp(wrap(Math.atan2(dx, -dz) - P.yaw) * 1.5, -1, 1); ry = clamp(P.pitch * 3, -1, 1); }
+  return { lx: run ? (dx * c + dz * n) / d : lx * .8, ly: run ? (-dx * n + dz * c) / d : 0, rx, ry };
+};
 export function play(eng, bot, fps = 60, until = 400) { let n = 0; for (; !eng.mode.over && n < until * fps; n++) { eng.frame(1 / fps, bot.input(eng, 1 / fps)); bot.watch?.(eng); } return eng.mode.result(); }

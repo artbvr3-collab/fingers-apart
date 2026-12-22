@@ -1,0 +1,101 @@
+/* Rooms: a run through the pool building. Eight rooms, some of them empty and never announced as such.
+   A room opens its exit once nobody is left in it; an empty one once its hiding places have been looked
+   into. Whoever is knocked down starts the same room again. The weapons are those of the balls. */
+import { Mode } from './mode.js';
+import { KIT, SMG } from './balls.js';
+import { Foe, foeTune, BULLET, HEAR } from '../core/foe.js';
+import { building, use, swing, Nav, SIZE } from '../core/rooms.js';
+import { cast, clear } from '../core/world.js';
+import { smooth, lerp } from '../core/util.js';
+
+/* The SMG is the weapon for close up: more damage there, little of it across a room. */
+const SMG_NEAR = 1.35, SMG_FAR = .4, FALL = [4, 9];
+const TOKENS = 2, OPEN = .45, CLOSE = 1.05, LOOK = .86, FORGIVE = .04;   // enemies that may shoot at the same time; seconds a door takes; a near miss; how near to the reticle a corner counts as looked into; metres around the body
+const KINDS = [['camper', 4], ['runner', 2.5], ['pusher', 2.5]], INSIDE = 3.6, PATIENCE = 5;   // how often each kind; metres past a door before it shuts behind the player; seconds in a room before a pusher comes by itself
+export const reachOf = (weapon, far) => weapon === SMG ? lerp(SMG_NEAR, SMG_FAR, smooth(...FALL, far)) : 1;
+
+export class Rooms extends Mode {
+  id = 'rooms'; armed = true;
+  constructor(eng, o) {
+    super(eng, { length: Infinity, ...o }); const P = eng.player, level = this.level = building(this.rand), door = level.doors[1];
+    P.arms = KIT; P.strict = true; P.weapon = SMG; P.ammo = KIT.map(w => w.mag); P.p = { x: door.x * .4, y: 0, z: -3.2 };
+    Object.assign(this, { shots: [], at: 0, tail: 0, cleared: 0, deaths: 0, taken: 0, kills: 0, time: 0, fired: 0, landed: 0, look: 0 }); eng.enter(level); this.window();
+  }
+  spawn() {}                                                                  // the rooms bring their own
+  retune() { super.retune(); this.foe = foeTune(this.diff.level); this.eng.tolerance = this.tune.exact + FORGIVE; }
+  window() {
+    const { level, tail, at } = this; use(level, tail, at); const from = level.rooms[Math.max(tail, at - 1)], to = level.rooms[at], w = Math.max(from.w, to.w); this.nav = new Nav(level.solid, -w, w, to.z0, from.z1);
+  }
+  /* opens the way into the next room and puts somebody there */
+  next() {
+    const { level } = this, room = level.rooms[++this.at]; swing(level.doors[this.at], true); this.inside = 0; if (room.i > SIZE.rooms) { this.window(); return; }
+    if (!room.empty) { const n = 1 + (this.rand() < this.foe.more) + (this.rand() < this.foe.third), spots = [...room.spots]; room.cast = Array.from({ length: n }, () => ({ spot: spots.splice(Math.floor(this.rand() * spots.length), 1)[0], kind: this.pick(), hp: this.foe.hp })); }
+    this.window(); this.people();
+  }
+  pick() { let r = this.rand() * KINDS.reduce((s, k) => s + k[1], 0); for (const [kind, w] of KINDS) if ((r -= w) < 0) return kind; return 'camper'; }
+  people(dying = this.eng.foes) { const { eng, level, at } = this, room = level.rooms[at], door = level.doors[at]; eng.foes = [...dying, ...(room.cast || []).map(c => new Foe(c.kind, c.spot, c.hp, this.rand, { x: door.x, z: door.z }))]; eng.enemy = null; eng.valid = eng.on = false; }
+
+  step(h, pressed) {
+    const live = super.step(h, pressed), { eng, level } = this, P = eng.player, k = this.foe;
+    for (const d of level.gates) if (d.open ? d.k < 1 : d.k > 0) { const was = d.k; d.k = d.open ? Math.min(1, d.k + h / OPEN) : Math.max(0, d.k - h / OPEN); if ((was < .6) !== (d.k < .6)) this.window(); }
+    if (this.t < 0) { P.ammo = KIT.map(w => w.mag); P.reloads = P.quicks = 0; return; }
+    if (!live) return; if (!this.at) this.next();
+    this.fly(h); if (this.fallen) { if (P.down <= 0) this.again(); }
+    const noise = P.reload > 0 && !this.loading; this.loading = P.reload > 0;
+    const w = { P, nav: this.nav, spots: level.rooms[this.at].spots, free: s => !eng.foes.some(f => f.spot === s), token: f => eng.foes.filter(o => o !== f && o.burst > 0).length < TOKENS, shoot: (f, y) => this.shoot(f, y) };
+    for (const f of eng.foes) {
+      if (f.dead <= 0) { const d = Math.hypot(f.p.x - P.p.x, f.p.z - P.p.z); if (noise && d < HEAR.reload) f.hear(P.p, f.kind === 'pusher'); if (P.running && d < HEAR.run) f.hear(P.p); if (f.vis && f.met === null) f.met = this.t; }
+      f.step(h, k, w);
+    }
+    for (const a of eng.foes) for (const b of [...eng.foes, P]) if (a !== b && a.dead <= 0 && !(b.dead > 0)) { const x = a.p.x - b.p.x, z = a.p.z - b.p.z, d = Math.hypot(x, z) || 1; if (d < .75) { const push = Math.min(.75 - d, 3 * h); a.p.x += x / d * push; a.p.z += z / d * push; } }
+    if (eng.foes.some(f => f.down && f.dead <= 0)) eng.foes = eng.foes.filter(f => !(f.down && f.dead <= 0));
+    this.progress(h);
+  }
+  progress(h) {
+    const { eng, level, at } = this, P = eng.player, room = level.rooms[at];
+    if (room.i > SIZE.rooms) { if (P.p.z < room.z1 - .8) this.over = true; return; }
+    /* the way back is shut once the player is well inside the room before */
+    if (this.tail < at - 1 && P.p.z < level.rooms[at - 1].z1 - INSIDE) { this.tail = at - 1; swing(level.doors[this.tail], false); this.window(); }
+    if (P.down > 0) return; if (P.p.z < room.z1 - 1 && (this.inside += h) > PATIENCE) for (const f of eng.foes) if (f.kind === 'pusher') f.hear(P.p);
+    if (!room.empty) { if (eng.foes.every(f => f.down)) this.done(); return; }
+    if ((this.look -= h) > 0) return; this.look = .1; const c = eng.cam, exit = level.doors[at + 1];
+    if (P.p.z < room.z1 + 1.5) for (const s of room.spots) if (!s.done) { const x = s.x - c.x, y = .8 - c.y, z = s.z - c.z, l = Math.hypot(x, y, z), near = Math.hypot(s.x - P.p.x, s.z - P.p.z) < 1.6; s.done = near || ((x * c.f.x + y * c.f.y + z * c.f.z) / l > LOOK && clear(c, { x: s.x, y: .8, z: s.z })); }
+    if (room.spots.every(s => s.done) || Math.hypot(exit.x - P.p.x, exit.z - P.p.z) < 1.8) this.done();
+  }
+  done() { this.cleared++; this.diff.hit(1); this.eng.emit('open', {}); this.next(); }
+
+  /* a bullet of an enemy: it flies, so whoever moves is harder to hit */
+  shoot(f, y) {
+    const { P, k } = { P: this.eng.player, k: this.foe }, { p } = f, far = Math.hypot(P.p.x - p.x, P.p.z - p.z) || 1, lead = k.lead * far / BULLET, wide = k.error * (f.eye < 1.2 ? 1.5 : 1) * (1 + f.speed * .12) * (1 + P.speed * .09), g = () => (this.rand() + this.rand() - 1) * 2 * wide, from = f.height - .12;
+    const yaw = Math.atan2(P.p.x + P.v.x * lead - p.x, p.z - P.p.z - P.v.z * lead) + g(), rise = (P.p.y + y - from) / far + g() * .5, n = Math.hypot(1, rise), v = BULLET / n;
+    this.shots.push({ x: p.x, y: from, z: p.z, vx: Math.sin(yaw) * v, vy: rise * v, vz: -Math.cos(yaw) * v, t: 0, near: false }); this.eng.emit('foeShot', { far });
+  }
+  fly(h) {
+    const P = this.eng.player, { p } = P;
+    this.shots = this.shots.filter(s => {
+      const run = cast(s.x, s.y, s.z, s.vx / BULLET, s.vy / BULLET, s.vz / BULLET, BULLET * h); s.x += s.vx * h; s.y += s.vy * h; s.z += s.vz * h; s.t += h;
+      if (run < BULLET * h - 1e-9 || s.y < 0 || s.t > 1) return false; const off = Math.hypot(s.x - p.x, s.z - p.z), body = s.y > p.y - .05 && s.y < p.y + P.tall + .03;
+      if (P.down > 0) return true; if (off < .36 && body) { if (P.dodging) return true; this.wound(this.foe.damage, s); return false; }
+      if (off < CLOSE && !s.near && (s.x - p.x) * s.vx + (s.z - p.z) * s.vz > 0) { s.near = true; this.eng.emit('whiz'); } return true;
+    });
+  }
+  wound(n, s) {
+    if (this.over) return; const P = this.eng.player; this.taken += n; P.hp -= n; P.hurt = 0; this.diff.miss(.1); this.eng.emit('hurt', { n, from: { x: s.x - s.vx * .1, z: s.z - s.vz * .1 } });
+    if (P.hp <= 0) { P.hp = 100; P.down = 1.5; P.sprint = false; P.want = 0; this.fallen = true; this.deaths++; this.diff.miss(2); this.eng.emit('down'); }
+  }
+  /* the same room, the same people, from the other side of its door and out of their sight */
+  again() {
+    this.fallen = false; const { eng, level, nav, at } = this, P = eng.player, door = level.doors[at], room = level.rooms[at], way = nav.field(door.x, door.z); this.shots = []; this.people([]); this.inside = 0; let best = null, score = Infinity;
+    for (let c = 0; c < way.length; c++) { if (way[c] < 3) continue; const x = nav.x(c % nav.w), z = nav.z(Math.floor(c / nav.w)); if (z < door.z + .8 || z > door.z + 4.5) continue; const seen = room.spots.some(s => [s, s.out].some(q => clear({ x: q.x, y: 1.5, z: q.z }, { x, y: 1.1, z }, .05))), s = way[c] + (seen ? 100 : 0); if (s < score) { score = s; best = { x, z }; } }
+    P.p = { x: best.x, y: 0, z: best.z }; P.v = { x: 0, y: 0, z: 0 }; P.hp = 100; P.hurt = 9; P.ammo = KIT.map(w => w.mag); P.reload = P.swap = P.low = P.want = P.goal = P.spring = 0; P.grounded = true; P.go('run'); P.punch = { x: 0, y: 0 }; P.reach = null; eng.face(Math.atan2(door.x - best.x, best.z - door.z)); eng.snap();
+  }
+  alarm() { const P = this.eng.player; for (const f of this.eng.foes) if (f.dead <= 0) f.hear(P.p); }
+  hitEnemy(damage, weapon, far) {
+    const { eng } = this, e = eng.enemy; if (this.t < 0 || this.over || e.dead > 0) return; this.fired++; this.landed++; this.alarm(); if ((e.hp -= damage * reachOf(weapon, far)) > 0) return;
+    e.dead = .7; e.down = 1; e.burst = 0; this.kills++; this.time += this.t - (e.met ?? this.t); this.diff.hit(1.6); eng.emit('kill', { at: { ...e.p } });
+  }
+  missed() { if (this.t < 0 || this.over) return; this.fired++; this.alarm(); }
+  get score() { return `Room ${Math.min(SIZE.rooms, Math.max(1, this.at))} of ${SIZE.rooms}`; }
+  get clock() { return Math.max(0, this.t); }
+  result() { const P = this.eng.player, { cleared, deaths, taken, kills, fired, landed } = this; return { ...super.result(), rooms: cleared, of: SIZE.rooms, deaths, taken: Math.round(taken), kills, fired, landed, reloads: P.reloads, quicks: P.quicks, pace: kills ? this.time / kills : null }; }
+}
