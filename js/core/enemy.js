@@ -3,10 +3,11 @@
 import { ease } from './util.js';
 import { HALF_X, HALF_Z, floor, support, resolve, BLOCKS } from './world.js';
 
-export const BODY = { r: .42, from: .4, to: 1.5, tall: 1.95 };
+export const BODY = { r: .42, from: .4, to: 1.5, mid: 1.1, tall: 1.95 }, BALL = { r: .3, from: 0, to: 0, mid: 0 };
 const JUMP = 7.4, G = 22, NEAR = 7, FAR = 12.5, EDGE = 1.6;
 
 export class Enemy {
+  shape = BODY; shove = { x: 0, z: 0 };
   constructor(x, z, rand) { this.p = { x, y: floor(x, z), z }; this.v = { x: 0, y: 0, z: 0 }; this.rand = rand; this.side = rand() < .5 ? -1 : 1; this.radial = 0; this.timer = .8; this.grounded = true; this.home = 0; this.stuck = 0; this.tilt = { x: 0, z: 0 }; this.hp = this.full = 100; this.flash = 0; this.charge = 0; this.pop = 0; this.dead = 0; }
   turn(k) {
     const R = this.rand; this.timer = k.turnEvery * (1 + (R() - .5) * 2 * k.turnSpread);
@@ -14,9 +15,11 @@ export class Enemy {
     this.radial = R() < k.weave ? (R() - .5) * 2.2 : 0;
     if (R() < k.jump) this.leap();
   }
+  /* a bullet rocks it; the push is only for the eye, the path stays readable */
+  hit(d, damage) { this.flash = 1; const l = Math.hypot(d.x, d.z) || 1, k = .1 + damage * .012; this.shove.x += d.x / l * k; this.shove.z += d.z / l * k; }
   leap() { if (this.grounded) { this.v.y = JUMP; this.grounded = false; } }
   step(h, k, from) {
-    const { p, v } = this; this.pop += h; this.flash = Math.max(0, this.flash - h * 6); if (this.dead > 0) { this.dead -= h; return; }
+    const { p, v } = this; this.pop += h; this.flash = Math.max(0, this.flash - h * 9); this.shove.x = ease(this.shove.x, 0, 11, h); this.shove.z = ease(this.shove.z, 0, 11, h); if (this.dead > 0) { this.dead -= h; return; }
     if ((this.timer -= h) <= 0) this.turn(k);
     let dx = p.x - from.x, dz = p.z - from.z; const d = Math.hypot(dx, dz) || 1; dx /= d; dz /= d;
     let rad = this.radial; if (d < NEAR) rad = Math.max(rad, .9); else if (d > FAR) rad = Math.min(rad, -.9);
@@ -40,5 +43,24 @@ export class Enemy {
     this.stuck = Math.hypot(v.x, v.z) < k.speed * .4 ? this.stuck + h : 0;
     if (this.stuck > .35) { this.stuck = 0; this.home = 1; this.hx = (this.rand() - .5) * 10; this.hz = p.z * .5 + (this.rand() - .5) * 8; }
     this.tilt.x = ease(this.tilt.x, v.x * .075, 9, h); this.tilt.z = ease(this.tilt.z, v.z * .075, 9, h);
+  }
+}
+
+/* A small ball for precise shots: thrown up at an angle from the reticle, always on the move,
+   gone after `life` seconds. It sways across the line of sight, so the shot has to be led in time. */
+export class Ball {
+  shape = BALL; shove = { x: 0, z: 0 };
+  constructor(from, yaw, far, k, rand) {
+    this.from = { x: from.x, z: from.z }; this.yaw = yaw; this.far = far; this.rand = rand; this.life = k.life; this.age = 0; this.phase = rand() * 6.28; this.side = rand() < .5 ? -1 : 1; this.high = 1 + rand() * 1.1; this.timer = .3 + rand() * k.turnEvery;
+    this.v = { x: 0, y: 0, z: 0 }; this.flash = this.charge = this.dead = this.pop = 0; this.grounded = false; this.tilt = { x: 0, z: 0 }; this.p = { x: 0, y: 0, z: 0 }; this.place();
+  }
+  place() { const a = this.yaw, x = this.from.x + Math.sin(a) * this.far, z = this.from.z - Math.cos(a) * this.far, X = HALF_X - .7, Z = HALF_Z - .7, q = { x: Math.max(-X, Math.min(X, x)), z: Math.max(-Z, Math.min(Z, z)) }; this.p.x = q.x; this.p.z = q.z; this.p.y = support(q.x, q.z, 9, .3) + this.high + Math.sin(this.phase) * .35; }
+  hit() { this.flash = 1; }
+  step(h, k) {
+    this.pop += h; this.flash = Math.max(0, this.flash - h * 9); if (this.dead > 0) { this.dead -= h; return; }
+    this.age += h; if ((this.timer -= h) <= 0) { this.timer = k.turnEvery * (.5 + this.rand()); if (this.rand() < .65) this.side = -this.side; }
+    const was = { ...this.p }, want = this.side * k.ball; this.rate = ease(this.rate ?? want, want, 7, h); this.yaw += this.rate / this.far * h; this.phase += h * 2.4; this.place();
+    if ((this.p.x === was.x && Math.abs(this.p.x) > HALF_X - 1) || (this.p.z === was.z && Math.abs(this.p.z) > HALF_Z - 1)) { this.side = -this.side; this.rate = -this.rate; }
+    this.v = { x: (this.p.x - was.x) / h, y: 0, z: (this.p.z - was.z) / h };
   }
 }

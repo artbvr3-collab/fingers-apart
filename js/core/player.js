@@ -1,37 +1,49 @@
 /* The runner: movement, weapon and the timers of both. All feel numbers are in FEEL.
-   step() is always called with the same small step, so nothing here depends on the frame rate. */
-import { ease, wrap, clamp } from './util.js';
+   step() is always called with the same small step, so nothing here depends on the frame rate.
+   Rule of the feel: the look and the trigger answer at once, the body has weight. A stance change,
+   once begun, is finished before the next one starts; a press made meanwhile waits for its turn. */
+import { ease, lerp, smooth, wrap, clamp } from './util.js';
 import { slope, support, resolve, floor } from './world.js';
 
 export const FEEL = {
-  radius: .35, tall: 1.8, low: .9,
-  jog: 4.5, sprint: 6.9, aiming: 2.8, crouch: 2.2,
-  accel: 34, brake: 30, air: 10,              // m/s²: a jog is reached in 0.13 s, a full turn-round takes 0.27 s
+  radius: .35, tall: 1.8, low: .9, squat: 1.1,
+  jog: 4.5, sprint: 7, aiming: 2.9, crouch: 2.2,
+  accel: 42, brake: 40, air: 10,              // m/s²: a jog is reached in 0.11 s, a full turn-round takes 0.21 s
+  sprintIn: .22, sprintOut: .14,              // from a jog to a full sprint and back
+  crouchIn: .26, crouchOut: .32,              // going down and standing up
+  windup: .075, windupLow: .2,                // knees bend before a jump; longer from a crouch
+  landing: .16, landingSlow: .72,             // after a jump: no new jump or roll, and slower legs
   jump: 1.15, gravity: 21, fall: 27,          // metres up; heavier on the way down
-  slide: 8.4, slideMin: 3, slideDrag: 5.6, slideTime: 1.05, slideSteer: 1.6,
-  roll: .62, rollFast: 9.2, rollSlow: 4.6, rollRest: .35, dodgeFrom: .04, dodgeTo: .42,
-  buffer: .14, coyote: .1, slideBuffer: .35,
-  aimIn: 11,                                  // how fast the camera goes to the shoulder
+  slideFrom: 5.4, slide: 8.8, slideIn: .1, slideMin: 3, slideDrag: 5.6, slideTime: 1.05, slideSteer: 1.6,
+  roll: .62, rollIn: .06, rollFast: 9.6, rollSlow: 4.2, dodgeFrom: .04, dodgeTo: .44,
+  buffer: .2, coyote: .1, slideBuffer: .35,
+  aimIn: 15,                                  // how fast the camera goes to the shoulder
+  shoulder: .24,                              // the camera crosses to the other shoulder
+  raise: .16,                                 // the weapon comes up after a sprint or a roll
 };
 export const WEAPONS = [
-  { name: 'Автомат', mag: 24, every: .11, auto: true, damage: 9, reload: 1.6 },
-  { name: 'Пистолет', mag: 8, every: .2, auto: false, damage: 24, reload: 1.2 },
+  { name: 'Автомат', mag: 24, every: .11, auto: true, damage: 9, reload: 1.7, kick: .0062, side: .0035 },
+  { name: 'Пистолет', mag: 8, every: .2, auto: false, damage: 24, reload: 1.3, kick: .021, side: .006 },
 ];
-const SWAP = .45;
+export const SWAP = .55, HANDS = .3;          // the old weapon goes down, at HANDS seconds left the new one comes up
 
 export class Player {
   constructor(x = 0, z = 14) {
     this.p = { x, y: floor(x, z), z }; this.v = { x: 0, y: 0, z: 0 };
-    this.yaw = 0; this.pitch = 0; this.body = 0;
+    this.yaw = 0; this.pitch = 0; this.body = 0; this.punch = { x: 0, y: 0 };        // recoil: added to the aim, returns by itself
     this.grounded = true; this.state = 'run'; this.time = 0;       // time spent in the state
-    this.sprint = false; this.ads = 0; this.eye = 1.5; this.dip = 0; this.stride = 0; this.lean = 0;
-    this.weapon = 0; this.ammo = WEAPONS.map(w => w.mag); this.reload = 0; this.swap = 0; this.cool = 0; this.kick = 0;
-    this.buf = { jump: 0, roll: 0, slide: 0 }; this.airTime = 0; this.rest = 0; this.hp = 100; this.hurt = 9; this.down = 0;
+    this.want = 0; this.goal = 0; this.low = 0;                    // crouch: asked for, being done now, how far it is (0 stands, 1 is down)
+    this.sprint = false; this.rush = 0; this.ads = 0; this.eye = 1.5; this.dip = 0; this.stride = 0; this.lean = 0;
+    this.shoulder = 1; this.side = 1; this.spring = 0; this.heavy = 0; this.unready = 0;
+    this.weapon = 0; this.ammo = WEAPONS.map(w => w.mag); this.reload = 0; this.swap = 0; this.cool = 0; this.kick = 0; this.shots = 0;
+    this.buf = { jump: 0, roll: 0, slide: 0, fire: 0, swap: 0, reload: 0 }; this.airTime = 0; this.hp = 100; this.hurt = 9; this.down = 0;
   }
-  get tall() { return this.state === 'slide' || this.state === 'roll' ? FEEL.low : this.crouched ? 1.1 : FEEL.tall; }
+  get tall() { const F = FEEL; return this.state === 'roll' ? F.low : this.state === 'slide' ? lerp(F.tall, F.low, Math.min(1, this.time / F.slideIn)) : lerp(F.tall, F.squat, smooth(0, 1, this.low)); }
+  get crouched() { return this.low > .5; }
   get dodging() { return this.state === 'roll' && this.time > FEEL.dodgeFrom && this.time < FEEL.dodgeTo; }
   get speed() { return Math.hypot(this.v.x, this.v.z); }
   go(state) { this.state = state; this.time = 0; }
+  settle(low, want) { this.go('run'); this.low = low; this.want = this.goal = want; }   // out of a roll or a slide: getting up takes its time
 
   /* in: { x, y (−1..1, up on the stick is −1), held: {}, pressed: [] }; emit(name, data) tells sound and picture */
   step(h, input, emit) {
@@ -40,42 +52,51 @@ export class Player {
     if (this.down > 0) { this.down -= h; x = y = 0; held = {}; pressed = []; }
     for (const k in buf) buf[k] = Math.max(0, buf[k] - h);
     for (const a of pressed) {
-      if (a === 'jump' || a === 'roll') buf[a] = F.buffer;
-      if (a === 'slide') buf.slide = this.grounded ? F.buffer : F.slideBuffer;
-      if (a === 'sprint') this.sprint = true;
+      if (a === 'jump' || a === 'roll' || a === 'fire') buf[a] = F.buffer;
+      if (a === 'swap' || a === 'reload') buf[a] = SWAP;
+      if (a === 'slide') buf.slide = F.slideBuffer;
+      if (a === 'sprint') { this.sprint = true; this.want = 0; }
+      if (a === 'shoulder') { this.shoulder = -this.shoulder; emit('shoulder'); }
     }
-    this.time += h; this.rest = Math.max(0, this.rest - h);
+    this.time += h; this.heavy = Math.max(0, this.heavy - h);
 
     const m = Math.min(1, Math.hypot(x, y)), s = Math.sin(this.yaw), c = Math.cos(this.yaw);
     const wx = m ? (x * c - y * s) / Math.hypot(x, y) : 0, wz = m ? (x * s + y * c) / Math.hypot(x, y) : 0;   // where the stick points in the world
     if (m < .5 || Math.atan2(Math.abs(x), -y) > 1.4) this.sprint = false;     // sprint ends when the stick is let go or pulled back
     const aiming = !!held.aim && this.state !== 'roll', busy = aiming || held.fire;
-    this.running = this.sprint && !busy && this.state === 'run';
+    this.running = this.sprint && !busy && this.state === 'run' && this.low < .35;
+    this.rush = clamp(this.rush + (this.running ? h / F.sprintIn : -h / F.sprintOut), 0, 1);
 
     /* what starts now */
-    const free = this.state === 'run' || this.state === 'slide';
-    if (buf.roll && this.grounded && free && !this.rest) {
-      const d = m ? [wx, wz] : [s, -c]; this.dir = { x: d[0], z: d[1] }; buf.roll = 0; this.go('roll'); emit('roll');
-    } else if (buf.jump && free && (this.grounded || this.airTime < F.coyote)) {
-      v.y = Math.sqrt(2 * F.gravity * F.jump); this.grounded = false; this.airTime = 9; buf.jump = 0; if (this.state === 'slide') this.go('run'); emit('jump');
-    } else if (buf.slide && this.grounded && this.state === 'run' && !this.rest && this.speed > F.slideMin) {
-      const k = Math.max(this.speed, F.slide) / this.speed; v.x *= k; v.z *= k; buf.slide = 0; this.go('slide'); emit('slide');
+    const free = this.state === 'run' || this.state === 'slide', ready = free && !this.heavy && !this.spring;
+    if (buf.roll && this.grounded && ready) {
+      const d = m ? [wx, wz] : [s, -c]; this.dir = { x: d[0], z: d[1], from: this.speed }; buf.roll = buf.slide = 0; this.go('roll'); emit('roll');
+    } else if (buf.jump && ready && (this.grounded || this.airTime < F.coyote)) {
+      this.spring = this.low > .5 ? F.windupLow : F.windup; this.want = this.goal = 0; buf.jump = 0; emit('spring');
+    } else if (buf.slide && this.grounded && this.state === 'run' && !this.spring) {
+      if (this.sprint && this.speed > F.slideFrom) {
+        const k = Math.max(this.speed, F.slide) / this.speed; v.x *= k; v.z *= k; buf.slide = 0; this.go('slide'); emit('slide');
+      } else { buf.slide = 0; this.want = 1 - this.want; if (this.want) this.sprint = false; }
+    } else if (buf.slide && this.state === 'slide' && pressed.includes('slide')) { buf.slide = 0; this.time = F.slideTime; }   // a second press gets up early
+    if (this.spring > 0 && (this.spring -= h) <= 0) {
+      this.spring = 0; v.y = Math.sqrt(2 * F.gravity * F.jump); this.grounded = false; this.airTime = 9; if (this.state === 'slide') this.settle(.6, 0); emit('jump');
     }
+    if (this.low === this.goal && this.want !== this.goal && this.state === 'run') { this.goal = this.want; emit(this.goal ? 'crouch' : 'stand'); }
+    if (this.low !== this.goal) this.low = this.goal ? Math.min(1, this.low + h / F.crouchIn) : Math.max(0, this.low - h / F.crouchOut);
 
     /* horizontal speed */
     if (this.state === 'roll') {
-      const k = Math.min(1, this.time / F.roll), sp = F.rollFast + (F.rollSlow - F.rollFast) * k * k; v.x = this.dir.x * sp; v.z = this.dir.z * sp;
-      if (this.time >= F.roll) { this.rest = F.rollRest; this.go('run'); }
+      const k = Math.min(1, this.time / F.roll), sp = lerp(Math.min(this.dir.from, F.rollFast), F.rollFast + (F.rollSlow - F.rollFast) * k * k, Math.min(1, this.time / F.rollIn)); v.x = this.dir.x * sp; v.z = this.dir.z * sp;
+      if (this.time >= F.roll) { this.settle(.75, 0); this.unready = F.raise; }
     } else if (this.state === 'slide') {
       if (this.grounded) {
         const sp = this.speed || 1e-6, left = Math.max(0, sp - F.slideDrag * h) / sp; v.x *= left; v.z *= left;
         v.z -= slope(p.z) * F.gravity * h;                                   // downhill carries
       }
       const sp = this.speed; if (m && sp > .1) { v.x += wx * F.slideSteer * m * h * 4; v.z += wz * F.slideSteer * m * h * 4; const n = this.speed; if (n > sp) { v.x *= sp / n; v.z *= sp / n; } }
-      if (this.speed < F.slideMin || this.time > F.slideTime) { this.rest = .2; this.go('run'); }
+      if (this.speed < F.slideMin || this.time > F.slideTime) { this.settle(1, 1); this.want = held.slide ? 1 : 0; }   // stays down only while the button is held
     } else {
-      this.crouched = !!held.slide && this.grounded;
-      const top = this.crouched ? F.crouch : aiming ? F.aiming : this.running ? F.sprint : F.jog, tx = wx * m * top, tz = wz * m * top;
+      const slow = this.heavy > 0 ? F.landingSlow : 1, top = slow * lerp(aiming ? F.aiming : lerp(F.jog, F.sprint, this.rush), F.crouch, smooth(0, 1, this.low)), tx = wx * m * top, tz = wz * m * top;
       const dx = tx - v.x, dz = tz - v.z, d = Math.hypot(dx, dz), a = (this.grounded ? m ? F.accel : F.brake : m ? F.air : 0) * h;
       if (d > 0) { const k = Math.min(1, a / d); v.x += dx * k; v.z += dz * k; }
     }
@@ -85,38 +106,47 @@ export class Player {
     p.x += v.x * h; p.z += v.z * h; resolve(p, v, F.radius, this.tall);
     const ground = support(p.x, p.z, p.y, F.radius * .5);
     if (this.grounded) { if (p.y - ground > .32) { this.grounded = false; this.airTime = 0; v.y = 0; } else p.y = ground; }
-    else if (v.y <= 0 && p.y <= ground) { this.dip = Math.min(.16, -v.y * .017); p.y = ground; v.y = 0; this.grounded = true; this.airTime = 0; emit('land'); }
+    else if (v.y <= 0 && p.y <= ground) { this.dip = Math.min(.2, -v.y * .024); if (v.y < -4) this.heavy = F.landing; p.y = ground; v.y = 0; this.grounded = true; this.airTime = 0; emit('land'); }
 
-    /* weapon: hands work apart from legs, only a roll stops the shooting */
-    const w = WEAPONS[this.weapon]; this.cool = Math.max(0, this.cool - h); this.kick = ease(this.kick, 0, 16, h);
-    if (this.reload > 0 && (this.reload -= h) <= 0) { this.reload = 0; this.ammo[this.weapon] = w.mag; emit('loaded'); }
-    this.swap = Math.max(0, this.swap - h);
-    if (pressed.includes('swap')) { this.weapon = 1 - this.weapon; this.swap = SWAP; this.reload = 0; emit('swap'); }
-    if (pressed.includes('reload') && !this.reload && !this.swap) this.startReload(emit);
-    let shot = false;
-    if ((w.auto ? held.fire : pressed.includes('fire')) && !this.cool && !this.reload && !this.swap && this.state !== 'roll') {
-      if (this.ammo[this.weapon] > 0) { this.ammo[this.weapon]--; this.cool = w.every; this.kick = 1; shot = true; } else this.startReload(emit);
-    }
+    const shot = this.hands(h, held, pressed, emit);
 
     /* what the camera and the figure follow */
     this.ads = ease(this.ads, aiming ? 1 : 0, F.aimIn, h);
-    this.eye = ease(this.eye, this.state === 'roll' ? 1.05 : this.state === 'slide' ? 1 : this.crouched ? 1.05 : 1.5, 9, h);
+    this.side += clamp(this.shoulder - this.side, -2 * h / F.shoulder, 2 * h / F.shoulder);
+    this.eye = ease(this.eye, this.state === 'roll' ? 1 : this.state === 'slide' ? .95 : lerp(1.5, 1, smooth(0, 1, this.low)) - (this.spring ? .1 : 0), 18, h);
     this.dip = ease(this.dip, 0, 9, h); this.stride += this.speed * h;
     const face = this.state === 'roll' || this.state === 'slide' || (this.running && m) ? Math.atan2(v.x, -v.z) : this.yaw;
-    this.body = wrap(this.body + wrap(face - this.body) * (1 - Math.exp(-16 * h)));
-    this.lean = ease(this.lean, clamp((v.x * c + v.z * s) / F.sprint, -1, 1), 9, h);
+    this.body = wrap(this.body + wrap(face - this.body) * (1 - Math.exp(-18 * h)));
+    this.lean = ease(this.lean, clamp((v.x * c + v.z * s) / F.sprint, -1, 1), 11, h);
     this.hurt += h; if (this.hurt > 4 && this.down <= 0) this.hp = Math.min(100, this.hp + 15 * h);
     return shot;
   }
+  /* the weapon works apart from the legs; a sprint or a roll lowers it, and it needs a moment to come back up */
+  hands(h, held, pressed, emit) {
+    const F = FEEL, { buf } = this; this.cool = Math.max(0, this.cool - h); this.kick = ease(this.kick, 0, 16, h);
+    this.unready = this.running || this.state === 'roll' ? F.raise : Math.max(0, this.unready - h);
+    this.punch.x = ease(this.punch.x, 0, 9, h); this.punch.y = ease(this.punch.y, 0, 9, h);
+    if (this.reload > 0 && (this.reload -= h) <= 0) { this.reload = 0; this.ammo[this.weapon] = WEAPONS[this.weapon].mag; emit('loaded'); }
+    if (this.swap > 0) { const was = this.swap; this.swap = Math.max(0, was - h); if (was > HANDS && this.swap <= HANDS) this.weapon = 1 - this.weapon; }
+    if (buf.swap && !this.swap) { this.swap = SWAP; this.reload = 0; buf.swap = 0; emit('swap'); }
+    if (buf.reload && !this.reload && !this.swap) { buf.reload = 0; this.startReload(emit); }
+    const w = WEAPONS[this.weapon]; if (!(w.auto ? held.fire || buf.fire : buf.fire) || this.cool || this.reload || this.swap || this.unready || this.state === 'roll') return false;
+    buf.fire = 0; if (!this.ammo[this.weapon]) { this.startReload(emit); return false; }
+    this.ammo[this.weapon]--; this.cool = w.every; this.kick = 1; this.shots++;
+    return true;
+  }
+  /* after the bullet has left: it goes where the reticle was */
+  recoil() { const w = WEAPONS[this.weapon], k = this.crouched ? .7 : 1; this.punch.y += w.kick * k; this.punch.x += w.side * k * Math.sin(this.shots * 2.4); }
   startReload(emit) { this.reload = WEAPONS[this.weapon].reload; emit('reload'); }
 }
 
-/* Over the right shoulder; closer when aiming. Never goes through a wall. */
+/* Over the shoulder (`side` 1 is the right one, −1 the left); closer when aiming. Never goes through a wall. */
+export const OUT = .56;
 export function cameraOf(p, cast) {
-  const s = Math.sin(p.yaw), c = Math.cos(p.yaw), cp = Math.cos(p.pitch), sp = Math.sin(p.pitch), a = p.ads;
-  const f = { x: s * cp, y: sp, z: -c * cp }, side = .6 + .02 * a, back = 3.1 - 1.0 * a, up = .16 - .02 * a;
+  const s = Math.sin(p.yaw + p.punch.x), c = Math.cos(p.yaw + p.punch.x), pitch = p.pitch + p.punch.y, cp = Math.cos(pitch), sp = Math.sin(pitch), a = p.ads;
+  const f = { x: s * cp, y: sp, z: -c * cp }, side = OUT * Math.abs(p.side), to = p.side < 0 ? -1 : 1, back = 3 - 1.0 * a, up = .16 - .02 * a;
   let x = p.p.x, y = p.p.y + p.eye + up - p.dip, z = p.p.z;
-  const out = Math.max(0, Math.min(side, cast(x, y, z, c, 0, s, side + .2, .05) - .2)); x += c * out; z += s * out;
+  const out = Math.max(0, Math.min(side, cast(x, y, z, c * to, 0, s * to, side + .2, .05) - .2)) * to; x += c * out; z += s * out;
   let far = Math.max(.04, Math.min(back, cast(x, y, z, -f.x, -f.y, -f.z, back + .2, .05) - .2));
   /* the floor behind may be higher or the look may go up from below: stop where the ray meets it */
   const over = t => y - f.y * t - floor(x - f.x * t, z - f.z * t) - .22; let clear = 0;

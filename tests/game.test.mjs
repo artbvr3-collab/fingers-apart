@@ -3,11 +3,13 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Engine } from '../js/core/engine.js';
 import { Track } from '../js/modes/track.js';
-import { Duel } from '../js/modes/duel.js';
+import { Duel, Dodge } from '../js/modes/duel.js';
+import { Hold } from '../js/modes/hold.js';
+import { Precise } from '../js/modes/precise.js';
 import { Free } from '../js/modes/free.js';
-import { FEEL } from '../js/core/player.js';
+import { FEEL, SWAP } from '../js/core/player.js';
 import { floor, BLOCKS, HALF_X, HALF_Z, cast } from '../js/core/world.js';
-import { defaultSettings, cleanSettings, verticalFov } from '../js/core/settings.js';
+import { defaultSettings, cleanSettings, upgrade, verticalFov } from '../js/core/settings.js';
 import { taxTable } from '../js/core/tax.js';
 import { rng } from '../js/core/util.js';
 import { Bot, play } from './bot.mjs';
@@ -22,8 +24,8 @@ test('movement and look are the same at 30, 60, 144 and 500 frames a second', ()
   const want = at(240); for (const fps of [30, 60, 144, 500]) at(fps).forEach((v, i) => assert.ok(Math.abs(v - want[i]) < (fps === 30 ? .25 : .13), `${fps} fps, ${i}: ${v} vs ${want[i]}`));
 });
 test('look speed is what the settings say', () => {
-  const e = fresh(); go(e, .5, { rx: 1 }); assert.ok(Math.abs(e.player.yaw - Math.PI * 200 * .5 / 180) < .01);
-  const f = fresh(); go(f, 1, { held: { aim: true } }); const y = f.player.yaw; go(f, .5, { rx: 1, held: { aim: true } }); assert.ok(Math.abs(f.player.yaw - y - Math.PI * 200 * .55 * .5 / 180) < .01);
+  const S = defaultSettings(), e = fresh(); go(e, .5, { rx: 1 }); assert.ok(Math.abs(e.player.yaw - Math.PI * S.sensX * .5 / 180) < .01);
+  const f = fresh(); go(f, 1, { held: { aim: true } }); const y = f.player.yaw; go(f, .5, { rx: 1, held: { aim: true } }); assert.ok(Math.abs(f.player.yaw - y - Math.PI * S.sensX * S.sensAds * .5 / 180) < .01);
 });
 test('jump, sprint, slide, roll do what they promise', () => {
   const e = fresh(), P = e.player, y = P.p.y; let top = 0; e.frame(1 / 240, { ...idle, pressed: ['jump'] }); for (let i = 0; i < 240; i++) { e.frame(1 / 240, idle); top = Math.max(top, P.p.y - y); } assert.ok(Math.abs(top - FEEL.jump) < .03, `${top}`); assert.ok(P.grounded);
@@ -31,10 +33,27 @@ test('jump, sprint, slide, roll do what they promise', () => {
   go(s, .1, { ly: -1, pressed: ['slide'] }); assert.equal(s.player.state, 'slide'); assert.ok(s.player.speed > FEEL.sprint); go(s, 1.2, { ly: -1 }); assert.equal(s.player.state, 'run');
   const r = fresh(), x = r.player.p.x; go(r, .2, { lx: 1, pressed: ['roll'] }); assert.ok(r.player.dodging); go(r, .5); const d = r.player.p.x - x; assert.ok(d > 3.5 && d < 5.5, `${d}`);
 });
-test('a press in the air is kept for the landing', () => { const e = fresh(); go(e, .5, { ly: -1 }); go(e, .55, { ly: -1, pressed: ['jump'] }); assert.ok(!e.player.grounded); go(e, .25, { ly: -1, pressed: ['slide'] }); assert.equal(e.player.state, 'slide'); });
+test('a press in the air is kept for the landing', () => { const e = fresh(); go(e, .6, { ly: -1, pressed: ['sprint'] }); go(e, .6, { ly: -1, pressed: ['jump'] }); assert.ok(!e.player.grounded); go(e, .25, { ly: -1, pressed: ['slide'] }); assert.equal(e.player.state, 'slide'); });
+test('the crouch button slides only out of a sprint, otherwise it crouches and stands up', () => {
+  for (const i of [{}, { ly: -1 }, { lx: 1 }]) { const e = fresh(), P = e.player; go(e, .5, i); go(e, .5, { ...i, pressed: ['slide'] }); assert.equal(P.state, 'run'); assert.equal(P.low, 1); assert.ok(P.tall < 1.15); assert.ok(P.speed <= FEEL.crouch + .01); go(e, .5, { ...i, pressed: ['slide'] }); assert.equal(P.low, 0); }
+  const e = fresh(), P = e.player; go(e, .6, { ly: -1, pressed: ['sprint'] }); go(e, .1, { ly: -1, pressed: ['slide'] }); assert.equal(P.state, 'slide'); go(e, 1.1, { ly: -1 }); assert.equal(P.state, 'run'); assert.ok(P.low > .5, 'gets up, not at once'); go(e, .6, { ly: -1 }); assert.equal(P.low, 0); assert.ok(P.speed > FEEL.jog, 'and runs on');
+});
+test('a stance change is finished before the next: down, then up, in the time of both', () => {
+  const e = fresh(), P = e.player; go(e, .05, { pressed: ['slide'] }); go(e, .1, { pressed: ['slide'] }); assert.ok(P.low > .4, 'still going down after the second press'); let top = 0, t = .15; for (; P.low > 0 && t < 2; t += 1 / 120) { e.frame(1 / 120, idle); top = Math.max(top, P.low); } assert.ok(top > .95); assert.ok(Math.abs(t - FEEL.crouchIn - FEEL.crouchOut) < .04, `${t}`);
+});
+test('nothing heavy is instant: jump, landing, swap, shot after a sprint', () => {
+  const at = (e, input, done) => { let t = 0; for (; t < 3; t += 1 / 240) { e.frame(1 / 240, { ...idle, ...input, pressed: t ? [] : input.pressed || [] }); if (done(e.player)) return t; } return Infinity; };
+  let e = fresh(); const up = at(e, { pressed: ['jump'] }, P => !P.grounded); assert.ok(up > .05 && up < .1, `${up}`); at(e, {}, P => P.grounded); assert.ok(at(e, { pressed: ['jump'] }, P => !P.grounded) > FEEL.landing, 'the second jump waits for the legs');
+  e = fresh(); const s = at(e, { pressed: ['swap'] }, P => P.weapon === 1); assert.ok(s > .15 && s < SWAP); assert.ok(at(e, { held: { fire: true }, pressed: ['fire'] }, P => P.shots) > .2);
+  e = fresh(); go(e, .6, { ly: -1, pressed: ['sprint'] }); const f = at(e, { ly: -1, held: { fire: true }, pressed: ['fire'] }, P => P.shots); assert.ok(f > .1 && f < .25, `${f}`); e = fresh(); assert.ok(at(e, { held: { fire: true }, pressed: ['fire'] }, P => P.shots) < .02, 'a ready weapon fires at once');
+});
+test('the other shoulder: the camera crosses, the reticle stays on its point', () => {
+  const e = fresh(), P = e.player; go(e, .3); Object.assign(e, { enemy: null }); go(e, .1); const c = e.cam, d = e.depth(), at = { x: c.x + c.f.x * d, z: c.z + c.f.z * d }; go(e, .5, { pressed: ['shoulder'] }); assert.equal(P.side, -1); const n = e.cam, k = (at.z - n.z) / n.f.z, x = n.x + n.f.x * k; assert.ok(n.x < c.x - 1, 'moved'); assert.ok(Math.abs(x - at.x) < .12, `${x} vs ${at.x}`); go(e, .5, { pressed: ['shoulder'] }); assert.equal(P.side, 1);
+});
+test('recoil lifts the aim and gives it back', () => { const e = fresh(), P = e.player; go(e, .3); const p = P.pitch; go(e, .5, { held: { fire: true } }); assert.ok(P.punch.y > .004); go(e, 1); assert.ok(Math.abs(P.punch.y) < 1e-4 && P.pitch === p); });
 test('reload and weapon swap do not stop the legs', () => { for (const a of ['reload', 'swap', 'fire']) { const e = fresh(); go(e, .5, { lx: 1 }); go(e, .1, { lx: 1, pressed: [a] }); assert.ok(e.player.speed > FEEL.jog - .1); } });
 test('nobody gets into a wall or a block, and the camera stays inside', () => {
-  const R = rng(3), e = fresh(), P = e.player; for (let i = 0; i < 400; i++) { go(e, .2, { lx: R() * 2 - 1, ly: R() * 2 - 1, rx: R() * 2 - 1, ry: R() - .5, pressed: [['jump', 'roll', 'slide', 'sprint'][Math.floor(R() * 4)]] }, 60);
+  const R = rng(3), e = fresh(), P = e.player; for (let i = 0; i < 400; i++) { go(e, .2, { lx: R() * 2 - 1, ly: R() * 2 - 1, rx: R() * 2 - 1, ry: R() - .5, pressed: [['jump', 'roll', 'slide', 'sprint', 'shoulder'][Math.floor(R() * 5)]] }, 60);
     const { p } = P, c = e.view().cam; for (const v of [p.x, p.y, p.z, c.x, c.y, c.z]) assert.ok(Number.isFinite(v)); assert.ok(Math.abs(p.x) < HALF_X && Math.abs(p.z) < HALF_Z && p.y > floor(p.x, p.z) - .01);
     for (const b of BLOCKS) { assert.ok(!(p.x > b.x0 && p.x < b.x1 && p.z > b.z0 && p.z < b.z1 && p.y < b.y1 - .31), 'body in a block'); assert.ok(!(c.x > b.x0 && c.x < b.x1 && c.z > b.z0 && c.z < b.z1 && c.y < b.y1), 'camera in a block'); }
     assert.ok(Math.abs(c.x) < HALF_X && Math.abs(c.z) < HALF_Z && c.y > floor(c.x, c.z), `camera ${c.x} ${c.y} ${c.z} floor ${floor(c.x,c.z)} far ${c.far} player ${p.x} ${p.y} ${p.z} ${P.state}`); }
@@ -64,8 +83,19 @@ test('waves: jump saves from the low one, a slide from the high one', () => {
   const hit = (kind, action, when) => { const e = fresh(Duel), m = e.mode; go(e, 3.2, { ly: -.6 }); m.wait = 99; const P = e.player; m.shots = []; m.taken = 0; m.waves = [{ kind, x: P.p.x, z: P.p.z - 9, r: .6, done: false }]; let done = false; for (let i = 0; i < 180; i++) { const w = m.waves[0], left = w ? Math.hypot(P.p.x - w.x, P.p.z - w.z) - w.r : 9, now = action && !done && left < when; if (now) done = true; e.frame(1 / 120, { ...idle, ly: -.8, pressed: now ? [action] : [] }); } return m.taken; };
   assert.equal(hit('low'), 1); assert.equal(hit('high'), 1); assert.equal(hit('low', 'jump', 3), 0); assert.equal(hit('high', 'slide', 3), 0); assert.equal(hit('high', 'roll', 3), 0);
 });
+test('plain tracking: a steady hand scores high and climbs, a poor one does not', () => { const a = play(fresh(Hold), new Bot()), b = play(fresh(Hold), new Bot({ skill: .3 })); assert.ok(a.share > .75 && a.level > 3, JSON.stringify(a)); assert.ok(b.share < .5 && b.level < 1); });
+test('precise shots: balls never rest, hits and misses are counted, an ignored ball leaves', () => {
+  const a = play(fresh(Precise), new Bot()); assert.ok(a.hits > 25 && a.hits <= a.fired && a.pace < 2, JSON.stringify(a)); const b = play(fresh(Precise), new Bot({ shoot: false, skill: .1 })); assert.equal(b.fired, 0); assert.ok(b.lost > 8);
+  const e = fresh(Precise, { level: 0 }); go(e, 3.2); let slow = 9; for (let i = 0; i < 240; i++) { const p = { ...e.enemy.p }, was = e.enemy; e.frame(1 / 60, idle); if (was === e.enemy && e.enemy.pop > .8 && !(e.enemy.dead > 0)) slow = Math.min(slow, Math.hypot(e.enemy.p.x - p.x, e.enemy.p.y - p.y, e.enemy.p.z - p.z) * 60 > .02 ? 1 : 0); } assert.equal(slow, 1);
+  const f = fresh(Precise), P = f.player; go(f, 3.3); P.pitch = -.8; go(f, .1, { pressed: ['fire'] }); assert.equal(f.mode.fired, 1); assert.equal(f.mode.hits, 0);
+});
+test('dodge: whoever stands gets hit, whoever moves mostly does not', () => { const a = play(fresh(Dodge), new Bot({ shoot: false })), b = play(fresh(Dodge), new Bot({ move: false, dodge: false, shoot: false })); assert.ok(b.taken > a.taken * 3 && b.falls > 2, `${a.taken} ${b.taken}`); assert.ok(a.dodged > 25); });
+test('a shell hurts inside its circle only, and a roll goes through', () => {
+  const hit = (dx, input = {}) => { const e = fresh(Duel), m = e.mode; go(e, 3.2); m.wait = 99; m.shots = []; m.taken = 0; const { p } = e.player; m.zones = [{ x: p.x + dx, z: p.z, t: .5, time: .7 }]; go(e, .3, input); return m.taken; };
+  assert.equal(hit(0), 1); assert.equal(hit(2.6), 0); assert.equal(hit(0, { lx: 1, pressed: ['roll'] }), 0);
+});
 test('rays and settings', () => {
   assert.ok(Math.abs(cast(0, 1, 11, 1, 0, 0, 99) - 12.5) < 9); assert.ok(Math.abs(cast(0, .5, 11, 1, 0, 0, 99) - 5.9) < 1e-6);
-  const s = cleanSettings({ fov: 999, sensX: 'x', invertY: true, junk: 1 }); assert.equal(s.fov, 110); assert.equal(s.sensX, 200); assert.equal(s.invertY, true); assert.equal('junk' in s, false); assert.deepEqual(cleanSettings(null), defaultSettings());
+  const s = cleanSettings({ fov: 999, sensX: 'x', invertY: true, junk: 1 }); assert.equal(s.fov, 110); assert.equal(s.sensX, defaultSettings().sensX); assert.deepEqual(upgrade({ sensX: 200, sensY: 90 }), { sensY: 90 }); assert.equal(s.invertY, true); assert.equal('junk' in s, false); assert.deepEqual(cleanSettings(null), defaultSettings());
   assert.ok(Math.abs(verticalFov(90) * 180 / Math.PI - 58.7) < .1);
 });

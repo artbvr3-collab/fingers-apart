@@ -7,23 +7,28 @@ export const ACTIONS = [
   { id: 'aim', name: 'Прицелиться', hold: true },
   { id: 'fire', name: 'Выстрел', hold: true },
   { id: 'jump', name: 'Прыжок' },
-  { id: 'slide', name: 'Подкат', hold: true },
+  { id: 'slide', name: 'Присесть, подкат', hold: true },
   { id: 'roll', name: 'Кувырок' },
   { id: 'reload', name: 'Перезарядка' },
   { id: 'swap', name: 'Смена оружия' },
   { id: 'sprint', name: 'Спринт' },
+  { id: 'shoulder', name: 'Сменить плечо' },
   { id: 'pause', name: 'Пауза' },
 ];
 export const ACTION_NAME = Object.fromEntries(ACTIONS.map(a => [a.id, a.name]));
+export const CALL_NAME = { ...ACTION_NAME, slide: 'Присядь', shoulder: 'Другое плечо' };   // as a command
 
 const b = i => ({ k: 'b', i });
 export const defaults = () => ({
   sticks: { lx: { i: 0, s: 1 }, ly: { i: 1, s: 1 }, rx: { i: 2, s: 1 }, ry: { i: 3, s: 1 } },
-  actions: { aim: b(6), fire: b(7), jump: b(0), slide: b(1), roll: b(5), reload: b(2), swap: b(3), sprint: b(10), pause: b(9) },
+  actions: { aim: b(6), fire: b(7), jump: b(0), slide: b(1), roll: b(5), reload: b(2), swap: b(3), sprint: b(10), shoulder: b(11), pause: b(9) },
 });
 
 const STANDARD = ['A', 'B', 'X', 'Y', 'LB', 'RB', 'LT', 'RT', 'View', 'Menu', 'L3', 'R3', 'D-pad вверх', 'D-pad вниз', 'D-pad влево', 'D-pad вправо', 'Xbox'];
-export const buttonName = (i, standard) => standard && STANDARD[i] || `Кнопка ${i}`;
+const SONY = ['✕', '○', '□', '△', 'L1', 'R1', 'L2', 'R2', 'Create', 'Options', 'L3', 'R3', 'Крестовина вверх', 'Крестовина вниз', 'Крестовина влево', 'Крестовина вправо', 'PS', 'Тачпад'];
+/* `standard`: false when the browser does not know the pad, otherwise whose names are printed on it */
+export const family = pad => pad.mapping !== 'standard' ? false : /054c|54c-|dual ?sense|dual ?shock|playstation/i.test(pad.id) ? 'sony' : 'xbox';
+export const buttonName = (i, standard) => standard && (standard === 'sony' ? SONY : STANDARD)[i] || `Кнопка ${i}`;
 export const bindingName = (bind, standard) => !bind ? 'не назначено' : bind.k === 'b' ? buttonName(bind.i, standard) : `Ось ${bind.i}${bind.peak < bind.rest ? ' −' : ' +'}`;
 
 /* How far a control is pressed, 0..1. */

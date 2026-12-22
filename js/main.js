@@ -7,14 +7,18 @@ import { Engine } from './core/engine.js';
 import { nextStart } from './core/difficulty.js';
 import { rng } from './core/util.js';
 import { Track } from './modes/track.js';
-import { Duel } from './modes/duel.js';
+import { Duel, Dodge } from './modes/duel.js';
+import { Hold } from './modes/hold.js';
+import { Precise } from './modes/precise.js';
 import { Free } from './modes/free.js';
 import { UI } from './ui.js';
 import { Hud } from './hud.js';
 import { Scene } from './scene.js';
 import { play, setVolume } from './audio.js';
 
-const MODES = { track: Track, duel: Duel, free: Free }, params = new URLSearchParams(location.search), canvas = document.getElementById('view'), fpsBox = document.getElementById('fps'), hudBox = document.getElementById('hud');
+const MODES = { track: Track, duel: Duel, hold: Hold, precise: Precise, dodge: Dodge, free: Free }, params = new URLSearchParams(location.search), canvas = document.getElementById('view'), fpsBox = document.getElementById('fps'), hudBox = document.getElementById('hud');
+/* strong motor, milliseconds, weak motor */
+const RUMBLE = { shot: e => e.weapon ? [.55, 70, .8] : [.22, 45, .5], kill: e => e.small ? null : [.8, 140, .8], hurt: () => [.9, 160, .7], down: () => [1, 350, 1], boom: e => e.far < 8 ? [1 - e.far / 9, 180, .5] : null, land: () => [.25, 50, 0] };
 let scene = null; try { scene = new Scene(canvas); } catch (e) { if (e.message !== 'no webgl2') throw e; }
 
 const app = {
@@ -53,7 +57,7 @@ function frame(now) {
     if (!input.raw) app.pause('Связь с геймпадом пропала.'); else if (input.pressed.includes('pause')) app.pause();
     else {
       const { eng } = app; if (app.wait > 0) app.wait -= dt; else eng.frame(dt, { ...input.sticks, held: input.held, pressed: input.pressed });
-      for (const e of eng.events.splice(0)) { scene.event(e); hud.event(e, eng.mode); play(e); if (e.name === 'hurt' && app.settings.rumble) input.rumble(.6, 120); if (e.name === 'down' && app.settings.rumble) input.rumble(1, 350); }
+      for (const e of eng.events.splice(0)) { scene.event(e); hud.event(e, eng.mode); play(e); const r = app.settings.rumble && RUMBLE[e.name]?.(e); if (r) input.rumble(...r); }
       if (eng.mode.over) app.finish(); else { size(); scene.draw(eng, dt); hud.draw(eng, dt, input, app.wait); pace(real * 1000); }
     }
   } else { ui.nav(input.nav, dt, input.navHeld); ui.tick?.(dt); if (app.still && scene && app.state !== 'play') { app.still = false; app.sharp = 1; size(); scene.draw(app.eng || stage, 1, { hideTarget: false }); } }

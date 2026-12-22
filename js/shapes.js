@@ -26,6 +26,9 @@ export function capsule(sides = 14, rings = 5) {
 export const cube = (col = [1, 1, 1]) => { const o = []; box(o, -.5, -.5, -.5, .5, .5, .5, col); return o; };
 export const BUOY = [[.02, .0, C.navy], [.26, .04, C.navy], [.4, .28, C.navy], [.46, .46, C.red], [.47, .74, C.white], [.45, .98, C.red], [.36, 1.24, C.red], [.2, 1.4, C.navy], [.15, 1.46, C.navy], [.15, 1.56, C.navy], [.02, 1.6, C.navy], [0, 1.6, C.navy]];
 
+/* a beach ball for the precise shots, radius 1 */
+export const BEACH = Array.from({ length: 13 }, (_, i) => { const a = (i / 12 - .5) * Math.PI; return [Math.max(0, Math.cos(a)), Math.sin(a), i < 1 || i > 10 ? C.navy : (i >> 1) % 2 ? C.red : C.white]; });
+
 /* depth marks on the walls: one canvas, one row per mark */
 export const MARKS = ['1,4 м', '2,2 м', '3,2 м', 'НЕ НЫРЯТЬ'];
 export function markCanvas() { const c = document.createElement('canvas'); c.width = 512; c.height = 512; const g = c.getContext('2d'); g.fillStyle = '#000'; g.fillRect(0, 0, 512, 512); g.fillStyle = '#fff'; g.textAlign = 'center'; g.textBaseline = 'middle'; MARKS.forEach((t, i) => { let s = 104; do g.font = `700 ${s -= 4}px "Avenir Next", Bahnschrift, "Segoe UI", sans-serif`; while (g.measureText(t).width > 480); g.fillText(t, 256, 64 + i * 128); }); return c; }

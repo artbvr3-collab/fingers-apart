@@ -7,14 +7,16 @@ export class Track extends Mode {
   id = 'track';
   constructor(eng, o) { super(eng, { length: 90, ...o }); this.judge = new Judge(); this.set = commandSet(this.diff.level, o.counts); this.asked = {}; this.next = 2.5; this.verdict = null; this.last = null; }
   metered(a) { return super.metered(a) || (a === 'fire' && this.judge.cmd?.action === 'fire' && !this.judge.hit); }
+  /* standing up again is not an answer to anything */
+  extra(a) { const P = this.eng.player; return a === 'slide' && !P.want && P.state !== 'slide' && this.judge.cmd?.action !== 'slide'; }
   pick() {   // the action asked for least so far, never the same twice in a row: every action gets enough presses
-    const set = this.set.filter(a => a !== this.last), few = Math.min(...set.map(a => this.asked[a] || 0)), pool = set.filter(a => (this.asked[a] || 0) === few);
+    const set = this.set.filter(a => a !== this.last && !(a === 'slide' && this.eng.player.want)), few = Math.min(...set.map(a => this.asked[a] || 0)), pool = set.filter(a => (this.asked[a] || 0) === few);
     return pool[Math.floor(this.rand() * pool.length)];
   }
   step(h, pressed) {
     if (!super.step(h, pressed)) return;
     const { eng, judge, t } = this; let v = null;
-    for (const a of pressed) v = judge.press(a, t) || v;
+    for (const a of pressed) if (!this.extra(a)) v = judge.press(a, t) || v;
     v = judge.feed(t, h, eng.on) || v;
     if (v) {
       this.verdict = v; v.kind === 'ok' ? this.diff.hit() : this.diff.miss(.7);
@@ -25,6 +27,7 @@ export class Track extends Mode {
     }
   }
   pulse(share) { if (share >= .65) this.diff.hit(.5); else if (share < .35) this.diff.miss(.5); }
+  get score() { return `Зачтено: ${this.judge.counts.ok}`; }
   get command() { const c = this.judge.cmd; return c && { action: c.action, left: this.judge.hit ? null : 1 - (this.t - c.t) / c.window }; }
   result() { return { ...super.result(), counts: { ...this.judge.counts } }; }
 }

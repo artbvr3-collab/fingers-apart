@@ -15,12 +15,12 @@ test('without a pad the page says so, and a run does not start', opt, async () =
 test('the pad alone walks the menu; at rest the arena is not redrawn', opt, async () => {
   await fresh(); await tap(13); await tap(13); assert.match(await p.eval('document.activeElement.innerText'), /Дуэль/);
   const d = await p.eval('__draws'); await sleep(500); assert.equal(await p.eval('__draws'), d);
-  await tap(13); await tap(0); assert.match(await text(), /Настройки/); const fov = await p.eval('trainer.settings.fov'); await tap(15); await tap(15); assert.equal(await p.eval('trainer.settings.fov'), fov + 2);
+  for (let i = 0; i < 4; i++) await tap(13); await tap(0); assert.match(await text(), /Настройки/); const fov = await p.eval('trainer.settings.fov'); await tap(15); await tap(15); assert.equal(await p.eval('trainer.settings.fov'), fov + 2);
   await tap(1); assert.match(await text(), /Пальцы врозь/); await p.go(); assert.equal(await p.eval('trainer.settings.fov'), fov + 2, 'kept');
 });
 test('every button shows on the check screen; rebinding swaps and is kept', opt, async () => {
   await fresh(); await click('Проверка геймпада'); for (let i = 0; i < 17; i++) await tap(i, 40); assert.equal(await p.eval('document.querySelectorAll(".cells .was").length'), 17);
-  await tap(0, 1000); assert.match(await text(), /Назначение кнопок/); await click('Кувырок'); await sleep(100); await tap(1); assert.match(await text(), /Кувырок: B\. Подкат теперь на «RB»/);
+  await tap(0, 1000); assert.match(await text(), /Назначение кнопок/); await click('Кувырок'); await sleep(100); await tap(1); assert.match(await text(), /Кувырок: B\. Присесть, подкат теперь на «RB»/);
   await p.go(); await p.eval('__pad.on = true; 0'); await sleep(150); assert.deepEqual(await p.eval('[trainer.input.profile.actions.roll.i, trainer.input.profile.actions.slide.i]'), [1, 5]);
 });
 test('an unknown pad: sticks and an axis trigger are named by hand', opt, async () => {
@@ -31,11 +31,11 @@ test('an unknown pad: sticks and an axis trigger are named by hand', opt, async 
   await click('Выстрел'); await sleep(100); for (const v of [-.4, .5, 1, .2, -1]) { await p.eval(`__pad.a[4] = ${v}; 0`); await sleep(50); } await until(async () => /Выстрел: Ось 4/.test(await text()), 3000, 'trigger');
   await p.eval('__pad.a[4] = .9; 0'); await sleep(100); assert.equal(await p.eval('trainer.input.held.fire'), true);
 });
-for (const [mode, name] of [['track', 'Цель и команды'], ['duel', 'Дуэль на ходу']]) test(`${mode}: from the menu to the results`, opt, async () => {
+for (const [mode, name] of [['track', 'Цель и команды'], ['duel', 'Дуэль на ходу'], ['hold', 'Чистый трекинг'], ['precise', 'Точный выстрел'], ['dodge', 'Уклонение']]) test(`${mode}: from the menu to the results`, opt, async () => {
   await fresh(); await p.eval('__bot({})'); await click(name); assert.equal(await p.eval('trainer.state'), 'play'); await p.eval(`trainer.eng.mode.diff.level = ${mode === 'duel' ? 2 : 0}; trainer.eng.mode.length = 14; 0`);
   await sleep(1500); await tap(9); assert.match(await text(), /Пауза/); const t = await p.eval('trainer.eng.mode.t'); await sleep(300); assert.equal(await p.eval('trainer.eng.mode.t'), t); await sleep(600); await tap(1);
-  await until(() => p.eval('trainer.state === "results"'), 25000, 'results'); await tap(0); assert.equal(await p.eval('trainer.state'), 'results', 'a late press does not skip the results'); const s = await text(); assert.match(s, /Цена кнопок в этом забеге/); assert.match(s, /Мало данных/); assert.match(s, mode === 'track' ? /команд зачтено/ : /сбито буёв/); assert.equal(await p.eval('JSON.parse(localStorage["gamepad-trainer-v1"]).runs.length'), 1);
+  await until(() => p.eval('trainer.state === "results"'), 25000, 'results'); await tap(0); assert.equal(await p.eval('trainer.state'), 'results', 'a late press does not skip the results'); const s = await text(); if (mode === 'track' || mode === 'duel') { assert.match(s, /Цена кнопок в этом забеге/); assert.match(s, /Мало данных/); } assert.match(s, { track: /команд зачтено/, duel: /сбито буёв/, hold: /времени на цели/, precise: /выстрелов попали/, dodge: /раз увернулся/ }[mode]); assert.equal(await p.eval('JSON.parse(localStorage["gamepad-trainer-v1"]).runs.length'), 1);
   await click('В меню'); assert.match(await text(), /Прошлые результаты/); await click('Прошлые результаты'); assert.match(await text(), new RegExp(name));
 });
-test('losing the pad in a run pauses it', opt, async () => { await fresh(); await click('Свободная разминка'); await sleep(200); await p.eval('__pad.on = false; 0'); await sleep(200); assert.match(await text(), /Связь с геймпадом пропала/); });
+test('losing the pad in a run pauses it', opt, async () => { await fresh(); await click('Разминка'); await sleep(200); await p.eval('__pad.on = false; 0'); await sleep(200); assert.match(await text(), /Связь с геймпадом пропала/); });
 test('no errors in the console', opt, () => assert.deepEqual(p.errors, []));

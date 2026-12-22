@@ -1,6 +1,6 @@
 /* Reads the pad once per frame: raw state for the check screen, sticks and actions for the game,
    and moves through menus. The pad touched last wins when several are connected. */
-import { Buttons, stick } from './core/bindings.js';
+import { Buttons, stick, family } from './core/bindings.js';
 import { store } from './store.js';
 
 const REPEAT_FIRST = .38, REPEAT = .11;
@@ -13,7 +13,7 @@ export class Input {
     if (!pad || (busy && !pad.buttons.some(b => b.pressed))) pad = busy || pad || pads[0];
     if (!pad) { this.raw = null; this.index = null; this.profile = null; this.buttons.held = {}; this.held = {}; this.sticks = { lx: 0, ly: 0, rx: 0, ry: 0 }; this.navHeld = {}; return; }
     if (pad.index !== this.index || !this.profile || this.id !== pad.id) { this.index = pad.index; this.id = pad.id; this.profile = store.profile(pad.id); }
-    this.raw = pad; this.standard = pad.mapping === 'standard';
+    this.raw = pad; this.standard = family(pad);
     this.pressed = this.buttons.read(pad, this.profile.actions); this.held = this.buttons.held;
     const s = this.profile.sticks; this.sticks = { lx: stick(pad, s.lx), ly: stick(pad, s.ly), rx: stick(pad, s.rx), ry: stick(pad, s.ry) };
     const b = i => !!pad.buttons[i]?.pressed, st = this.standard, { lx, ly } = this.sticks, big = Math.abs(lx) > Math.abs(ly) ? 'x' : 'y';
@@ -24,5 +24,5 @@ export class Input {
     this.navHeld = now;
   }
   reload() { this.profile = this.id === undefined ? null : store.profile(this.id); }
-  rumble(strong, ms) { try { this.raw?.vibrationActuator?.playEffect?.('dual-rumble', { duration: ms, strongMagnitude: strong, weakMagnitude: strong * .6 })?.catch?.(() => {}); } catch { /* not every pad can */ } }
+  rumble(strong, ms, weak = strong * .6) { try { this.raw?.vibrationActuator?.playEffect?.('dual-rumble', { duration: ms, strongMagnitude: strong, weakMagnitude: weak })?.catch?.(() => {}); } catch { /* not every pad can */ } }
 }

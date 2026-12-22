@@ -12,7 +12,7 @@
 <div id="hud" hidden>
   <div id="clock"><b></b><span></span></div>
   <div id="level"><span>Сложность</span><i><u></u></i><b></b></div>
-  <svg id="reticle" viewBox="-40 -40 80 80" aria-hidden="true"><circle class="under" r="13"/><circle class="ring" r="13"/><circle class="dot" r="2.2"/></svg>
+  <svg id="reticle" viewBox="-40 -40 80 80" aria-hidden="true"><g class="ticks"><path class="under" d="M0-4V-9M0 4V9M-4 0H-9M4 0H9"/><path class="line" d="M0-4V-9M0 4V9M-4 0H-9M4 0H9"/></g><circle class="dot" r="1.5"/><path id="mark" d="M-6-6L-12-12M6-6L12-12M-6 6L-12 12M6 6L12 12"/></svg>
   <div id="call" hidden><b></b><kbd></kbd><i><u></u></i></div>
   <div id="note" role="status"></div>
   <div id="hint"></div>

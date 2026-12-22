@@ -6,7 +6,8 @@ import { deadzone, curve } from './core/stick.js';
 import { taxTable, MIN_PRESSES } from './core/tax.js';
 import { audible } from './audio.js';
 
-export const MODE_NAME = { track: 'Цель и команды', duel: 'Дуэль на ходу' };
+export const MODE_NAME = { track: 'Цель и команды', duel: 'Дуэль на ходу', hold: 'Чистый трекинг', precise: 'Точный выстрел', dodge: 'Уклонение' };
+const TAXED = new Set(['track', 'duel', 'dodge']);   // where presses are part of the job
 const root = document.getElementById('ui');
 export function h(tag, props = {}, ...kids) {
   const [name, ...cls] = tag.split('.'), e = document.createElement(name || 'div'); if (cls.length) e.className = cls.join(' ');
@@ -43,10 +44,11 @@ export class UI {
   menu() {
     const { app } = this, pad = this.padLine(), item = (title, text, go, note, small) => h(small ? 'button.go.small' : 'button.go', { type: 'button', onclick: go }, h('b', {}, title), note && h('em', {}, note), text && h('span', {}, text));
     const lvl = m => store.last(m, 1).length ? `сложность ${dec(store.levels[m] || 0)}` : '';
-    const test = item('Проверка геймпада', store.checked ? 'Стики, кнопки, назначение' : 'Начни отсюда: видно ли геймпад и всё ли нажимается', () => this.check()), track = item(MODE_NAME.track, 'Держи прицел на буе и выполняй команды, полторы минуты', () => app.start('track'), lvl('track'));
-    this.show('menu', h('section.sign.side', {}, h('h1', {}, 'Пальцы врозь'), h('p.lead', {}, 'Тренажёр, в котором кнопки не должны сбивать прицел и останавливать бег. После забега видно, сколько точности стоит каждая.'), pad.el,
-      h('.list', {}, test, track, item(MODE_NAME.duel, 'Буй стреляет в ответ: не стой, прыгай и ныряй, две минуты', () => app.start('duel'), lvl('duel')), item('Настройки', 'Обзор, чувствительность, мёртвые зоны', () => this.settings())),
-      h('.list', {}, item('Свободная разминка', '', () => app.start('free'), '', true), store.runs.length ? item('Прошлые результаты', '', () => this.history(), '', true) : null)), { tick: pad.tick, focus: store.checked ? track : test });
+    const test = item('Проверка геймпада', store.checked ? 'Стики, кнопки, назначение' : 'Начни отсюда: видно ли геймпад и всё ли нажимается', () => this.check()), track = item(MODE_NAME.track, 'Держи буй в прицеле и выполняй команды, полторы минуты', () => app.start('track'), lvl('track'));
+    this.show('menu', h('section.sign.side', {}, h('h1', {}, 'Пальцы врозь'), h('p.lead', {}, 'Кнопки не должны сбивать прицел и останавливать бег. После забега видно, сколько точности стоит каждая.'), pad.el,
+      h('.list', {}, test, track, item(MODE_NAME.duel, 'Буй стреляет в ответ, две минуты', () => app.start('duel'), lvl('duel'))),
+      h('.list', {}, h('h3', {}, 'По отдельности, по минуте'), ...[['hold', 'Только вести буй'], ['precise', 'Один выстрел на мяч'], ['dodge', 'Только уворачивайся']].map(([m, t]) => h('button.go.small.one', { type: 'button', onclick: () => app.start(m) }, h('b', {}, MODE_NAME[m]), h('span', {}, t), h('em', {}, lvl(m))))),
+      h('.list.across', {}, item('Настройки', '', () => this.settings(), '', true), item('Разминка', '', () => app.start('free'), '', true), store.runs.length ? item('Прошлые результаты', '', () => this.history(), '', true) : null)), { tick: pad.tick, focus: store.checked ? track : test });
   }
 
   /* ---- what the browser sees ---- */
@@ -65,7 +67,7 @@ export class UI {
         p.buttons.forEach((b, i) => { const on = b.pressed || b.value > .35; if (on) seen.add(i); cells[i]?.classList.toggle('on', on); cells[i]?.classList.toggle('was', seen.has(i)); }); axes.forEach((a, i) => { a.bar.style.width = (p.axes[i] + 1) * 50 + '%'; a.num.textContent = dec(p.axes[i]); }); for (const d of does) d.el.classList.toggle('on', !!input.held[d.a]); };
     };
     this.show('check', el, { lock: true, focus: toBind, back: () => this.menu(), tick: dt => {
-      const p = input.raw, now = p ? `${p.id}/${p.buttons.length}/${p.axes.length}` : 'none'; if (now !== shape) { shape = now; live = null; seen.clear(); if (p) { build(p); store.checked = true; store.save(); } else body.replaceChildren(none()); tip.textContent = p ? 'Нажми по очереди всё, включая лепестки и дополнительные бамперы: они засветятся как те кнопки, которые повторяют. Подчёркнутые уже проверены.' : ''; const st = input.standard, a = input.profile?.actions; toBind.firstChild.textContent = p ? `Назначить кнопки: удерживай ${st ? 'A' : bindingName(a.jump)}` : 'Назначить кнопки'; toBind.hidden = !p; out.firstChild.textContent = p ? `В меню: удерживай ${st ? 'B' : bindingName(a.slide)}` : 'В меню'; (p ? toBind : out).focus(); }
+      const p = input.raw, now = p ? `${p.id}/${p.buttons.length}/${p.axes.length}` : 'none'; if (now !== shape) { shape = now; live = null; seen.clear(); if (p) { build(p); store.checked = true; store.save(); } else body.replaceChildren(none()); tip.textContent = p ? 'Нажми по очереди всё, включая лепестки и дополнительные бамперы: они засветятся как те кнопки, которые повторяют. Подчёркнутые уже проверены.' : ''; const st = input.standard, a = input.profile?.actions; toBind.firstChild.textContent = p ? `Назначить кнопки: удерживай ${st ? buttonName(0, st) : bindingName(a.jump)}` : 'Назначить кнопки'; toBind.hidden = !p; out.firstChild.textContent = p ? `В меню: удерживай ${st ? buttonName(1, st) : bindingName(a.slide)}` : 'В меню'; (p ? toBind : out).focus(); }
       if (!p) return; live(p); const { ok, back } = input.navHeld; if (!ok && !back) armed = true;   // the press that opened the screen does not count
       hold.a = armed && ok ? hold.a + dt : 0; hold.b = armed && back ? hold.b + dt : 0; barA.style.width = Math.min(1, hold.a / .8) * 100 + '%'; barB.style.width = Math.min(1, hold.b / .8) * 100 + '%'; if (hold.a > .8) this.bind(); else if (hold.b > .8) this.menu();
     } });
@@ -122,15 +124,19 @@ export class UI {
     return { baseline, el: h('.', { style: 'display:grid;gap:1rem' }, h('h3', {}, text), rows.length ? box : null, rows.some(r => r.enough && !r.sure) && h('p.lead', {}, 'Полосатая полоса — потеря в пределах случайного разброса, выводов по ней делать рано.')) };
   }
   results(run, all = false) {
-    const { app } = this, runs = all ? store.last(run.mode) : [run], tax = this.taxBlock(runs), prev = store.last(run.mode, 2).at(-2), c = run.counts, before = prev && prev !== run ? taxTable([prev.tax]).baseline : null, fact = (v, t) => h('div', {}, h('b', {}, v), h('span', {}, t));
-    const one = taxTable([run.tax]).baseline, facts = [one !== null && fact(`${Math.round(one)}%`, before === null || before === undefined ? 'прицел на цели без нажатий' : `прицел на цели без нажатий, в прошлый раз ${Math.round(before)}%`)];
-    if (c) { const n = c.ok + c.aim + c.wrong + c.late; facts.push(fact(`${c.ok} из ${n}`, 'команд зачтено')); if (n > c.ok) facts.push(fact(n - c.ok, 'мимо: ' + [c.aim && `прицел сорвался ${c.aim}`, c.late && `поздно ${c.late}`, c.wrong && `не та кнопка ${c.wrong}`].filter(Boolean).join(', '))); } else facts.push(fact(run.kills, 'сбито буёв'), fact(run.taken, 'попаданий в тебя'), fact(run.falls, 'падений'));
+    const { app } = this, runs = all ? store.last(run.mode) : [run], taxed = TAXED.has(run.mode), tax = taxed && this.taxBlock(runs), prev = store.last(run.mode, 2).at(-2), c = run.counts, before = prev && prev !== run ? taxTable([prev.tax]).baseline : null, fact = (v, t) => h('div', {}, h('b', {}, v), h('span', {}, t));
+    const one = taxTable([run.tax]).baseline, facts = [taxed && one !== null && fact(`${Math.round(one)}%`, before === null || before === undefined ? 'прицел на цели без нажатий' : `прицел на цели без нажатий, в прошлый раз ${Math.round(before)}%`)];
+    const was = k => prev && prev !== run && Number.isFinite(prev[k]) ? prev[k] : null, times = v => v.toFixed(2).replace('.', ',') + ' с';
+    if (run.mode === 'hold') facts.push(fact(`${Math.round(run.share * 100)}%`, 'времени на цели' + (was('share') !== null ? `, в прошлый раз ${Math.round(was('share') * 100)}%` : '')), fact(`${dec(run.best)} с`, 'дольше всего без срыва'));
+    else if (run.mode === 'precise') facts.push(fact(`${run.hits} из ${run.fired}`, 'выстрелов попали'), fact(run.lost, 'мячей ушло'), run.pace !== null && fact(times(run.pace), 'на один мяч' + (was('pace') !== null ? `, в прошлый раз ${times(was('pace'))}` : '')));
+    else if (run.mode === 'dodge') facts.push(fact(run.taken, 'попаданий в тебя' + (was('taken') !== null ? `, в прошлый раз ${was('taken')}` : '')), fact(run.dodged, 'раз увернулся'), fact(`${Math.floor(run.best)} с`, 'дольше всего без попаданий'), fact(run.falls, 'падений'));
+    else if (c) { const n = c.ok + c.aim + c.wrong + c.late; facts.push(fact(`${c.ok} из ${n}`, 'команд зачтено')); if (n > c.ok) facts.push(fact(n - c.ok, 'мимо: ' + [c.aim && `прицел сорвался ${c.aim}`, c.late && `поздно ${c.late}`, c.wrong && `не та кнопка ${c.wrong}`].filter(Boolean).join(', '))); } else facts.push(fact(run.kills, 'сбито буёв'), fact(run.taken, 'попаданий в тебя'), fact(run.falls, 'падений'));
     facts.push(fact(`${Math.round(run.moved * 100)}%`, 'времени в движении'), fact(dec(run.level), `сложность в конце, пик ${dec(run.peak)}`));
     const again = btn('Ещё раз', () => app.start(run.mode)), many = store.last(run.mode).length > 1;
-    this.show('results', h('section.sign.wide', {}, h('h2', {}, MODE_NAME[run.mode]), h('.facts', {}, facts), h('h2', { style: 'font-size:1.5rem' }, all ? `Цена кнопок за последние забеги: ${runs.length}` : 'Цена кнопок в этом забеге'), tax.el, h('.bar', {}, again, many && btn(all ? 'Только этот забег' : 'Последние забеги вместе', () => this.results(run, !all), true), btn('В меню', () => app.quit(), true))), { back: () => app.quit(), focus: again });
+    this.show('results', h('section.sign.wide', {}, h('h2', {}, MODE_NAME[run.mode]), h('.facts', {}, facts), taxed && h('h2', { style: 'font-size:1.5rem' }, all ? `Цена кнопок за последние забеги: ${runs.length}` : 'Цена кнопок в этом забеге'), tax && tax.el, h('.bar', {}, again, taxed && many && btn(all ? 'Только этот забег' : 'Последние забеги вместе', () => this.results(run, !all), true), btn('В меню', () => app.quit(), true))), { back: () => app.quit(), focus: again });
   }
   history() {
-    const modes = ['track', 'duel'].filter(m => store.last(m).length);
-    this.show('history', h('section.sign.wide', {}, h('h2', {}, 'Прошлые результаты'), ...modes.map(m => { const runs = store.last(m), t = this.taxBlock(runs); return h('.', { style: 'display:grid;gap:1rem' }, h('h2', { style: 'font-size:1.5rem' }, MODE_NAME[m]), h('p.lead', {}, `Последние забеги: ${runs.length}. Прицел на цели без нажатий, от старых к новым: ${runs.map(r => taxTable([r.tax]).baseline).map(v => v === null ? '—' : Math.round(v) + '%').join(', ')}.`), t.el); }), h('.bar', {}, btn('В меню', () => this.menu()))), { back: () => this.menu() });
+    const modes = Object.keys(MODE_NAME).filter(m => store.last(m).length);
+    this.show('history', h('section.sign.wide', {}, h('h2', {}, 'Прошлые результаты'), ...modes.map(m => { const runs = store.last(m), t = TAXED.has(m) && this.taxBlock(runs), value = m === 'hold' ? r => `${Math.round(r.share * 100)}%` : m === 'precise' ? r => `${r.hits} из ${r.fired}` : m === 'dodge' ? r => r.taken : r => { const v = taxTable([r.tax]).baseline; return v === null ? '—' : Math.round(v) + '%'; }, what = m === 'hold' ? 'Время на цели' : m === 'precise' ? 'Попадания' : m === 'dodge' ? 'Попаданий в тебя' : 'Прицел на цели без нажатий'; return h('.', { style: 'display:grid;gap:1rem' }, h('h2', { style: 'font-size:1.5rem' }, MODE_NAME[m]), h('p.lead', {}, `Последние забеги: ${runs.length}. ${what}, от старых к новым: ${runs.map(value).join(', ')}.`), t && t.el); }), h('.bar', {}, btn('В меню', () => this.menu()))), { back: () => this.menu() });
   }
 }

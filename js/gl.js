@@ -87,8 +87,8 @@ export class Renderer {
   size(w, h) { w = Math.max(1, Math.round(w)); h = Math.max(1, Math.round(h)); if (this.canvas.width !== w || this.canvas.height !== h) { this.canvas.width = w; this.canvas.height = h; } }
 
   /* items: {mesh, m, size} solid | {mesh, a, b, r} capsule | {mesh} static; plus tint, glow [r,g,b,k], alpha, noShadow */
-  frame({ eye, f, fovY, focus, items }) {
-    const gl = this.gl, { width, height } = this.canvas, VP = mul(perspective(fovY, width / height, .06, 260), lookAlong(eye, f));
+  frame({ eye, f, up, fovY, focus, items }) {
+    const gl = this.gl, { width, height } = this.canvas, VP = mul(perspective(fovY, width / height, .06, 260), lookAlong(eye, f, up));
     /* the shadow map follows the player in whole texels, or the edges would crawl */
     const L = lookAlong([0, 0, 0], SUN.map(k => -k)), tx = 2 * HALF / MAP, c = [0, 1, 2].map(r => L[r] * focus[0] + L[4 + r] * focus[1] + L[8 + r] * focus[2]); const lx = Math.round(c[0] / tx) * tx, ly = Math.round(c[1] / tx) * tx;
     const O = new Float32Array([1 / HALF, 0, 0, 0, 0, 1 / HALF, 0, 0, 0, 0, -1 / 40, 0, -lx / HALF, -ly / HALF, c[2] / 40, 1]), SM = mul(O, L);

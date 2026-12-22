@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { deadzone, curve, lookRate } from '../js/core/stick.js';
-import { Buttons, Capture, assign, defaults, pressure, pushedAxis } from '../js/core/bindings.js';
+import { family, buttonName, Buttons, Capture, assign, defaults, pressure, pushedAxis } from '../js/core/bindings.js';
 import { Judge } from '../js/core/judge.js';
 import { TaxMeter, taxTable, MIN_PRESSES } from '../js/core/tax.js';
 import { Difficulty, nextStart, tune, commandSet, unlocked, PER_RUN, MAX } from '../js/core/difficulty.js';
@@ -51,6 +51,7 @@ test('capture learns a trigger that is an axis, also one that lies about its res
     near(pressure(ax(0), got), .5); assert.equal(pressure(ax(-1), got), 0);
   }
 });
+test('a PlayStation pad gets its own button names', () => { const f = id => family({ id, mapping: 'standard' }); assert.equal(f('DualSense Wireless Controller (STANDARD GAMEPAD Vendor: 054c Product: 0ce6)'), 'sony'); assert.equal(f('54c-ce6-DualSense Wireless Controller'), 'sony'); assert.equal(f('Xbox 360 Controller (XInput STANDARD GAMEPAD)'), 'xbox'); assert.equal(buttonName(1, 'sony'), '○'); assert.equal(buttonName(1, 'xbox'), 'B'); assert.equal(buttonName(1, false), 'Кнопка 1'); });
 test('stick wizard finds the axis and its sense', () => {
   assert.deepEqual(pushedAxis([0, 0, 0, 0], [0, 0, .2, -.9]), { i: 3, s: -1 });
   assert.equal(pushedAxis([0, 0], [.3, .3]), null); assert.equal(pushedAxis([0, 0], [.9, 0], [0]), null);
@@ -111,6 +112,6 @@ test('difficulty grows with a streak, eases on failure, stays in range', () => {
 });
 test('levels: the enemy always moves, and gets faster and less predictable', () => {
   assert.ok(tune(0).speed > 1); for (let l = 0; l < 10; l++) { const a = tune(l), b = tune(l + 1); assert.ok(b.speed > a.speed && b.turnEvery < a.turnEvery && b.tolerance < a.tolerance && b.callWindow < a.callWindow); }
-  assert.equal(unlocked(0).length, 3); assert.equal(unlocked(10).length, 7);
-  const first = commandSet(10), rest = commandSet(10, Object.fromEntries(first.map(a => [a, 6]))); assert.equal(first.length, PER_RUN); assert.equal(new Set([...first, ...rest]).size, 7, 'two runs cover everything');
+  assert.equal(unlocked(0).length, 3); assert.equal(unlocked(10).length, 8);
+  const first = commandSet(10), rest = commandSet(10, Object.fromEntries(first.map(a => [a, 6]))); assert.equal(first.length, PER_RUN); assert.equal(new Set([...first, ...rest]).size, 8, 'two runs cover everything');
 });

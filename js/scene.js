@@ -1,45 +1,65 @@
 /* Turns the state of the engine into things to draw. Reads the game, never changes it. */
 import { Renderer, STRIDE } from './gl.js';
-import { C, hex, pool, capsule, cube, lathe, BUOY, markCanvas } from './shapes.js';
+import { C, hex, pool, capsule, lathe, BUOY, BEACH, markCanvas } from './shapes.js';
 import { figure } from './figure.js';
 import { floor } from './core/world.js';
-import { WAVE } from './modes/duel.js';
-import { clamp, smooth } from './core/util.js';
+import { WAVE, BLAST } from './modes/duel.js';
+import { clamp, ease, smooth } from './core/util.js';
 import { verticalFov } from './core/settings.js';
 
-const WARN = { burst: hex('#ff4a22'), low: hex('#ffb400'), high: hex('#0d3fd0') }, RING = 72;
+const WARN = { burst: hex('#ff4a22'), low: hex('#ffb400'), high: hex('#0d3fd0'), bomb: hex('#e0208a') }, RING = 72, MANY = 130;
+const calm = matchMedia('(prefers-reduced-motion: reduce)');
+
+const HITS = [C.red, C.white, C.sun], DUST = [C.white, C.tile, C.aqua], BRASS = [C.sun];
 
 export class Scene {
-  constructor(canvas) { this.canvas = canvas; this.r = new Renderer(canvas, markCanvas()); this.pool = this.r.mesh(pool()); this.cap = this.r.mesh(capsule()); this.cube = this.r.mesh(cube()); this.buoy = this.r.mesh(lathe(BUOY)); this.rings = []; this.reset(); }
-  reset() { this.pose = {}; this.sparks = []; this.tracers = []; }
+  constructor(canvas) { this.canvas = canvas; this.r = new Renderer(canvas, markCanvas()); this.pool = this.r.mesh(pool()); this.cap = this.r.mesh(capsule()); this.buoy = this.r.mesh(lathe(BUOY)); this.ball = this.r.mesh(lathe(BEACH, 20)); this.rings = []; this.reset(); }
+  reset() { this.pose = {}; this.sparks = []; this.tracers = []; this.blasts = []; this.flash = 0; this.fx = { zoom: 0, roll: 0, shake: 0, t: 0 }; }
   event(e) {
-    if (e.name === 'shot') { this.tracers.push({ a: this.pose.muzzle, to: e.to, t: 0 }); if (e.hit) this.burst(e.to, 4, 3); }
-    if (e.name === 'kill') this.burst({ x: e.at.x, y: e.at.y + 1, z: e.at.z }, 26, 7);
+    /* the camera is pushed along the look and tilted around it, never turned: the reticle stays where the aim is */
+    const { fx } = this, big = e.weapon ? 1 : .42, m = this.pose.muzzle;
+    if (e.name === 'shot') {
+      this.tracers.push({ a: m, to: e.to, t: 0, big }); this.flash = 1; this.star = Math.random() * 6.28; fx.zoom += .034 * big; fx.roll += (Math.random() < .5 ? -1 : 1) * .011 * big;
+      this.burst(e.to, e.hit ? e.weapon ? 12 : 6 : 3, e.hit ? 4.5 : 2, e.hit ? HITS : DUST); if (m) this.burst({ x: m[0], y: m[1], z: m[2] }, 1, 1.8, BRASS, .35);
+    }
+    if (e.name === 'kill') { const at = { x: e.at.x, y: e.at.y + 1, z: e.at.z }; this.burst(at, e.small ? 16 : 46, e.small ? 5 : 8.5, HITS); this.blasts.push({ ...at, r: e.small ? .6 : 1.7, t: 0, time: .16, c: [2.2, 1.7, .8] }); fx.zoom += e.small ? .012 : .035; if (!e.small) fx.shake += .35; }
+    if (e.name === 'boom') { this.burst({ ...e.at, y: e.at.y + .3 }, 22, 6.5, DUST); this.blasts.push({ ...e.at, r: BLAST, t: 0, time: .22, c: [2.4, .9, 1.2] }); fx.shake += clamp(1.3 - e.far / 9, 0, 1); }
+    if (e.name === 'hurt') { fx.shake += .5 + e.n * .02; fx.roll += (Math.random() < .5 ? -1 : 1) * .035; fx.zoom -= .03; }
+    if (e.name === 'down') fx.shake += .8;
   }
-  burst(p, n, v) { for (let i = 0; i < n && this.sparks.length < 60; i++) { const a = Math.random() * 6.28, u = Math.random() * 1.6 - .5; this.sparks.push({ x: p.x, y: p.y, z: p.z, vx: Math.cos(a) * v * (.4 + Math.random()), vy: u * v, vz: Math.sin(a) * v * (.4 + Math.random()), t: 0, c: [C.red, C.white, C.sun][i % 3] }); } }
+  burst(p, n, v, colours, size = 1) { for (let i = 0; i < n && this.sparks.length < MANY; i++) { const a = Math.random() * 6.28, u = Math.random() * 1.6 - .5; this.sparks.push({ x: p.x, y: p.y, z: p.z, vx: Math.cos(a) * v * (.4 + Math.random()), vy: u * v, vz: Math.sin(a) * v * (.4 + Math.random()), t: 0, c: colours[i % colours.length], size }); } }
 
-  draw(eng, dt, { fov, hideTarget = false } = {}) {
+  draw(eng, dt, { hideTarget = false } = {}) {
     const { p, e, cam } = eng.view(), P = eng.player, items = [{ mesh: this.pool }], cap = this.cap, E = eng.enemy, m = eng.mode;
     if (cam.far > .55) figure(items, cap, P, p, dt, this.pose); else this.pose.muzzle = [p.x, p.y + 1.3, p.z];
     if (e && !(E.dead > 0) && !hideTarget) this.target(items, E, e, m, P);
+    if (this.flash > 0 && this.pose.muzzle && cam.far > .55) { const o = this.pose.muzzle, k = this.flash, d = this.pose.dir, big = P.weapon ? 1.8 : 1.4; items.push({ mesh: cap, a: o, b: o.map((v, i) => v + d[i] * .34 * big * k), r: [.075 * big * k, .01], glow: [3, 2.3, 1, 1], noShadow: true }); for (let i = 0; i < 3; i++) { const a = this.star + i * 2.1, u = [-d[2] * Math.cos(a), Math.sin(a), d[0] * Math.cos(a)]; items.push({ mesh: cap, a: o, b: o.map((v, j) => v + (u[j] + d[j] * .5) * .2 * big * k), r: [.03 * k, .004], glow: [3, 1.8, .6, 1], noShadow: true }); } this.flash = Math.max(0, this.flash - dt / .05); }
     for (const s of m?.shots || []) { const k = Math.min(s.t, .03); items.push({ mesh: cap, a: [s.x - s.vx * k, s.y - s.vy * k, s.z - s.vz * k], b: [s.x, s.y, s.z], r: [.05, .13], glow: [1.5, .16, .03, 1], noShadow: true }); }
-    this.tracers = this.tracers.filter(t => { t.t += dt; const k = t.t / .06; if (k > 1) return false; const a = t.a || [p.x, p.y + 1.2, p.z], b = [t.to.x, t.to.y, t.to.z], at = q => a.map((v, i) => v + (b[i] - v) * q); items.push({ mesh: cap, a: at(clamp(k - .3, 0, 1)), b: at(clamp(k + .25, 0, 1)), r: [.012, .02], glow: [2, 1.7, .9, 1], noShadow: true }); return true; });
-    this.sparks = this.sparks.filter(s => { s.t += dt; s.vy -= 16 * dt; s.x += s.vx * dt; s.y += s.vy * dt; s.z += s.vz * dt; const f = floor(s.x, s.z) + .05; if (s.y < f) { s.y = f; s.vy *= -.4; s.vx *= .6; s.vz *= .6; } const k = 1 - s.t / .8; if (k <= 0) return false; items.push({ mesh: cap, a: [s.x, s.y, s.z], b: [s.x - s.vx * .02, s.y - s.vy * .02, s.z - s.vz * .02], r: [.05 * k, .04 * k], tint: s.c, noShadow: true }); return true; });
-    (m?.waves || []).forEach((w, i) => { const mesh = this.rings[i] ??= this.r.mesh([], true); this.r.update(mesh, ring(w)); items.push({ mesh, glow: [...WARN[w.kind], .85], alpha: .82 * smooth(26, 20, w.r), noShadow: true }); });
-    this.r.frame({ eye: [cam.x, cam.y, cam.z], f: [cam.f.x, cam.f.y, cam.f.z], fovY: verticalFov(fov ?? eng.s.fov, P.ads), focus: [p.x + cam.f.x * 8, p.y, p.z + cam.f.z * 8], items });
+    this.tracers = this.tracers.filter(t => { t.t += dt; const k = t.t / .06; if (k > 1) return false; const a = t.a || [p.x, p.y + 1.2, p.z], b = [t.to.x, t.to.y, t.to.z], at = q => a.map((v, i) => v + (b[i] - v) * q); items.push({ mesh: cap, a: at(clamp(k - .3, 0, 1)), b: at(clamp(k + .25, 0, 1)), r: [.012 + .012 * t.big, .02 + .02 * t.big], glow: [2.6, 2.1, 1, 1], noShadow: true }); return true; });
+    this.sparks = this.sparks.filter(s => { s.t += dt; s.vy -= 16 * dt; s.x += s.vx * dt; s.y += s.vy * dt; s.z += s.vz * dt; const f = floor(s.x, s.z) + .05; if (s.y < f) { s.y = f; s.vy *= -.4; s.vx *= .6; s.vz *= .6; } const k = (1 - s.t / .8) * s.size; if (k <= 0) return false; items.push({ mesh: cap, a: [s.x, s.y, s.z], b: [s.x - s.vx * .02, s.y - s.vy * .02, s.z - s.vz * .02], r: [.05 * k, .04 * k], tint: s.c, noShadow: true }); return true; });
+    let used = 0; const hoop = (x, z, r, from, to, inset, glow, alpha) => { const mesh = this.rings[used++] ??= this.r.mesh([], true); this.r.update(mesh, ring(x, z, r, from, to, inset)); items.push({ mesh, glow, alpha, noShadow: true }); };
+    for (const w of m?.waves || []) hoop(w.x, w.z, w.r, WAVE[w.kind].from + .03, WAVE[w.kind].to, .25, [...WARN[w.kind], .85], .82 * smooth(26, 20, w.r));
+    /* a shell: the outer hoop is the edge of the blast, the inner one reaches it at the moment of impact */
+    for (const b of m?.zones || []) { const k = clamp(b.t / b.time, 0, 1), y = floor(b.x, b.z) + 15 * (1 - k), hot = [...WARN.bomb.map(v => v * 1.7), .95]; hoop(b.x, b.z, BLAST, .04, .2, .3, hot, .9); hoop(b.x, b.z, Math.max(.3, BLAST * k), .04, .06, Math.min(.28, BLAST * k), hot, .75); items.push({ mesh: cap, a: [b.x, y + .9, b.z], b: [b.x, y + .2, b.z], r: [.04, .2], glow: [1.9, .25, .9, 1], noShadow: true }); }
+    this.blasts = this.blasts.filter(b => { b.t += dt; const k = b.t / b.time; if (k > 1) return false; const at = [b.x, b.y, b.z], r = b.r * Math.sqrt(k); items.push({ mesh: cap, a: at, b: at, r: [r, r], glow: [...b.c, 1], alpha: .75 * (1 - k), noShadow: true }); return true; });
+    const { fx } = this, power = eng.s.shake * (calm.matches ? .25 : 1); fx.t += dt; fx.zoom = clamp(ease(fx.zoom, 0, 13, dt), -.08, .08); fx.roll = clamp(ease(fx.roll, 0, 12, dt), -.06, .06); fx.shake = Math.min(1.2, ease(fx.shake, 0, 6, dt));
+    const q = fx.shake * fx.shake * .06 * power, sx = Math.sin(fx.t * 71) * q, sy = Math.sin(fx.t * 97 + 1) * q, flat = Math.hypot(cam.f.x, cam.f.z) || 1, rx = -cam.f.z / flat, rz = cam.f.x / flat, tilt = (fx.roll + Math.sin(fx.t * 53) * q * .5) * power;
+    const wide = 1 + .07 * smooth(0, 1, P.rush) * (power ? 1 : 0) - fx.zoom * power, fovY = 2 * Math.atan(Math.tan(verticalFov(eng.s.fov, P.ads) / 2) * wide);
+    this.r.frame({ eye: [cam.x + rx * sx, cam.y + sy, cam.z + rz * sx], f: [cam.f.x, cam.f.y, cam.f.z], up: [rx * tilt, 1, rz * tilt], fovY, focus: [p.x + cam.f.x * 8, p.y, p.z + cam.f.z * 8], items });
   }
   target(items, E, e, m, P) {
+    if (E.life) { const r = E.shape.r * smooth(0, .12, E.pop) * (E.age > E.life - .5 ? .8 + .2 * Math.cos((E.life - E.age) * 40) : 1), c = Math.cos(E.pop * 3) * r, s = Math.sin(E.pop * 3) * r; items.push({ mesh: this.ball, m: new Float32Array([c, s, 0, 0, -s * .8, c * .8, r * .6, 0, s * .6, -c * .6, r * .8, 0, e.x, e.y, e.z, 1]), size: [r, r, r], glow: E.flash > 0 ? [2, 2, 1.8, E.flash * .6] : undefined }); return; }
     const grow = smooth(0, .35, E.pop), charge = E.charge || 0, kind = m?.attack?.kind, sq = 1 - (kind === 'low' ? .22 : kind === 'high' ? -.16 : 0) * charge, w = grow / Math.sqrt(sq), h = grow * sq, bob = E.grounded ? Math.abs(Math.sin(E.pop * 7)) * .05 : 0;
     /* leans into its movement: the lean is the warning before a turn */
-    let ax = clamp(E.tilt.x, -.42, .42), az = clamp(E.tilt.z, -.42, .42); const n = Math.hypot(ax, 1, az), up = [ax / n, 1 / n, az / n], x = [up[1], -up[0], 0], l = Math.hypot(...x), X = x.map(k => k / l), Z = [X[1] * up[2] - X[2] * up[1], X[2] * up[0] - X[0] * up[2], X[0] * up[1] - X[1] * up[0]], y = e.y + .1 + bob;
-    const flash = E.flash > 0 ? [2, 2, 1.8, E.flash * .28] : charge > 0 ? [...WARN[kind || 'burst'].map(k => k * 1.6), charge * .55] : undefined;
+    const ax = clamp(E.tilt.x, -.42, .42) + E.shove.x * 1.1, az = clamp(E.tilt.z, -.42, .42) + E.shove.z * 1.1; e = { x: e.x + E.shove.x * .45, y: e.y, z: e.z + E.shove.z * .45 }; const n = Math.hypot(ax, 1, az), up = [ax / n, 1 / n, az / n], x = [up[1], -up[0], 0], l = Math.hypot(...x), X = x.map(k => k / l), Z = [X[1] * up[2] - X[2] * up[1], X[2] * up[0] - X[0] * up[2], X[0] * up[1] - X[1] * up[0]], y = e.y + .1 + bob;
+    const flash = E.flash > 0 ? [2.2, 2.1, 1.7, E.flash * .42] : charge > 0 ? [...WARN[kind || 'burst'].map(k => k * 1.6), charge * .55] : undefined;
     items.push({ mesh: this.buoy, m: new Float32Array([...X.map(k => k * w), 0, ...up.map(k => k * h), 0, ...Z.map(k => k * w), 0, e.x, y, e.z, 1]), size: [w, h, w], glow: flash });
     const top = [e.x + up[0] * 1.76 * h, y + up[1] * 1.76 * h, e.z + up[2] * 1.76 * h], fx = P.p.x - e.x, fz = P.p.z - e.z, d = Math.hypot(fx, fz) || 1; items.push({ mesh: this.cap, a: top, b: top, r: [.2 * grow, .2 * grow], tint: C.white }, { mesh: this.cap, a: [top[0] + fx / d * .1, top[1], top[2] + fz / d * .1], b: [top[0] + fx / d * .12, top[1], top[2] + fz / d * .12], r: [.12 * grow, .11 * grow], tint: C.navy, glow: charge > 0 ? [...WARN[kind || 'burst'].map(k => k * 2.4), .4 + .6 * charge] : [0, 0, 0, 0] });
   }
 }
 /* an expanding hoop that follows the slope of the floor */
-function ring(w) {
-  const { from, to } = WAVE[w.kind], o = new Float32Array(RING * 6 * STRIDE); let k = 0; const v = (a, y, r) => { const x = w.x + Math.cos(a) * r, z = w.z + Math.sin(a) * r, u = [x, floor(clamp(x, -12.5, 12.5), z) + y, z, Math.cos(a), .3, Math.sin(a), 1, 1, 1, 0]; o.set(u, k); k += STRIDE; };
-  for (let i = 0; i < RING; i++) { const a = i / RING * 2 * Math.PI, b = (i + 1) / RING * 2 * Math.PI, y0 = from + .03, y1 = to; for (const [q, y, r] of [[a, y0, w.r], [b, y0, w.r], [b, y1, w.r - .25], [a, y0, w.r], [b, y1, w.r - .25], [a, y1, w.r - .25]]) v(q, y, r); }
+function ring(cx, cz, radius, from, to, inset) {
+  const o = new Float32Array(RING * 6 * STRIDE); let k = 0; const v = (a, y, r) => { const x = cx + Math.cos(a) * r, z = cz + Math.sin(a) * r, u = [x, floor(clamp(x, -12.5, 12.5), z) + y, z, Math.cos(a), .3, Math.sin(a), 1, 1, 1, 0]; o.set(u, k); k += STRIDE; };
+  for (let i = 0; i < RING; i++) { const a = i / RING * 2 * Math.PI, b = (i + 1) / RING * 2 * Math.PI, y0 = from, y1 = to, r1 = radius - inset; for (const [q, y, r] of [[a, y0, radius], [b, y0, radius], [b, y1, r1], [a, y0, radius], [b, y1, r1], [a, y1, r1]]) v(q, y, r); }
   return o;
 }
