@@ -27,9 +27,12 @@ export const WEAPONS = [
 ];
 export const QUICK = .65;                      // a reload with rounds left takes this share of one from empty
 /* The cone a bullet leaves in, radians from its middle to its edge. Weapons without `hip` are exact. From the hip it is
-   wide, wider on the move, in the air and in a long burst, narrower crouched; the zoom closes it. */
-const LOOSE = { move: .4, air: .6, heat: .5, crouch: .7, zoomed: 3, closed: .92, cool: 3.2 };   // shares of the hip cone; times the aimed cone in a long burst; `ads` at which it is closed; heat lost per second
-export const spreadOf = P => { const w = P.arms[P.weapon]; if (!w.hip) return 0; const hip = w.hip * (P.crouched ? LOOSE.crouch : 1) * (1 + LOOSE.move * Math.min(1.4, P.speed / FEEL.jog) + (P.grounded ? 0 : LOOSE.air) + LOOSE.heat * P.heat); return lerp(hip, w.aimed * (1 + LOOSE.zoomed * P.heat), smooth(0, LOOSE.closed, P.ads)); };
+   wider, more so on the move, in the air and in a long burst, narrower crouched; the zoom closes it.
+   HIP: standing still. The SMG is the Stitcher of ARC Raiders: .016 at rest and .025 moving, measured in footage, times 1.5
+   for a later patch; the pistol is an estimate. Balls and rooms both take it from here. */
+export const HIP = { smg: .024, pistol: .024 };
+const LOOSE = { move: .4, air: .5, heat: .5, most: 1.58, crouch: .85, zoomed: 3, closed: .92, cool: 3.2 };   // shares of the hip cone, all together never more than `most` times it; times the aimed cone in a long burst; `ads` at which it is closed; heat lost per second
+export const spreadOf = P => { const w = P.arms[P.weapon]; if (!w.hip) return 0; const hip = w.hip * (P.crouched ? LOOSE.crouch : 1) * Math.min(LOOSE.most, 1 + LOOSE.move * Math.min(1.4, P.speed / FEEL.jog) + (P.grounded ? 0 : LOOSE.air) + LOOSE.heat * P.heat); return lerp(hip, w.aimed * (1 + LOOSE.zoomed * P.heat), smooth(0, LOOSE.closed, P.ads)); };
 export const SWAP = .55, HANDS = .3;          // the old weapon goes down, at HANDS seconds left the new one comes up
 
 export class Player {
@@ -44,7 +47,7 @@ export class Player {
     this.dry = this.reloads = this.quicks = 0; this.heat = 0; this.mend = 15;   // mend: health that comes back by itself, per second
     this.healing = null; this.lock = false;                       // an item being used; the wheel of items is open, so no shooting
     this.weapon = 0; this.ammo = WEAPONS.map(w => w.mag); this.reload = 0; this.swap = 0; this.cool = 0; this.kick = 0; this.shots = 0;
-    this.buf = { jump: 0, roll: 0, slide: 0, fire: 0, swap: 0, reload: 0 }; this.airTime = 0; this.hp = 100; this.hurt = 9; this.down = 0;
+    this.buf = { jump: 0, roll: 0, slide: 0, fire: 0, swap: 0, reload: 0 }; this.airTime = 0; this.hp = 100; this.shield = 0; this.hurt = 9; this.down = 0;
   }
   get tall() { const F = FEEL; return this.state === 'roll' ? F.low : this.state === 'slide' ? lerp(F.tall, F.low, Math.min(1, this.time / F.slideIn)) : lerp(F.tall, F.squat, smooth(0, 1, this.low)); }
   get crouched() { return this.low > .5; }
@@ -135,7 +138,7 @@ export class Player {
   /* the weapon works apart from the legs; a sprint or a roll lowers it, and it needs a moment to come back up */
   hands(h, held, pressed, emit) {
     const F = FEEL, { buf } = this; this.cool = Math.max(0, this.cool - h); this.kick = ease(this.kick, 0, 16, h);
-    this.heat = Math.max(0, this.heat - LOOSE.cool * h); this.unready = this.running || this.healing || this.state === 'roll' ? F.raise : Math.max(0, this.unready - h);
+    this.heat = Math.max(0, this.heat - (this.arms[this.weapon].calm || LOOSE.cool) * h); this.unready = this.running || this.healing || this.state === 'roll' ? F.raise : Math.max(0, this.unready - h);
     this.punch.x = ease(this.punch.x, 0, 9, h); this.punch.y = ease(this.punch.y, 0, 9, h);
     if (this.reload > 0 && (this.reload -= h) <= 0) { this.reload = 0; this.ammo[this.weapon] = this.arms[this.weapon].mag; this.reloads++; if (this.fast) this.quicks++; emit('loaded', { quick: this.fast }); }
     if (this.swap > 0) { const was = this.swap; this.swap = Math.max(0, was - h); if (was > HANDS && this.swap <= HANDS) this.weapon = 1 - this.weapon; }

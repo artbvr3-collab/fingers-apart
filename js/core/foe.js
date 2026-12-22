@@ -1,36 +1,43 @@
 /* An enemy of the rooms. It sees the body of the player and never the camera, needs a moment to react
-   after it has seen somebody, and aims like a human: worse at first, and worse at whoever moves.
+   after it has seen somebody, and aims like a human: worse at first, and worse at whoever moves. It has the
+   health, the shield and the weapons of the player (combat.js), and is helpless while it reloads.
      camper: keeps to its hiding place and looks out of it
      runner: goes from one place to another
      pusher: comes to the player, at once when it hears a reload */
-import { clamp, ease, lerp, wrap } from './util.js';
+import { clamp, ease, lerp, smooth, wrap } from './util.js';
 import { clear, headroom, resolve } from './world.js';
 import { MAX } from './difficulty.js';
+import { GUNS, HEALTH, SHIELD, STITCHER } from './combat.js';
+import { QUICK } from './player.js';
 
-/* All numbers that decide how hard a fight is, from level 0 to level 10. */
+/* All numbers that decide how hard a fight is, from level 0 to level 10. Damage and health are not among them. */
 export const foeTune = level => {
   const at = (a, b) => lerp(a, b, clamp(level / MAX, 0, 1));
   return {
-    hp: at(55, 85), damage: at(10, 13),           // of the 100 of the player, per bullet
-    react: at(.55, .28), error: at(.05, .022),   // seconds; radians
-    lead: at(.3, .85), rest: at(.6, .45),        // how well it leads a runner; seconds between bursts
-    burst: Math.round(at(4, 5)), speed: at(2, 3.7), turn: at(4.5, 9),
-    more: at(.25, .9), third: at(-.2, .6),     // chances of a second and a third enemy in a room
+    react: at(.55, .28), error: at(.066, .038),   // seconds; radians
+    lead: at(.3, .85), rest: at(1.4, .8),        // how well it leads a runner; seconds between bursts
+    burst: Math.round(at(4, 7)), speed: at(2, 3.7), turn: at(4.5, 9),
+    more: at(.2, .8), third: at(-.25, .4),     // chances of a second and a third enemy in a room
   };
 };
 export const RADIUS = .32, TALL = 1.7, SIGHT = 80 * Math.PI / 180, HEAR = { reload: 9, run: 5 }, BULLET = 38;
-const GAP = .15, STAY = [1.3, 2.6], HIDE = [.7, 1.5];
+/* the head reaches this share of the height down from the top */
+export const HEAD = .16;
+const AIM = [.6, .75, 1 - HEAD / 2], CALM = 2;   // chest, shoulders, head: shares of the height; seconds without the player in sight before a half-empty magazine is changed
+const STAY = [1.3, 2.6], HIDE = [.7, 1.5];
 
 export class Foe {
   shape = { r: .3, from: .25, to: 1.55, mid: 1.1 };
   /* what figure() reads */
-  state = 'run'; grounded = true; down = 0; running = false; spring = 0; dip = 0; lean = 0; side = 1; ads = 1; reload = 0; swap = 0; kick = 0; weapon = 0; pitch = 0; time = 0; stride = 0;
-  constructor(kind, spot, hp, rand, watch) {
-    Object.assign(this, { kind, spot, rand, watch, hp, full: hp }); this.up = kind === 'camper' && !spot.low && rand() < .5; const p = this.up ? spot.out : spot; this.p = { x: p.x, y: 0, z: p.z }; this.v = { x: 0, y: 0, z: 0 };
-    this.low = spot.low && kind === 'camper' ? 1 : 0; this.yaw = this.body = this.to(watch); this.dead = this.flash = 0; this.see = this.alert = this.vis = false; this.tick = rand() / 30; this.eye = 0; this.lost = 9; this.wait = 0; this.burst = 0; this.gap = 0; this.timer = this.between(STAY); this.rush = 0; this.met = null; this.stuck = 0; this.sway = rand() < .5 ? -1 : 1;
+  state = 'run'; grounded = true; down = 0; running = false; spring = 0; dip = 0; lean = 0; side = 1; ads = 1; reload = 0; swap = 0; kick = 0; pitch = 0; time = 0; stride = 0;
+  constructor(kind, spot, rand, watch, weapon = STITCHER) {
+    Object.assign(this, { kind, spot, rand, watch, weapon, hp: HEALTH, shield: SHIELD, ammo: GUNS[weapon].mag }); this.up = kind === 'camper' && !spot.low && rand() < .5; const p = this.up ? spot.out : spot; this.p = { x: p.x, y: 0, z: p.z }; this.v = { x: 0, y: 0, z: 0 };
+    this.low = spot.low && kind === 'camper' ? 1 : 0; this.yaw = this.body = this.to(watch); this.dead = this.flash = 0; this.see = this.alert = this.vis = false; this.tick = rand() / 30; this.eye = 0; this.lost = 9; this.wait = 0; this.burst = 0; this.cool = 0; this.timer = this.between(STAY); this.rush = 0; this.met = null; this.stuck = 0; this.sway = rand() < .5 ? -1 : 1;
   }
   get speed() { return Math.hypot(this.v.x, this.v.z); }
   get height() { return lerp(1.5, .95, this.low); }
+  /* where the head is drawn: it comes forward when the body goes down */
+  get skull() { const k = smooth(0, 1, this.low), f = .03 + .21 * k; return { x: this.p.x + Math.sin(this.body) * f, y: this.p.y + lerp(1.7, 1.22, k), z: this.p.z - Math.cos(this.body) * f, r: .15 }; }
   to(q) { return Math.atan2(q.x - this.p.x, this.p.z - q.z); }
   between([a, b]) { return a + this.rand() * (b - a); }
   hear(at, soon) { this.alert = true; this.at ||= { x: at.x, z: at.z }; if (!this.see) this.at = { x: at.x, z: at.z }; if (soon) this.rush = 3; }
@@ -38,7 +45,7 @@ export class Foe {
 
   /* w: { P the player, nav, spots, free(spot), token(foe), shoot(foe, at) } */
   step(h, k, w) {
-    this.flash = Math.max(0, this.flash - h * 9); this.kick = ease(this.kick, 0, 16, h); this.time += h;
+    this.flash = Math.max(0, this.flash - h * 9); this.kick = ease(this.kick, 0, 16, h); this.time += h; this.cool = Math.max(0, this.cool - h);
     if (this.dead > 0) { this.dead -= h; this.down = 1; return; }
     const { P } = w, up = P.down <= 0, d = Math.hypot(P.p.x - this.p.x, P.p.z - this.p.z);
     if ((this.tick -= h) <= 0) { this.tick += 1 / 30; this.see = up && this.look(P); }
@@ -49,17 +56,20 @@ export class Foe {
     const watch = this.see ? this.to(P.p) : this.alert && this.at && this.speed < 1.2 ? this.to(this.at) : this.speed > .5 ? Math.atan2(this.v.x, -this.v.z) : this.alert && this.at ? this.to(this.at) : this.to(this.watch), off = wrap(watch - this.yaw);
     this.yaw = wrap(this.yaw + clamp(off, -k.turn * h, k.turn * h)); this.body = this.yaw; this.pitch = this.see ? ease(this.pitch, Math.atan2(P.p.y + P.tall * .6 - this.height, d), 10, h) : ease(this.pitch, 0, 5, h);
 
-    this.wait -= h; if (this.burst > 0) { if (this.lost > .2 || !up) this.burst = 0; else if ((this.gap -= h) <= 0) { this.gap = GAP; this.burst--; this.kick = 1; w.shoot(this, this.aim); } if (!this.burst) this.wait = k.rest * (.7 + .6 * this.rand()); }
-    else if (this.see && this.eye > this.delay && Math.abs(off) < .2 && this.wait <= 0 && w.token(this)) { this.burst = k.burst; this.gap = 0; }
+    const gun = GUNS[this.weapon]; if (this.reload > 0 && (this.reload -= h) <= 0) { this.reload = 0; this.ammo = gun.mag; }
+    if (!this.reload && !this.burst && (!this.ammo || this.lost > CALM && this.ammo <= gun.mag / 2)) { this.reload = gun.reload * (this.ammo ? QUICK : 1); w.reload?.(d); }
+    this.wait -= h; if (this.burst > 0) { if (this.lost > .2 || !up || !this.ammo) this.burst = 0; else if (!this.cool) { this.cool = gun.every; this.ammo--; this.burst--; this.kick = 1; w.shoot(this, this.aim); } if (!this.burst) this.wait = k.rest * (.7 + .6 * this.rand()); }
+    else if (this.see && this.eye > this.delay && Math.abs(off) < .2 && this.wait <= 0 && !this.reload && !this.cool && w.token(this)) this.burst = gun.auto ? k.burst : 1;
   }
-  /* the chest or the head of the player; a little more than the wall itself counts as cover */
+  /* the chest of the player, and the head only when nothing else is to be seen; a little more than the wall itself counts as cover */
   look(P) {
     if (!this.alert && Math.abs(wrap(this.to(P.p) - this.yaw)) > SIGHT) return false; const from = { x: this.p.x, y: this.height, z: this.p.z };
-    for (const y of [P.tall * .6, Math.min(P.eye, P.tall - .1)]) if (clear(from, { x: P.p.x, y: P.p.y + y, z: P.p.z }, .08)) { this.aim = y; return true; } return false;
+    for (const y of AIM.map(k => k * P.tall)) if (clear(from, { x: P.p.x, y: P.p.y + y, z: P.p.z }, .08)) { this.aim = y; return true; } return false;
   }
   move(h, k, w, d) {
     const { p, v } = this, { nav } = w; this.timer -= h; let goal = null, fast = k.speed, low = 0;
     if (this.kind === 'camper') {
+      if (this.reload && this.up) { this.up = false; this.timer = this.reload; }   // changes the magazine out of sight
       if (this.timer <= 0 && !this.burst && (this.alert || this.spot.low)) { this.up = !this.up; this.timer = this.between(this.up ? STAY : HIDE); }
       goal = this.up ? this.spot.out : this.spot; low = this.spot.low && !this.up ? 1 : 0;
     } else if (this.kind === 'runner') {
@@ -67,7 +77,7 @@ export class Foe {
       goal = this.spot.out; if (!this.alert) fast *= .7; if (!this.there && Math.hypot(goal.x - p.x, goal.z - p.z) < .3) { this.there = true; this.timer = this.between([.9, 2.2]); }
     } else {
       if (!this.alert) goal = this.spot; else if (d > 2.8 || !this.see) goal = w.P.p; else { goal = { x: p.x + (p.z - w.P.p.z) / d * this.sway, z: p.z - (p.x - w.P.p.x) / d * this.sway }; if (this.timer <= 0) { this.sway = -this.sway; this.timer = .6 + this.rand(); } }   // near enough: steps from side to side
-      if (this.rush) fast *= 1.35; else if (this.see) fast *= .75;
+      if (this.rush) fast *= 1.35; else if (this.see || this.reload) fast *= .75;
     }
     let tx = 0, tz = 0; const left = Math.hypot(goal.x - p.x, goal.z - p.z);
     if (left > .12) {

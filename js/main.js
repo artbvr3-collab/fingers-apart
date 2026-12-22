@@ -20,7 +20,7 @@ import { play, setVolume } from './audio.js';
 
 const MODES = { track: Track, duel: Duel, hold: Hold, precise: Precise, balls: Balls, rooms: Rooms, dodge: Dodge, free: Free }, params = new URLSearchParams(location.search), canvas = document.getElementById('view'), fpsBox = document.getElementById('fps'), hudBox = document.getElementById('hud');
 /* strong motor, milliseconds, weak motor */
-const RUMBLE = { shot: e => e.weapon ? [.55, 70, .8] : [.22, 45, .5], kill: e => e.small ? null : [.8, 140, .8], hurt: () => [.9, 160, .7], down: () => [1, 350, 1], boom: e => e.far < 8 ? [1 - e.far / 9, 180, .5] : null, land: () => [.25, 50, 0] };
+const RUMBLE = { shot: e => e.weapon ? [.55, 70, .8] : [.22, 45, .5], kill: e => e.small ? null : [.8, 140, .8], hurt: e => e.head === undefined ? [.9, 160, .7] : [Math.min(1, .3 + e.n / 30), 60 + Math.min(100, e.n * 4), .5], crack: e => e.own ? [1, 220, 1] : null, down: () => [1, 350, 1], boom: e => e.far < 8 ? [1 - e.far / 9, 180, .5] : null, land: () => [.25, 50, 0] };
 let scene = null; try { scene = new Scene(canvas); } catch (e) { if (e.message !== 'no webgl2') throw e; }
 
 const app = {

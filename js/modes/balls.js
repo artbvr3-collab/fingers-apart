@@ -4,14 +4,14 @@
    Nothing on the screen orders a press, the situation does. The kinds join one at a time in every run. */
 import { Mode } from './mode.js';
 import { Ball } from '../core/enemy.js';
-import { WEAPONS, SWAP, cameraOf } from '../core/player.js';
+import { WEAPONS, HIP, SWAP, cameraOf } from '../core/player.js';
 import { BLOCKS, HALF_X, HALF_Z, block, setCover, cast, clear, support } from '../core/world.js';
 import { RAD, clamp, lerp } from '../core/util.js';
 import { MAX } from '../core/difficulty.js';
 
 export const SMG = 0, PISTOL = 1;
 /* hip and aimed: the cones of the bullet in radians (spreadOf in player.js), heat: how much one shot adds to a long burst */
-export const KIT = [{ ...WEAPONS[SMG], name: 'SMG', mag: 15, hip: .17, aimed: .003, heat: .3 }, { ...WEAPONS[PISTOL], mag: 6, hip: .14, aimed: .001, heat: .4 }];
+export const KIT = [{ ...WEAPONS[SMG], name: 'SMG', mag: 15, hip: HIP.smg, aimed: .003, heat: .3 }, { ...WEAPONS[PISTOL], mag: 6, hip: HIP.pistol, aimed: .001, heat: .4 }];
 export const JOIN = { near: 10, corner: 25 };                   // seconds into the run
 const GAP = .35, RISE = .2, NOTICE = .8, HALF = .6, ZOOM = .25; // between balls; a pillar comes up; time to get into cover; half a pillar; the zoom comes in
 const NEAR = { r: .42, hp: 45, gun: SMG, quick: 1.25 }, FAR = { hp: 24, gun: PISTOL };

@@ -12,7 +12,7 @@ const WARN = { burst: hex('#ff4a22'), low: hex('#ffb400'), high: hex('#0d3fd0'),
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
 
 const FOE = { suit: hex('#c22a17'), cap: C.white, pack: C.navy, eyes: C.navy, shoes: C.navy }, NEAR = [.6, 1.15];   // metres from the camera at which the figure is gone and fully there, indoors
-const HITS = [C.red, C.white, C.sun], DUST = [C.white, C.tile, C.aqua], BRASS = [C.sun];
+const HITS = [C.red, C.white, C.sun], HEADS = [C.sun, C.white], SHARDS = [C.aqua, C.white], DUST = [C.white, C.tile, C.aqua], BRASS = [C.sun];
 
 export class Scene {
   constructor(canvas) { this.canvas = canvas; this.r = new Renderer(canvas, markCanvas()); this.pool = this.r.mesh(pool()); this.cap = this.r.mesh(capsule()); this.buoy = this.r.mesh(lathe(BUOY)); this.ball = this.r.mesh(lathe(BEACH, 20)); this.yellow = this.r.mesh(lathe(YELLOW, 20)); this.post = this.r.mesh(cube(C.aqua)); this.cap2 = this.r.mesh(cube(C.white)); this.rings = []; this.reset(); }
@@ -24,11 +24,13 @@ export class Scene {
     const { fx } = this, big = e.weapon ? 1 : .42, m = this.pose.muzzle;
     if (e.name === 'shot') {
       this.tracers.push({ a: m, to: e.to, t: 0, big }); this.flash = 1; this.star = Math.random() * 6.28; fx.zoom += .034 * big; fx.roll += (Math.random() < .5 ? -1 : 1) * .011 * big;
-      this.burst(e.to, e.hit ? e.weapon ? 12 : 6 : 3, e.hit ? 4.5 : 2, e.hit ? HITS : DUST); if (m) this.burst({ x: m[0], y: m[1], z: m[2] }, 1, 1.8, BRASS, .35);
+      this.burst(e.to, e.hit ? e.weapon ? 12 : e.indoors ? 3 : 6 : 3, e.hit ? 4.5 : 2, e.hit ? e.head ? HEADS : HITS : DUST); if (m) this.burst({ x: m[0], y: m[1], z: m[2] }, 1, 1.8, BRASS, .35);
     }
     if (e.name === 'kill') { const at = { x: e.at.x, y: e.at.y + 1, z: e.at.z }; this.burst(at, e.small ? 16 : 46, e.small ? 5 : 8.5, HITS); this.blasts.push({ ...at, r: e.small ? .6 : 1.7, t: 0, time: .16, c: [2.2, 1.7, .8] }); fx.zoom += e.small ? .012 : .035; if (!e.small) fx.shake += .35; }
+    if (e.name === 'crack' && e.at) { const at = { x: e.at.x, y: e.at.y + 1.1, z: e.at.z }; this.burst(at, 26, 6, SHARDS); this.blasts.push({ ...at, r: 1.1, t: 0, time: .2, c: [.5, 2.1, 2.4] }); }
     if (e.name === 'boom') { this.burst({ ...e.at, y: e.at.y + .3 }, 22, 6.5, DUST); this.blasts.push({ ...e.at, r: BLAST, t: 0, time: .22, c: [2.4, .9, 1.2] }); fx.shake += clamp(1.3 - e.far / 9, 0, 1); }
-    if (e.name === 'hurt') { fx.shake += .5 + e.n * .02; fx.roll += (Math.random() < .5 ? -1 : 1) * .035; fx.zoom -= .03; }
+    if (e.name === 'hurt') { const k = e.head === undefined ? 1 : clamp(e.n / 14, .25, 1.4);   // a burst in the rooms is many small hits
+      fx.shake += (.5 + e.n * .02) * k; fx.roll += (Math.random() < .5 ? -1 : 1) * .035 * k; fx.zoom -= .03 * k; }
     if (e.name === 'down') fx.shake += .8;
   }
   burst(p, n, v, colours, size = 1) { for (let i = 0; i < n && this.sparks.length < MANY; i++) { const a = Math.random() * 6.28, u = Math.random() * 1.6 - .5; this.sparks.push({ x: p.x, y: p.y, z: p.z, vx: Math.cos(a) * v * (.4 + Math.random()), vy: u * v, vz: Math.sin(a) * v * (.4 + Math.random()), t: 0, c: colours[i % colours.length], size }); } }
@@ -56,10 +58,10 @@ export class Scene {
     const P = eng.player, own = [], close = Math.hypot(cam.x - p.x, cam.z - p.z, Math.max(0, cam.y - p.y - 1.75)), k = P.down > 0 ? 1 : smooth(...NEAR, close); figure(own, this.cap, P, p, dt, this.pose);
     if (k > .02) for (const i of own) items.push(k < .98 ? { ...i, alpha: k } : i);
     eng.foes.forEach((f, n) => { let pose = this.poses.get(f); if (!pose) this.poses.set(f, pose = {}); const from = items.length, at = foes[n], sink = f.dead > 0 ? smooth(.45, 0, f.dead) : 0; figure(items, this.cap, f, { x: at.x, y: at.y - sink * 1.4, z: at.z }, dt, pose, FOE);
-      if (f.flash > 0) for (let i = from; i < items.length; i++) items[i].glow = [2.2, 2.1, 1.7, f.flash * .5]; if (f.kick > .5 && !f.dead) items.push({ mesh: this.cap, a: pose.muzzle, b: pose.muzzle.map((v, i) => v + pose.dir[i] * .3), r: [.08 * f.kick, .01], glow: [3, 1.6, .6, 1], noShadow: true }); });
+      if (f.flash > 0) for (let i = from; i < items.length; i++) items[i].glow = [2.2, 2.1, 1.7, f.flash * .22]; if (f.kick > .5 && !f.dead) items.push({ mesh: this.cap, a: pose.muzzle, b: pose.muzzle.map((v, i) => v + pose.dir[i] * .3), r: [.08 * f.kick, .01], glow: [3, 1.6, .6, 1], noShadow: true }); });
     const T = performance.now() / 1000, c = Math.cos(T * 1.4), s = Math.sin(T * 1.4), block = (l, sx, sy, sz, y, tint, dy = 0) => items.push({ mesh: this.cap2, m: new Float32Array([c * sx, 0, s * sx, 0, 0, sy, 0, 0, -s * sz, 0, c * sz, 0, l.x, y + dy, l.z, 1]), size: [sx, sy, sz], tint });
-    for (const r of eng.level.rooms) for (const l of r.loot) if (!l.taken) { const y = .42 + Math.sin(T * 2 + l.x) * .05; items.push({ mesh: this.cap, a: [l.x, .03, l.z], b: [l.x, .031, l.z], r: [.34, .34], glow: [1.6, 1.25, .3, .5], alpha: .35, noShadow: true });   // the same three things as on the wheel
-      if (l.item === 0) { block(l, .46, .32, .2, y, C.red); block(l, .2, .06, .22, y, C.white); block(l, .06, .2, .22, y, C.white); } else if (l.item === 1) { items.push({ mesh: this.cap, a: [l.x - c * .14, y - .1, l.z - s * .14], b: [l.x + c * .14, y + .1, l.z + s * .14], r: [.07, .07], tint: C.sun }, { mesh: this.cap, a: [l.x + c * .14, y + .1, l.z + s * .14], b: [l.x + c * .24, y + .17, l.z + s * .24], r: [.02, .012], tint: C.steel }); } else { items.push({ mesh: this.cap, a: [l.x - c * .1, y, l.z - s * .1], b: [l.x + c * .1, y, l.z + s * .1], r: [.14, .14], tint: C.white }); block(l, .05, .3, .3, y, C.red); } }
+    for (const r of eng.level.rooms) for (const l of r.loot) if (!l.taken) { const y = .42 + Math.sin(T * 2 + l.x) * .05; items.push({ mesh: this.cap, a: [l.x, .03, l.z], b: [l.x, .031, l.z], r: [.34, .34], glow: [1.6, 1.25, .3, .5], alpha: .35, noShadow: true });   // the same things as on the wheel
+      if (l.item === 0) { block(l, .46, .32, .2, y, C.red); block(l, .2, .06, .22, y, C.white); block(l, .06, .2, .22, y, C.white); } else if (l.item === 1) { items.push({ mesh: this.cap, a: [l.x - c * .14, y - .1, l.z - s * .14], b: [l.x + c * .14, y + .1, l.z + s * .14], r: [.07, .07], tint: C.sun }, { mesh: this.cap, a: [l.x + c * .14, y + .1, l.z + s * .14], b: [l.x + c * .24, y + .17, l.z + s * .24], r: [.02, .012], tint: C.steel }); } else if (l.item === 3) { block(l, .26, .34, .22, y, C.aqua); block(l, .28, .06, .24, y, C.white, .06); block(l, .12, .06, .12, y, C.steel, .2); } else { items.push({ mesh: this.cap, a: [l.x - c * .1, y, l.z - s * .1], b: [l.x + c * .1, y, l.z + s * .1], r: [.14, .14], tint: C.white }); block(l, .05, .3, .3, y, C.red); } }
     for (const d of eng.level.gates) if (d.k < 1) { const { x0, x1, z0, z1, y1 } = d.box, w = x1 - x0, shift = Math.sign(d.x) * w * smooth(0, 1, d.k), slab = (sx, sy, sz, y, tint) => items.push({ mesh: this.cap2, m: new Float32Array([sx, 0, 0, 0, 0, sy, 0, 0, 0, 0, sz, 0, (x0 + x1) / 2 + shift, y, (z0 + z1) / 2, 1]), size: [sx, sy, sz], tint }); slab(w, y1, z1 - z0, y1 / 2, C.navy); slab(w, .12, z1 - z0 + .02, SIZE.low + .25, C.white); }
   }
   target(items, E, e, m, P) {
