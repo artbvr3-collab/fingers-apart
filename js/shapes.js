@@ -30,7 +30,7 @@ export const BUOY = [[.02, .0, C.navy], [.26, .04, C.navy], [.4, .28, C.navy], [
 export const BEACH = Array.from({ length: 13 }, (_, i) => { const a = (i / 12 - .5) * Math.PI; return [Math.max(0, Math.cos(a)), Math.sin(a), i < 1 || i > 10 ? C.navy : (i >> 1) % 2 ? C.red : C.white]; });
 
 /* depth marks on the walls: one canvas, one row per mark */
-export const MARKS = ['1,4 м', '2,2 м', '3,2 м', 'НЕ НЫРЯТЬ'];
+export const MARKS = ['1.4 m', '2.2 m', '3.2 m', 'NO DIVING'];
 export function markCanvas() { const c = document.createElement('canvas'); c.width = 512; c.height = 512; const g = c.getContext('2d'); g.fillStyle = '#000'; g.fillRect(0, 0, 512, 512); g.fillStyle = '#fff'; g.textAlign = 'center'; g.textBaseline = 'middle'; MARKS.forEach((t, i) => { let s = 104; do g.font = `700 ${s -= 4}px "Avenir Next", Bahnschrift, "Segoe UI", sans-serif`; while (g.measureText(t).width > 480); g.fillText(t, 256, 64 + i * 128); }); return c; }
 
 export function pool() {

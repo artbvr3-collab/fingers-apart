@@ -46,15 +46,15 @@ function poster() {
   Object.assign(eng.enemy.p, { x: eng.player.p.x + 1.7, z: eng.player.p.z - 5.5 }); eng.enemy.p.y = 0; eng.prev.ref = null; return eng;
 }
 function size() { if (scene) { const k = Math.min(devicePixelRatio || 1, 2) * app.sharp; scene.r.size(innerWidth * k, innerHeight * k); } }
-addEventListener('resize', () => { app.still = true; }); document.addEventListener('visibilitychange', () => { if (document.hidden) app.pause('Вкладка была скрыта.'); app.still = true; }); addEventListener('blur', () => app.pause('Окно потеряло фокус, а без него браузер не читает геймпад.'));
-canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); app.pause('Видеокарта сбросила картинку.'); }); canvas.addEventListener('webglcontextrestored', () => { scene = new Scene(canvas); app.still = true; });
+addEventListener('resize', () => { app.still = true; }); document.addEventListener('visibilitychange', () => { if (document.hidden) app.pause('The tab was hidden.'); app.still = true; }); addEventListener('blur', () => app.pause('The window lost focus, and the browser only reads the gamepad in a focused window.'));
+canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); app.pause('The graphics card reset the picture.'); }); canvas.addEventListener('webglcontextrestored', () => { scene = new Scene(canvas); app.still = true; });
 addEventListener('keydown', e => { if (e.key === 'Escape') app.state === 'play' ? app.pause() : ui.back?.(); else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { if (document.activeElement?.type !== 'range') { e.preventDefault(); const lock = ui.lock; ui.lock = false; ui.calm = 0; ui.stale = null; ui.nav([e.key === 'ArrowDown' ? 'down' : 'up'], 0, {}); ui.lock = lock; } } });
 
 let last = performance.now();
 function frame(now) {
   requestAnimationFrame(frame); const real = (now - last) / 1000, dt = Math.min(.1, Math.max(0, real)); last = now; app.input.poll(dt); const { input } = app;
   if (app.state === 'play') {
-    if (!input.raw) app.pause('Связь с геймпадом пропала.'); else if (input.pressed.includes('pause')) app.pause();
+    if (!input.raw) app.pause('Gamepad connection lost.'); else if (input.pressed.includes('pause')) app.pause();
     else {
       const { eng } = app; if (app.wait > 0) app.wait -= dt; else eng.frame(dt, { ...input.sticks, held: input.held, pressed: input.pressed });
       for (const e of eng.events.splice(0)) { scene.event(e); hud.event(e, eng.mode); play(e); const r = app.settings.rumble && RUMBLE[e.name]?.(e); if (r) input.rumble(...r); }
@@ -65,9 +65,9 @@ function frame(now) {
 /* a slow machine gets a coarser picture rather than a jerky one */
 function pace(ms) {
   const t = app.times; t.push(ms); if (t.length < 90) return; const s = [...t].sort((a, b) => a - b), mid = s[45]; t.length = 0;
-  if (params.has('fps')) { fpsBox.hidden = false; fpsBox.textContent = `кадр ${dec1(mid)} мс, худший ${dec1(s[89])} мс, чёткость ${Math.round(app.sharp * 100)}%`; }
+  if (params.has('fps')) { fpsBox.hidden = false; fpsBox.textContent = `frame ${dec1(mid)} ms, worst ${dec1(s[89])} ms, sharpness ${Math.round(app.sharp * 100)}%`; }
   if (mid > 19 && app.sharp > .5) app.sharp = Math.max(.5, app.sharp * .8);
 }
-const dec1 = v => v.toFixed(1).replace('.', ',');
+const dec1 = v => v.toFixed(1);
 if (scene) { setVolume(app.settings.volume); ui.menu(); window.trainer = app; requestAnimationFrame(frame); }
-else { const p = document.createElement('p'); p.className = 'sign side'; p.textContent = 'Браузеру не хватает WebGL2, без него арены не будет. Открой страницу в свежем Chrome, Firefox или Safari.'; document.getElementById('ui').append(p); }
+else { const p = document.createElement('p'); p.className = 'sign side'; p.textContent = 'This browser has no WebGL2, and the arena needs it. Open the page in a recent Chrome, Firefox or Safari.'; document.getElementById('ui').append(p); }

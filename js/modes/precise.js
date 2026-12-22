@@ -19,6 +19,6 @@ export class Precise extends Mode {
   }
   hitEnemy() { if (this.t < 0 || this.over) return; const e = this.eng.enemy; if (e.gone) return; this.fired++; this.hits++; this.time += e.age; this.diff.hit(1); e.gone = true; e.dead = .12; this.eng.emit('kill', { at: { x: e.p.x, y: e.p.y - 1, z: e.p.z }, small: true }); }
   missed() { if (this.t < 0 || this.over) return; this.fired++; this.diff.miss(.35); }
-  get score() { return `Попаданий: ${this.hits} из ${this.fired}`; }
+  get score() { return `Hits: ${this.hits} of ${this.fired}`; }
   result() { return { ...super.result(), hits: this.hits, fired: this.fired, lost: this.lost, pace: this.hits ? this.time / this.hits : null }; }
 }

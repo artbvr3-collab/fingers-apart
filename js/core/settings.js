@@ -1,16 +1,16 @@
 /* Everything the player can tune. `show` turns the stored number into text. */
 export const SETTINGS = [
-  { id: 'fov', name: 'Поле зрения', hint: 'По горизонтали. Шире — видно больше, но враг мельче.', min: 60, max: 110, step: 1, def: 80, show: v => `${v}°` },
-  { id: 'sensX', name: 'Скорость поворота', hint: 'Влево-вправо при стике до упора.', min: 60, max: 420, step: 5, def: 230, show: v => `${v}°/с` },
-  { id: 'sensY', name: 'Скорость вверх-вниз', hint: 'Обычно ниже горизонтальной.', min: 40, max: 300, step: 5, def: 150, show: v => `${v}°/с` },
-  { id: 'sensAds', name: 'Скорость в прицеле', hint: 'Доля обычной скорости, пока держишь прицел.', min: .2, max: 1, step: .05, def: .6, show: v => `${Math.round(v * 100)}%` },
-  { id: 'curve', name: 'Кривая отклика', hint: '1 — ровно. Больше — спокойнее у центра стика.', min: 1, max: 3, step: .1, def: 1.5, show: v => v.toFixed(1).replace('.', ',') },
-  { id: 'deadRight', name: 'Мёртвая зона правого стика', hint: 'Подними, если прицел ползёт сам.', min: 0, max: .3, step: .01, def: .07, show: v => `${Math.round(v * 100)}%` },
-  { id: 'deadLeft', name: 'Мёртвая зона левого стика', hint: 'Подними, если персонаж идёт сам.', min: 0, max: .3, step: .01, def: .12, show: v => `${Math.round(v * 100)}%` },
-  { id: 'invertY', name: 'Инверсия вверх-вниз', bool: true, def: false },
-  { id: 'volume', name: 'Громкость', min: 0, max: 1, step: .05, def: .5, show: v => v ? `${Math.round(v * 100)}%` : 'выкл.' },
-  { id: 'shake', name: 'Толчки камеры', hint: 'От выстрелов, взрывов и попаданий. Прицел они не уводят.', min: 0, max: 1, step: .1, def: 1, show: v => v ? `${Math.round(v * 100)}%` : 'выкл.' },
-  { id: 'rumble', name: 'Вибрация', bool: true, def: true },
+  { id: 'fov', name: 'Field of view', hint: 'Horizontal. Wider shows more, but enemies look smaller.', min: 60, max: 110, step: 1, def: 80, show: v => `${v}°` },
+  { id: 'sensX', name: 'Turn speed', hint: 'Left and right, with the stick all the way over.', min: 60, max: 420, step: 5, def: 230, show: v => `${v}°/s` },
+  { id: 'sensY', name: 'Vertical speed', hint: 'Usually lower than horizontal.', min: 40, max: 300, step: 5, def: 150, show: v => `${v}°/s` },
+  { id: 'sensAds', name: 'Speed while aiming', hint: 'Share of normal speed while you hold aim.', min: .2, max: 1, step: .05, def: .6, show: v => `${Math.round(v * 100)}%` },
+  { id: 'curve', name: 'Response curve', hint: '1 is linear. Higher is calmer near the center.', min: 1, max: 3, step: .1, def: 1.5, show: v => v.toFixed(1) },
+  { id: 'deadRight', name: 'Right stick dead zone', hint: 'Raise it if your aim drifts.', min: 0, max: .3, step: .01, def: .07, show: v => `${Math.round(v * 100)}%` },
+  { id: 'deadLeft', name: 'Left stick dead zone', hint: 'Raise it if the character walks on its own.', min: 0, max: .3, step: .01, def: .12, show: v => `${Math.round(v * 100)}%` },
+  { id: 'invertY', name: 'Invert vertical', bool: true, def: false },
+  { id: 'volume', name: 'Volume', min: 0, max: 1, step: .05, def: .5, show: v => v ? `${Math.round(v * 100)}%` : 'off' },
+  { id: 'shake', name: 'Camera shake', hint: 'From shots, blasts and hits. It never moves your aim.', min: 0, max: 1, step: .1, def: 1, show: v => v ? `${Math.round(v * 100)}%` : 'off' },
+  { id: 'rumble', name: 'Vibration', bool: true, def: true },
 ];
 /* The first version had calmer defaults and stored them even when nobody had touched them:
    a number still equal to the old default follows the new one. */

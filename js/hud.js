@@ -4,8 +4,8 @@ import { WEAPONS } from './core/player.js';
 import { MAX } from './core/difficulty.js';
 import { dec } from './ui.js';
 const $ = q => document.querySelector(q);
-const VERDICT = { ok: 'Есть', aim: 'Прицел сорвался', wrong: 'Не та кнопка', late: 'Поздно' }, WARN = { low: 'Жёлтая волна понизу: прыгай', high: 'Синяя волна поверху: присядь, подкат или кувырок', bomb: 'Снаряд: уйди из круга' };
-const GOAL = { track: 'Веди буй прицелом и не стой на месте. Команда зачтётся, если прицел не потеряет буй', duel: 'Двигайся: по стоящему попадают. Держи буй в прицеле и стреляй', hold: 'Держи прицел на буе и не останавливайся', precise: 'Один мяч — один выстрел. Промахи считаются', dodge: 'Буй не потопить. Уворачивайся и не теряй его из прицела' };
+const VERDICT = { ok: 'Good', aim: 'Lost the target', wrong: 'Wrong button', late: 'Too late' }, WARN = { low: 'Low yellow wave: jump', high: 'High blue wave: crouch, slide or roll', bomb: 'Shell: get out of the circle' };
+const GOAL = { track: 'Track the buoy and keep moving. A command counts only if your aim stays on the buoy', duel: 'Keep moving: stand still and you get hit. Stay on the buoy and shoot', hold: 'Keep your aim on the buoy and don’t stop moving', precise: 'One ball, one shot. Misses count', dodge: 'The buoy can’t be sunk. Dodge, and keep your aim on it' };
 
 export class Hud {
   constructor() { this.el = $('#hud'); this.seen = new Map(); this.note = 0; this.pain = 0; this.mark = 0; this.big = 0; }
@@ -14,18 +14,18 @@ export class Hud {
   event(e, mode) {
     if (e.name === 'verdict') this.say(VERDICT[e.kind], e.kind === 'ok' ? 'ok' : 'bad', e.kind === 'ok' ? .55 : .9);
     if (e.name === 'warn' && WARN[e.kind] && mode.diff.level < 4) this.say(WARN[e.kind], 'info', 1.6);
-    if (e.name === 'shot' && e.hit) { this.mark = 1; this.big = 0; } if (e.name === 'kill') { this.mark = 1.7; this.big = 1; } if (e.name === 'lost') this.say('Ушёл', 'bad', .4);
-    if (e.name === 'hurt') this.pain = 1; if (e.name === 'down') this.say('Сбит, поднимайся', 'bad', 1.5);
+    if (e.name === 'shot' && e.hit) { this.mark = 1; this.big = 0; } if (e.name === 'kill') { this.mark = 1.7; this.big = 1; } if (e.name === 'lost') this.say('Got away', 'bad', .4);
+    if (e.name === 'hurt') this.pain = 1; if (e.name === 'down') this.say('Knocked down, get up', 'bad', 1.5);
   }
   draw(eng, dt, input, wait) {
     const m = eng.mode, P = eng.player, free = m.id === 'free', left = m.length - Math.max(0, m.t), count = m.t < 0 && !free ? Math.ceil(-m.t) : wait > 0 ? Math.ceil(wait) : 0;
-    this.set('#clock b', 'text', free ? 'Разминка' : `${Math.floor(Math.ceil(left) / 60)}:${String(Math.ceil(left) % 60).padStart(2, '0')}`); this.set('#clock span', 'text', free ? 'Настройки в паузе' : m.score);
+    this.set('#clock b', 'text', free ? 'Warm-up' : `${Math.floor(Math.ceil(left) / 60)}:${String(Math.ceil(left) % 60).padStart(2, '0')}`); this.set('#clock span', 'text', free ? 'Settings are in the pause menu' : m.score);
     this.set('#level', 'hidden', free); this.set('#level b', 'text', dec(m.diff.level)); this.set('#level u', 'scale', (m.diff.level / MAX).toFixed(3)); this.set('#reticle', 'on', eng.on && m.id !== 'precise'); this.set('#reticle .ticks', 'grow', (1 + P.kick * (P.weapon ? .9 : .55)).toFixed(2));
     this.mark = Math.max(0, this.mark - dt * 6); this.set('#mark', 'opacity', Math.min(1, this.mark * 1.5).toFixed(2)); this.set('#mark', 'grow', (.8 + .35 * Math.min(1, this.mark) + .25 * this.big).toFixed(2)); this.set('#mark', 'kill', !!this.big);
     const c = m.t >= 0 ? m.command : null; this.set('#call', 'hidden', !c || c.left === null); if (c && c.left !== null) { this.note = 0; this.set('#call b', 'text', CALL_NAME[c.action]); this.set('#call kbd', 'hidden', m.diff.level >= 3); this.set('#call kbd', 'text', bindingName(input.profile?.actions[c.action], input.standard)); this.set('#call u', 'scale', Math.max(0, c.left).toFixed(3)); }
     this.note -= dt; if (this.note <= 0) $('#note').className = '';
     const goal = count ? free || wait > 0 ? '' : GOAL[m.id] : ''; const key = `${count}|${goal}`; if (this.seen.get('hint') !== key) { this.seen.set('hint', key); const b = document.createElement('b'); b.textContent = count; $('#hint').replaceChildren(...(count ? [b, goal] : [])); }
     this.set('#health', 'hidden', !m.armed); this.set('#health u', 'scale', (Math.max(0, P.down > 0 ? 0 : P.hp) / 100).toFixed(2)); this.set('#health', 'low', P.hp < 35); this.set('#health b', 'text', P.down > 0 ? 0 : Math.ceil(P.hp));
-    this.set('#ammo b', 'text', P.reload > 0 ? 'Перезарядка' : `${P.ammo[P.weapon]}`); this.set('#ammo span', 'text', WEAPONS[P.weapon].name); this.pain = Math.max(0, this.pain - dt * 2.5); this.set('#pain', 'opacity', (this.pain * .7).toFixed(2));
+    this.set('#ammo b', 'text', P.reload > 0 ? 'Reloading' : `${P.ammo[P.weapon]}`); this.set('#ammo span', 'text', WEAPONS[P.weapon].name); this.pain = Math.max(0, this.pain - dt * 2.5); this.set('#pain', 'opacity', (this.pain * .7).toFixed(2));
   }
 }

@@ -9,6 +9,6 @@ export class Hold extends Mode {
   }
   pulse(share) { if (share >= .7) this.diff.hit(share > .9 ? 1.6 : 1); else if (share < .45) this.diff.miss(.6); }
   get share() { return this.all ? this.on / this.all : 0; }
-  get score() { return `На цели: ${Math.round(this.share * 100)}%`; }
+  get score() { return `On target: ${Math.round(this.share * 100)}%`; }
   result() { return { ...super.result(), share: this.share, best: this.best }; }
 }

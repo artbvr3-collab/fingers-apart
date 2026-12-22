@@ -22,8 +22,8 @@ export const FEEL = {
   raise: .16,                                 // the weapon comes up after a sprint or a roll
 };
 export const WEAPONS = [
-  { name: 'Автомат', mag: 24, every: .11, auto: true, damage: 9, reload: 1.7, kick: .0062, side: .0035 },
-  { name: 'Пистолет', mag: 8, every: .2, auto: false, damage: 24, reload: 1.3, kick: .021, side: .006 },
+  { name: 'Rifle', mag: 24, every: .11, auto: true, damage: 9, reload: 1.7, kick: .0062, side: .0035 },
+  { name: 'Pistol', mag: 8, every: .2, auto: false, damage: 24, reload: 1.3, kick: .021, side: .006 },
 ];
 export const SWAP = .55, HANDS = .3;          // the old weapon goes down, at HANDS seconds left the new one comes up
 

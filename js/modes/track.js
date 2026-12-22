@@ -27,7 +27,7 @@ export class Track extends Mode {
     }
   }
   pulse(share) { if (share >= .65) this.diff.hit(.5); else if (share < .35) this.diff.miss(.5); }
-  get score() { return `Зачтено: ${this.judge.counts.ok}`; }
+  get score() { return `Cleared: ${this.judge.counts.ok}`; }
   get command() { const c = this.judge.cmd; return c && { action: c.action, left: this.judge.hit ? null : 1 - (this.t - c.t) / c.window }; }
   result() { return { ...super.result(), counts: { ...this.judge.counts } }; }
 }

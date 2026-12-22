@@ -51,7 +51,7 @@ test('capture learns a trigger that is an axis, also one that lies about its res
     near(pressure(ax(0), got), .5); assert.equal(pressure(ax(-1), got), 0);
   }
 });
-test('a PlayStation pad gets its own button names', () => { const f = id => family({ id, mapping: 'standard' }); assert.equal(f('DualSense Wireless Controller (STANDARD GAMEPAD Vendor: 054c Product: 0ce6)'), 'sony'); assert.equal(f('54c-ce6-DualSense Wireless Controller'), 'sony'); assert.equal(f('Xbox 360 Controller (XInput STANDARD GAMEPAD)'), 'xbox'); assert.equal(buttonName(1, 'sony'), '○'); assert.equal(buttonName(1, 'xbox'), 'B'); assert.equal(buttonName(1, false), 'Кнопка 1'); });
+test('a PlayStation pad gets its own button names', () => { const f = id => family({ id, mapping: 'standard' }); assert.equal(f('DualSense Wireless Controller (STANDARD GAMEPAD Vendor: 054c Product: 0ce6)'), 'sony'); assert.equal(f('54c-ce6-DualSense Wireless Controller'), 'sony'); assert.equal(f('Xbox 360 Controller (XInput STANDARD GAMEPAD)'), 'xbox'); assert.equal(buttonName(1, 'sony'), '○'); assert.equal(buttonName(1, 'xbox'), 'B'); assert.equal(buttonName(1, false), 'Button 1'); });
 test('stick wizard finds the axis and its sense', () => {
   assert.deepEqual(pushedAxis([0, 0, 0, 0], [0, 0, .2, -.9]), { i: 3, s: -1 });
   assert.equal(pushedAxis([0, 0], [.3, .3]), null); assert.equal(pushedAxis([0, 0], [.9, 0], [0]), null);

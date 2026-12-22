@@ -84,7 +84,7 @@ export class Duel extends Mode {
     if (e.hp <= 0) { e.hp = 0; e.dead = .9; e.charge = 0; this.attack = null; this.burst = 0; this.kills++; this.diff.hit(2); this.eng.emit('kill', { at: { ...e.p } }); }
   }
   pulse(share) { if (share >= .6) this.diff.hit(.4); else if (share < .2) this.diff.miss(.3); }
-  get score() { return `Сбито: ${this.kills}`; }
+  get score() { return `Sunk: ${this.kills}`; }
   result() { return { ...super.result(), kills: this.kills, falls: this.falls, taken: this.taken, dodged: this.dodged, best: this.best }; }
 }
 
@@ -94,5 +94,5 @@ export class Dodge extends Duel {
   spawn() { super.spawn(); this.eng.enemy.hp = this.eng.enemy.full = Infinity; }
   hitEnemy() {}
   pulse() {}                                                                  // here only the legs decide
-  get score() { return `Без попаданий: ${Math.floor(this.streak)} с`; }
+  get score() { return `Not hit for ${Math.floor(this.streak)} s`; }
 }
