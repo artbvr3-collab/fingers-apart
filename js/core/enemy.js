@@ -49,8 +49,10 @@ export class Enemy {
 /* A small ball for precise shots: thrown up at an angle from the reticle, always on the move,
    gone after `life` seconds. It sways across the line of sight, so the shot has to be led in time. */
 export class Ball {
-  shape = BALL; shove = { x: 0, z: 0 };
-  constructor(from, yaw, far, k, rand) {
+  shove = { x: 0, z: 0 };
+  /* r, hp, gun (the weapon it takes), quick (times faster), sway (metres: swings around its place instead of roaming) */
+  constructor(from, yaw, far, k, rand, { r = BALL.r, hp = 1, gun, quick = 1, sway = 0 } = {}) {
+    this.shape = { ...BALL, r }; this.hp = hp; this.gun = gun; this.quick = quick; this.sway = sway; this.middle = yaw;
     this.from = { x: from.x, z: from.z }; this.yaw = yaw; this.far = far; this.rand = rand; this.life = k.life; this.age = 0; this.phase = rand() * 6.28; this.side = rand() < .5 ? -1 : 1; this.high = 1 + rand() * 1.1; this.timer = .3 + rand() * k.turnEvery;
     this.v = { x: 0, y: 0, z: 0 }; this.flash = this.charge = this.dead = this.pop = 0; this.grounded = false; this.tilt = { x: 0, z: 0 }; this.p = { x: 0, y: 0, z: 0 }; this.place();
   }
@@ -59,7 +61,7 @@ export class Ball {
   step(h, k) {
     this.pop += h; this.flash = Math.max(0, this.flash - h * 9); if (this.dead > 0) { this.dead -= h; return; }
     this.age += h; if ((this.timer -= h) <= 0) { this.timer = k.turnEvery * (.5 + this.rand()); if (this.rand() < .65) this.side = -this.side; }
-    const was = { ...this.p }, want = this.side * k.ball; this.rate = ease(this.rate ?? want, want, 7, h); this.yaw += this.rate / this.far * h; this.phase += h * 2.4; this.place();
+    const was = { ...this.p }, want = this.side * k.ball * this.quick; this.rate = ease(this.rate ?? want, want, 7, h); if (this.sway) this.yaw = this.middle + Math.sin(this.age * 2.2) * this.sway / this.far; else this.yaw += this.rate / this.far * h; this.phase += h * 2.4; this.place();
     if ((this.p.x === was.x && Math.abs(this.p.x) > HALF_X - 1) || (this.p.z === was.z && Math.abs(this.p.z) > HALF_Z - 1)) { this.side = -this.side; this.rate = -this.rate; }
     this.v = { x: (this.p.x - was.x) / h, y: 0, z: (this.p.z - was.z) / h };
   }

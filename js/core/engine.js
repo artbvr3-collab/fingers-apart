@@ -1,8 +1,8 @@
 /* One run of the game without any picture or sound: player, enemy, camera, reticle.
    frame(dt, input) may be called at any rate; inside, time goes in equal steps of 1/240 s.
    The mode gets step(h, pressed) after everybody has moved and never touches the drawing. */
-import { Player, WEAPONS, OUT, cameraOf } from './player.js';
-import { cast } from './world.js';
+import { Player, OUT, cameraOf } from './player.js';
+import { cast, setCover } from './world.js';
 import { lookRate, deadzone } from './stick.js';
 import { clamp, lerp, wrap, RAD } from './util.js';
 
@@ -10,7 +10,7 @@ export const STEP = 1 / 240;
 const LOOK_UP = 62 * RAD, LOOK_DOWN = -58 * RAD;
 
 export class Engine {
-  constructor(settings) { this.s = settings; this.player = new Player(); this.enemy = null; this.mode = null; this.left = 0; this.events = []; this.tolerance = .4; this.on = false; this.valid = false; this.snap(); }
+  constructor(settings) { setCover(null); this.s = settings; this.player = new Player(); this.enemy = null; this.mode = null; this.left = 0; this.events = []; this.tolerance = .4; this.on = false; this.valid = false; this.snap(); }
   emit = (name, data) => { this.events.push({ name, ...data }); };
   snap() { const { p, eye, dip, ads, side, punch } = this.player, e = this.enemy; this.prev = { p: { ...p }, eye, dip, ads, side, punch: { ...punch }, e: e && { ...e.p }, ref: e }; }
 
@@ -47,10 +47,10 @@ export class Engine {
     this.gap = d; this.on = d < e.shape.r + this.tolerance;
   }
   shoot() {
-    const hit = this.on, c = this.cam, w = WEAPONS[this.player.weapon], e = this.enemy;
+    const hit = this.on, c = this.cam, n = this.player.weapon, w = this.player.arms[n], e = this.enemy;
     const far = hit ? Math.hypot(e.p.x - c.x, e.p.z - c.z) : Math.min(60, cast(c.x, c.y, c.z, c.f.x, c.f.y, c.f.z, 60));
-    this.emit('shot', { hit, weapon: this.player.weapon, kill: false, to: hit ? this.spot(far) : { x: c.x + c.f.x * far, y: c.y + c.f.y * far, z: c.z + c.f.z * far } });
-    if (hit) { e.hit(c.f, w.damage); this.mode.hitEnemy?.(w.damage); } else this.mode.missed?.();
+    this.emit('shot', { hit, dud: hit && e.gun !== undefined && e.gun !== n, weapon: n, kill: false, to: hit ? this.spot(far) : { x: c.x + c.f.x * far, y: c.y + c.f.y * far, z: c.z + c.f.z * far } });
+    if (hit) { e.hit(c.f, w.damage); this.mode.hitEnemy?.(w.damage, n); } else this.mode.missed?.(n);
   }
   /* where on the target the bullet lands: the point of the body nearest to the ray, on the side of the camera */
   spot(far) {

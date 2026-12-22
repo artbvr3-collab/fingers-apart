@@ -25,6 +25,7 @@ export const WEAPONS = [
   { name: 'Rifle', mag: 24, every: .11, auto: true, damage: 9, reload: 1.7, kick: .0062, side: .0035 },
   { name: 'Pistol', mag: 8, every: .2, auto: false, damage: 24, reload: 1.3, kick: .021, side: .006 },
 ];
+export const QUICK = .65;                      // a reload with rounds left takes this share of one from empty
 export const SWAP = .55, HANDS = .3;          // the old weapon goes down, at HANDS seconds left the new one comes up
 
 export class Player {
@@ -35,6 +36,8 @@ export class Player {
     this.want = 0; this.goal = 0; this.low = 0;                    // crouch: asked for, being done now, how far it is (0 stands, 1 is down)
     this.sprint = false; this.rush = 0; this.ads = 0; this.eye = 1.5; this.dip = 0; this.stride = 0; this.lean = 0;
     this.shoulder = 1; this.side = 1; this.spring = 0; this.heavy = 0; this.unready = 0;
+    this.arms = WEAPONS; this.strict = false;                     // strict: nothing reloads by itself, and a full magazine is left alone
+    this.dry = this.reloads = this.quicks = 0;
     this.weapon = 0; this.ammo = WEAPONS.map(w => w.mag); this.reload = 0; this.swap = 0; this.cool = 0; this.kick = 0; this.shots = 0;
     this.buf = { jump: 0, roll: 0, slide: 0, fire: 0, swap: 0, reload: 0 }; this.airTime = 0; this.hp = 100; this.hurt = 9; this.down = 0;
   }
@@ -126,18 +129,19 @@ export class Player {
     const F = FEEL, { buf } = this; this.cool = Math.max(0, this.cool - h); this.kick = ease(this.kick, 0, 16, h);
     this.unready = this.running || this.state === 'roll' ? F.raise : Math.max(0, this.unready - h);
     this.punch.x = ease(this.punch.x, 0, 9, h); this.punch.y = ease(this.punch.y, 0, 9, h);
-    if (this.reload > 0 && (this.reload -= h) <= 0) { this.reload = 0; this.ammo[this.weapon] = WEAPONS[this.weapon].mag; emit('loaded'); }
+    if (this.reload > 0 && (this.reload -= h) <= 0) { this.reload = 0; this.ammo[this.weapon] = this.arms[this.weapon].mag; this.reloads++; if (this.fast) this.quicks++; emit('loaded', { quick: this.fast }); }
     if (this.swap > 0) { const was = this.swap; this.swap = Math.max(0, was - h); if (was > HANDS && this.swap <= HANDS) this.weapon = 1 - this.weapon; }
     if (buf.swap && !this.swap) { this.swap = SWAP; this.reload = 0; buf.swap = 0; emit('swap'); }
     if (buf.reload && !this.reload && !this.swap) { buf.reload = 0; this.startReload(emit); }
-    const w = WEAPONS[this.weapon]; if (!(w.auto ? held.fire || buf.fire : buf.fire) || this.cool || this.reload || this.swap || this.unready || this.state === 'roll') return false;
-    buf.fire = 0; if (!this.ammo[this.weapon]) { this.startReload(emit); return false; }
+    if (!held.fire) this.clicked = false;
+    const w = this.arms[this.weapon]; if (!(w.auto ? held.fire || buf.fire : buf.fire) || this.cool || this.reload || this.swap || this.unready || this.state === 'roll') return false;
+    buf.fire = 0; if (!this.ammo[this.weapon]) { if (!this.strict) this.startReload(emit); else if (!this.clicked) { this.clicked = true; this.dry++; emit('empty'); } return false; }
     this.ammo[this.weapon]--; this.cool = w.every; this.kick = 1; this.shots++;
     return true;
   }
   /* after the bullet has left: it goes where the reticle was */
-  recoil() { const w = WEAPONS[this.weapon], k = this.crouched ? .7 : 1; this.punch.y += w.kick * k; this.punch.x += w.side * k * Math.sin(this.shots * 2.4); }
-  startReload(emit) { this.reload = WEAPONS[this.weapon].reload; emit('reload'); }
+  recoil() { const w = this.arms[this.weapon], k = this.crouched ? .7 : 1; this.punch.y += w.kick * k; this.punch.x += w.side * k * Math.sin(this.shots * 2.4); }
+  startReload(emit) { const w = this.arms[this.weapon], left = this.ammo[this.weapon]; if (this.strict && left >= w.mag) return; this.fast = left > 0; this.reload = w.reload * (this.fast ? QUICK : 1); emit('reload', { time: this.reload }); }
 }
 
 /* Over the shoulder (`side` 1 is the right one, −1 the left); closer when aiming. Never goes through a wall. */

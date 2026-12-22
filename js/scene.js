@@ -1,6 +1,6 @@
 /* Turns the state of the engine into things to draw. Reads the game, never changes it. */
 import { Renderer, STRIDE } from './gl.js';
-import { C, hex, pool, capsule, lathe, BUOY, BEACH, markCanvas } from './shapes.js';
+import { C, hex, pool, capsule, cube, lathe, BUOY, BEACH, YELLOW, markCanvas } from './shapes.js';
 import { figure } from './figure.js';
 import { floor } from './core/world.js';
 import { WAVE, BLAST } from './modes/duel.js';
@@ -13,7 +13,7 @@ const calm = matchMedia('(prefers-reduced-motion: reduce)');
 const HITS = [C.red, C.white, C.sun], DUST = [C.white, C.tile, C.aqua], BRASS = [C.sun];
 
 export class Scene {
-  constructor(canvas) { this.canvas = canvas; this.r = new Renderer(canvas, markCanvas()); this.pool = this.r.mesh(pool()); this.cap = this.r.mesh(capsule()); this.buoy = this.r.mesh(lathe(BUOY)); this.ball = this.r.mesh(lathe(BEACH, 20)); this.rings = []; this.reset(); }
+  constructor(canvas) { this.canvas = canvas; this.r = new Renderer(canvas, markCanvas()); this.pool = this.r.mesh(pool()); this.cap = this.r.mesh(capsule()); this.buoy = this.r.mesh(lathe(BUOY)); this.ball = this.r.mesh(lathe(BEACH, 20)); this.yellow = this.r.mesh(lathe(YELLOW, 20)); this.post = this.r.mesh(cube(C.aqua)); this.cap2 = this.r.mesh(cube(C.white)); this.rings = []; this.reset(); }
   reset() { this.pose = {}; this.sparks = []; this.tracers = []; this.blasts = []; this.flash = 0; this.fx = { zoom: 0, roll: 0, shake: 0, t: 0 }; }
   event(e) {
     /* the camera is pushed along the look and tilted around it, never turned: the reticle stays where the aim is */
@@ -33,6 +33,7 @@ export class Scene {
     const { p, e, cam } = eng.view(), P = eng.player, items = [{ mesh: this.pool }], cap = this.cap, E = eng.enemy, m = eng.mode;
     if (cam.far > .55) figure(items, cap, P, p, dt, this.pose); else this.pose.muzzle = [p.x, p.y + 1.3, p.z];
     if (e && !(E.dead > 0) && !hideTarget) this.target(items, E, e, m, P);
+    if (m?.cover) { const { b, k } = m.cover, w = b.x1 - b.x0, tall = b.y1 - b.y0, y = b.y0 - (1 - smooth(0, 1, k)) * tall, solid = (mesh, sx, sy, cy) => items.push({ mesh, m: new Float32Array([sx, 0, 0, 0, 0, sy, 0, 0, 0, 0, sx, 0, (b.x0 + b.x1) / 2, cy, (b.z0 + b.z1) / 2, 1]), size: [sx, sy, sx] }); solid(this.post, w, tall - .1, y + (tall - .1) / 2); solid(this.cap2, w + .06, .1, y + tall - .05); }
     if (this.flash > 0 && this.pose.muzzle && cam.far > .55) { const o = this.pose.muzzle, k = this.flash, d = this.pose.dir, big = P.weapon ? 1.8 : 1.4; items.push({ mesh: cap, a: o, b: o.map((v, i) => v + d[i] * .34 * big * k), r: [.075 * big * k, .01], glow: [3, 2.3, 1, 1], noShadow: true }); for (let i = 0; i < 3; i++) { const a = this.star + i * 2.1, u = [-d[2] * Math.cos(a), Math.sin(a), d[0] * Math.cos(a)]; items.push({ mesh: cap, a: o, b: o.map((v, j) => v + (u[j] + d[j] * .5) * .2 * big * k), r: [.03 * k, .004], glow: [3, 1.8, .6, 1], noShadow: true }); } this.flash = Math.max(0, this.flash - dt / .05); }
     for (const s of m?.shots || []) { const k = Math.min(s.t, .03); items.push({ mesh: cap, a: [s.x - s.vx * k, s.y - s.vy * k, s.z - s.vz * k], b: [s.x, s.y, s.z], r: [.05, .13], glow: [1.5, .16, .03, 1], noShadow: true }); }
     this.tracers = this.tracers.filter(t => { t.t += dt; const k = t.t / .06; if (k > 1) return false; const a = t.a || [p.x, p.y + 1.2, p.z], b = [t.to.x, t.to.y, t.to.z], at = q => a.map((v, i) => v + (b[i] - v) * q); items.push({ mesh: cap, a: at(clamp(k - .3, 0, 1)), b: at(clamp(k + .25, 0, 1)), r: [.012 + .012 * t.big, .02 + .02 * t.big], glow: [2.6, 2.1, 1, 1], noShadow: true }); return true; });
@@ -48,7 +49,7 @@ export class Scene {
     this.r.frame({ eye: [cam.x + rx * sx, cam.y + sy, cam.z + rz * sx], f: [cam.f.x, cam.f.y, cam.f.z], up: [rx * tilt, 1, rz * tilt], fovY, focus: [p.x + cam.f.x * 8, p.y, p.z + cam.f.z * 8], items });
   }
   target(items, E, e, m, P) {
-    if (E.life) { const r = E.shape.r * smooth(0, .12, E.pop) * (E.age > E.life - .5 ? .8 + .2 * Math.cos((E.life - E.age) * 40) : 1), c = Math.cos(E.pop * 3) * r, s = Math.sin(E.pop * 3) * r; items.push({ mesh: this.ball, m: new Float32Array([c, s, 0, 0, -s * .8, c * .8, r * .6, 0, s * .6, -c * .6, r * .8, 0, e.x, e.y, e.z, 1]), size: [r, r, r], glow: E.flash > 0 ? [2, 2, 1.8, E.flash * .6] : undefined }); return; }
+    if (E.life) { const r = E.shape.r * smooth(0, .12, E.pop) * (E.age > E.life - .5 ? .8 + .2 * Math.cos((E.life - E.age) * 40) : 1), c = Math.cos(E.pop * 3) * r, s = Math.sin(E.pop * 3) * r; items.push({ mesh: E.gun === 0 ? this.yellow : this.ball, m: new Float32Array([c, s, 0, 0, -s * .8, c * .8, r * .6, 0, s * .6, -c * .6, r * .8, 0, e.x, e.y, e.z, 1]), size: [r, r, r], glow: E.flash > 0 ? [2, 2, 1.8, E.flash * .6] : undefined }); return; }
     const grow = smooth(0, .35, E.pop), charge = E.charge || 0, kind = m?.attack?.kind, sq = 1 - (kind === 'low' ? .22 : kind === 'high' ? -.16 : 0) * charge, w = grow / Math.sqrt(sq), h = grow * sq, bob = E.grounded ? Math.abs(Math.sin(E.pop * 7)) * .05 : 0;
     /* leans into its movement: the lean is the warning before a turn */
     const ax = clamp(E.tilt.x, -.42, .42) + E.shove.x * 1.1, az = clamp(E.tilt.z, -.42, .42) + E.shove.z * 1.1; e = { x: e.x + E.shove.x * .45, y: e.y, z: e.z + E.shove.z * .45 }; const n = Math.hypot(ax, 1, az), up = [ax / n, 1 / n, az / n], x = [up[1], -up[0], 0], l = Math.hypot(...x), X = x.map(k => k / l), Z = [X[1] * up[2] - X[2] * up[1], X[2] * up[0] - X[0] * up[2], X[0] * up[1] - X[1] * up[0]], y = e.y + .1 + bob;

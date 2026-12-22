@@ -1,11 +1,10 @@
 /* Numbers and signs over the arena. Touches the page only when something has changed. */
 import { CALL_NAME, bindingName } from './core/bindings.js';
-import { WEAPONS } from './core/player.js';
 import { MAX } from './core/difficulty.js';
 import { dec } from './ui.js';
 const $ = q => document.querySelector(q);
 const VERDICT = { ok: 'Good', aim: 'Lost the target', wrong: 'Wrong button', late: 'Too late' }, WARN = { low: 'Low yellow wave: jump', high: 'High blue wave: crouch, slide or roll', bomb: 'Shell: get out of the circle' };
-const GOAL = { track: 'Track the buoy and keep moving. A command counts only if your aim stays on the buoy', duel: 'Keep moving: stand still and you get hit. Stay on the buoy and shoot', hold: 'Keep your aim on the buoy and don’t stop moving', precise: 'One ball, one shot. Misses count', dodge: 'The buoy can’t be sunk. Dodge, and keep your aim on it' };
+const GOAL = { track: 'Track the buoy and keep moving. A command counts only if your aim stays on the buoy', duel: 'Keep moving: stand still and you get hit. Stay on the buoy and shoot', hold: 'Keep your aim on the buoy and don’t stop moving', precise: 'One ball, one shot. Misses count', balls: 'Striped balls: pistol. Yellow balls: SMG. Reload before you run dry, it’s quicker', dodge: 'The buoy can’t be sunk. Dodge, and keep your aim on it' };
 
 export class Hud {
   constructor() { this.el = $('#hud'); this.seen = new Map(); this.note = 0; this.pain = 0; this.mark = 0; this.big = 0; }
@@ -14,7 +13,10 @@ export class Hud {
   event(e, mode) {
     if (e.name === 'verdict') this.say(VERDICT[e.kind], e.kind === 'ok' ? 'ok' : 'bad', e.kind === 'ok' ? .55 : .9);
     if (e.name === 'warn' && WARN[e.kind] && mode.diff.level < 4) this.say(WARN[e.kind], 'info', 1.6);
-    if (e.name === 'shot' && e.hit) { this.mark = 1; this.big = 0; } if (e.name === 'kill') { this.mark = 1.7; this.big = 1; } if (e.name === 'lost') this.say('Got away', 'bad', .4);
+    if (e.name === 'shot' && e.dud) this.say(e.weapon ? 'Yellow needs the SMG' : 'Striped needs the pistol', 'bad', .7);
+    if (e.name === 'empty') this.say('Empty: reload', 'bad', .8); if (e.name === 'loaded' && e.quick && mode.id === 'balls') this.say('Quick reload', 'ok', .45);
+    if (e.name === 'ball' && mode.diff.level < 4 && (e.shoulder || e.kind === 'corner' || e.swap)) this.say(e.shoulder ? 'Stay behind the pillar, switch shoulders' : e.kind === 'corner' ? 'Stay behind the pillar' : e.kind === 'near' ? 'Yellow: SMG' : 'Striped: pistol', 'info', 1.1);
+    if (e.name === 'shot' && e.hit && !e.dud) { this.mark = 1; this.big = 0; } if (e.name === 'kill') { this.mark = 1.7; this.big = 1; } if (e.name === 'lost') this.say(e.why === 'spotted' ? 'Spotted: you left the cover' : 'Got away', 'bad', e.why ? .9 : .4);
     if (e.name === 'hurt') this.pain = 1; if (e.name === 'down') this.say('Knocked down, get up', 'bad', 1.5);
   }
   draw(eng, dt, input, wait) {
@@ -26,6 +28,6 @@ export class Hud {
     this.note -= dt; if (this.note <= 0) $('#note').className = '';
     const goal = count ? free || wait > 0 ? '' : GOAL[m.id] : ''; const key = `${count}|${goal}`; if (this.seen.get('hint') !== key) { this.seen.set('hint', key); const b = document.createElement('b'); b.textContent = count; $('#hint').replaceChildren(...(count ? [b, goal] : [])); }
     this.set('#health', 'hidden', !m.armed); this.set('#health u', 'scale', (Math.max(0, P.down > 0 ? 0 : P.hp) / 100).toFixed(2)); this.set('#health', 'low', P.hp < 35); this.set('#health b', 'text', P.down > 0 ? 0 : Math.ceil(P.hp));
-    this.set('#ammo b', 'text', P.reload > 0 ? 'Reloading' : `${P.ammo[P.weapon]}`); this.set('#ammo span', 'text', WEAPONS[P.weapon].name); this.pain = Math.max(0, this.pain - dt * 2.5); this.set('#pain', 'opacity', (this.pain * .7).toFixed(2));
+    this.set('#ammo b', 'text', P.reload > 0 ? 'Reloading' : `${P.ammo[P.weapon]}`); this.set('#ammo', 'low', !P.reload && P.ammo[P.weapon] <= P.arms[P.weapon].mag * .34); this.set('#ammo span', 'text', P.arms[P.weapon].name); this.pain = Math.max(0, this.pain - dt * 2.5); this.set('#pain', 'opacity', (this.pain * .7).toFixed(2));
   }
 }

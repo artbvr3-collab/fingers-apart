@@ -82,7 +82,7 @@ kbd { font: inherit; font-weight: 600; padding: .05em .5em; border-radius: 5px; 
 #note { left: 50%; top: calc(50% + 5rem); transform: translateX(-50%); font-size: 1.5rem; white-space: nowrap; padding: .3rem 1rem; border-radius: 8px; opacity: 0; } #note.ok { background: var(--aqua); opacity: 1; text-shadow: none; } #note.bad { background: var(--red); opacity: 1; text-shadow: none; } #note.info { background: var(--navy); opacity: 1; text-shadow: none; }
 #hint { left: 50%; top: 22%; transform: translateX(-50%); font-size: 1.5rem; text-align: center; width: min(44rem, 90vw); text-wrap: balance; } #hint b { display: block; font-size: 5rem; line-height: 1; }
 #health { left: 2rem; bottom: 1.8rem; display: flex; gap: .7rem; align-items: center; } #health i { width: 14rem; height: .9rem; } #health u { background: #fff; } #health.low u { background: var(--red); }
-#ammo { right: 2rem; bottom: 1.4rem; text-align: right; } #ammo b { font-size: 2.2rem; line-height: 1; display: block; }
+#ammo { right: 2rem; bottom: 1.4rem; text-align: right; } #ammo b { font-size: 2.2rem; line-height: 1; display: block; } #ammo.low b { color: var(--sun); }
 #pain { inset: 0; box-shadow: inset 0 0 9rem 1rem var(--red); opacity: 0; }
 #fps { position: fixed; right: .6rem; top: 50%; background: var(--navy); color: #fff; padding: .2rem .6rem; font-size: .85rem; }
 

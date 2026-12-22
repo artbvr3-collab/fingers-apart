@@ -6,8 +6,9 @@ import { Track } from '../js/modes/track.js';
 import { Duel, Dodge } from '../js/modes/duel.js';
 import { Hold } from '../js/modes/hold.js';
 import { Precise } from '../js/modes/precise.js';
+import { Balls, KIT, SMG, PISTOL } from '../js/modes/balls.js';
 import { Free } from '../js/modes/free.js';
-import { FEEL, SWAP } from '../js/core/player.js';
+import { FEEL, SWAP, QUICK } from '../js/core/player.js';
 import { floor, BLOCKS, HALF_X, HALF_Z, cast } from '../js/core/world.js';
 import { defaultSettings, cleanSettings, upgrade, verticalFov } from '../js/core/settings.js';
 import { taxTable } from '../js/core/tax.js';
@@ -88,6 +89,22 @@ test('precise shots: balls never rest, hits and misses are counted, an ignored b
   const a = play(fresh(Precise), new Bot()); assert.ok(a.hits > 25 && a.hits <= a.fired && a.pace < 2, JSON.stringify(a)); const b = play(fresh(Precise), new Bot({ shoot: false, skill: .1 })); assert.equal(b.fired, 0); assert.ok(b.lost > 8);
   const e = fresh(Precise, { level: 0 }); go(e, 3.2); let slow = 9; for (let i = 0; i < 240; i++) { const p = { ...e.enemy.p }, was = e.enemy; e.frame(1 / 60, idle); if (was === e.enemy && e.enemy.pop > .8 && !(e.enemy.dead > 0)) slow = Math.min(slow, Math.hypot(e.enemy.p.x - p.x, e.enemy.p.y - p.y, e.enemy.p.z - p.z) * 60 > .02 ? 1 : 0); } assert.equal(slow, 1);
   const f = fresh(Precise), P = f.player; go(f, 3.3); P.pitch = -.8; go(f, .1, { pressed: ['fire'] }); assert.equal(f.mode.fired, 1); assert.equal(f.mode.hits, 0);
+});
+test('a reload with rounds left is quicker; in the balls nothing reloads by itself', () => {
+  const at = (e, input, done) => { let t = 0; for (; t < 4; t += 1 / 240) { e.frame(1 / 240, { ...idle, ...input, pressed: t ? [] : input.pressed || [] }); if (done(e.player)) return t; } return Infinity; };
+  const time = left => { const e = fresh(Balls), P = e.player; go(e, 3.2); P.ammo[PISTOL] = left; return at(e, { pressed: ['reload'] }, P => P.ammo[PISTOL] === KIT[PISTOL].mag); }, full = KIT[PISTOL].reload;
+  assert.ok(Math.abs(time(0) - full) < .02); assert.ok(Math.abs(time(2) - full * QUICK) < .02);
+  const e = fresh(Balls), P = e.player; go(e, 3.2); go(e, .1, { pressed: ['reload'] }); assert.equal(P.reload, 0, 'a full magazine is left alone'); P.ammo[PISTOL] = 0; go(e, .5, { held: { fire: true }, pressed: ['fire'] }); assert.equal(P.reload, 0); assert.equal(P.dry, 1);
+});
+test('balls: whoever uses the buttons pops them, whoever does not is stuck', () => {
+  let corners = 0, peeked = 0; for (let i = 1; i < 7; i++) { const r = play(fresh(Balls, { rand: rng(i) }), new Bot()); assert.ok(r.hits > r.balls * .75, JSON.stringify(r)); assert.ok(r.quicks > 2 && r.dry < 4, JSON.stringify(r)); corners += r.corners; peeked += r.peeked; }
+  assert.ok(corners > 20 && peeked > corners * .7, `${peeked} of ${corners}`);
+  const lazy = play(fresh(Balls), new Bot({ buttons: false })); assert.ok(lazy.hits <= KIT[PISTOL].mag && lazy.lost > 8, JSON.stringify(lazy));
+});
+test('the wrong weapon does nothing; a pillar goes away with its ball and with the run', () => {
+  const e = fresh(Balls), m = e.mode; go(e, 3.2); const hp = e.enemy.hp; m.hitEnemy(99, SMG); assert.equal(e.enemy.hp, hp); assert.equal(m.wrong, 1); m.hitEnemy(99, PISTOL); assert.equal(m.hits, 1);
+  let ok = 0; for (let i = 0; i < 40; i++) { const e = fresh(Balls, { rand: rng(i) }), m = e.mode; e.player.yaw = i; go(e, .1); if (!m.hide()) continue; ok++; const { b } = m.cover, x = (b.x0 + b.x1) / 2, z = (b.z0 + b.z1) / 2, wall = () => cast(x - 1.5, b.y0 + 1.5, z, 1, 0, 0, 1.5, 0, false) < 1.4; assert.ok(wall()); i % 2 ? m.end(e.enemy, 1) : fresh(); assert.ok(!wall()); }
+  assert.ok(ok > 30, `${ok} of 40`);
 });
 test('dodge: whoever stands gets hit, whoever moves mostly does not', () => { const a = play(fresh(Dodge), new Bot({ shoot: false })), b = play(fresh(Dodge), new Bot({ move: false, dodge: false, shoot: false })); assert.ok(b.taken > a.taken * 3 && b.falls > 2, `${a.taken} ${b.taken}`); assert.ok(a.dodged > 25); });
 test('a shell hurts inside its circle only, and a roll goes through', () => {

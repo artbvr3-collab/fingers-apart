@@ -28,6 +28,8 @@ export const BUOY = [[.02, .0, C.navy], [.26, .04, C.navy], [.4, .28, C.navy], [
 
 /* a beach ball for the precise shots, radius 1 */
 export const BEACH = Array.from({ length: 13 }, (_, i) => { const a = (i / 12 - .5) * Math.PI; return [Math.max(0, Math.cos(a)), Math.sin(a), i < 1 || i > 10 ? C.navy : (i >> 1) % 2 ? C.red : C.white]; });
+/* its bigger yellow sister, for the SMG */
+export const YELLOW = BEACH.map(([r, y], i) => [r, y, i === 5 || i === 6 ? C.navy : C.sun]);
 
 /* depth marks on the walls: one canvas, one row per mark */
 export const MARKS = ['1.4 m', '2.2 m', '3.2 m', 'NO DIVING'];
