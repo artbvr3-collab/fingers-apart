@@ -1,0 +1,116 @@
+/* node --test items/gamepad-trainer/tests/*.test.mjs */
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { deadzone, curve, lookRate } from '../js/core/stick.js';
+import { Buttons, Capture, assign, defaults, pressure, pushedAxis } from '../js/core/bindings.js';
+import { Judge } from '../js/core/judge.js';
+import { TaxMeter, taxTable, MIN_PRESSES } from '../js/core/tax.js';
+import { Difficulty, nextStart, tune, commandSet, unlocked, PER_RUN, MAX } from '../js/core/difficulty.js';
+
+const near = (a, b, e = 1e-6) => assert.ok(Math.abs(a - b) < e, `${a} ≈ ${b}`);
+const S = { deadRight: .1, curve: 2, sensX: 200, sensY: 100, sensAds: .5, invertY: false };
+
+test('dead zone: silent inside, no jump at the edge, full at the rim, direction kept', () => {
+  assert.equal(deadzone(.06, .06, .1).m, 0);
+  assert.ok(deadzone(.1001, 0, .1).m < .001);
+  assert.equal(deadzone(1, 0, .1).m, 1); assert.equal(deadzone(.8, .8, .1).m, 1);
+  const d = deadzone(.3, .4, .1); near(d.x / d.y, .75);
+  assert.equal(deadzone(0, 0, 0).m, 0); assert.equal(deadzone(NaN, 0, .1).m, 0);
+});
+test('curve: ends fixed, centre calmer, always growing', () => {
+  for (const p of [1, 1.7, 3]) { assert.equal(curve(0, p), 0); assert.equal(curve(1, p), 1); }
+  near(curve(.4, 1), .4); assert.ok(curve(.4, 2) < .4);
+  for (let m = 0; m < 1; m += .05) assert.ok(curve(m + .05, 1.7) > curve(m, 1.7));
+});
+test('look: separate axes, aiming multiplier, inverted Y', () => {
+  near(lookRate(1, 0, S).yaw, 200 * Math.PI / 180); near(lookRate(0, -1, S).pitch, 100 * Math.PI / 180);
+  near(lookRate(1, 0, S, 1).yaw, 100 * Math.PI / 180);
+  assert.ok(lookRate(0, -1, { ...S, invertY: true }).pitch < 0);
+});
+
+const pad = (down = [], axes = [0, 0, 0, 0]) => ({ buttons: Array.from({ length: 17 }, (_, i) => ({ pressed: down.includes(i), value: down.includes(i) ? 1 : 0 })), axes });
+test('a trembling trigger is one press', () => {
+  const b = new Buttons(), at = v => { const p = pad(); p.buttons[7].value = v; return b.read(p, { fire: { k: 'b', i: 7 } }); };
+  assert.deepEqual([.1, .4, .3, .4, .3, .1, .5].map(v => at(v).length), [0, 1, 0, 0, 0, 0, 1]);
+});
+test('rebinding swaps instead of leaving an action without a button', () => {
+  const { actions, swapped } = assign(defaults().actions, 'roll', { k: 'b', i: 1 });
+  assert.equal(swapped, 'slide'); assert.equal(actions.roll.i, 1); assert.equal(actions.slide.i, 5);
+  assert.equal(assign(defaults().actions, 'roll', { k: 'b', i: 5 }).swapped, null);
+});
+test('capture ignores a button held since before', () => {
+  const c = new Capture(pad([0]));
+  assert.equal(c.read(pad([0]), 0), null); assert.deepEqual(c.read(pad([0, 4]), .1), { k: 'b', i: 4 });
+  const d = new Capture(pad([0])); d.read(pad(), 0); assert.deepEqual(d.read(pad([0]), .1), { k: 'b', i: 0 });
+});
+test('capture learns a trigger that is an axis, also one that lies about its rest', () => {
+  for (const [start, path] of [[-1, [-.5, .3, 1, 1, 1, 1, 1, 1, 0, -1]], [0, [-.9, .3, 1, 1, 1, 1, 1, 1, 0, -1]]]) {
+    const ax = v => pad([], [0, 0, 0, 0, v]), c = new Capture(ax(start), [0, 1, 2, 3]); let got = null, t = 0;
+    for (const v of [...path, -1, -1, -1, -1, -1, -1]) { got ||= c.read(ax(v), t); t += .05; }
+    assert.deepEqual(got, { k: 'a', i: 4, rest: -1, peak: 1 });
+    near(pressure(ax(0), got), .5); assert.equal(pressure(ax(-1), got), 0);
+  }
+});
+test('stick wizard finds the axis and its sense', () => {
+  assert.deepEqual(pushedAxis([0, 0, 0, 0], [0, 0, .2, -.9]), { i: 3, s: -1 });
+  assert.equal(pushedAxis([0, 0], [.3, .3]), null); assert.equal(pushedAxis([0, 0], [.9, 0], [0]), null);
+});
+
+/* runs a judge for `T` seconds; presses {t: action}, on(t) → is the aim on target */
+function judge(presses, on = () => true, T = 3) {
+  const j = new Judge(), out = []; j.call('roll', .5, 1); const keys = Object.keys(presses).map(Number).sort((a, b) => a - b);
+  for (let t = 0; t < T; t += .01) { while (keys.length && keys[0] <= t) { const v = j.press(presses[keys.shift()], t); if (v) out.push(v.kind); } const v = j.feed(t, .01, on(t)); if (v) out.push(v.kind); }
+  return out;
+}
+test('a press counts only if right, in time and with the aim kept', () => {
+  assert.deepEqual(judge({ 1: 'roll' }), ['ok']);
+  assert.deepEqual(judge({ 1: 'jump' }), ['wrong']);
+  assert.deepEqual(judge({}), ['late']); assert.deepEqual(judge({ 1.8: 'roll' }), ['late']);
+  assert.deepEqual(judge({ 1: 'roll' }, t => t < 1), ['aim'], 'aim lost by the press');
+  assert.deepEqual(judge({ 1: 'roll' }, t => t > 1.3), ['aim'], 'aim was not there before');
+  assert.deepEqual(judge({ 1: 'roll' }, t => t < 1.05 || t > 1.1), ['ok'], 'a short slip is forgiven');
+  assert.deepEqual(judge({ .8: 'fire', 1: 'roll' }), ['ok'], 'shooting meanwhile is free');
+  assert.deepEqual(judge({ 1.45: 'roll' }), ['ok'], 'pressed in time, judged a moment later');
+});
+
+/* 60 s at `fps`: rolls every 4 s (each spoils the aim for .3 s), reloads that cost nothing, two jumps */
+function run(fps, spoil = .3) {
+  const m = new TaxMeter(), dt = 1 / fps, rolls = [], rel = [], ev = [];
+  for (let i = 0; i < 12; i++) { ev.push([2 + i * 4, 'roll'], [4 + i * 4, 'reload']); rolls.push(2 + i * 4); } ev.push([51, 'jump'], [53, 'jump']); ev.sort((a, b) => a[0] - b[0]);
+  for (let k = 0; k < 60 * fps; k++) { const t = k * dt; while (ev.length && ev[0][0] <= t) m.press(ev.shift()[1], t);
+    const bad = rolls.some(r => t >= r && t < r + spoil); m.sample(t, dt, !bad, true, !bad); }
+  return m.finish();
+}
+test('button tax: priced, sorted worst first, no number without data', () => {
+  const { baseline, rows } = taxTable([run(120)]);
+  near(baseline, 100); assert.deepEqual(rows.map(r => r.id), ['roll', 'reload', 'jump']);
+  near(rows[0].tax, 40, 1.5); near(rows[1].tax, 0); assert.ok(rows[0].sure && !rows[1].sure); assert.equal(rows[0].stopped, 12); assert.equal(rows[1].stopped, 0);
+  assert.deepEqual([rows[2].enough, rows[2].tax, rows[2].n], [false, null, 2]);
+});
+test('button tax does not depend on the frame rate', () => { near(taxTable([run(30)]).rows[0].tax, taxTable([run(240)]).rows[0].tax, 5); });
+test('button tax: runs add up, each against its own baseline', () => {
+  const one = (base, act, n) => ({ base: { on: base * 50, all: 50 }, acts: { roll: { n, on: act * n, all: n, sq: act * act * n, moved: 0, stopped: 0 } } });
+  assert.equal(taxTable([one(.9, .7, MIN_PRESSES - 2)]).rows[0].enough, false);
+  const r = taxTable([one(.9, .7, 3), one(.5, .3, 3)]).rows[0]; assert.ok(r.enough); near(r.tax, 20);
+});
+test('button tax: a loss lost in the noise is not called sure', () => {
+  const acts = { roll: { n: 6, on: 3, all: 6, sq: 3, moved: 0, stopped: 0 } }, r = taxTable([{ base: { on: 40, all: 60 }, acts }]).rows[0];   // three perfect presses, three lost ones
+  assert.ok(r.tax > 15 && !r.sure, JSON.stringify(r));
+});
+test('button tax: time with a hidden target is not a miss, a cut window is dropped', () => {
+  const m = new TaxMeter(); for (let t = 0; t < 10; t += .01) { if (Math.abs(t - 5) < .005 || Math.abs(t - 9.8) < .005) m.press('roll', t); m.sample(t, .01, t < 4, t < 4, true); }
+  const r = m.finish(); near(r.base.on, r.base.all); assert.equal(r.acts.roll.n, 0);
+  assert.equal(taxTable([{ base: { on: 1, all: 2 }, acts: {} }]).baseline, null);
+});
+
+test('difficulty grows with a streak, eases on failure, stays in range', () => {
+  const d = new Difficulty(2); d.hit(); const first = d.level - 2; const b = d.level; d.hit(); assert.ok(d.level - b > first);
+  const top = d.level; d.miss(); assert.ok(d.level < top); assert.equal(d.streak, 0); assert.equal(d.peak, top);
+  for (let i = 0; i < 200; i++) d.hit(); assert.equal(d.level, MAX); for (let i = 0; i < 200; i++) d.miss(); assert.equal(d.level, 0);
+  assert.equal(new Difficulty(NaN).level, 0); assert.ok(nextStart(6) < 6); assert.equal(nextStart(0), 0);
+});
+test('levels: the enemy always moves, and gets faster and less predictable', () => {
+  assert.ok(tune(0).speed > 1); for (let l = 0; l < 10; l++) { const a = tune(l), b = tune(l + 1); assert.ok(b.speed > a.speed && b.turnEvery < a.turnEvery && b.tolerance < a.tolerance && b.callWindow < a.callWindow); }
+  assert.equal(unlocked(0).length, 3); assert.equal(unlocked(10).length, 7);
+  const first = commandSet(10), rest = commandSet(10, Object.fromEntries(first.map(a => [a, 6]))); assert.equal(first.length, PER_RUN); assert.equal(new Set([...first, ...rest]).size, 7, 'two runs cover everything');
+});
