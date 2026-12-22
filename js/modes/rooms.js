@@ -15,7 +15,7 @@ const LOOT = { empty: [2, 3], full: .6, reach: .8 }, MERCY = 3, EASE = .008;   /
 export class Rooms extends Mode {
   id = 'rooms'; armed = true;
   constructor(eng, o) {
-    super(eng, { length: Infinity, ...o }); const P = eng.player, level = this.level = building(this.rand), door = level.doors[1];
+    super(eng, { length: Infinity, ...o }); const P = eng.player, level = this.level = building(this.rand, o?.place), door = level.doors[1];
     P.arms = GUNS; P.strict = true; P.weapon = STITCHER; P.ammo = GUNS.map(w => w.mag); P.hp = HEALTH; P.shield = SHIELD; P.p = { x: door.x * .4, y: 0, z: -3.2 };
     Object.assign(this, { shots: [], at: 0, tail: 0, cleared: 0, deaths: 0, taken: 0, kills: 0, time: 0, fired: 0, landed: 0, heads: 0, look: 0 }); P.mend = 0; this.heal = new Heal(P, eng.emit); this.saved = this.heal.save(); eng.enter(level); this.window();
   }
@@ -27,7 +27,7 @@ export class Rooms extends Mode {
   /* opens the way into the next room and puts somebody there */
   next() {
     const { level } = this, room = level.rooms[++this.at]; swing(level.doors[this.at], true); this.inside = 0; if (room.i > SIZE.rooms) { this.window(); return; }
-    if (!room.empty) { const n = 1 + (this.rand() < this.foe.more) + (this.rand() < this.foe.third), spots = [...room.spots]; room.cast = Array.from({ length: n }, () => ({ spot: spots.splice(Math.floor(this.rand() * spots.length), 1)[0], kind: this.pick(), weapon: this.rand() < ANVILS ? ANVIL : STITCHER })); }
+    if (!room.empty) { const n = 1 + (this.rand() < this.foe.more) + (this.rand() < this.foe.third) + (room.crowd > 0 && this.rand() < room.crowd), spots = [...room.spots]; room.cast = Array.from({ length: n }, () => ({ spot: spots.splice(Math.floor(this.rand() * spots.length), 1)[0], kind: this.pick(), weapon: this.rand() < ANVILS ? ANVIL : STITCHER })); }
     this.scatter(room); this.window(); this.people(); this.saved = { ...this.heal.save(), loot: this.level.rooms.map(r => r.loot.map(l => l.taken)) };
   }
   /* something to find: more of it where nobody waits */
@@ -103,5 +103,5 @@ export class Rooms extends Mode {
   missed() { if (this.t < 0 || this.over) return; this.fired++; this.alarm(); }
   get score() { return `Room ${Math.min(SIZE.rooms, Math.max(1, this.at))} of ${SIZE.rooms}`; }
   get clock() { return Math.max(0, this.t); }
-  result() { const P = this.eng.player, { cleared, deaths, taken, kills, fired, landed, heads } = this; return { ...super.result(), rooms: cleared, of: SIZE.rooms, deaths, taken: Math.round(taken), kills, fired, landed, heads, reloads: P.reloads, quicks: P.quicks, used: this.heal.used, healed: Math.round(this.heal.healed), pace: kills ? this.time / kills : null }; }
+  result() { const P = this.eng.player, { cleared, deaths, taken, kills, fired, landed, heads } = this; return { ...super.result(), place: this.level.place, rooms: cleared, of: SIZE.rooms, deaths, taken: Math.round(taken), kills, fired, landed, heads, reloads: P.reloads, quicks: P.quicks, used: this.heal.used, healed: Math.round(this.heal.healed), pace: kills ? this.time / kills : null }; }
 }

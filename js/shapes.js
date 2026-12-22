@@ -1,11 +1,10 @@
 /* Meshes built in code: the pool and what stands around it, the buoy, simple solids. Colours are linear. */
-import { SIZE } from './core/rooms.js';
 import { floor, slope, HALF_X, HALF_Z, RIM, BLOCKS } from './core/world.js';
 export const hex = h => [1, 3, 5].map(i => Math.pow(parseInt(h.slice(i, i + 2), 16) / 255, 2.2));
 export const C = { tile: hex('#d3e9e6'), aqua: hex('#3f98a3'), navy: hex('#12345b'), red: hex('#e23d28'), sun: hex('#f2b820'), white: hex('#f6f7f2'), deck: hex('#c9cfc6'), grass: hex('#6f8f5a'), skin: hex('#c98f6b'), steel: hex('#8a979e') };
 
 const tri = (o, a, b, c, n, col, m) => { for (const p of [a, b, c]) o.push(...p, ...n, ...col, m); };
-const quad = (o, a, b, c, d, n, col, m = 0) => { tri(o, a, b, c, n, col, m); tri(o, a, c, d, n, col, m); };
+export const quad = (o, a, b, c, d, n, col, m = 0) => { tri(o, a, b, c, n, col, m); tri(o, a, c, d, n, col, m); };
 export function box(o, x0, y0, z0, x1, y1, z1, col, m = 0, top = col) {
   quad(o, [x0, y1, z0], [x0, y1, z1], [x1, y1, z1], [x1, y1, z0], [0, 1, 0], top, m); quad(o, [x0, y0, z0], [x1, y0, z0], [x1, y0, z1], [x0, y0, z1], [0, -1, 0], col, m);
   quad(o, [x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1], [0, 0, 1], col, m); quad(o, [x1, y0, z0], [x0, y0, z0], [x0, y1, z0], [x1, y1, z0], [0, 0, -1], col, m);
@@ -32,9 +31,14 @@ export const BEACH = Array.from({ length: 13 }, (_, i) => { const a = (i / 12 - 
 /* its bigger yellow sister, for the SMG */
 export const YELLOW = BEACH.map(([r, y], i) => [r, y, i === 5 || i === 6 ? C.navy : C.sun]);
 
-/* depth marks on the walls: one canvas, one row per mark */
+/* everything written on walls: one sheet of rows, 4 cells in each */
 export const MARKS = ['1.4 m', '2.2 m', '3.2 m', 'NO DIVING'];
-export function markCanvas() { const c = document.createElement('canvas'); c.width = 512; c.height = 512; const g = c.getContext('2d'); g.fillStyle = '#000'; g.fillRect(0, 0, 512, 512); g.fillStyle = '#fff'; g.textAlign = 'center'; g.textBaseline = 'middle'; MARKS.forEach((t, i) => { let s = 104; do g.font = `700 ${s -= 4}px "Avenir Next", Bahnschrift, "Segoe UI", sans-serif`; while (g.measureText(t).width > 480); g.fillText(t, 256, 64 + i * 128); }); return c; }
+export const SHEET = { rows: 16, digits: 4, names: { baths: 6, station: 7, lab: 8, depot: 9 }, exit: 10 };
+export function markCanvas() {
+  const c = document.createElement('canvas'); c.width = 512; c.height = 2048; const g = c.getContext('2d'); g.fillStyle = '#000'; g.fillRect(0, 0, 512, 2048); g.fillStyle = '#fff'; g.textAlign = 'center'; g.textBaseline = 'middle'; const font = '"Avenir Next", Bahnschrift, "Segoe UI", sans-serif';
+  const row = (t, i) => { let s = 104; do g.font = `700 ${s -= 4}px ${font}`; while (g.measureText(t).width > 480); g.fillText(t, 256, 64 + i * 128); }; MARKS.forEach(row); for (const [id, i] of Object.entries(SHEET.names)) row(id.toUpperCase(), i); row('EXIT', SHEET.exit);
+  for (let i = 0; i < 8; i++) { g.font = `800 128px ${font}`; g.fillText(i + 1, 64 + (i % 4) * 128, 70 + (SHEET.digits + (i >> 2)) * 128); } return c;
+}
 
 export function pool() {
   const o = [], N = 60, X = HALF_X, Z = HALF_Z, z = i => -Z + i / N * 2 * Z;
@@ -43,7 +47,7 @@ export function pool() {
     for (const s of [-1, 1]) { quad(o, [s * X, ya, a], [s * X, yb, b], [s * X, 2, b], [s * X, 2, a], [-s, 0, 0], C.tile, 1); quad(o, [s * X, 2, a], [s * X, 2, b], [s * X, 2.25, b], [s * X, 2.25, a], [-s, 0, 0], C.navy, 1); quad(o, [s * X, 2.25, a], [s * X, 2.25, b], [s * X, RIM, b], [s * X, RIM, a], [-s, 0, 0], C.tile, 1); } }
   const wall = C.tile; for (const s of [-1, 1]) { const y = floor(0, s * Z); quad(o, [-X, y, s * Z], [X, y, s * Z], [X, 2, s * Z], [-X, 2, s * Z], [0, 0, -s], wall, 1); quad(o, [-X, 2, s * Z], [X, 2, s * Z], [X, 2.25, s * Z], [-X, 2.25, s * Z], [0, 0, -s], C.navy, 1); quad(o, [-X, 2.25, s * Z], [X, 2.25, s * Z], [X, RIM, s * Z], [-X, RIM, s * Z], [0, 0, -s], wall, 1); }
   /* marks */
-  const mark = (row, at, w, s, side) => { const u = [[0, 1 - row / 4 - .25], [1, 1 - row / 4 - .25], [1, 1 - row / 4], [0, 1 - row / 4]], y0 = 1.05, y1 = 1.05 + w / 4, P = side === 'x' ? [[s * (X - .012), y0, at + s * w / 2], [s * (X - .012), y0, at - s * w / 2], [s * (X - .012), y1, at - s * w / 2], [s * (X - .012), y1, at + s * w / 2]].map(p => s > 0 ? [p[0], p[1], 2 * at - p[2]] : [p[0], p[1], 2 * at - p[2]]) : [[at + s * w / 2, y0, s * (Z - .012)], [at - s * w / 2, y0, s * (Z - .012)], [at - s * w / 2, y1, s * (Z - .012)], [at + s * w / 2, y1, s * (Z - .012)]];
+  const mark = (row, at, w, s, side) => { const e = 1 / SHEET.rows, u = [[0, 1 - (row + 1) * e], [1, 1 - (row + 1) * e], [1, 1 - row * e], [0, 1 - row * e]], y0 = 1.05, y1 = 1.05 + w / 4, P = side === 'x' ? [[s * (X - .012), y0, at + s * w / 2], [s * (X - .012), y0, at - s * w / 2], [s * (X - .012), y1, at - s * w / 2], [s * (X - .012), y1, at + s * w / 2]].map(p => s > 0 ? [p[0], p[1], 2 * at - p[2]] : [p[0], p[1], 2 * at - p[2]]) : [[at + s * w / 2, y0, s * (Z - .012)], [at - s * w / 2, y0, s * (Z - .012)], [at - s * w / 2, y1, s * (Z - .012)], [at + s * w / 2, y1, s * (Z - .012)]];
     const n = side === 'x' ? [-s, 0, 0] : [0, 0, -s]; for (const j of [0, 1, 2, 0, 2, 3]) o.push(...P[j], ...n, ...u[j], .5, 3); };
   for (const s of [-1, 1]) { mark(0, 16, 3.2, s, 'x'); mark(1, 0, 3.2, s, 'x'); mark(2, -16, 3.2, s, 'x'); } mark(3, 0, 6, 1, 'z'); mark(2, 0, 3.6, -1, 'z');
   /* rim, deck, lawn */
@@ -58,23 +62,5 @@ export function pool() {
   /* flags over the lanes */
   for (const q of [-10, 14]) { box(o, -X - .3, 5.32, q - .01, X + .3, 5.34, q + .01, C.navy); for (const s of [-1, 1]) box(o, s * (X + .3) - .05, RIM, q - .05, s * (X + .3) + .05, 5.4, q + .05, C.steel); for (let i = 0; i < 50; i++) { const x = -X + (i + .5) * .5, c = [C.red, C.white, C.sun, C.white][i % 4]; for (const n of [1, -1]) tri(o, [x - .17, 5.32, q], [x + .17, 5.32, q], [x, 4.92, q], [0, 0, n], c, 0); } }
   for (const b of BLOCKS) { const t = Math.min(.1, .1); box(o, b.x0, b.y0, b.z0, b.x1, b.y1 - t, b.z1, C.aqua, 1); box(o, b.x0 - .03, b.y1 - t, b.z0 - .03, b.x1 + .03, b.y1, b.z1 + .03, C.white); }
-  return o;
-}
-
-/* the building of the rooms: tiles with a navy line, a coloured foot that changes from room to room, beams instead of a ceiling */
-export function house(level) {
-  const o = [], foot = [C.aqua, hex('#7fb7a6'), hex('#5f8fb8')], line = SIZE.low, { high } = SIZE;
-  const wall = (b, col) => { box(o, b.x0, 0, b.z0, b.x1, line, b.z1, col, 1); box(o, b.x0 - .012, line, b.z0 - .012, b.x1 + .012, line + .09, b.z1 + .012, C.navy); box(o, b.x0, line + .09, b.z0, b.x1, high, b.z1, C.tile, 1, C.white); };
-  /* a shutter that stopped half way: slats, a heavy white rail at the bottom to see where the gap begins; tiles above */
-  const shutter = b => { const top = 2.75, rail = .13; box(o, b.x0 - .03, b.y0, b.z0 - .03, b.x1 + .03, b.y0 + rail, b.z1 + .03, C.white); box(o, b.x0, b.y0 + rail, b.z0, b.x1, b.y0 + rail + .07, b.z1, C.navy); for (let y = b.y0 + rail + .07, i = 0; y < top - .01; y += .11, i++) box(o, b.x0 + (i % 2) * .025, y, b.z0 + (i % 2) * .025, b.x1 - (i % 2) * .025, Math.min(top, y + .11), b.z1 - (i % 2) * .025, i % 2 ? C.steel : hex('#a9b9bd')); box(o, b.x0, top, b.z0, b.x1, high, b.z1, C.tile, 1, C.white); };
-  for (const r of level.rooms) {
-    const col = foot[r.i % 3], X = r.w; quad(o, [-X, 0, r.z0], [-X, 0, r.z1], [X, 0, r.z1], [X, 0, r.z0], [0, 1, 0], C.tile, 4);
-    for (const b of [...r.front, ...r.solids]) if (b.kind === 'head') box(o, b.x0, b.y0, b.z0, b.x1, b.y1, b.z1, C.tile, 1, C.white); else if (b.kind === 'under') shutter(b); else if (b.kind === 'low') { box(o, b.x0, 0, b.z0, b.x1, b.y1 - .1, b.z1, C.aqua, 1); box(o, b.x0 - .03, b.y1 - .1, b.z0 - .03, b.x1 + .03, b.y1, b.z1 + .03, C.white); } else wall(b, col);
-    for (let z = r.z1 - 1.7; z > r.z0 + .5; z -= 2.6) box(o, -X, high - .02, z - .07, X, high + .16, z + .07, C.white);
-  }
-  for (const { box: b, z } of level.gates) {   // thick white frames, tiles over a door
-    const door = b.y1 === SIZE.doorHigh, y = door ? 0 : line; if (door) box(o, b.x0, b.y1, z - .15, b.x1, high, z + .15, C.tile, 1, C.white);
-    for (const x of [b.x0, b.x1]) box(o, x - .07, y, z - .24, x + .07, b.y1 + .07, z + .24, C.white); box(o, b.x0 - .07, b.y1 - .07, z - .24, b.x1 + .07, b.y1 + .07, z + .24, C.white);
-  }
   return o;
 }

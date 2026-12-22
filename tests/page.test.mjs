@@ -13,7 +13,7 @@ test('without a pad the page says so, and a run does not start', opt, async () =
   await p.eval('__pad.on = true; 0'); await sleep(200); assert.match(await text(), /Everything the browser reports/); await p.eval('__pad.on = false; 0'); await sleep(200); assert.match(await text(), /see a gamepad yet/);
 });
 test('the pad alone walks the menu; at rest the arena is not redrawn', opt, async () => {
-  await fresh(); await tap(13); await tap(13); await tap(13); assert.match(await p.eval('document.activeElement.innerText'), /Other modes/);
+  await fresh(); for (let i = 0; i < 7; i++) await tap(13); assert.match(await p.eval('document.activeElement.innerText'), /Other modes/);
   const d = await p.eval('__draws'); await sleep(500); assert.equal(await p.eval('__draws'), d);
   await tap(13); await tap(0); assert.match(await text(), /Settings/); const fov = await p.eval('trainer.settings.fov'); await tap(15); await tap(15); assert.equal(await p.eval('trainer.settings.fov'), fov + 2);
   await tap(1); assert.match(await text(), /Fingers apart/); await p.go(); assert.equal(await p.eval('trainer.settings.fov'), fov + 2, 'kept');
@@ -41,6 +41,10 @@ test('rooms: LB heals and opens the wheel; the reticle follows its settings', op
   await fresh(); await click('Rooms'); await until(() => p.eval('trainer.eng.mode.at === 1'), 6000, 'the first room'); await p.eval('trainer.eng.foes = []; trainer.eng.mode.progress = () => {}; trainer.eng.player.hp = 30; 0'); await p.eval('__pad.b[4] = 1; 0'); await sleep(450); assert.equal(await p.eval('document.getElementById("wheel").hasAttribute("hidden")'), false);
   await p.eval('__pad.a[3] = -1; 0'); await sleep(150); assert.match(await p.eval('document.querySelector("#wheel g.on").textContent'), /Medkit/); await p.eval('__pad.b[4] = 0; 0'); await sleep(100); await p.eval('__pad.a[3] = 0; 0'); assert.equal(await p.eval('document.getElementById("use").hidden'), false); await until(() => p.eval('trainer.eng.player.hp === 100'), 6000, 'health');
   const r = () => p.eval('+document.querySelector("#reticle .ring.line").getAttribute("r")'); const calm = await r(); assert.ok(calm > 13, `${calm}`); await p.eval('__pad.a[0] = 1; 0'); await sleep(350); assert.ok(await r() > calm * 1.25, 'wider on the move'); await p.eval('__pad.a[0] = 0; __pad.b[6] = 1; 0'); await sleep(500); assert.equal(await r(), 12, 'closed when aiming'); await p.eval('__pad.b[6] = 0; 0'); await p.eval('trainer.settings.ringSpread = false; trainer.settings.ringSize = 9; 0'); await sleep(100); assert.equal(await r(), 9); await p.eval('trainer.settings.dotSize = 0; 0'); await sleep(100); assert.equal(await p.eval('document.querySelector("#reticle .spot.line").getAttribute("display")'), 'none');
+});
+test('rooms: a building can be chosen and stays chosen; brightness reaches the picture', opt, async () => {
+  for (const n of ['Baths', 'Station', 'Lab', 'Depot']) { await fresh(); await click(n); assert.equal(await p.eval('trainer.eng.level.place'), n.toLowerCase()); await sleep(400); await p.eval('trainer.start("rooms")'); assert.equal(await p.eval('trainer.eng.level.place'), n.toLowerCase()); await p.eval('trainer.settings.bright = 1.6; trainer.settings.detail = 0; 0'); await sleep(250); await p.eval('trainer.settings.detail = 1; 0'); await sleep(250); }
+  await fresh(); await click('Rooms'); const first = await p.eval('trainer.eng.level.place'); await p.eval('trainer.start("rooms")'); assert.notEqual(await p.eval('trainer.eng.level.place'), first);
 });
 test('losing the pad in a run pauses it', opt, async () => { await fresh(); await click('Warm-up'); await sleep(200); await p.eval('__pad.on = false; 0'); await sleep(200); assert.match(await text(), /Gamepad connection lost/); });
 test('no errors in the console', opt, () => assert.deepEqual(p.errors, []));

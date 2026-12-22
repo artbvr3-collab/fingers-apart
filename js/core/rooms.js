@@ -1,7 +1,9 @@
-/* The pool building: a chain of rooms along −z, put together at random from prepared plans.
-   All sizes of rooms and camera are here. A plan is drawn for a door on the left (u < 0) and an exit on
-   the right; every second room is mirrored, so openings alternate. u runs across, v from the entrance in. */
-import { clamp } from './util.js';
+/* A building: a chain of rooms along −z, put together at random from the plans of one place (plans.js).
+   All sizes of rooms and camera are here. Every second room is mirrored, so openings alternate. */
+import { clamp, rng } from './util.js';
+import { PLACES, PROPS } from './plans.js';
+import { furnish } from './lamps.js';
+export { PLACES };
 
 /* metres; sizes and camera follow gameplay frames of ARC Raiders' Stella Montis (measured by eye, ±20%).
    low: over the crouched camera (1.16) and under a standing head, so a crouch hides and one has to stand up to shoot;
@@ -13,21 +15,6 @@ const WIDE = .3, WINDOW = .4;                                                 //
    before a wall it is about to meet; lift: up over the head where there is no place beside it */
 export const CAMERA = { back: 2.3, closer: .7, shoulder: .4, top: 2.95, pad: .1, gap: .16, out: 7, sideways: 9, early: 8, lift: .32 };
 
-/* full and low: boxes [u0, v0, u1, v1]; under: the same, but open below; `must`: there is no other way than under it. spots: where somebody may hide, [u, v] or [u, v, u2, v2] with the place to look out from, or [u, v, 'low'] */
-const PLANS = [
-  { name: 'lockers', w: 5.5, d: 10, must: true, under: [[-.8, 6.4, 1.7, 6.7]], full: [[1.2, 3.3, 5.5, 3.6], [-5.5, 6.4, -.8, 6.7], [1.7, 6.4, 5.5, 6.7]], low: [[-4.2, 3.4, -2.8, 4]], spots: [[2.3, 4.4, .7, 4.5], [-1.9, 7.5, -.2, 7.5], [-4.8, 9.2], [4.7, 1], [-3.5, 4.65, 'low']] },
-  { name: 'showers', w: 5.5, d: 11, under: [[-3, 5.5, .1, 5.8]], full: [[-1.4, 2.6, -.4, 3.6], [2.1, 3.1, 3.1, 4.1], [-4, 5.1, -3, 6.1], [.1, 5.7, 1.1, 6.7], [3.4, 6.5, 4.4, 7.5], [-2.3, 8.1, -1.3, 9.1]], low: [], spots: [[.6, 7.2, 1.7, 7.2], [-1.8, 9.6, -.7, 9.6], [-3.5, 6.6, -4.6, 6.4], [2.6, 4.6, 1.5, 4.6], [4.9, 10.2], [-4.9, .9]] },
-  { name: 'corridor', w: 5.5, d: 10, under: [[-.7, 1.6, -.4, 3.2]], full: [[-.7, 0, -.4, 1.6], [-.7, 3.2, -.4, 4.4], [.4, 6.6, .7, 10]], low: [[-4.6, 5.6, -3.2, 6.2], [2.6, 4.4, 4, 5]], spots: [[.3, 3.4, .3, 4.9], [4.8, 1], [4.7, 9.2], [-.2, 9.2], [-4.8, 9.2], [3.3, 5.65, 'low'], [-3.9, 6.85, 'low']] },
-  { name: 'benches', w: 6, d: 10, full: [[-.45, 4.8, .45, 5.7], [5, 2.2, 6, 4.2], [-6, 7.4, -4.9, 8.2]], low: [[-4.4, 3, -1.9, 3.6], [1.4, 3.6, 3.6, 4.2], [-3.4, 6.3, -1.2, 6.9], [2, 6.6, 4.2, 7.2]], spots: [[-3.1, 4.25, 'low'], [2.5, 4.85, 'low'], [-2.3, 7.55, 'low'], [3.1, 7.85, 'low'], [5.4, 4.9, 4.4, 5], [-5.4, 9.1, -4.2, 9.1]] },
-  { name: 'cubicles', w: 5.5, d: 10.5, must: true, under: [[-2.4, 5, 3, 5.3]], full: [[3, 2.4, 5.5, 2.6], [3, 4.6, 5.5, 4.8], [3, 6.8, 5.5, 7], [-5.5, 5, -2.4, 5.3]], low: [[-1.2, 6.6, .6, 7.2], [-.9, 2.9, .3, 3.5]], spots: [[4.6, 3.6], [4.6, 5.8], [4.7, 1.2], [-3.4, 6.1, -1.9, 6], [-4.8, 9.6], [-.3, 7.85, 'low'], [4.8, 7.8]] },
-  { name: 'lane', w: 6, d: 11, under: [[2.2, 3.2, 6, 3.5]], full: [[-6, 3.2, -1, 3.5], [1.9, 3.2, 2.2, 7.4]], low: [[-.6, 8.4, 1.4, 9], [3.6, 5.6, 5, 6.2], [-4.4, 6, -3, 6.6]], spots: [[.4, 9.65, 'low'], [-3.7, 7.25, 'low'], [-2.2, 4.4, -.3, 4.4], [2.9, 4.2], [5.2, 9.8], [4.3, 6.85, 'low'], [5.2, 1]] },
-  { name: 'plant', w: 5.8, d: 10.5, under: [[-.9, 3.2, .7, 6.4]], full: [[-1.9, 3.2, -.9, 6.4], [.7, 3.2, 1.7, 6.4], [-5.8, 8, -3.6, 8.3]], low: [[-5.8, 5.2, -4.2, 5.8], [2.9, 3, 4.3, 3.6]], spots: [[-.9, 7.1, -2.6, 7], [.8, 7.1, 2.5, 7], [-5, 9.4, -3, 9.3], [5.1, 1], [3.6, 4.25, 'low'], [-5, 6.45, 'low']] },
-  { name: 'cross wall', w: 5.5, d: 10, under: [[-4.3, 4.6, -2.1, 4.9]], full: [[-5.5, 4.6, -4.3, 4.9], [-2.1, 4.6, 1.7, 4.9], [3.9, 4.6, 5.5, 4.9], [-4, 6.9, -3.1, 7.8]], low: [[-.9, 2.4, .6, 3], [-1, 7.2, .8, 7.8]], spots: [[-1.2, 5.6, -2.8, 5.7], [.8, 5.6, 2.5, 5.7], [4.8, 5.7], [-4.9, 5.7], [-3.5, 8.5, -2.4, 8.6], [-.1, 8.45, 'low'], [4.8, .9]] },
-  { name: 'store', w: 3.5, d: 8, must: true, under: [[-3.5, 6.55, 3.5, 6.8]], full: [[-.5, 2.7, .5, 3.6], [-3.5, 4.4, -2.3, 5.6]], low: [[1.2, 4.8, 2.6, 5.4]], spots: [[0, 4.1, 1.1, 4.1], [-2.9, 6.1, -1.7, 6.2], [1.9, 5.85, 'low'], [2.9, .9], [-2.9, 7.3]] },
-  { name: 'kiosk', w: 3.6, d: 8, must: true, under: [[-1.2, 5.2, 1.1, 5.5]], full: [[-.8, 0, -.5, 3.2], [-3.6, 5.2, -1.2, 5.5], [1.1, 5.2, 3.6, 5.5]], low: [[1.2, 3.2, 2.6, 3.8]], spots: [[.1, 1], [3, .9], [-2.4, 6.1, -.6, 6.1], [-3, 7.2], [2.3, 6.2], [1.9, 4.3, 'low']] },
-  { name: 'passage', w: 3, d: 12, must: true, under: [[-1.1, 5.2, 1, 6.2]], full: [[1.2, 2.6, 3, 3.6], [-3, 5.2, -1.1, 6.2], [1, 5.2, 3, 6.2], [.2, 7.9, 1.2, 8.9]], low: [[-2.6, 9.2, -1.4, 9.8]], spots: [[2.2, 4.1, .7, 4.1], [-2.2, 6.7, -.5, 6.7], [.7, 9.4, -.4, 9.3], [2.2, 6.9], [-2, 10.25, 'low'], [2.4, 1.6]] },
-  { name: 'columns', w: 5, d: 14, full: [[-1, 3, 0, 4], [2, 5.2, 3, 6.2], [-3.2, 6.6, -2.2, 7.6], [.4, 8.8, 1.4, 9.8], [-5, 10.4, -3.2, 10.7]], low: [[-4.6, 3.8, -3, 4.4], [2.6, 8.4, 4.2, 9], [-1.6, 11.2, .2, 11.8]], spots: [[-.5, 4.5, .6, 4.5], [2.5, 6.7, 1.4, 6.7], [-2.7, 8.1, -1.6, 8.1], [.9, 10.3, 2, 10.3], [-4.3, 11.4, -2.6, 11.4], [3.4, 9.45, 'low'], [-.7, 12.25, 'low'], [4.3, 1]] },
-];
 const LOBBY = { name: 'lobby', w: 4.5, d: 5, full: [], low: [], spots: [] }, HALL = { ...LOBBY, name: 'hall' };
 const box = (x0, z0, x1, z1, high, kind) => ({ x0: Math.min(x0, x1), x1: Math.max(x0, x1), z0: Math.min(z0, z1), z1: Math.max(z0, z1), y0: -.4, y1: high, kind });
 const shuffle = (a, rand) => { a = [...a]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rand() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
@@ -37,22 +24,25 @@ const gatesOf = d => d ? [d, d.window].filter(Boolean) : [];
 export const swing = (door, open) => { for (const g of gatesOf(door)) g.open = open; };
 
 /* rooms[0] is the lobby, 1…8 are played, the last one is the hall behind the exit; doors[i] leads into rooms[i] */
-export function building(rand) {
-  const T = SIZE.wall / 2, H = SIZE.high, plans = [LOBBY, ...shuffle(PLANS, rand).slice(0, SIZE.rooms), HALL], rooms = [], doors = []; let z = 0, m = rand() < .5 ? -1 : 1;
+export function building(rand, id = 'baths') {
+  const place = PLACES.find(p => p.id === id) || PLACES[0], pick = shuffle([...place.own, ...shuffle(place.share, rand).slice(0, place.extra)], rand), drawn = pick.slice(0, SIZE.rooms); if (!drawn.some(p => p.must)) drawn[drawn.length - 1] = pick.find(p => p.must) || place.own.find(p => p.must);
+  const T = SIZE.wall / 2, plans = [LOBBY, ...drawn, HALL], rooms = [], doors = []; let z = 0, m = rand() < .5 ? -1 : 1;
   const blanks = SIZE.empty[0] + Math.floor(rand() * (SIZE.empty[1] - SIZE.empty[0] + 1)), empty = new Set(); while (empty.size < blanks) { const i = 1 + Math.floor(rand() * SIZE.rooms); if (!empty.has(i - 1) && !empty.has(i + 1)) empty.add(i); else if (rand() < .05) empty.clear(); }
   plans.forEach((plan, i) => {
-    const { w, d } = plan, at = (u, v) => ({ x: m * u, z: z - v }), solids = [], put = (list, high, kind) => { for (const [u0, v0, u1, v1] of list) { const a = at(u0, v0), b = at(u1, v1); solids.push(box(a.x, a.z, b.x, b.z, high, kind)); } };
+    const { w, d, high: H = SIZE.high } = plan, F = Math.max(H, plans[i - 1]?.high || SIZE.high), at = (u, v) => ({ x: m * u, z: z - v }), solids = [], put = (list, high, kind) => { for (const [u0, v0, u1, v1] of list) { const a = at(u0, v0), b = at(u1, v1); solids.push(box(a.x, a.z, b.x, b.z, high, kind)); } };
     const front = []; if (i) {   // the wall between this room and the one before: a door, sometimes a double one, and sometimes a window on the other side
       const least = Math.min(w, plans[i - 1].w), big = least >= 5, half = (big && rand() < WIDE ? SIZE.wide : SIZE.door) / 2, X = Math.max(w, plans[i - 1].w) + SIZE.wall, x = -m * Math.min(SIZE.doorAt[0] + rand() * (SIZE.doorAt[1] - SIZE.doorAt[0]), least - 1.2);
       const shut = (a, b, high) => ({ i, x: (a + b) / 2, z, box: box(a, z - .06, b, z + .06, high, 'door'), open: false, k: 0 }), door = shut(x - half, x + half, SIZE.doorHigh), holes = [[x - half, x + half]]; doors.push(door);
-      if (big && rand() < WINDOW) { const c = m * 2.6, a = c - SIZE.window / 2, b = c + SIZE.window / 2; door.window = shut(a, b, SIZE.windowHigh); holes.push([a, b]); front.push(box(a, z - T, b, z + T, SIZE.low, 'low'), { ...box(a, z - T, b, z + T, H, 'head'), y0: SIZE.windowHigh }); }
-      let from = -X; for (const [a, b] of holes.sort((p, q) => p[0] - q[0])) { front.push(box(from, z - T, a, z + T, H, 'wall')); from = b; } front.push(box(from, z - T, X, z + T, H, 'wall'));
-    } else { front.push(box(-w - .3, z, w + .3, z + .3, H, 'wall')); doors.push(null); }
-    put([[-w - .3, 0, -w, d], [w, 0, w + .3, d]], H, 'wall'); put(plan.full, H, 'wall'); put(plan.low, SIZE.low, 'low'); if (plan.under) { const n = solids.length; put(plan.under, H, 'under'); for (const b of solids.slice(n)) b.y0 = SIZE.under; } if (i === plans.length - 1) solids.push(box(-w - .3, z - d - .3, w + .3, z - d, H, 'wall'));
+      if (big && rand() < WINDOW) { const c = m * 2.6, a = c - SIZE.window / 2, b = c + SIZE.window / 2; door.window = shut(a, b, SIZE.windowHigh); holes.push([a, b]); front.push(box(a, z - T, b, z + T, SIZE.low, 'low'), { ...box(a, z - T, b, z + T, F, 'head'), y0: SIZE.windowHigh }); }
+      let from = -X; for (const [a, b] of holes.sort((p, q) => p[0] - q[0])) { front.push(box(from, z - T, a, z + T, F, 'wall')); from = b; } front.push(box(from, z - T, X, z + T, F, 'wall'));
+    } else { front.push(box(-w - .3, z, w + .3, z + .3, F, 'wall')); doors.push(null); }
+    put([[-w - .3, 0, -w, d], [w, 0, w + .3, d]], H, 'wall'); put(plan.full || [], H, 'wall'); put(plan.low || [], SIZE.low, 'low'); for (const [look, ...b] of plan.props || []) put([b], Math.min(H, PROPS[look]), look);
+    for (const p of plan.pane || []) { put([p], SIZE.low, 'low'); put([p], H, 'head'); solids.at(-1).y0 = SIZE.windowHigh; } if (plan.under) { const n = solids.length; put(plan.under, H, 'under'); for (const b of solids.slice(n)) b.y0 = SIZE.under; } if (i === plans.length - 1) solids.push(box(-w - .3, z - d - .3, w + .3, z - d, H, 'wall'));
     const spots = plan.spots.map(([u, v, a, b]) => { const p = at(u, v), low = a === 'low'; return { ...p, low, out: low || a === undefined ? p : at(a, b), done: false }; });
-    rooms.push({ i, name: plan.name, w, z0: z - d, z1: z, m, front, solids, spots, must: !!plan.must, empty: empty.has(i), loot: [] }); z -= d; m = -m;
+    rooms.push({ i, name: plan.name, w, z0: z - d, z1: z, m, front, solids, spots, high: H, must: !!plan.must, crowd: plan.crowd || 0, empty: empty.has(i), loot: [] }); z -= d; m = -m;
   });
-  return { rooms, doors, solid: [], camera: CAMERA, gates: doors.flatMap(gatesOf) };
+  furnish(rooms, doors, place.id, rng(rand() * 2 ** 32));
+  return { place: place.id, rooms, doors, solid: [], camera: CAMERA, gates: doors.flatMap(gatesOf) };
 }
 /* what stands in the way now: the rooms from `a` to `b`, the wall after them, and the doors that are shut */
 export function use(level, a, b) {

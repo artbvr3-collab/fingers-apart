@@ -31,6 +31,7 @@ export class Bot {
 Bot.prototype.explore = function (eng, dt, press, s) {
   const P = eng.player, m = eng.mode, e = eng.enemy, { rooms, doors } = m.level, room = rooms[m.at], home = P.p.z > room.z1; if (!P.reload && !P.swap && (P.ammo[P.weapon] <= 1 || (!e && P.ammo[P.weapon] < P.arms[P.weapon].mag * .6)) && this.t > (this.free || 0)) { press('reload'); this.free = this.t + .3; }
   if (this.room !== room || m.deaths !== this.died) { this.room = room; this.died = m.deaths; this.todo = room.spots.map(q => q.out); }
+  if (!this.todo.length && eng.foes.some(f => !f.down) && Math.hypot(doors[m.at + 1].x - P.p.x, room.z0 + 1.2 - P.p.z) < 1.5) this.todo = room.spots.map(q => q.out);   // somebody is still here: look again
   const last = room.i > 8, goal = home || !this.todo.length ? { x: doors[last || home ? m.at : m.at + 1].x, z: last ? room.z1 - 1.5 : (home ? room.z1 - .8 : room.z0 + 1.2) } : this.todo[0]; if (!home && this.todo.length && Math.hypot(goal.x - P.p.x, goal.z - P.p.z) < 1.2) this.todo.shift();
   const H = m.heal, need = P.hp < 60 ? [2, 0, 1].find(i => H.stock[i]) : undefined, item = need ?? (P.shield + H.charge <= 35 && H.stock[3] ? 3 : undefined);
   if (item !== undefined && !eng.valid && !P.healing && !P.reload && this.t > (this.sip || 0)) { H.last = item; press('heal'); this.sip = this.t + 1; }

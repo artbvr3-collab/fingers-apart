@@ -3,6 +3,7 @@ import { store } from './store.js';
 import { SETTINGS, defaultSettings } from './core/settings.js';
 import { ACTIONS, ACTION_NAME, bindingName, buttonName, pressure, assign, Capture, pushedAxis } from './core/bindings.js';
 import { makeReticle, drawReticle, conePixels } from './reticle.js';
+import { PLACES } from './core/plans.js';
 import { KIT } from './modes/balls.js';
 import { deadzone, curve } from './core/stick.js';
 import { taxTable, MIN_PRESSES } from './core/tax.js';
@@ -47,9 +48,9 @@ export class UI {
   menu() {
     const { app } = this, pad = this.padLine(), item = (title, text, go, note, small) => h(small ? 'button.go.small' : 'button.go', { type: 'button', onclick: go }, h('b', {}, title), note && h('em', {}, note), text && h('span', {}, text));
     const lvl = m => store.last(m, 1).length ? `difficulty ${dec(store.levels[m] || 0)}` : '';
-    const test = item('Gamepad check', store.checked ? 'Sticks, buttons, layout' : 'Start here: is the gamepad detected, does every button work', () => this.check()), balls = item(MODE_NAME.balls, 'Two weapons, small magazines, balls behind pillars, 90 seconds', () => app.start('balls'), lvl('balls')), rooms = item(MODE_NAME.rooms, 'Eight rooms, enemies in the corners, about three minutes', () => app.start('rooms'), lvl('rooms'));
+    const test = item('Gamepad check', store.checked ? 'Sticks, buttons, layout' : 'Start here: is the gamepad detected, does every button work', () => this.check()), balls = item(MODE_NAME.balls, 'Two weapons, small magazines, balls behind pillars, 90 seconds', () => app.start('balls'), lvl('balls')), rooms = item(MODE_NAME.rooms, 'Eight rooms of a random building, about three minutes', () => app.start('rooms', 'any'), lvl('rooms')), places = h('.list.across.places', { role: 'group', 'aria-label': 'Rooms in one building' }, PLACES.map(p => item(p.name, '', () => app.start('rooms', p.id), '', true)));
     this.show('menu', h('section.sign.side', {}, h('h1', {}, 'Fingers apart'), h('p.lead', {}, 'Reload, swap weapons and switch shoulders between shots until your fingers do it by themselves.'), pad.el,
-      h('.list', {}, test, balls, rooms, item('Other modes', '', () => this.others(), '', true)),
+      h('.list', {}, test, balls, rooms, places, item('Other modes', '', () => this.others(), '', true)),
       h('.list.across', {}, item('Settings', '', () => this.settings(), '', true), item('Warm-up', '', () => app.start('free'), '', true), store.runs.length ? item('Past results', '', () => this.history(), '', true) : null)), { tick: pad.tick, focus: store.checked ? balls : test });
   }
   others() {
@@ -148,7 +149,7 @@ export class UI {
     else if (c) { const n = c.ok + c.aim + c.wrong + c.late; facts.push(fact(`${c.ok} of ${n}`, 'commands cleared')); if (n > c.ok) facts.push(fact(n - c.ok, 'missed: ' + [c.aim && `lost the target ${c.aim}`, c.late && `too late ${c.late}`, c.wrong && `wrong button ${c.wrong}`].filter(Boolean).join(', '))); } else facts.push(fact(run.kills, 'buoys sunk'), fact(run.taken, 'hits taken'), fact(run.falls, 'knockdowns'));
     facts.push(fact(`${Math.round(run.moved * 100)}%`, 'time moving'), fact(dec(run.level), `final difficulty, peak ${dec(run.peak)}`));
     const again = btn('Play again', () => app.start(run.mode)), many = store.last(run.mode).length > 1;
-    this.show('results', h('section.sign.wide', {}, h('h2', {}, MODE_NAME[run.mode]), h('.facts', {}, facts), taxed && h('h2', { style: 'font-size:1.5rem' }, all ? `Button cost over the last ${runs.length} runs` : 'Button cost in this run'), tax && tax.el, h('.bar', {}, again, taxed && many && btn(all ? 'This run only' : 'Recent runs together', () => this.results(run, !all), true), btn('Main menu', () => app.quit(), true))), { back: () => app.quit(), focus: again });
+    this.show('results', h('section.sign.wide', {}, h('h2', {}, MODE_NAME[run.mode] + (run.place ? `: ${PLACES.find(p => p.id === run.place)?.name}` : '')), h('.facts', {}, facts), taxed && h('h2', { style: 'font-size:1.5rem' }, all ? `Button cost over the last ${runs.length} runs` : 'Button cost in this run'), tax && tax.el, h('.bar', {}, again, taxed && many && btn(all ? 'This run only' : 'Recent runs together', () => this.results(run, !all), true), btn('Main menu', () => app.quit(), true))), { back: () => app.quit(), focus: again });
   }
   history() {
     const modes = Object.keys(MODE_NAME).filter(m => store.last(m).length);
