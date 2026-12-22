@@ -4,21 +4,21 @@
      runner: goes from one place to another
      pusher: comes to the player, at once when it hears a reload */
 import { clamp, ease, lerp, wrap } from './util.js';
-import { clear, resolve } from './world.js';
+import { clear, headroom, resolve } from './world.js';
 import { MAX } from './difficulty.js';
 
 /* All numbers that decide how hard a fight is, from level 0 to level 10. */
 export const foeTune = level => {
   const at = (a, b) => lerp(a, b, clamp(level / MAX, 0, 1));
   return {
-    hp: at(55, 85), damage: at(6, 8),            // of the 100 of the player, per bullet
-    react: at(.75, .36), error: at(.085, .036),  // seconds; radians
-    lead: at(.1, .7), rest: at(1.05, .6),        // how well it leads a runner; seconds between bursts
-    burst: Math.round(at(3, 4)), speed: at(2, 3.7), turn: at(4.5, 9),
-    more: at(.3, .9), third: at(-.1, .6),     // chances of a second and a third enemy in a room
+    hp: at(55, 85), damage: at(10, 13),           // of the 100 of the player, per bullet
+    react: at(.55, .28), error: at(.05, .022),   // seconds; radians
+    lead: at(.3, .85), rest: at(.6, .45),        // how well it leads a runner; seconds between bursts
+    burst: Math.round(at(4, 5)), speed: at(2, 3.7), turn: at(4.5, 9),
+    more: at(.25, .9), third: at(-.2, .6),     // chances of a second and a third enemy in a room
   };
 };
-export const RADIUS = .32, SIGHT = 80 * Math.PI / 180, HEAR = { reload: 9, run: 5 }, BULLET = 38;
+export const RADIUS = .32, TALL = 1.7, SIGHT = 80 * Math.PI / 180, HEAR = { reload: 9, run: 5 }, BULLET = 38;
 const GAP = .15, STAY = [1.3, 2.6], HIDE = [.7, 1.5];
 
 export class Foe {
@@ -76,8 +76,10 @@ export class Foe {
       const x = q.x - p.x, z = q.z - p.z, l = Math.hypot(x, z) || 1, s = Math.min(fast, left * 7); tx = x / l * s; tz = z / l * s;
     }
     const a = Math.min(1, 16 * h / (Math.hypot(tx - v.x, tz - v.z) || 1)); v.x += (tx - v.x) * a; v.z += (tz - v.z) * a;
-    const x = p.x, z = p.z; p.x += v.x * h; p.z += v.z * h; resolve(p, v, RADIUS, 1.7); this.stride += this.speed * h; this.moved = Math.hypot(p.x - x, p.z - z) / h;
+    const x = p.x, z = p.z; p.x += v.x * h; p.z += v.z * h; resolve(p, v, RADIUS, lerp(TALL, 1.1, this.low)); this.stride += this.speed * h; this.moved = Math.hypot(p.x - x, p.z - z) / h;
     this.stuck = left > .4 && this.moved < .3 ? this.stuck + h : 0; if (this.stuck > 1) { this.stuck = 0; this.timer = 0; this.sway = -this.sway; }
+    /* something low above or just ahead: go down, and stay down until it is behind */
+    if (headroom(p.x, p.z, 0, RADIUS + .05) < TALL || (this.speed > .1 || this.stuck) && headroom(p.x + (tx || v.x) * .25, p.z + (tz || v.z) * .25, 0, RADIUS + .1) < TALL) low = 1;
     this.low = low ? Math.min(1, this.low + h / .26) : Math.max(0, this.low - h / .32); this.shape.to = lerp(1.55, 1, this.low); this.shape.mid = lerp(1.1, .7, this.low);
   }
 }

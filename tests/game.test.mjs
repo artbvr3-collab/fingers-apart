@@ -9,6 +9,8 @@ import { Precise } from '../js/modes/precise.js';
 import { Balls, KIT, SMG, PISTOL } from '../js/modes/balls.js';
 import { Rooms, reachOf } from '../js/modes/rooms.js';
 import { building, use, Nav, SIZE, CAMERA } from '../js/core/rooms.js';
+import { ITEMS } from '../js/core/heal.js';
+import { spreadOf, cameraOf } from '../js/core/player.js';
 import { Foe, foeTune } from '../js/core/foe.js';
 import { Free } from '../js/modes/free.js';
 import { FEEL, SWAP, QUICK } from '../js/core/player.js';
@@ -122,7 +124,7 @@ test('rays and settings', () => {
 
 /* a run with the first room open; then alone with whoever the test puts there */
 const inside = (o = {}) => { const e = fresh(Rooms, o); go(e, 3.1); return e; };
-const wallIn = (s, x, y, z, pad = 0) => s.some(b => x > b.x0 - pad && x < b.x1 + pad && z > b.z0 - pad && z < b.z1 + pad && y < b.y1);
+const wallIn = (s, x, y, z, pad = 0) => s.some(b => x > b.x0 - pad && x < b.x1 + pad && z > b.z0 - pad && z < b.z1 + pad && y < b.y1 && y > b.y0);
 test('rooms: every run can be walked, two or three rooms are empty, openings alternate, spots are free', () => {
   const names = new Set(); for (let seed = 0; seed < 40; seed++) {
     const l = building(rng(seed)), { rooms, doors } = l; names.add(rooms.map(r => r.name).join()); assert.equal(rooms.length, SIZE.rooms + 2); const empty = rooms.filter(r => r.empty).length; assert.ok(empty >= SIZE.empty[0] && empty <= SIZE.empty[1], `${empty}`);
@@ -150,7 +152,7 @@ test('rooms: an enemy sees the body and not the camera, bullets stop at walls, n
   const e = inside({ level: 10 }), m = e.mode, P = e.player, back = { x0: -9, x1: 9, z0: -99, z1: -98, y0: -1, y1: 4 }, wall = { x0: -3, x1: .3, z0: -91.2, z1: -91, y0: -1, y1: 3.5 }; m.window = () => {}; P.p = { x: -.15, y: 0, z: -90 }; e.face(0);
   const f = new Foe('camper', { x: .5, z: -96, out: { x: .5, z: -96 } }, 1e9, rng(1), { x: 0, z: -90 }); f.up = true; e.foes = [f]; m.level.solid = [back, wall]; m.taken = 0; m.diff.level = 10; go(e, 3); assert.ok(f.vis, 'the camera looks past the edge'); assert.ok(!f.see); assert.equal(m.taken, 0); go(e, .5, { pressed: ['shoulder'] }); assert.ok(!f.vis, 'the other shoulder does not'); go(e, .5, { pressed: ['shoulder'] }); assert.ok(f.vis);
   m.shots = [{ x: -.15, y: 1.3, z: -94, vx: 0, vy: 0, vz: 38, t: 0 }]; go(e, .3); assert.equal(m.taken, 0, 'the wall takes the bullet');
-  m.level.solid = [back]; let t = 0; for (; !m.deaths && t < 30; t += 1 / 60) { m.diff.level = 10; e.frame(1 / 60, idle); } assert.ok(t > 2.5 && t < 12, `one enemy at the highest level needs ${t} s`);
+  m.level.solid = [back]; let t = 0; for (; !m.deaths && t < 30; t += 1 / 60) { m.diff.level = 10; e.frame(1 / 60, idle); } assert.ok(t > 1.4 && t < 3.5, `one enemy at the highest level needs ${t} s, the reaction included`);
 });
 test('rooms: a knockdown starts the same room again, out of sight', () => {
   for (let i = 0; i < 12; i++) { const e = inside({ rand: rng(i), level: 6 }), m = e.mode, P = e.player, at = m.at, cast = m.level.rooms[at].cast, spots = JSON.stringify(m.level.rooms.map(r => r.spots.map(s => [s.x, s.z]))); if (!cast) continue;
@@ -159,4 +161,37 @@ test('rooms: a knockdown starts the same room again, out of sight', () => {
 test('rooms: the SMG fades with distance, higher levels are harder, and the pool is back afterwards', () => {
   assert.ok(reachOf(SMG, 3) > 1 && reachOf(SMG, 10) < .5 && reachOf(PISTOL, 10) === 1); assert.ok(foeTune(10).react < foeTune(0).react);
   const e = inside(); assert.equal(floor(0, -20), 0); const s = e.level.solid.length; const f = fresh(Balls); go(f, .1); assert.equal(f.level, null); assert.ok(floor(0, -20) < -1.7); assert.ok(Math.abs(cast(0, .5, 11, 1, 0, 0, 99) - 5.9) < 1e-6); go(e, .1); assert.equal(e.level.solid.length, s); f.view(); assert.ok(floor(0, -20) < -1.7);
+});
+
+const MED = 0, STIM = 1, BAND = 2, bare = (e, solid = []) => { const m = e.mode; m.window = m.progress = m.collect = () => {}; m.level.solid = [{ x0: -9, x1: 9, z0: -110, z1: -109, y0: -1, y1: 4 }, ...solid]; e.foes = []; e.player.p = { x: 0, y: 0, z: -90 }; e.face(0); go(e, .1); return e; };
+test('spread: hip shots scatter, aimed ones do not, moving and long bursts are worse, other modes stay exact', () => {
+  const share = (far, aim, seed = 7) => { const e = bare(inside({ rand: rng(seed) })), P = e.player, f = new Foe('camper', { x: .4, z: -90 - far, out: { x: .4, z: -90 - far } }, 1e9, rng(1), { x: 0, z: -90 }); f.step = () => {}; e.foes = [f]; go(e, .6, { held: { aim: aim } }); let n = 0; for (let i = 0; i < 200; i++) { P.heat = 0; P.punch = { x: 0, y: 0 }; P.pitch = -Math.atan2(.6, far + 2.3); e.cam = cameraOf(P, cast, e.level.camera); e.lookAll(); const was = f.flash; f.flash = 0; e.shoot(); n += f.flash ? 1 : 0; } return n / 200; };
+  assert.ok(share(6, false) < .5, `${share(6, false)}`); assert.ok(share(.9, false) > .7, `${share(.9, false)}`); assert.ok(share(6, true) > .99); assert.ok(share(12, true) > .99); assert.equal(share(6, false), share(6, false), 'repeats with the seed');
+  const e = bare(inside()), P = e.player, at = i => { go(e, .5, i); return spreadOf(P); }, still = at({}); assert.ok(at({ lx: 1 }) > still * 1.2); assert.ok(at({ held: { aim: true } }) < still * .05); P.heat = 1; assert.ok(spreadOf(P) > 0); go(e, 1); go(e, .5, { pressed: ['slide'] }); assert.ok(spreadOf(P) < still); assert.equal(spreadOf(fresh(Duel).player), 0);
+});
+test('healing: a tap uses the last item, the wheel picks another, nothing comes back by itself', () => {
+  const e = bare(inside()), P = e.player, H = e.mode.heal; P.hp = 20; P.hurt = 9; go(e, 6); assert.equal(P.hp, 20, 'no health for nothing');
+  const n = H.stock[BAND]; go(e, .05, { pressed: ['heal'], held: { heal: true } }); go(e, .1); assert.ok(H.use && H.use.i === BAND); const x = P.p.x; go(e, .8, { lx: 1, pressed: ['sprint'] }); assert.ok(P.speed <= FEEL.healing + .01 && P.p.x > x); go(e, 1); assert.equal(P.hp, 20 + ITEMS[BAND].hp); assert.equal(H.stock[BAND], n - 1);
+  const hold = { held: { heal: true } }, yaw = P.yaw; go(e, .4, { ...hold, pressed: ['heal'] }); assert.ok(H.open); go(e, .2, { ...hold, rx: 1, ry: .6, lx: 1 }); assert.equal(H.pick, STIM); assert.equal(P.yaw, yaw, 'the look stands still'); assert.ok(P.speed > 2, 'the legs do not'); go(e, .2, { held: { heal: true, fire: true }, pressed: ['fire'], ry: -1 }); assert.equal(P.shots, 0); assert.equal(H.pick, MED);
+  go(e, .1, { ry: -1 }); assert.ok(!H.open && H.use.i === MED); go(e, ITEMS[MED].time); assert.equal(P.hp, 100); assert.equal(H.last, BAND, 'the medkit is gone, the bandage is next'); assert.equal(H.used, 2);
+  P.hp = 50; go(e, .4, { ...hold, pressed: ['heal'] }); go(e, .3, hold); go(e, .3); assert.ok(!H.use && !H.open, 'a stick at rest: nothing'); H.stock = [0, 0, 0]; go(e, .05, { pressed: ['heal'] }); go(e, 3); assert.equal(P.hp, 50);
+  H.stock = [1, 1, 1]; P.hp = 100; go(e, .05, { pressed: ['heal'] }); go(e, .5); assert.ok(!H.use, 'not at full health');
+});
+test('healing: a roll, a swap and a shot break it off, the item stays; crouching does not', () => {
+  for (const [a, stops] of [['roll', true], ['swap', true], ['fire', true], ['slide', false]]) { const e = bare(inside()), P = e.player, H = e.mode.heal, n = H.stock[BAND]; P.hp = 40; go(e, .5, { pressed: ['heal'] }); assert.ok(H.use); go(e, .2, { pressed: [a] }); assert.equal(!H.use, stops, a); go(e, 2); assert.equal(H.stock[BAND], stops ? n : n - 1, a); assert.equal(P.hp, stops ? 40 : 40 + ITEMS[BAND].hp); }
+});
+test('healing: a knockdown gives back the stock and the things on the floor as they were', () => {
+  const e = inside({ rand: rng(5) }), m = e.mode, P = e.player, H = m.heal, room = m.level.rooms[m.at]; m.collect(); const was = [...m.saved.stock]; room.loot = [{ x: 0, z: 0, item: STIM, taken: false }]; m.saved.loot = m.level.rooms.map(r => r.loot.map(() => false)); H.stock = [0, 1, 0]; room.loot[0].taken = true;
+  P.hp = 1; m.wound(5, { x: 0, z: 0, vx: 0, vz: 0 }); go(e, 1.6); assert.equal(m.deaths, 1); assert.deepEqual(H.stock, was); assert.equal(room.loot[0].taken, false); assert.equal(P.hp, 100);
+});
+test('low passages: a crouch and a slide go through, nobody stands up, jumps or gets stuck under them', () => {
+  const beam = [{ x0: -9, x1: 9, z0: -93, z1: -91.5, y0: SIZE.under, y1: 4 }], make = () => bare(inside(), beam), under = P => P.p.z < -91.2 && P.p.z > -93.3;
+  let e = make(), P = e.player; go(e, 1.5, { ly: -1 }); assert.ok(P.p.z > -91.2, 'standing: a wall'); go(e, .4, { pressed: ['slide'] }); go(e, .6, { ly: -1 }); assert.ok(under(P)); go(e, .2); const z = P.p.z;
+  go(e, .5, { pressed: ['slide'] }); assert.equal(P.low, 1); assert.ok(P.tall < SIZE.under); go(e, .5, { pressed: ['jump'] }); assert.ok(P.grounded && P.low > .9 && Math.abs(P.p.z - z) < .05, 'stays where it is'); assert.ok(e.cam.y < SIZE.under); go(e, 1.6, { ly: -1 }); assert.ok(P.p.z < -93.3); assert.equal(P.low, 0, 'and stands up behind it');
+  e = make(); P = e.player; P.p.z = -87; go(e, .45, { ly: -1, pressed: ['sprint'] }); go(e, 1.4, { ly: -1, pressed: ['slide'] }); assert.ok(P.p.z < -93.3, `the slide ends at ${P.p.z}`);
+  const R = rng(4); e = make(); P = e.player; for (let i = 0; i < 300; i++) { go(e, .15, { lx: R() * 2 - 1, ly: P.p.z < -92 ? 1 : -1, pressed: [['jump', 'roll', 'slide', 'sprint'][Math.floor(R() * 4)]] }, 60); if (P.p.z < -91.5 && P.p.z > -93 && Math.abs(P.p.x) < 9) assert.ok(P.p.y + P.tall < SIZE.under + .01, `${P.state} ${P.tall}`); }
+});
+test('low passages: enemies crouch through, some rooms cannot be left without one', () => {
+  const e = bare(inside(), [{ x0: -9, x1: 9, z0: -93, z1: -92, y0: SIZE.under, y1: 4 }]), f = new Foe('pusher', { x: 1, z: -97, out: { x: 1, z: -97 } }, 100, rng(2), { x: 0, z: -90 }); e.mode.nav = new Nav(e.level.solid, -4, 4, -99, -88); e.player.p.z = -88.5; f.hear(e.player.p); e.player.hp = 1e9; e.foes = [f]; let low = 0; for (let i = 0; i < 480; i++) { e.frame(1 / 120, idle); if (f.p.z < -92 && f.p.z > -93) low = Math.max(low, f.low); } assert.ok(f.p.z > -92 && low === 1, `${f.p.z} ${low}`);
+  for (let seed = 0; seed < 30; seed++) { const l = building(rng(seed)); let must = 0; for (let i = 1; i <= SIZE.rooms; i++) { const r = l.rooms[i], a = l.doors[i], b = l.doors[i + 1]; a.k = 1; if (a.window) a.window.k = 1; use(l, i - 1, i); const n = new Nav(l.solid.map(q => ({ ...q, y0: -1 })), -r.w, r.w, r.z0, r.z1 + 2), f = n.field(a.x, a.z), shut = f[n.cell(b.x, b.z + .8)] < 0; assert.equal(shut, r.must, r.name); must += shut; } assert.ok(must >= 1); }
 });

@@ -1,7 +1,7 @@
 /* One run of the game without any picture or sound: player, enemy, camera, reticle.
    frame(dt, input) may be called at any rate; inside, time goes in equal steps of 1/240 s.
    The mode gets step(h, pressed) after everybody has moved and never touches the drawing. */
-import { Player, OUT, cameraOf, follow } from './player.js';
+import { Player, OUT, cameraOf, follow, spreadOf } from './player.js';
 import { cast, clear, setCover, setLevel } from './world.js';
 import { lookRate, deadzone } from './stick.js';
 import { clamp, lerp, wrap, RAD } from './util.js';
@@ -19,7 +19,7 @@ export class Engine {
 
   frame(dt, input) {
     setLevel(this.level); const P = this.player, dead = P.down > 0;
-    const rate = dead ? { yaw: 0, pitch: 0 } : lookRate(input.rx, input.ry, this.s, P.ads);
+    this.input = input; const rate = dead || this.mode?.heal?.still ? { yaw: 0, pitch: 0 } : lookRate(input.rx, input.ry, this.s, P.ads);
     const y0 = P.yaw, p0 = P.pitch, y1 = y0 + rate.yaw * dt, p1 = clamp(p0 + rate.pitch * dt, LOOK_DOWN, LOOK_UP);
     const m = deadzone(input.lx, input.ly, this.s.deadLeft), move = { x: m.x, y: m.y, held: input.held, pressed: input.pressed };
     this.moving = m.m > .3; this.left += dt; this.shift = 0;
@@ -57,21 +57,28 @@ export class Engine {
       e.vis = false; if (e.dead > 0) continue; const { p, shape } = e, at = y => ({ x: p.x, y: p.y + y, z: p.z });
       const d = rayToPost(c, c.f, p.x, p.y + shape.from, p.y + shape.to, p.z), far = Math.hypot(p.x - c.x, p.z - c.z), run = (p.x - c.x) * c.f.x + (p.y + shape.mid - c.y) * c.f.y + (p.z - c.z) * c.f.z;
       e.vis = run > 0 && (clear(c, at(shape.to)) || clear(c, at(shape.mid)));
-      const on = up && run > 0 && d < shape.r + this.tolerance && cast(c.x, c.y, c.z, c.f.x, c.f.y, c.f.z, run) > run - shape.r - .05;
+      const on = up && this.onRay(e, c.f);
       if (!on && !e.vis) continue; const s = on ? far - 1000 : d; if (s < score) { score = s; best = e; this.gap = d; this.on = on; }
     }
     this.enemy = best; this.valid = !!best && up;
   }
+  /* would a bullet along `f` hit this one? With several enemies the way to it has to be free as well */
+  onRay(e, f) {
+    const c = this.cam, { p, shape } = e, near = shape.r + this.tolerance, d = rayToPost(c, f, p.x, p.y + shape.from, p.y + shape.to, p.z); if (!this.foes) return this.valid && d < near;
+    const run = (p.x - c.x) * f.x + (p.y + shape.mid - c.y) * f.y + (p.z - c.z) * f.z; return !(e.dead > 0) && run > 0 && d < near && cast(c.x, c.y, c.z, f.x, f.y, f.z, run) > run - shape.r - .05;
+  }
+  /* the bullet: along the look, or somewhere in the cone of a weapon that has one */
   shoot() {
-    const hit = this.on, c = this.cam, n = this.player.weapon, w = this.player.arms[n], e = this.enemy;
-    const far = hit ? Math.hypot(e.p.x - c.x, e.p.z - c.z) : Math.min(60, cast(c.x, c.y, c.z, c.f.x, c.f.y, c.f.z, 60));
-    this.emit('shot', { hit, dud: hit && e.gun !== undefined && e.gun !== n, weapon: n, kill: false, to: hit ? this.spot(far) : { x: c.x + c.f.x * far, y: c.y + c.f.y * far, z: c.z + c.f.z * far } });
-    if (hit) { e.hit(c.f, w.damage); this.mode.hitEnemy?.(w.damage, n, far); } else this.mode.missed?.(n);
+    const c = this.cam, P = this.player, n = P.weapon, w = P.arms[n], wide = spreadOf(P), away = e => Math.hypot(e.p.x - c.x, e.p.z - c.z); let f = c.f, hit = this.on;
+    if (wide) { f = stray(f, wide, this.mode.rand); let best = null; for (const e of this.foes || [this.enemy]) if (e && this.onRay(e, f) && (!best || away(e) < away(best))) best = e; hit = !!best; if (best) this.enemy = best; }
+    const e = this.enemy, far = hit ? away(e) : Math.min(60, cast(c.x, c.y, c.z, f.x, f.y, f.z, 60));
+    this.emit('shot', { hit, dud: hit && e.gun !== undefined && e.gun !== n, weapon: n, kill: false, to: hit ? this.spot(far, f) : { x: c.x + f.x * far, y: c.y + f.y * far, z: c.z + f.z * far } });
+    if (hit) { e.hit(f, w.damage); this.mode.hitEnemy?.(w.damage, n, far); } else this.mode.missed?.(n);
   }
   /* where on the target the bullet lands: the point of the body nearest to the ray, on the side of the camera */
-  spot(far) {
-    const c = this.cam, e = this.enemy, { r, from, to } = e.shape, x = c.x + c.f.x * far, y = c.y + c.f.y * far, z = c.z + c.f.z * far, my = clamp(y, e.p.y + from, e.p.y + to);
-    let dx = x - e.p.x, dy = y - my, dz = z - e.p.z; const d = Math.hypot(dx, dy, dz), k = Math.min(1, r * .8 / (d || 1)), deep = Math.sqrt(Math.max(0, r * r - (d * k) ** 2)); return { x: e.p.x + dx * k - c.f.x * deep, y: my + dy * k, z: e.p.z + dz * k - c.f.z * deep };
+  spot(far, f = this.cam.f) {
+    const c = this.cam, e = this.enemy, { r, from, to } = e.shape, x = c.x + f.x * far, y = c.y + f.y * far, z = c.z + f.z * far, my = clamp(y, e.p.y + from, e.p.y + to);
+    let dx = x - e.p.x, dy = y - my, dz = z - e.p.z; const d = Math.hypot(dx, dy, dz), k = Math.min(1, r * .8 / (d || 1)), deep = Math.sqrt(Math.max(0, r * r - (d * k) ** 2)); return { x: e.p.x + dx * k - f.x * deep, y: my + dy * k, z: e.p.z + dz * k - f.z * deep };
   }
   /* the state between two steps, for a picture without jitter */
   view() {
@@ -89,4 +96,9 @@ export function rayToPost(o, d, x, y0, y1, z) {
   const flat = d.x * d.x + d.z * d.z; if (flat > 1e-9) near(((x - o.x) * d.x + (z - o.z) * d.z) / flat);
   for (const y of [y0, y1]) near((x - o.x) * d.x + (y - o.y) * d.y + (z - o.z) * d.z);
   return best;
+}
+/* A direction inside the cone around `f`, every part of its cross-section equally likely. */
+export function stray(f, wide, rand) {
+  const flat = Math.hypot(f.x, f.z) || 1, a = rand() * 2 * Math.PI, k = Math.tan(wide) * Math.sqrt(rand()), u = Math.cos(a) * k, v = Math.sin(a) * k, rx = -f.z / flat, rz = f.x / flat;
+  const x = f.x + rx * u - f.x * f.y / flat * v, y = f.y + flat * v, z = f.z + rz * u - f.z * f.y / flat * v, l = Math.hypot(x, y, z); return { x: x / l, y: y / l, z: z / l };
 }

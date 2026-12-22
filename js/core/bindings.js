@@ -13,6 +13,7 @@ export const ACTIONS = [
   { id: 'swap', name: 'Swap weapon' },
   { id: 'sprint', name: 'Sprint' },
   { id: 'shoulder', name: 'Swap shoulder' },
+  { id: 'heal', name: 'Heal, hold to choose', hold: true },
   { id: 'pause', name: 'Pause' },
 ];
 export const ACTION_NAME = Object.fromEntries(ACTIONS.map(a => [a.id, a.name]));
@@ -21,7 +22,7 @@ export const CALL_NAME = { ...ACTION_NAME, slide: 'Crouch', shoulder: 'Other sho
 const b = i => ({ k: 'b', i });
 export const defaults = () => ({
   sticks: { lx: { i: 0, s: 1 }, ly: { i: 1, s: 1 }, rx: { i: 2, s: 1 }, ry: { i: 3, s: 1 } },
-  actions: { aim: b(6), fire: b(7), jump: b(0), slide: b(1), roll: b(5), reload: b(2), swap: b(3), sprint: b(10), shoulder: b(11), pause: b(9) },
+  actions: { aim: b(6), fire: b(7), jump: b(0), slide: b(1), roll: b(5), reload: b(2), swap: b(3), sprint: b(10), shoulder: b(11), heal: b(4), pause: b(9) },
 });
 
 const STANDARD = ['A', 'B', 'X', 'Y', 'LB', 'RB', 'LT', 'RT', 'View', 'Menu', 'L3', 'R3', 'D-pad up', 'D-pad down', 'D-pad left', 'D-pad right', 'Xbox'];

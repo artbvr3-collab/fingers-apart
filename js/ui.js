@@ -2,6 +2,8 @@
 import { store } from './store.js';
 import { SETTINGS, defaultSettings } from './core/settings.js';
 import { ACTIONS, ACTION_NAME, bindingName, buttonName, pressure, assign, Capture, pushedAxis } from './core/bindings.js';
+import { makeReticle, drawReticle, conePixels } from './reticle.js';
+import { KIT } from './modes/balls.js';
 import { deadzone, curve } from './core/stick.js';
 import { taxTable, MIN_PRESSES } from './core/tax.js';
 import { audible } from './audio.js';
@@ -102,10 +104,12 @@ export class UI {
   settings(from = () => this.menu(), inGame = false) {
     const { app } = this, s = app.settings, plot = h('canvas', { width: 340, height: 340, role: 'img', 'aria-label': 'Graph: right stick tilt against turn speed' }), read = h('p.lead', {});
     const rows = SETTINGS.map(d => { const out = h('output'), show = () => { out.textContent = d.bool ? (s[d.id] ? 'on' : 'off') : d.show(s[d.id]); }, set = v => { s[d.id] = v; app.changed(); show(); };
-      const inp = d.bool ? h('input', { type: 'checkbox', checked: s[d.id], onchange: e => set(e.target.checked) }) : h('input', { type: 'range', min: d.min, max: d.max, step: d.step, value: s[d.id], oninput: e => set(+(+e.target.value).toFixed(2)) }); show(); return h('label.row', {}, h('span', {}, d.name), inp, out, d.hint && h('small', {}, d.hint)); });
-    const el = h('section.sign.wide', {}, h('h2', {}, 'Settings'), h('.tune', {}, h('.rows', {}, rows), h('.', { style: 'display:grid;gap:.8rem;position:sticky;top:0' }, h('h3', {}, 'Right stick response'), plot, read)),
+      const inp = d.bool ? h('input', { type: 'checkbox', checked: s[d.id], onchange: e => set(e.target.checked) }) : h('input', { type: 'range', min: d.min, max: d.max, step: d.step, value: s[d.id], oninput: e => set(+(+e.target.value).toFixed(2)) }); show(); const row = h('label.row', {}, h('span', {}, d.name), inp, out, d.hint && h('small', {}, d.hint)); return d.head ? [h('h3', {}, d.head), row] : row; });
+    const sample = text => { const el = svg('svg', { viewBox: '-68 -85 136 170' }); return { g: makeReticle(el), el: h('figure', {}, el, h('figcaption', {}, text)) }; }, hip = sample('From the hip'), zoomed = sample('Aimed');
+    const el = h('section.sign.wide', {}, h('h2', {}, 'Settings'), h('.tune', {}, h('.rows', {}, rows.flat()), h('.', { style: 'display:grid;gap:.8rem;position:sticky;top:0' }, h('h3', {}, 'Reticle'), h('.preview', { role: 'img', 'aria-label': 'The reticle from the hip and aimed' }, hip.el, zoomed.el), h('h3', {}, 'Right stick response'), plot, read)),
       h('.bar', {}, inGame ? btn('Back', from) : btn('Try it in the arena', () => app.start('free')), !inGame && btn('Main menu', from, true), btn('Reset to defaults', () => { Object.assign(s, defaultSettings()); app.changed(); this.settings(from, inGame); }, true)));
     const g = plot.getContext('2d'); let last = ''; this.show('settings', el, { back: from, tick: () => {
+      drawReticle(hip.g, s, { radius: Math.min(60, conePixels(KIT[0].hip, s, 0, innerHeight)) }); drawReticle(zoomed.g, s, { radius: conePixels(KIT[0].aimed, s, 1, innerHeight) });
       const { rx, ry } = app.input.sticks, m = Math.min(1, Math.hypot(rx, ry)), key = [m.toFixed(3), s.curve, s.deadRight, s.sensX].join(); if (key === last) return; last = key; const W = 340, X = v => 20 + v * 300, Y = v => 320 - v * 300, f = v => curve(deadzone(v, 0, s.deadRight).m, s.curve);
       g.clearRect(0, 0, W, W); g.fillStyle = '#b9d3d2'; g.fillRect(X(0), Y(1), 300 * s.deadRight, 300); g.strokeStyle = '#b9d3d2'; g.lineWidth = 2; g.strokeRect(20, 20, 300, 300); g.beginPath(); g.moveTo(X(0), Y(0)); g.lineTo(X(1), Y(1)); g.stroke(); g.strokeStyle = '#12345b'; g.lineWidth = 5; g.lineJoin = 'round'; g.beginPath(); for (let v = 0; v <= 1.001; v += .01) g.lineTo(X(v), Y(f(v))); g.stroke();
       g.fillStyle = '#cf2f1b'; g.beginPath(); g.arc(X(m), Y(f(m)), 10, 0, 7); g.fill(); read.textContent = `Stick ${Math.round(m * 100)}%, turn ${Math.round(f(m) * s.sensX)}°/s`; } });
@@ -138,7 +142,7 @@ export class UI {
     } else if (run.mode === 'rooms') {
       const each = r => r.rooms ? r.seconds / r.rooms : null, last = prev && prev !== run ? each(prev) : null;
       facts.push(fact(`${run.rooms} of ${run.of}`, 'rooms cleared'), fact(clock(run.seconds), 'time' + (was('seconds') !== null && prev.rooms === prev.of ? `, last time ${clock(prev.seconds)}` : '')), each(run) !== null && fact(`${dec(each(run))} s`, 'per room' + (last !== null ? `, last time ${dec(last)} s` : '')), fact(run.deaths, 'times knocked down' + (was('deaths') !== null ? `, last time ${prev.deaths}` : '')), fact(run.taken, 'damage taken' + (was('taken') !== null ? `, last time ${prev.taken}` : '')),
-        fact(run.kills, 'enemies down'), run.pace !== null && fact(times(run.pace), 'from seeing an enemy to downing it' + (was('pace') !== null ? `, last time ${times(prev.pace)}` : '')), run.fired > 0 && fact(`${Math.round(run.landed / run.fired * 100)}%`, 'shots that hit'), fact(`${run.quicks} of ${run.reloads}`, 'reloads were quick'));
+        fact(run.kills, 'enemies down'), run.pace !== null && fact(times(run.pace), 'from seeing an enemy to downing it' + (was('pace') !== null ? `, last time ${times(prev.pace)}` : '')), run.fired > 0 && fact(`${Math.round(run.landed / run.fired * 100)}%`, 'shots that hit'), fact(`${run.quicks} of ${run.reloads}`, 'reloads were quick'), run.used !== undefined && fact(run.used, 'items used'), run.healed !== undefined && fact(run.healed, 'health healed'));
     } else if (run.mode === 'precise') facts.push(fact(`${run.hits} of ${run.fired}`, 'shots on target'), fact(run.lost, 'balls got away'), run.pace !== null && fact(times(run.pace), 'per ball' + (was('pace') !== null ? `, last time ${times(was('pace'))}` : '')));
     else if (run.mode === 'dodge') facts.push(fact(run.taken, 'hits taken' + (was('taken') !== null ? `, last time ${was('taken')}` : '')), fact(run.dodged, 'attacks dodged'), fact(`${Math.floor(run.best)} s`, 'longest without being hit'), fact(run.falls, 'knockdowns'));
     else if (c) { const n = c.ok + c.aim + c.wrong + c.late; facts.push(fact(`${c.ok} of ${n}`, 'commands cleared')); if (n > c.ok) facts.push(fact(n - c.ok, 'missed: ' + [c.aim && `lost the target ${c.aim}`, c.late && `too late ${c.late}`, c.wrong && `wrong button ${c.wrong}`].filter(Boolean).join(', '))); } else facts.push(fact(run.kills, 'buoys sunk'), fact(run.taken, 'hits taken'), fact(run.falls, 'knockdowns'));

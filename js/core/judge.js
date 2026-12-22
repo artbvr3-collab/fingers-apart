@@ -2,7 +2,7 @@
    and the aim stayed on the target before and after the press.
    feed() must be called every step; it returns a verdict once, when it is known. */
 export const BEFORE = 0.15, AFTER = 0.4, STEADY = 0.7;
-const FREE = new Set(['aim', 'fire', 'sprint', 'pause']);   // never a mistake by themselves
+const FREE = new Set(['aim', 'fire', 'sprint', 'heal', 'pause']);   // never a mistake by themselves
 
 export class Judge {
   constructor() { this.cmd = null; this.hit = null; this.trace = []; this.counts = { ok: 0, wrong: 0, late: 0, aim: 0 }; }

@@ -1,5 +1,6 @@
 /* A player made of arithmetic: aims with the right stick through the same dead zone and curve as a person. */
 import { wrap, clamp } from '../js/core/util.js';
+import { headroom } from '../js/core/world.js';
 
 export class Bot {
   constructor({ skill = 1, obey = true, move = true, dodge = true, shoot = true, buttons = true, slip = {} } = {}) { Object.assign(this, { skill, obey, move, dodge, shoot, buttons, slip }); this.t = 0; this.held = {}; this.side = 1; this.slipUntil = -1; this.plan = null; }
@@ -12,7 +13,7 @@ export class Bot {
       rx = want(wrap(Math.atan2(ex, -ez) - P.yaw - P.punch.x), s.sensX); ry = -want(Math.atan2(ey, Math.hypot(ex, ez)) - P.pitch - P.punch.y, s.sensY);
     }
     if (this.move) { if (Math.floor(this.t / 1.7) % 2) this.side = -1; else this.side = 1; lx = this.side; const d = e ? Math.hypot(e.p.x - P.p.x, e.p.z - P.p.z) : 9; ly = d > 9 ? -.7 : .1; }
-    const cmd = m.command; this.low = P.want ? (this.low || 0) + dt : 0; if (this.low > .8 && !cmd) { this.low = 0; press('slide'); }   // stand up again
+    const cmd = m.command; this.low = P.want ? (this.low || 0) + dt : 0; if (this.low > .8 && !cmd && m.id !== 'rooms') { this.low = 0; press('slide'); }   // stand up again
     if (this.dodge) for (const b of m.zones || []) { const dx = P.p.x - b.x, dz = P.p.z - b.z, d = Math.hypot(dx, dz) || 1; if (d < 2.6) { const c = Math.cos(P.yaw), q = Math.sin(P.yaw); lx = (dx * c + dz * q) / d; ly = (-dx * q + dz * c) / d; break; } }
     if (this.obey && cmd?.left && cmd.left < .75 && this.done !== m.judge.cmd) { this.done = m.judge.cmd; press(cmd.action); }
     if (this.dodge && m.waves) for (const w of m.waves) { const left = (Math.hypot(P.p.x - w.x, P.p.z - w.z) - w.r) / m.tune.waveSpeed; if (!w.done && left < .22 && left > 0 && w.seen !== this) { w.seen = this; press(w.kind === 'low' ? 'jump' : 'roll'); } }
@@ -21,7 +22,8 @@ export class Bot {
       if (ready && !P.reload && !P.swap) { if (P.weapon !== e.gun) act('swap'); else if (m.side && m.side !== P.shoulder) act('shoulder'); else if (P.ammo[P.weapon] <= 1) act('reload'); }
     }
     if (m.id === 'rooms' && m.nav) ({ lx, ly, rx, ry } = this.explore(eng, dt, press, { lx, ly, rx, ry }));
-    this.held.fire = this.shoot && (!!m.waves || m.id === 'rooms' || m.id === 'precise' || (m.id === 'balls' && P.weapon === e.gun)) && eng.on && Math.floor(this.t * 6) % 2 === 0; if (this.held.fire && !this.was) press('fire'); this.was = this.held.fire;
+    this.held.aim = (m.id === 'balls' && !e.gone) || (m.id === 'rooms' && eng.valid && !P.healing); const zoomed = !P.arms[0].hip || P.ads > .85;
+    this.held.fire = this.shoot && zoomed && !P.healing && (!!m.waves || m.id === 'rooms' || m.id === 'precise' || (m.id === 'balls' && P.weapon === e.gun)) && eng.on && Math.floor(this.t * 6) % 2 === 0; if (this.held.fire && !this.was) press('fire'); this.was = this.held.fire;
     return { lx, ly, rx, ry, held: { ...this.held }, pressed };
   }
 }
@@ -30,7 +32,9 @@ Bot.prototype.explore = function (eng, dt, press, s) {
   const P = eng.player, m = eng.mode, e = eng.enemy, { rooms, doors } = m.level, room = rooms[m.at], home = P.p.z > room.z1; if (!P.reload && !P.swap && (P.ammo[P.weapon] <= 1 || (!e && P.ammo[P.weapon] < 6)) && this.t > (this.free || 0)) { press('reload'); this.free = this.t + .3; }
   if (this.room !== room || m.deaths !== this.died) { this.room = room; this.died = m.deaths; this.todo = room.spots.map(q => q.out); }
   const last = room.i > 8, goal = home || !this.todo.length ? { x: doors[last || home ? m.at : m.at + 1].x, z: last ? room.z1 - 1.5 : (home ? room.z1 - .8 : room.z0 + 1.2) } : this.todo[0]; if (!home && this.todo.length && Math.hypot(goal.x - P.p.x, goal.z - P.p.z) < 1.2) this.todo.shift();
+  if (P.hp < 50 && !eng.valid && !P.healing && m.heal.stock.some(Boolean) && this.t > (this.sip || 0)) { press('heal'); this.sip = this.t + 1; }
   const q = m.nav.ahead(m.nav.field(goal.x, goal.z), P.p.x, P.p.z) || goal, dx = q.x - P.p.x, dz = q.z - P.p.z, d = Math.hypot(dx, dz) || 1, c = Math.cos(P.yaw), n = Math.sin(P.yaw), run = eng.valid ? 0 : 1; let { lx, ly, rx, ry } = s;
+  const under = [0, .4, .8].some(k => headroom(P.p.x + dx / d * k, P.p.z + dz / d * k, P.p.y, .45) < 1.8); if (under !== !!P.want && this.t > (this.bow || 0)) { press('slide'); this.bow = this.t + .3; }
   if (!eng.valid) { rx = clamp(wrap(Math.atan2(dx, -dz) - P.yaw) * 1.5, -1, 1); ry = clamp(P.pitch * 3, -1, 1); }
   return { lx: run ? (dx * c + dz * n) / d : lx * .8, ly: run ? (-dx * n + dz * c) / d : 0, rx, ry };
 };

@@ -1,4 +1,6 @@
 /* Everything the player can tune. `show` turns the stored number into text. */
+export const COLOURS = [['White', '#ffffff'], ['Yellow', '#f7c22d'], ['Green', '#5dff7a'], ['Aqua', '#4df0ff'], ['Pink', '#ff6ad5'], ['Red', '#ff4a3a']];
+const px = v => v ? `${v} px` : 'hidden';
 export const SETTINGS = [
   { id: 'fov', name: 'Field of view', hint: 'Horizontal. Wider shows more, but enemies look smaller.', min: 60, max: 110, step: 1, def: 80, show: v => `${v}°` },
   { id: 'sensX', name: 'Turn speed', hint: 'Left and right, with the stick all the way over.', min: 60, max: 420, step: 5, def: 230, show: v => `${v}°/s` },
@@ -11,6 +13,12 @@ export const SETTINGS = [
   { id: 'volume', name: 'Volume', min: 0, max: 1, step: .05, def: .5, show: v => v ? `${Math.round(v * 100)}%` : 'off' },
   { id: 'shake', name: 'Camera shake', hint: 'From shots, blasts and hits. It never moves your aim.', min: 0, max: 1, step: .1, def: 1, show: v => v ? `${Math.round(v * 100)}%` : 'off' },
   { id: 'rumble', name: 'Vibration', bool: true, def: true },
+  { id: 'ringSize', head: 'Reticle', name: 'Circle size', hint: 'Radius. 0 hides the circle.', min: 0, max: 40, step: 1, def: 12, show: px },
+  { id: 'ringWidth', name: 'Circle thickness', min: .5, max: 5, step: .5, def: 2, show: px },
+  { id: 'ringSpread', name: 'Circle shows spread', hint: 'It opens to where bullets can go from the hip and closes when you aim.', bool: true, def: true },
+  { id: 'dotSize', name: 'Dot size', hint: '0 hides the dot.', min: 0, max: 6, step: .5, def: 2, show: px },
+  { id: 'reticleAlpha', name: 'Reticle opacity', min: .1, max: 1, step: .1, def: 1, show: v => `${Math.round(v * 100)}%` },
+  { id: 'reticleColour', name: 'Reticle color', min: 0, max: COLOURS.length - 1, step: 1, def: 0, show: v => COLOURS[Math.round(v)][0] },
 ];
 /* The first version had calmer defaults and stored them even when nobody had touched them:
    a number still equal to the old default follows the new one. */

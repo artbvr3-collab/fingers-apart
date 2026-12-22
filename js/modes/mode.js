@@ -11,7 +11,7 @@ export class Mode {
   }
   /* Shooting and aiming are part of holding the target, and a player shoots exactly when the
      reticle is on it: their presses would spoil both the baseline and their own number. */
-  metered(a) { return a !== 'pause' && a !== 'aim' && a !== 'fire'; }
+  metered(a) { return a !== 'pause' && a !== 'heal' && a !== 'aim' && a !== 'fire'; }
   retune() { this.tune = tune(this.diff.level); this.eng.tolerance = this.tune.tolerance; }
   spawn() { const p = this.eng.player.p; this.eng.enemy = new Enemy((this.rand() - .5) * 8, p.z > 0 ? p.z - 10 : p.z + 10, this.rand); }
   step(h, pressed) {

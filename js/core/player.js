@@ -3,11 +3,11 @@
    Rule of the feel: the look and the trigger answer at once, the body has weight. A stance change,
    once begun, is finished before the next one starts; a press made meanwhile waits for its turn. */
 import { ease, lerp, smooth, wrap, clamp } from './util.js';
-import { slope, support, resolve, floor } from './world.js';
+import { slope, support, resolve, floor, headroom } from './world.js';
 
 export const FEEL = {
   radius: .35, tall: 1.8, low: .9, squat: 1.1,
-  jog: 4.5, sprint: 7, aiming: 2.9, crouch: 2.2,
+  jog: 4.5, sprint: 7, aiming: 2.9, crouch: 2.2, healing: 2,
   accel: 42, brake: 40, air: 10,              // m/s²: a jog is reached in 0.11 s, a full turn-round takes 0.21 s
   sprintIn: .22, sprintOut: .14,              // from a jog to a full sprint and back
   crouchIn: .26, crouchOut: .32,              // going down and standing up
@@ -26,6 +26,10 @@ export const WEAPONS = [
   { name: 'Pistol', mag: 8, every: .2, auto: false, damage: 24, reload: 1.3, kick: .021, side: .006 },
 ];
 export const QUICK = .65;                      // a reload with rounds left takes this share of one from empty
+/* The cone a bullet leaves in, radians from its middle to its edge. Weapons without `hip` are exact. From the hip it is
+   wide, wider on the move, in the air and in a long burst, narrower crouched; the zoom closes it. */
+const LOOSE = { move: .4, air: .6, heat: .5, crouch: .7, zoomed: 3, closed: .92, cool: 3.2 };   // shares of the hip cone; times the aimed cone in a long burst; `ads` at which it is closed; heat lost per second
+export const spreadOf = P => { const w = P.arms[P.weapon]; if (!w.hip) return 0; const hip = w.hip * (P.crouched ? LOOSE.crouch : 1) * (1 + LOOSE.move * Math.min(1.4, P.speed / FEEL.jog) + (P.grounded ? 0 : LOOSE.air) + LOOSE.heat * P.heat); return lerp(hip, w.aimed * (1 + LOOSE.zoomed * P.heat), smooth(0, LOOSE.closed, P.ads)); };
 export const SWAP = .55, HANDS = .3;          // the old weapon goes down, at HANDS seconds left the new one comes up
 
 export class Player {
@@ -37,7 +41,8 @@ export class Player {
     this.sprint = false; this.rush = 0; this.ads = 0; this.eye = 1.5; this.dip = 0; this.stride = 0; this.lean = 0;
     this.shoulder = 1; this.side = 1; this.spring = 0; this.heavy = 0; this.unready = 0;
     this.arms = WEAPONS; this.strict = false;                     // strict: nothing reloads by itself, and a full magazine is left alone
-    this.dry = this.reloads = this.quicks = 0;
+    this.dry = this.reloads = this.quicks = 0; this.heat = 0; this.mend = 15;   // mend: health that comes back by itself, per second
+    this.healing = null; this.lock = false;                       // an item being used; the wheel of items is open, so no shooting
     this.weapon = 0; this.ammo = WEAPONS.map(w => w.mag); this.reload = 0; this.swap = 0; this.cool = 0; this.kick = 0; this.shots = 0;
     this.buf = { jump: 0, roll: 0, slide: 0, fire: 0, swap: 0, reload: 0 }; this.airTime = 0; this.hp = 100; this.hurt = 9; this.down = 0;
   }
@@ -53,12 +58,13 @@ export class Player {
     const F = FEEL, { p, v, buf } = this;
     let { x, y, held, pressed } = input;
     if (this.down > 0) { this.down -= h; x = y = 0; held = {}; pressed = []; }
+    if (this.lock) { held = { ...held, fire: false }; pressed = pressed.filter(a => a !== 'fire'); buf.fire = 0; }
     for (const k in buf) buf[k] = Math.max(0, buf[k] - h);
     for (const a of pressed) {
       if (a === 'jump' || a === 'roll' || a === 'fire') buf[a] = F.buffer;
       if (a === 'swap' || a === 'reload') buf[a] = SWAP;
       if (a === 'slide') buf.slide = F.slideBuffer;
-      if (a === 'sprint') { this.sprint = true; this.want = 0; }
+      if (a === 'sprint' && !this.healing) { this.sprint = true; this.want = 0; }
       if (a === 'shoulder') { this.shoulder = -this.shoulder; emit('shoulder'); }
     }
     this.time += h; this.heavy = Math.max(0, this.heavy - h);
@@ -66,12 +72,13 @@ export class Player {
     const m = Math.min(1, Math.hypot(x, y)), s = Math.sin(this.yaw), c = Math.cos(this.yaw);
     const wx = m ? (x * c - y * s) / Math.hypot(x, y) : 0, wz = m ? (x * s + y * c) / Math.hypot(x, y) : 0;   // where the stick points in the world
     if (m < .5 || Math.atan2(Math.abs(x), -y) > 1.4) this.sprint = false;     // sprint ends when the stick is let go or pulled back
-    const aiming = !!held.aim && this.state !== 'roll', busy = aiming || held.fire;
+    const aiming = !!held.aim && this.state !== 'roll' && !this.healing, busy = aiming || held.fire;
     this.running = this.sprint && !busy && this.state === 'run' && this.low < .35;
     this.rush = clamp(this.rush + (this.running ? h / F.sprintIn : -h / F.sprintOut), 0, 1);
 
     /* what starts now */
-    const free = this.state === 'run' || this.state === 'slide', ready = free && !this.heavy && !this.spring;
+    const free = this.state === 'run' || this.state === 'slide', ready = free && !this.heavy && !this.spring, roof = headroom(p.x, p.z, p.y, F.radius + .03);   // under something low nobody jumps or stands up
+    if (roof < F.tall + F.jump) buf.jump = 0;
     if (buf.roll && this.grounded && ready) {
       const d = m ? [wx, wz] : [s, -c]; this.dir = { x: d[0], z: d[1], from: this.speed }; buf.roll = buf.slide = 0; this.go('roll'); emit('roll');
     } else if (buf.jump && ready && (this.grounded || this.airTime < F.coyote)) {
@@ -84,7 +91,8 @@ export class Player {
     if (this.spring > 0 && (this.spring -= h) <= 0) {
       this.spring = 0; v.y = Math.sqrt(2 * F.gravity * F.jump); this.grounded = false; this.airTime = 9; if (this.state === 'slide') this.settle(.6, 0); emit('jump');
     }
-    if (this.low === this.goal && this.want !== this.goal && this.state === 'run') { this.goal = this.want; emit(this.goal ? 'crouch' : 'stand'); }
+    if (this.low === this.goal && this.want !== this.goal && this.state === 'run' && (this.want || roof >= F.tall)) { this.goal = this.want; emit(this.goal ? 'crouch' : 'stand'); }
+    if (!this.goal && this.low && roof < lerp(F.tall, F.squat, smooth(0, 1, this.low)) + .06) this.goal = 1;   // on the way up it met a ceiling: down again, `want` stands up behind it
     if (this.low !== this.goal) this.low = this.goal ? Math.min(1, this.low + h / F.crouchIn) : Math.max(0, this.low - h / F.crouchOut);
 
     /* horizontal speed */
@@ -99,7 +107,7 @@ export class Player {
       const sp = this.speed; if (m && sp > .1) { v.x += wx * F.slideSteer * m * h * 4; v.z += wz * F.slideSteer * m * h * 4; const n = this.speed; if (n > sp) { v.x *= sp / n; v.z *= sp / n; } }
       if (this.speed < F.slideMin || this.time > F.slideTime) { this.settle(1, 1); this.want = held.slide ? 1 : 0; }   // stays down only while the button is held
     } else {
-      const slow = this.heavy > 0 ? F.landingSlow : 1, top = slow * lerp(aiming ? F.aiming : lerp(F.jog, F.sprint, this.rush), F.crouch, smooth(0, 1, this.low)), tx = wx * m * top, tz = wz * m * top;
+      const slow = this.heavy > 0 ? F.landingSlow : 1, top = Math.min(this.healing ? F.healing : 99, slow * lerp(aiming ? F.aiming : lerp(F.jog, F.sprint, this.rush), F.crouch, smooth(0, 1, this.low))), tx = wx * m * top, tz = wz * m * top;
       const dx = tx - v.x, dz = tz - v.z, d = Math.hypot(dx, dz), a = (this.grounded ? m ? F.accel : F.brake : m ? F.air : 0) * h;
       if (d > 0) { const k = Math.min(1, a / d); v.x += dx * k; v.z += dz * k; }
     }
@@ -121,18 +129,18 @@ export class Player {
     const face = this.state === 'roll' || this.state === 'slide' || (this.running && m) ? Math.atan2(v.x, -v.z) : this.yaw;
     this.body = wrap(this.body + wrap(face - this.body) * (1 - Math.exp(-18 * h)));
     this.lean = ease(this.lean, clamp((v.x * c + v.z * s) / F.sprint, -1, 1), 11, h);
-    this.hurt += h; if (this.hurt > 4 && this.down <= 0) this.hp = Math.min(100, this.hp + 15 * h);
+    this.hurt += h; if (this.hurt > 4 && this.down <= 0) this.hp = Math.min(100, this.hp + this.mend * h);
     return shot;
   }
   /* the weapon works apart from the legs; a sprint or a roll lowers it, and it needs a moment to come back up */
   hands(h, held, pressed, emit) {
     const F = FEEL, { buf } = this; this.cool = Math.max(0, this.cool - h); this.kick = ease(this.kick, 0, 16, h);
-    this.unready = this.running || this.state === 'roll' ? F.raise : Math.max(0, this.unready - h);
+    this.heat = Math.max(0, this.heat - LOOSE.cool * h); this.unready = this.running || this.healing || this.state === 'roll' ? F.raise : Math.max(0, this.unready - h);
     this.punch.x = ease(this.punch.x, 0, 9, h); this.punch.y = ease(this.punch.y, 0, 9, h);
     if (this.reload > 0 && (this.reload -= h) <= 0) { this.reload = 0; this.ammo[this.weapon] = this.arms[this.weapon].mag; this.reloads++; if (this.fast) this.quicks++; emit('loaded', { quick: this.fast }); }
     if (this.swap > 0) { const was = this.swap; this.swap = Math.max(0, was - h); if (was > HANDS && this.swap <= HANDS) this.weapon = 1 - this.weapon; }
     if (buf.swap && !this.swap) { this.swap = SWAP; this.reload = 0; buf.swap = 0; emit('swap'); }
-    if (buf.reload && !this.reload && !this.swap) { buf.reload = 0; this.startReload(emit); }
+    if (buf.reload && !this.reload && !this.swap && !this.healing) { buf.reload = 0; this.startReload(emit); }
     if (!held.fire) this.clicked = false;
     const w = this.arms[this.weapon]; if (!(w.auto ? held.fire || buf.fire : buf.fire) || this.cool || this.reload || this.swap || this.unready || this.state === 'roll') return false;
     buf.fire = 0; if (!this.ammo[this.weapon]) { if (!this.strict) this.startReload(emit); else if (!this.clicked) { this.clicked = true; this.dry++; emit('empty'); } return false; }
@@ -140,7 +148,7 @@ export class Player {
     return true;
   }
   /* after the bullet has left: it goes where the reticle was */
-  recoil() { const w = this.arms[this.weapon], k = this.crouched ? .7 : 1; this.punch.y += w.kick * k; this.punch.x += w.side * k * Math.sin(this.shots * 2.4); }
+  recoil() { const w = this.arms[this.weapon], k = this.crouched ? .7 : 1; this.punch.y += w.kick * k; this.punch.x += w.side * k * Math.sin(this.shots * 2.4); this.heat = Math.min(1, this.heat + (w.heat || 0)); }
   startReload(emit) { const w = this.arms[this.weapon], left = this.ammo[this.weapon]; if (this.strict && left >= w.mag) return; this.fast = left > 0; this.reload = w.reload * (this.fast ? QUICK : 1); emit('reload', { time: this.reload }); }
 }
 
@@ -162,7 +170,7 @@ export function cameraOf(p, cast, room = null) {
 /* Between walls: a flat floor, a height the camera never passes, and a sideways distance that gives way
    where it would leave no room behind (a door frame). Pulls in at once; follow() lets it out again. */
 function indoors(p, cast, room, o, f, r, side, back) {
-  const reach = p.reach || { side: 1, far: back, lift: 0 }, y = Math.min(o.y + reach.lift * room.lift, room.top - .05), { pad, gap } = room;
+  const reach = p.reach || { side: 1, far: back, lift: 0 }, { pad, gap } = room, y = Math.min(o.y + reach.lift * room.lift, room.top - .05, p.p.y + headroom(p.p.x, p.p.z, p.p.y, FEEL.radius) - pad - .02);   // under a shutter: below it
   const wide = Math.max(0, Math.min(side, cast(o.x, y, o.z, r.x, 0, r.z, side + gap, pad) - gap));
   const behind = (out, dx = 0, dz = 0) => { const x = o.x + dx + r.x * out, z = o.z + dz + r.z * out; let far = Math.min(back, cast(x, y, z, -f.x, -f.y, -f.z, back + gap, pad) - gap); if (f.y < 0) far = Math.min(far, (room.top - y) / -f.y); else if (f.y > 0) far = Math.min(far, (y - .22) / f.y); return Math.max(.04, far); };
   const out = Math.min(wide, side * reach.side), full = behind(out), far = Math.min(full, reach.far);

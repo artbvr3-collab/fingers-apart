@@ -10,9 +10,10 @@ import { RAD, clamp, lerp } from '../core/util.js';
 import { MAX } from '../core/difficulty.js';
 
 export const SMG = 0, PISTOL = 1;
-export const KIT = [{ ...WEAPONS[SMG], name: 'SMG', mag: 15 }, { ...WEAPONS[PISTOL], mag: 6 }];
+/* hip and aimed: the cones of the bullet in radians (spreadOf in player.js), heat: how much one shot adds to a long burst */
+export const KIT = [{ ...WEAPONS[SMG], name: 'SMG', mag: 15, hip: .17, aimed: .003, heat: .3 }, { ...WEAPONS[PISTOL], mag: 6, hip: .14, aimed: .001, heat: .4 }];
 export const JOIN = { near: 10, corner: 25 };                   // seconds into the run
-const GAP = .35, RISE = .2, NOTICE = .8, HALF = .6;             // between balls; a pillar comes up; time to get into cover; half a pillar
+const GAP = .35, RISE = .2, NOTICE = .8, HALF = .6, ZOOM = .25; // between balls; a pillar comes up; time to get into cover; half a pillar; the zoom comes in
 const NEAR = { r: .42, hp: 45, gun: SMG, quick: 1.25 }, FAR = { hp: 24, gun: PISTOL };
 
 /* does the ball see the body? A little more than the pillar counts as cover */
@@ -38,7 +39,7 @@ export class Balls extends Mode {
       if (Math.hypot(P.p.x, P.p.z) > 8) { const home = Math.atan2(-P.p.x, P.p.z), d = Math.atan2(Math.sin(home - P.yaw), Math.cos(home - P.yaw)); if (Math.abs(d) > .9) yaw = P.yaw + Math.sign(d) * k.spread * RAD; }   // near a wall: towards the open side
       this.eng.enemy = new Ball(P.p, yaw, near ? 4.5 + this.rand() * 2 : 8 + this.rand() * 5, k, this.rand, near ? NEAR : FAR);
     }
-    const e = this.eng.enemy; if (e.gun !== P.weapon) e.life += SWAP; if (e.gun === SMG) e.life += .6; if (this.side) e.life += 1.2;   // the time the buttons take is not taken from the aim
+    const e = this.eng.enemy; e.life += ZOOM; if (e.gun !== P.weapon) e.life += SWAP; if (e.gun === SMG) e.life += .6; if (this.side) e.life += 1.2;   // the time the buttons take is not taken from the aim
     this.counted = false; this.eng.emit('ball', { kind: this.kind, swap: e.gun !== P.weapon, shoulder: !!this.side && this.side !== P.shoulder });
   }
   /* a pillar between the player and the ball, so that one shoulder sees past it while the body stays hidden */

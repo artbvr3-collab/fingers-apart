@@ -27,6 +27,11 @@ export function support(x, z, y, r = 0) {
   for (const b of level ? level.solid : SOLID) if (x > b.x0 - r && x < b.x1 + r && z > b.z0 - r && z < b.z1 + r && b.y1 <= y + .3 && b.y1 > best) best = b.y1;
   return best;
 }
+/* How high above the feet something hangs over a body, Infinity in the open and in the pool. */
+export function headroom(x, z, y, r) {
+  let best = Infinity; if (level) for (const b of level.solid) if (b.y0 > y + .5 && b.y0 - y < best && Math.hypot(x - Math.max(b.x0, Math.min(x, b.x1)), z - Math.max(b.z0, Math.min(z, b.z1))) < r) best = b.y0 - y;
+  return best;
+}
 /* Pushes a standing cylinder out of walls and blocks and takes away the speed into them. */
 export function resolve(p, v, r, tall) {
   let hit = false;

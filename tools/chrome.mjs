@@ -17,7 +17,7 @@ const PAD = `(() => {
   let last = performance.now(); const until = {};
   navigator.getGamepads = () => {
     if (!P.on) return [null, null, null, null]; const now = performance.now(), dt = (now - last) / 1000; last = now; const app = window.trainer;
-    if (P.bot && app?.state === 'play' && app.eng?.cam && !(app.wait > 0)) { const i = P.bot.input(app.eng, dt), map = app.input.profile?.actions; if (map) { P.a = [i.lx, i.ly, i.rx, i.ry]; for (const a of i.pressed) if (a !== 'fire') until[map[a].i] = now + 90; for (const [k, t] of Object.entries(until)) P.b[k] = now < t ? 1 : 0; if (!(until[map.fire.i] > now)) P.b[map.fire.i] = i.held.fire || i.pressed.includes('fire') ? 1 : 0; } }
+    if (P.bot && app?.state === 'play' && app.eng?.cam && !(app.wait > 0)) { const i = P.bot.input(app.eng, dt), map = app.input.profile?.actions; if (map) { P.a = [i.lx, i.ly, i.rx, i.ry]; for (const a of i.pressed) if (a !== 'fire') until[map[a].i] = now + 90; for (const [k, t] of Object.entries(until)) P.b[k] = now < t ? 1 : 0; P.b[map.aim.i] = i.held.aim ? 1 : 0; if (!(until[map.fire.i] > now)) P.b[map.fire.i] = i.held.fire || i.pressed.includes('fire') ? 1 : 0; } }
     return [{ id: P.id, index: 0, connected: true, mapping: P.mapping, timestamp: now, axes: [...P.a], buttons: P.b.map(v => ({ value: v, pressed: v > .5, touched: v > 0 })) }, null, null, null];
   };
   window.__bot = async o => { const { Bot } = await import('/items/gamepad-trainer/tests/bot.mjs'); P.bot = new Bot(o); };

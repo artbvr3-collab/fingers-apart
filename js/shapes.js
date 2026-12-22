@@ -65,9 +65,11 @@ export function pool() {
 export function house(level) {
   const o = [], foot = [C.aqua, hex('#7fb7a6'), hex('#5f8fb8')], line = SIZE.low, { high } = SIZE;
   const wall = (b, col) => { box(o, b.x0, 0, b.z0, b.x1, line, b.z1, col, 1); box(o, b.x0 - .012, line, b.z0 - .012, b.x1 + .012, line + .09, b.z1 + .012, C.navy); box(o, b.x0, line + .09, b.z0, b.x1, high, b.z1, C.tile, 1, C.white); };
+  /* a shutter that stopped half way: slats, a heavy white rail at the bottom to see where the gap begins; tiles above */
+  const shutter = b => { const top = 2.75, rail = .13; box(o, b.x0 - .03, b.y0, b.z0 - .03, b.x1 + .03, b.y0 + rail, b.z1 + .03, C.white); box(o, b.x0, b.y0 + rail, b.z0, b.x1, b.y0 + rail + .07, b.z1, C.navy); for (let y = b.y0 + rail + .07, i = 0; y < top - .01; y += .11, i++) box(o, b.x0 + (i % 2) * .025, y, b.z0 + (i % 2) * .025, b.x1 - (i % 2) * .025, Math.min(top, y + .11), b.z1 - (i % 2) * .025, i % 2 ? C.steel : hex('#a9b9bd')); box(o, b.x0, top, b.z0, b.x1, high, b.z1, C.tile, 1, C.white); };
   for (const r of level.rooms) {
     const col = foot[r.i % 3], X = r.w; quad(o, [-X, 0, r.z0], [-X, 0, r.z1], [X, 0, r.z1], [X, 0, r.z0], [0, 1, 0], C.tile, 4);
-    for (const b of [...r.front, ...r.solids]) if (b.kind === 'head') box(o, b.x0, b.y0, b.z0, b.x1, b.y1, b.z1, C.tile, 1, C.white); else if (b.kind === 'low') { box(o, b.x0, 0, b.z0, b.x1, b.y1 - .1, b.z1, C.aqua, 1); box(o, b.x0 - .03, b.y1 - .1, b.z0 - .03, b.x1 + .03, b.y1, b.z1 + .03, C.white); } else wall(b, col);
+    for (const b of [...r.front, ...r.solids]) if (b.kind === 'head') box(o, b.x0, b.y0, b.z0, b.x1, b.y1, b.z1, C.tile, 1, C.white); else if (b.kind === 'under') shutter(b); else if (b.kind === 'low') { box(o, b.x0, 0, b.z0, b.x1, b.y1 - .1, b.z1, C.aqua, 1); box(o, b.x0 - .03, b.y1 - .1, b.z0 - .03, b.x1 + .03, b.y1, b.z1 + .03, C.white); } else wall(b, col);
     for (let z = r.z1 - 1.7; z > r.z0 + .5; z -= 2.6) box(o, -X, high - .02, z - .07, X, high + .16, z + .07, C.white);
   }
   for (const { box: b, z } of level.gates) {   // thick white frames, tiles over a door
