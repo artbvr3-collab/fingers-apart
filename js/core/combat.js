@@ -9,7 +9,7 @@ export const STITCHER = 0, ANVIL = 1;
    heat (how much a shot opens the cone) and calm (how much of that is lost in a second) */
 export const GUNS = [
   { name: 'Stitcher', mag: 20, every: 60 / 680, auto: true, damage: 6.5, head: 1.75, reload: 3, kick: .0062, side: .0035, hip: HIP.smg, aimed: .0015, heat: .38 },
-  { name: 'Anvil', mag: 6, every: 60 / 40, auto: false, damage: 40, head: 2.5, reload: 2.5, kick: .021, side: .006, hip: HIP.pistol, aimed: .001, heat: 1, calm: 1 },
+  { name: 'Anvil', mag: 6, every: 60 / 40, auto: false, damage: 40, head: 2.5, reload: 2.5, kick: .021, side: .006, jolt: true, hip: HIP.pistol, aimed: .001, heat: 1, calm: 1 },
 ];
 export const HEALTH = 100, SHIELD = 70, SOAK = .425;
 export const damageOf = (weapon, head) => GUNS[weapon].damage * (head ? GUNS[weapon].head : 1);

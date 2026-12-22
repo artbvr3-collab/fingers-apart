@@ -23,7 +23,7 @@ export const FEEL = {
 };
 export const WEAPONS = [
   { name: 'Rifle', mag: 24, every: .11, auto: true, damage: 9, reload: 1.7, kick: .0062, side: .0035 },
-  { name: 'Pistol', mag: 8, every: .2, auto: false, damage: 24, reload: 1.3, kick: .021, side: .006 },
+  { name: 'Pistol', mag: 8, every: .2, auto: false, damage: 24, reload: 1.3, kick: .021, side: .006, jolt: true },
 ];
 export const QUICK = .65;                      // a reload with rounds left takes this share of one from empty
 /* The cone a bullet leaves in, radians from its middle to its edge. Weapons without `hip` are exact. From the hip it is
@@ -33,6 +33,9 @@ export const QUICK = .65;                      // a reload with rounds left take
 export const HIP = { smg: .024, pistol: .024 };
 const LOOSE = { move: .4, air: .5, heat: .5, most: 1.58, crouch: .85, zoomed: 3, closed: .92, cool: 3.2 };   // shares of the hip cone, all together never more than `most` times it; times the aimed cone in a long burst; `ads` at which it is closed; heat lost per second
 export const spreadOf = P => { const w = P.arms[P.weapon]; if (!w.hip) return 0; const hip = w.hip * (P.crouched ? LOOSE.crouch : 1) * Math.min(LOOSE.most, 1 + LOOSE.move * Math.min(1.4, P.speed / FEEL.jog) + (P.grounded ? 0 : LOOSE.air) + LOOSE.heat * P.heat); return lerp(hip, w.aimed * (1 + LOOSE.zoomed * P.heat), smooth(0, LOOSE.closed, P.ads)); };
+/* How far a pistol's reticle is thrown by the last shot: up at once, back exactly when the next one is ready.
+   Only the picture: nothing can be fired while it is away, so the bullet still goes to the middle. */
+export const joltOf = P => { const w = P.arms[P.weapon]; if (!w.jolt || !P.cool) return 0; const gone = w.every - P.cool; return Math.min(1, gone / .04) * (1 - smooth(0, 1, gone / w.every)); };
 export const SWAP = .55, HANDS = .3;          // the old weapon goes down, at HANDS seconds left the new one comes up
 
 export class Player {

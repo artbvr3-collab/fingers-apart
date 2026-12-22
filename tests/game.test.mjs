@@ -11,7 +11,7 @@ import { Rooms } from '../js/modes/rooms.js';
 import { building, use, Nav, SIZE, CAMERA } from '../js/core/rooms.js';
 import { ITEMS } from '../js/core/heal.js';
 import { GUNS, STITCHER, ANVIL, HEALTH, SHIELD, damageOf, wound } from '../js/core/combat.js';
-import { spreadOf, cameraOf } from '../js/core/player.js';
+import { spreadOf, joltOf, cameraOf } from '../js/core/player.js';
 import { Foe, foeTune } from '../js/core/foe.js';
 import { Free } from '../js/modes/free.js';
 import { FEEL, SWAP, QUICK, HIP } from '../js/core/player.js';
@@ -58,6 +58,10 @@ test('the other shoulder: the camera crosses, the reticle stays on its point', (
   const e = fresh(), P = e.player; go(e, .3); Object.assign(e, { enemy: null }); go(e, .1); const c = e.cam, d = e.depth(), at = { x: c.x + c.f.x * d, z: c.z + c.f.z * d }; go(e, .5, { pressed: ['shoulder'] }); assert.equal(P.side, -1); const n = e.cam, k = (at.z - n.z) / n.f.z, x = n.x + n.f.x * k; assert.ok(n.x < c.x - 1, 'moved'); assert.ok(Math.abs(x - at.x) < .12, `${x} vs ${at.x}`); go(e, .5, { pressed: ['shoulder'] }); assert.equal(P.side, 1);
 });
 test('recoil lifts the aim and gives it back', () => { const e = fresh(), P = e.player; go(e, .3); const p = P.pitch; go(e, .5, { held: { fire: true } }); assert.ok(P.punch.y > .004); go(e, 1); assert.ok(Math.abs(P.punch.y) < 1e-4 && P.pitch === p); });
+test('a pistol shot throws the reticle, and it is back when the next shot is ready', () => {
+  const e = fresh(Balls), P = e.player; go(e, 3.2); assert.equal(joltOf(P), 0); go(e, .05, { pressed: ['fire'] }); assert.ok(joltOf(P) > .5, `${joltOf(P)}`); go(e, KIT[PISTOL].every); assert.equal(P.cool, 0); assert.equal(joltOf(P), 0);
+  go(e, .05, { pressed: ['fire'] }); P.weapon = SMG; assert.equal(joltOf(P), 0, 'the SMG has none');
+});
 test('reload and weapon swap do not stop the legs', () => { for (const a of ['reload', 'swap', 'fire']) { const e = fresh(); go(e, .5, { lx: 1 }); go(e, .1, { lx: 1, pressed: [a] }); assert.ok(e.player.speed > FEEL.jog - .1); } });
 test('nobody gets into a wall or a block, and the camera stays inside', () => {
   const R = rng(3), e = fresh(), P = e.player; for (let i = 0; i < 400; i++) { go(e, .2, { lx: R() * 2 - 1, ly: R() * 2 - 1, rx: R() * 2 - 1, ry: R() - .5, pressed: [['jump', 'roll', 'slide', 'sprint', 'shoulder'][Math.floor(R() * 5)]] }, 60);
