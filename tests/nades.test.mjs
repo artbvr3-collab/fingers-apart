@@ -7,7 +7,7 @@ import { Site } from '../js/modes/site.js';
 import { Rooms } from '../js/modes/rooms.js';
 import { ITEMS, FRAG, SMOKE, nearest, sectors } from '../js/core/heal.js';
 import { DRAW, BACK, SWING, AFTER, FLY, FUSE, fly, due } from '../js/core/nades.js';
-import { clear, meet, setLevel } from '../js/core/world.js';
+import { clear, meet, setLevel, support } from '../js/core/world.js';
 import { figure } from '../js/figure.js';
 import { VIEWS } from '../tools/look.mjs';
 import { loadOf, SWAP } from '../js/core/player.js';
@@ -16,6 +16,7 @@ import { defaults } from '../js/core/bindings.js';
 import { close, zoneAt } from '../js/core/site.js';
 import { blastAt, spare, wound, HEALTH, SHIELD } from '../js/core/combat.js';
 import { Foe } from '../js/core/foe.js';
+import { Cloud, CLOUD, VEIL, CELL as GRID, SIZE, W, H, veiled } from '../js/core/smoke.js';
 import { rng } from '../js/core/util.js';
 
 const [MED, STIM, BAND, CELL] = [0, 1, 2, 3], idle = { lx: 0, ly: 0, rx: 0, ry: 0, held: {}, pressed: [] }, FIRE = { held: { fire: true } }, HOLD = { held: { heal: true } };
@@ -122,4 +123,42 @@ test('an enemy runs from a frag at its feet, out of its reach or behind somethin
     assert.ok(ran >= 16 && hurt <= 6, `${place}: ${ran} of 24 went elsewhere, ${hurt} were hit`);   // who stays has something between them
     for (let k = 0; k < 8; k++) { const e = site(place, null, 3 + k), m = e.mode; m.retune = () => {}; m.foe = { ...m.foe, flee: 0 }; const s = e.level.zones[k].spots[0]; e.player.p = { x: 200, y: 0, z: 200 }; const f = enemy(e, [s.x, -s.z, s.y]); m.nades.live.push({ i: FRAG, id: 1, x: s.x, y: (s.y || 0) + .06, z: s.z - 1, v: { x: 0, y: 0, z: 0 }, t: 1.5, met: 1, rest: true }); go(e, 1); stay += Math.hypot(f.p.x - s.x, f.p.z - s.z) < 1; } assert.equal(stay, 8);
   }
+});
+
+/* the smoke */
+const puff = (e, at, sec = 2) => { setLevel(e.level); const c = new Cloud(at); for (let i = 0; i < sec * 240; i++) c.step(1 / 240); e.level.clouds.push(c); return c; }, each = (c, f) => { for (let j = 0; j < H; j++) for (let k = 0; k < W; k++) for (let i = 0; i < W; i++) f(c.mid(i, j, k), c.full[c.cell(i, j, k)], c.way[c.cell(i, j, k)]); };
+const open = { solid: [{ x0: -50, x1: 50, y0: -.4, y1: 0, z0: -50, z1: 50 }], shut: [], ramps: [], base: -9 };
+test('in the open: four metres to every side, round, full in .8 s, gone after twelve', () => {
+  setLevel(open); const c = new Cloud({ x: 0, y: .06, z: 0 }); let grown = 0; for (let i = 0; i < 240 * CLOUD.life; i++) { c.step(1 / 240); if (!grown && c.front >= CLOUD.reach) grown = c.t; } assert.ok(Math.abs(grown - CLOUD.grow) < .02); assert.ok(c.dead || c.t > CLOUD.life - .01); assert.ok(c.strength < 1e-3); setLevel(null);
+  const wide = [0, 0, 0]; let below = 0; each(c, (p, n) => { if (n > .1) { [p.x, p.y, p.z].forEach((v, i) => { wide[i] = Math.max(wide[i], Math.abs(v)); }); if (p.y < 0) below++; } }); assert.equal(below, 0, 'nothing under the floor'); assert.ok(wide[0] > 3 && wide[0] < 4.2 && Math.abs(wide[0] - wide[2]) < .1, `${wide}`); assert.ok(wide[1] > 2 && wide[1] < 3.2, `${wide}`);
+  let odd = 0, cells = 0; each(c, (p, n) => { const d = Math.hypot(p.x, p.z); if (p.y < .7 && p.y > 0) { cells++; if (d < 2.4 && n < .9 || d > 4.4 && n > 0) odd++; } }); assert.ok(cells && !odd, `${odd} cells of ${cells}`);
+});
+test('never through a wall, a floor or glass: every cell with smoke hangs together with the grenade through free cells', () => {
+  for (const place of ['factory', 'institute']) for (const [name, [x, v, y]] of Object.entries(VIEWS[place])) {
+    const e = site(place), c = puff(e, { x, y: y + .06, z: -v }), id = `${place} ${name}`; let cells = 0; each(c, (p, n, d) => { if (!(n > 0)) return; cells++; assert.ok(!inside(e.level, p, -1e-6), `${id}: smoke in a wall at ${p.x} ${p.y} ${p.z}`); assert.ok(d >= Math.hypot(p.x - x, p.z + v) - .2, `${id}: a short cut`); }); assert.ok(cells > 40, `${id}: ${cells} cells`);
+  }
+  for (const kind of ['wall', 'glass']) { setLevel({ ...open, solid: [...open.solid, { x0: 1, x1: 1.1, y0: 0, y1: 9, z0: -20, z1: 20, thin: kind === 'glass', kind }] }); const c = new Cloud({ x: 0, y: .06, z: 0 }); for (let i = 0; i < 240; i++) c.step(1 / 240); each(c, (p, n) => assert.ok(!(p.x > 1.1 && n > 0), kind)); setLevel(null); }
+});
+test('it hides alike in both directions, and lets a neighbour at arm\'s length be seen', () => {
+  setLevel(open); const c = new Cloud({ x: 0, y: .06, z: 0 }), r = rng(8); for (let i = 0; i < 480; i++) c.step(1 / 240); const at = () => ({ x: (r() - .5) * 14, y: r() * 2.5, z: (r() - .5) * 14 }); let hidden = 0; for (let i = 0; i < 2000; i++) { const a = at(), b = at(); assert.equal(veiled([c], a, b), veiled([c], b, a)); hidden += veiled([c], a, b); } assert.ok(hidden > 300 && hidden < 1700, `${hidden}`);
+  const eye = x => ({ x, y: 1.5, z: 0 }); assert.ok(veiled([c], eye(-6), eye(6))); assert.ok(veiled([c], eye(0), eye(6))); assert.ok(!veiled([c], eye(0), eye(.8))); assert.ok(!veiled([c], { x: -6, y: 4, z: 0 }, { x: 6, y: 4, z: 0 }), 'over it'); assert.ok(!veiled([], eye(-6), eye(6))); setLevel(null);
+});
+/* the player and an enemy eight metres apart in the open, looking at each other */
+const FAR = 8, pair = () => {
+  const e = site('factory'), P = e.player, m = e.mode; go(e, .05); setLevel(e.level); const at = (q, k, y) => ({ x: q.x + k * q.dx, y: q.y + y, z: q.z + k * q.dz }); let to = null;
+  for (const [x, v, y] of Object.values(VIEWS.factory)) for (let a = 0; a < 360 && !to; a += 10) { const q = { x, y, z: -v, dx: Math.sin(a * Math.PI / 180), dz: -Math.cos(a * Math.PI / 180), a }; if ([.4, .9, 1.5].every(h => clear(at(q, -.6, h), at(q, FAR + .6, h), .35)) && [0, 2, 4, 6, 8].every(k => Math.abs(support(q.x + k * q.dx, q.z + k * q.dz, y) - y) < .05)) to = q; }
+  assert.ok(to, 'an open line'); P.p = { x: to.x, y: to.y, z: to.z }; e.snap(); e.face(to.a * Math.PI / 180); go(e, .02); const t = at(to, FAR, 0), f = enemy(e, [t.x, -t.z, t.y], 'camper', { ...P.p }); f.yaw = f.to(P.p); return { e, m, P, f, half: at(to, FAR / 2, .06) };
+};
+test('two of them look at each other: with smoke between them neither sees the other, the reticle stays grey, bullets go through', () => {
+  const see = clouds => { const { e, m, P, f, half } = pair(); m.foe = { ...m.foe }; f.yaw = f.to(P.p); if (clouds) puff(e, half); return { e, f, P }; };
+  const a = see(false); go(a.e, .4); assert.ok(a.f.see && a.f.vis && a.e.valid, 'without smoke'); const b = see(true); go(b.e, .4); assert.ok(!b.f.see && !b.f.vis && !b.e.valid && !b.e.on); b.P.ads = 1; b.f.hp = 1; b.f.shield = 0; const { cam: c } = b.e, q = b.f.p, at = { x: q.x - c.x, y: q.y + 1 - c.y, z: q.z - c.z }; b.P.yaw = Math.atan2(at.x, -at.z); b.P.pitch = Math.atan2(at.y, Math.hypot(at.x, at.z)); go(b.e, .3, { held: { aim: true } }); for (let i = 0; i < 40 && !b.f.down; i++) go(b.e, .05, { held: { aim: true, fire: true }, pressed: i ? [] : ['fire'] }); assert.ok(b.f.down || b.f.hp < 1, 'a bullet through the smoke hits');
+});
+test('an enemy that loses the player in smoke fires one burst at the old place, another one when it hears a shot, and a pusher goes there, not to the player', () => {
+  const { e, m, P, f, half } = pair(); f.yaw = f.to(P.p); f.step = Foe.prototype.step; go(e, .3); assert.ok(f.see); e.events.length = 0;
+  puff(e, half, 1); const old = { ...P.p }; go(e, .1); assert.ok(!f.see && f.hid > 4); const count = () => names(e).filter(n => n === 'foeShot').length; P.p = { x: old.x + .8, y: old.y, z: old.z }; e.snap(); go(e, 3); const first = count(); assert.ok(first <= Math.ceil(m.foe.burst / 2), `${first}`); go(e, 2); assert.equal(count(), 0, 'then it is quiet'); assert.equal(f.at.x, old.x);
+  f.wait = 0; m.alarm(); assert.ok(f.guess); go(e, 2); const second = count(); assert.ok(second >= 1 && second <= Math.ceil(m.foe.burst / 2), `${second}`);
+  f.kind = 'pusher'; f.at = { x: f.p.x + 1.2, y: 0, z: f.p.z }; const goal = { ...f.at }; go(e, 1.5); assert.ok(f.hid || f.see); if (!f.see) assert.ok(Math.hypot(f.p.x - goal.x, f.p.z - goal.z) < .8, 'at the last known place');
+});
+test('at most three clouds, none after a knockdown, and the work of one step stays small', () => {
+  const e = site('institute'), N = e.mode.nades, { x, y, z } = e.player.p; for (let i = 0; i < 4; i++) { N.burst({ i: SMOKE, x, y: y + .06, z }, 0); go(e, .1); } assert.equal(N.clouds.length, CLOUD.most); assert.equal(e.level.clouds, N.clouds); let most = 0; for (let i = 0; i < 60; i++) { const t = performance.now(); go(e, 1 / 60); most = Math.max(most, performance.now() - t); } assert.ok(most < 12, `${most} ms`); N.clear(); assert.equal(e.level.clouds.length, 0);
 });

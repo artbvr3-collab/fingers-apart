@@ -6,6 +6,7 @@
    free: let go, go: seconds of the swing } ; P.toss: { i, t }: the arm after the throw. */
 import { ITEMS, FRAG, SMOKE } from './heal.js';
 import { cast, meet } from './world.js';
+import { Cloud, CLOUD } from './smoke.js';
 import { clamp, RAD } from './util.js';
 
 /* seconds: until it can be thrown; the arm goes back; the swing until it leaves the hand; the gun is back after it; after putting it away */
@@ -31,8 +32,8 @@ export function fly(n) {
 export const due = n => n.i === SMOKE ? n.floor || n.met !== undefined && n.t - n.met >= WAIT || n.t >= FUSE : n.t >= FUSE;
 
 export class Nades {
-  constructor(eng, heal) { Object.assign(this, { eng, heal, P: eng.player, thrown: 0, live: [], late: 0 }); heal.hand = this; }
-  clear() { this.live = []; this.P.nade = this.P.toss = null; }
+  constructor(eng, heal) { Object.assign(this, { eng, heal, P: eng.player, thrown: 0, live: [], late: 0, clouds: eng.level.clouds = [] }); heal.hand = this; }
+  clear() { this.live = []; this.clouds.length = 0; this.P.nade = this.P.toss = null; }
   /* where it would leave the hand now and how fast */
   aim(i) {
     const { P, eng: { cam: c } } = this, s = Math.sin(P.yaw), k = Math.cos(P.yaw), f = c.f, body = { x: P.p.x, y: P.p.y + P.eye - P.dip + OVER, z: P.p.z }, out = { x: k * SIDE * P.side, y: 0, z: s * SIDE * P.side }, m = meet(body, out, FLY.r + .02), share = m ? Math.max(0, m.k - .02) : 1, at = { x: body.x + out.x * share, y: body.y, z: body.z + out.z * share };
@@ -51,13 +52,14 @@ export class Nades {
   relax() { const n = this.P.nade; if (n) Object.assign(n, { armed: false, free: false, arm: 0, go: 0 }); }
 
   step(h, pressed, input) {
-    this.late += h; while (this.late > FLY.step - 1e-9) { this.late -= FLY.step; this.live = this.live.filter(n => this.pass(n)); } this.hold(h, pressed, input);
+    this.late += h; while (this.late > FLY.step - 1e-9) { this.late -= FLY.step; this.live = this.live.filter(n => this.pass(n)); }
+    const { clouds } = this; for (const c of clouds) c.step(h); while (clouds.length && (clouds[0].dead || clouds.length > CLOUD.most)) clouds.shift(); this.hold(h, pressed, input);
   }
   pass(n) {
     n.was = { x: n.x, y: n.y, z: n.z }; const hit = fly(n), { p } = this.P, far = Math.hypot(n.x - p.x, n.y - p.y, n.z - p.z); if (n.y < this.floor) return false; if (hit && hit.v > .5) this.eng.emit('clink', { far, v: hit.v, item: n.i }); if (!due(n)) return true;
     this.burst(n, far); return false;
   }
-  burst(n, far) { const at = { x: n.x, y: n.y, z: n.z }; this.eng.emit(n.i === SMOKE ? 'hiss' : 'blast', { at, far }); if (n.i === FRAG) this.blast?.(at); }
+  burst(n, far) { const at = { x: n.x, y: n.y, z: n.z }; this.eng.emit(n.i === SMOKE ? 'hiss' : 'blast', { at, far }); if (n.i === FRAG) this.blast?.(at); else this.clouds.push(new Cloud(at)); }
   /* between two steps, for the picture */
   at(n) { const k = clamp((this.late + this.eng.left) / FLY.step, 0, 1), w = n.was || n; return [w.x + (n.x - w.x) * k, w.y + (n.y - w.y) * k, w.z + (n.z - w.z) * k]; }
 

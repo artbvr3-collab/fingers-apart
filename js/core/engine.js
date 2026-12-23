@@ -3,6 +3,7 @@
    The mode gets step(h, pressed) after everybody has moved and never touches the drawing. */
 import { Player, OUT, cameraOf, follow, spreadOf } from './player.js';
 import { cast, clear, setCover, setLevel } from './world.js';
+import { veiled } from './smoke.js';
 import { lookRate, deadzone } from './stick.js';
 import { clamp, lerp, wrap, RAD } from './util.js';
 
@@ -51,13 +52,13 @@ export class Engine {
     this.gap = d; this.on = d < e.shape.r + this.tolerance;
   }
   /* several enemies: the target is the one the bullet would hit now, else the one in sight nearest to the reticle */
-  lookAll() {
-    const c = this.cam, up = this.player.down <= 0; let best = null, score = Infinity; this.on = false;
+  lookAll() {   // smoke hides them, from the reticle too: a yellow one would give them away
+    const c = this.cam, { clouds } = this.level, up = this.player.down <= 0; let best = null, score = Infinity; this.on = false;
     for (const e of this.foes) {
       e.vis = false; if (e.dead > 0) continue; const { p, shape } = e, at = y => ({ x: p.x, y: p.y + y, z: p.z });
       const d = rayToPost(c, c.f, p.x, p.y + shape.from, p.y + shape.to, p.z), far = Math.hypot(p.x - c.x, p.z - c.z), run = (p.x - c.x) * c.f.x + (p.y + shape.mid - c.y) * c.f.y + (p.z - c.z) * c.f.z;
-      e.vis = run > 0 && (clear(c, at(shape.to)) || clear(c, at(shape.mid)));
-      const on = up && (this.onRay(e, c.f) || this.headOn(e, c.f));
+      e.vis = run > 0 && (clear(c, at(shape.to)) && !veiled(clouds, c, at(shape.to)) || clear(c, at(shape.mid)) && !veiled(clouds, c, at(shape.mid)));
+      const on = up && (this.onRay(e, c.f) || this.headOn(e, c.f)) && !veiled(clouds, c, at(shape.mid));
       if (!on && !e.vis) continue; const s = on ? far - 1000 : d; if (s < score) { score = s; best = e; this.gap = d; this.on = on; }
     }
     this.enemy = best; this.valid = !!best && up;
@@ -75,7 +76,8 @@ export class Engine {
   /* the bullet: along the look, or somewhere in the cone of a weapon that has one */
   shoot() {
     const c = this.cam, P = this.player, n = P.weapon, w = P.arms[n], wide = spreadOf(P), away = e => Math.hypot(e.p.x - c.x, e.p.z - c.z); let f = c.f, hit = this.on;
-    if (wide) { f = stray(f, wide, this.mode.rand); let best = null; for (const e of this.foes || [this.enemy]) if (e && (this.onRay(e, f) || this.headOn(e, f)) && (!best || away(e) < away(best))) best = e; hit = !!best; if (best) this.enemy = best; }
+    if (wide || this.level?.clouds?.length) { if (wide) f = stray(f, wide, this.mode.rand);   // smoke stops looks, not bullets
+      let best = null; for (const e of this.foes || [this.enemy]) if (e && (this.onRay(e, f) || this.headOn(e, f)) && (!best || away(e) < away(best))) best = e; hit = !!best; if (best) this.enemy = best; }
     const e = this.enemy, head = hit && this.headOn(e, f), far = hit ? away(e) : Math.min(60, cast(c.x, c.y, c.z, f.x, f.y, f.z, 60));
     this.emit('shot', { hit, head, indoors: !!this.level, dud: hit && e.gun !== undefined && e.gun !== n, weapon: n, every: w.every, kill: false, to: head ? { x: e.skull.x - f.x * e.skull.r, y: e.skull.y, z: e.skull.z - f.z * e.skull.r } : hit ? this.spot(far, f) : { x: c.x + f.x * far, y: c.y + f.y * far, z: c.z + f.z * far } });
     if (hit) { e.hit(f, w.damage); this.mode.hitEnemy?.(w.damage, n, far, head); } else this.mode.missed?.(n);

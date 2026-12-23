@@ -48,7 +48,7 @@ export class Site extends Fight {
     if (this.t < 0) { P.ammo = GUNS.map(w => w.mag); P.reloads = P.quicks = 0; if ((this.look -= h) < 0) { this.look = .2; this.lead(); } return; }
     if (!live) return; level.gates.find(g => g.id === 'start').open = true; this.heal.step(h, pressed, eng.input); this.nades.step(h, pressed, eng.input); if (P.down <= 0) this.collect();
     this.fly(h); if (this.fallen && P.down <= 0) this.again();
-    this.act(h, { nav: this.nav, spots: [], frags: this.nades.live.filter(n => n.i === FRAG) }); this.progress(h);
+    this.act(h, { nav: this.nav, spots: [], frags: this.nades.live.filter(n => n.i === FRAG), clouds: level.clouds }); this.progress(h);
   }
   progress(h) {
     const { eng, level, plan } = this, P = eng.player, c = eng.cam; if (P.down > 0) return; const alive = eng.foes.filter(f => !f.down);
@@ -58,8 +58,8 @@ export class Site extends Fight {
     const here = level.zones.find(z => z.id === this.at(P.p)); this.inside = here === this.here ? this.inside + .1 : 0; this.here = here;
     if (here && !here.clear) {
       if (here.quiet) { let n = 0; for (const s of here.spots) { if (!s.done) { const x = s.x - c.x, y = s.y + .8 - c.y, q = s.z - c.z, l = Math.hypot(x, y, q); s.done = Math.hypot(s.x - P.p.x, s.z - P.p.z) < 1.6 || ((x * c.f.x + y * c.f.y + q * c.f.z) / l > .86 && clear(c, { x: s.x, y: s.y + .8, z: s.z })); } n += s.done; } if (n >= here.spots.length * SEARCHED) this.done(here); }
-      if (this.inside > PUSH) for (const f of alive) if (f.zone === here && f.kind === 'pusher') f.hear(P.p);
-      if (Math.min(this.idle, this.inside) > COME) for (const f of alive) if (f.zone === here) { f.kind = 'pusher'; f.hear(P.p, true); }   // nobody has to be hunted for
+      if (this.inside > PUSH) for (const f of alive) if (f.zone === here && f.kind === 'pusher' && !f.hid) f.hear(P.p);
+      if (Math.min(this.idle, this.inside) > COME) for (const f of alive) if (f.zone === here && !f.hid) { f.kind = 'pusher'; f.hear(P.p, true); }   // nobody has to be hunted for
     }
     this.lead();
   }
