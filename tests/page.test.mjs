@@ -13,7 +13,7 @@ test('without a pad the page says so, and a run does not start', opt, async () =
   await p.eval('__pad.on = true; 0'); await sleep(200); assert.match(await text(), /Everything the browser reports/); await p.eval('__pad.on = false; 0'); await sleep(200); assert.match(await text(), /see a gamepad yet/);
 });
 test('the pad alone walks the menu; at rest the arena is not redrawn', opt, async () => {
-  await fresh(); for (let i = 0; i < 8; i++) await tap(13); assert.match(await p.eval('document.activeElement.innerText'), /Other modes/);
+  await fresh(); await until(() => p.eval('trainer.lit'), 20000, 'the light of the factory, traced in the menu'); for (let i = 0; i < 8; i++) await tap(13); assert.match(await p.eval('document.activeElement.innerText'), /Other modes/);
   const d = await p.eval('__draws'); await sleep(500); assert.equal(await p.eval('__draws'), d);
   await tap(13); await tap(0); assert.match(await text(), /Settings/); const fov = await p.eval('trainer.settings.fov'); await tap(15); await tap(15); assert.equal(await p.eval('trainer.settings.fov'), fov + 2);
   await tap(1); assert.match(await text(), /Fingers apart/); await p.go(); assert.equal(await p.eval('trainer.settings.fov'), fov + 2, 'kept');

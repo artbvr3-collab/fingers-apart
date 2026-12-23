@@ -5,13 +5,16 @@ import { VERT, FRAG, NIGHT, AIR, LAST, MANY, SPOTS, AIRY } from './glsl-factory.
 import { FULL } from './glsl.js';
 import { lookAlong, perspective, mul, lampView, LENS } from './gl.js';
 import { CELLS } from './core/factory-trace.js';
+import { AIRY as POINTS } from './bake.js';
 
 const STILL = 768, MOVE = 512, LIVE = 1024, MOONLIT = 2048, TORCH = perspective(80 * Math.PI / 180, 1, .1, 40), AROUND = 9;   // sizes of the shadow maps; what the flashlight sees; metres around the player in which people throw a shadow in the moonlight
+const AT = [...POINTS.zero, 0, ...POINTS.n.map((n, i) => (n - 1) * POINTS.step[i]), 0];   // where the traced points in the air lie
 export class Works {
   constructor(r) {
     const gl = this.gl = r.gl; this.r = r; this.main = r.program(VERT, FRAG); for (const [k, s] of Object.entries({ night: NIGHT, air: AIR, last: LAST })) this[k] = r.program(FULL, s);
     this.table = new Float32Array(MANY * 12); this.ubo = gl.createBuffer(); gl.bindBuffer(gl.UNIFORM_BUFFER, this.ubo); gl.bufferData(gl.UNIFORM_BUFFER, this.table.byteLength, gl.DYNAMIC_DRAW); for (const p of [this.main, this.air]) this.block(p);
-    this.move = r.depths(MOVE, r.lampFb.length, gl.DEPTH_COMPONENT16); this.live = r.depths(LIVE, SPOTS, gl.DEPTH_COMPONENT24); this.moon = r.depths(MOONLIT, 0, gl.DEPTH_COMPONENT16); this.ready = 0; this.trace = null;
+    this.move = r.depths(MOVE, r.lampFb.length, gl.DEPTH_COMPONENT16); this.live = r.depths(LIVE, SPOTS, gl.DEPTH_COMPONENT24); this.moon = r.depths(MOONLIT, 0, gl.DEPTH_COMPONENT16); this.ready = 0; this.trace = this.field = null;   // the traced light: how much of it is shown, its sheet, its points in the air
+   
     this.blank = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, this.blank); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4)); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
   }
   block({ p }) { const { gl } = this, i = gl.getUniformBlockIndex(p, 'Lamps'); if (i !== gl.INVALID_INDEX) gl.uniformBlockBinding(p, i, 1); }
@@ -24,6 +27,11 @@ export class Works {
     level.lamps.forEach((l, i) => { if (l.dead) return; const at = [l.x, l.y - .06, l.z]; this.into(this.still, i); r.draw(r.dark, lampView(at), [house], none, 'coarse', { at, reach: l.reach }); }); this.into(this.moon, 0); r.draw(r.dark, this.moonM, [house], none, 'coarse'); gl.disable(gl.POLYGON_OFFSET_FILL); gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.bindVertexArray(null);
   }
   into({ fbs, size }, i) { const { gl } = this; gl.bindFramebuffer(gl.FRAMEBUFFER, fbs[i]); gl.viewport(0, 0, size, size); gl.clear(gl.DEPTH_BUFFER_BIT); }
+  /* shows the traced light; k: how much of it. While it comes in, its points in the air are laid over the rough ones, which lie at `box` */
+  take(bake, k, box) {
+    const { gl } = this; if (!this.trace) { this.trace = { sheet: bake.sheet, masks: bake.masks }; if (k < 1) { const tex = [0, 1, 2].map(() => bake.solid(POINTS.n)); bake.over(tex, this.r.grid, 1, box); this.field = this.shown = { tex, box: AT }; } }
+    if (k < 1) bake.over(this.shown.tex, bake.points, (k - this.ready) / (1 - this.ready)); else { this.field = { tex: bake.points, box: AT }; if (this.shown) for (const t of this.shown.tex) gl.deleteTexture(t); this.shown = null; } this.ready = k;
+  }
   /* the shadows of this frame. casters: things that move; lot: the capsules, the first `others` of them are not the player.
      light: { lamps: [{ id, now, layer, strong }], torch: { at, dir, colour }, focus }; flashes: [{ at, dir, reach, colour }] */
   shadows(casters, lot, others, light, flashes) {
@@ -35,9 +43,9 @@ export class Works {
   }
   /* everything about the light for a program */
   lights(u, light) {
-    const { gl, r } = this, B = (...a) => r.bind(...a); B(0, gl.TEXTURE_2D_ARRAY, this.still.tex, u.uStill); B(1, gl.TEXTURE_2D_ARRAY, this.move.tex, u.uMove); B(2, gl.TEXTURE_2D_ARRAY, this.live.tex, u.uLive); r.grid.forEach((t, i) => B(3 + i, gl.TEXTURE_3D, t, u['uG' + i])); B(11, gl.TEXTURE_2D, this.moon.tex, u.uMoon); B(12, gl.TEXTURE_3D, this.cells, u.uCells);
+    const { gl, r } = this, B = (...a) => r.bind(...a); B(0, gl.TEXTURE_2D_ARRAY, this.still.tex, u.uStill); B(1, gl.TEXTURE_2D_ARRAY, this.move.tex, u.uMove); B(2, gl.TEXTURE_2D_ARRAY, this.live.tex, u.uLive); (this.field?.tex || r.grid).forEach((t, i) => B(3 + i, gl.TEXTURE_3D, t, u['uG' + i])); B(11, gl.TEXTURE_2D, this.moon.tex, u.uMoon); B(12, gl.TEXTURE_3D, this.cells, u.uCells);
     if (u.uTrace) { const t = this.trace; B(13, gl.TEXTURE_2D, t?.sheet || this.blank, u.uTrace); B(14, gl.TEXTURE_2D, t?.masks[0] || this.blank, u.uMask0); B(15, gl.TEXTURE_2D, t?.masks[1] || this.blank, u.uMask1); gl.uniform1f(u.uReady, this.ready); }
-    gl.uniformMatrix4fv(u.uMoonM, false, this.moonM); gl.uniform3fv(u.uSun, light.sun); gl.uniform3fv(u.uSunC, light.sunny); const g = light.grid; gl.uniform4fv(u.uGrid, [g.x, g.y, g.z, 0, ...g.size, 0]); gl.uniformMatrix4fv(u.uSpotM, false, this.spots);
+    gl.uniformMatrix4fv(u.uMoonM, false, this.moonM); gl.uniform3fv(u.uSun, light.sun); gl.uniform3fv(u.uSunC, light.sunny); const g = light.grid; gl.uniform4fv(u.uGrid, this.field?.box || [g.x, g.y, g.z, 0, ...g.size, 0]); gl.uniformMatrix4fv(u.uSpotM, false, this.spots);
     const t = light.torch; gl.uniform3fv(u.uTP, t ? t.at : [0, 99, 0]); gl.uniform3fv(u.uTD, t ? t.dir : [0, 1, 0]); gl.uniform3fv(u.uTC, t ? t.colour : [0, 0, 0]); if (u.uBounce) { gl.uniform4fv(u.uBounce, t ? [...t.hit, .35] : [0, 99, 0, 1]); gl.uniform4fv(u.uBounceC, t ? [...t.back, 0] : [0, 0, 0, 0]); }
     const fl = this.flashes; gl.uniform1i(u.uFN, fl.length); if (fl.length) { gl.uniform4fv(u.uFP, fl.flatMap(q => [...q.at, q.reach])); gl.uniform4fv(u.uFC, fl.flatMap(q => [...q.colour, 0])); }
     if (u.uNear) { gl.uniform1iv(u.uNear, [...light.airy, ...Array(AIRY).fill(0)].slice(0, AIRY)); gl.uniform1i(u.uNN, Math.min(AIRY, light.airy.length)); }

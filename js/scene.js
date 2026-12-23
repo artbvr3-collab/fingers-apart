@@ -9,6 +9,7 @@ import * as works from './core/factory-lamps.js';
 import { factory } from './core/factory.js';
 import { survey } from './core/factory-trace.js';
 import { Works } from './gl-factory.js';
+import { Bake } from './bake.js';
 import { figure } from './figure.js';
 import { floor, cast, clear } from './core/world.js';
 import { WAVE, BLAST } from './modes/duel.js';
@@ -18,7 +19,7 @@ import { verticalFov } from './core/settings.js';
 const WARN = { burst: hex('#ff4a22'), low: hex('#ffb400'), high: hex('#0d3fd0'), bomb: hex('#e0208a') }, RING = 72, MANY = 130, SLICE = 2, IRON = hex('#2b2f33'), SHUT = hex('#a86a24');   // SLICE: milliseconds of a frame for the bounced light
 const BEAM = [6.6, 7.0, 7.4], AIM = 9, LATE = 26;   // the flashlight: its light; metres at which it meets the look; how quickly it follows
 const EDGE = [.30, .62, .80, -.045], VISOR = [2.3, 1.15, .30, 1];   // an enemy in the factory: the light on its edges and the share of its own colour that is always there; the glow of its goggles, never brighter or darker
-const FADE = .3, SPOT = 1.6, DIM = .012, FIRST = 30;   // the factory: seconds in which a lamp takes the place of another; metres after which the choice is made anew; the least share of a lamp that counts; milliseconds of the first frame for the bounced light
+const FADE = .3, SPOT = 1.6, DIM = .012, FIRST = 30, REST = 9, PLAY = 2, NEARLY = 160, COME = 1.6;   // the factory: seconds in which a lamp takes the place of another; metres after which the choice is made anew; the least share of a lamp that counts; milliseconds of the first frame for the bounced light; of a frame for the traced light, in a menu and in play; what is left of it is done at once if it is less than that; seconds in which it comes in during play
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
 
 const FOE = { suit: hex('#c22a17'), cap: C.white, pack: C.navy, eyes: [...C.navy], shoes: C.navy }, NEAR = [.6, 1.15];   // metres from the camera at which the figure is gone and fully there, indoors
@@ -35,15 +36,22 @@ export class Scene {
      long as the page is open. `plan` gives the loose cover of this run. */
   factory(level) {
     this.works ??= this.build(); if (this.shown !== level) { this.shown = level; this.house ??= this.r.mesh([]); const { loose, looseParts } = plant(level, this.works.survey); this.loose ??= this.r.mesh([]); this.r.update(this.loose, loose); Object.assign(this, { looseParts, strips: this.works.strips, clock: 0, slots: Array(LAMPS).fill(null), ranks: new Map(), gatesWere: '', hand: null }); this.grid = this.works.g; this.r.setGrid(this.grid.n, this.grid.sheets); }
-    this.settle(this.first ? FIRST : SLICE); this.first = false;
+    this.settle(this.first); this.first = false;
   }
   build() {
     const level = factory(), found = survey(level), { r } = this, { data, parts, uv, ink, inkParts, strips } = plant(level, found), mesh = r.mesh(data), letters = r.mesh(ink); r.extra(mesh, uv); const light = new Works(r), house = { mesh, parts }, g = works.grid(level); light.load(house, level, found, works.LIGHT.sun); this.first = true;
-    return { level, survey: found, light, house, ink: { mesh: letters, parts: inkParts, alpha: .99 }, strips, g, bake: works.bake(level, g), done: false, layer: g.n[2] };
+    return { level, survey: found, light, house, ink: { mesh: letters, parts: inkParts, alpha: .99 }, strips, g, rough: works.bake(level, g), layer: g.n[2], trace: new Bake(light, works.LIGHT) };
   }
-  /* some milliseconds of the first, rough bounced light */
-  settle(ms) {
-    const w = this.works; if (w.done) return; const t = performance.now(), last = w.layer; let c = last; while (performance.now() - t < ms) { const q = w.bake.next(); if (q.done) { w.done = true; w.bake = null; this.r.setGrid(w.g.n, w.g.sheets); return; } if (q.value.whole) c = q.value.c; } if (c < last) { this.r.patchGrid(w.g.n, w.g.sheets, c, last - 1); w.layer = c; }
+  /* is the light of the factory as good as it gets? */
+  get traced() { return this.works?.light.ready === 1; }
+  /* in a menu there is time: the factory is built and its light traced before anybody goes there. After that it costs nothing */
+  prepare() { if (!this.works) this.works = this.build(); else if (!this.traced) { const { trace, light } = this.works; trace.step(REST, true); if (trace.done) light.take(trace, 1); } }
+  /* somebody is already in the factory: a rough bounced light is computed first, some milliseconds of it in every frame, while the
+     card traces the good one bit by bit; then that comes in softly */
+  settle(first) {
+    const { trace, light, g } = this.works, dt = clamp((performance.now() - (this.then || 0)) / 1000, 0, .05); this.then = performance.now(); if (this.traced) return; if (first && trace.left < NEARLY) trace.step(NEARLY * 2, true); else if (!trace.done) trace.step(PLAY);
+    if (trace.done) { if (first) light.take(trace, 1); else light.take(trace, Math.min(1, light.ready + dt / COME), [g.x, g.y, g.z, 0, ...g.size, 0]); return; }
+    const w = this.works; if (!w.rough) return; const t = performance.now(), last = w.layer, ms = first ? FIRST : SLICE; let c = last; while (performance.now() - t < ms) { const q = w.rough.next(); if (q.done) { w.rough = null; this.r.setGrid(g.n, g.sheets); return; } if (q.value.whole) c = q.value.c; } if (c < last) { this.r.patchGrid(g.n, g.sheets, c, last - 1); w.layer = c; }
   }
   /* LAMPS of its lamps throw the shadows of what moves, those that give most to what can be seen from here and have somebody near; they take turns softly */
   shine(level, cam, dt, eng, p) {

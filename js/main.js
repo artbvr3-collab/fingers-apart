@@ -29,7 +29,7 @@ let scene = null; try { scene = new Scene(canvas); } catch (e) { if (e.message !
 const app = {
   settings: store.settings, input: new Input(), eng: null, state: 'menu', still: true, wait: 0, pace: new Pace(),
   get scene() { return scene; },
-  get lit() { return !scene?.works || scene.works.done; },
+  get lit() { return !!scene?.traced; },   // the light of the factory is traced
   get sharp() { return this.state === 'play' ? this.pace.sharp : 1; },   // a menu is one still frame, it can be sharp
   changed() { store.save(); setVolume(this.settings.volume); if (this.state !== 'play') this.still = true; },
   /* place: 'factory', a building of the rooms, or 'any' for a new one of them every time; left out, the last choice stays */
@@ -62,6 +62,7 @@ addEventListener('resize', () => { app.still = true; }); document.addEventListen
 canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); app.pause('The graphics card reset the picture.'); }); canvas.addEventListener('webglcontextrestored', () => { scene = new Scene(canvas); app.still = true; });
 addEventListener('keydown', e => { if (e.key === 'Escape') app.state === 'play' ? app.pause() : ui.back?.(); else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { if (document.activeElement?.type !== 'range') { e.preventDefault(); const lock = ui.lock; ui.lock = false; ui.calm = 0; ui.stale = null; ui.nav([e.key === 'ArrowDown' ? 'down' : 'up'], 0, {}); ui.lock = lock; } } });
 
+const SOON = performance.now() + 350;   // the menu first, then the light of the factory
 let last = performance.now();
 function frame(now) {
   requestAnimationFrame(frame); const real = (now - last) / 1000, dt = Math.min(.1, Math.max(0, real)); last = now; app.input.poll(dt); const { input } = app;
@@ -72,7 +73,7 @@ function frame(now) {
       for (const e of eng.events.splice(0)) { scene.event(e); hud.event(e, eng.mode); play(e); const r = app.settings.rumble && RUMBLE[e.name]?.(e); if (r) input.rumble(...r); }
       if (eng.mode.over) app.finish(); else { size(); scene.draw(eng, dt); hud.draw(eng, dt, input, app.wait); show(app.pace.play(real * 1000)); }
     }
-  } else { app.pace.rest(real * 1000); ui.nav(input.nav, dt, input.navHeld); ui.tick?.(dt); if (app.still && scene && app.state !== 'play') { app.still = false; size(); scene.draw(app.eng || stage, 1, { hideTarget: false }); } }
+  } else { if (scene && now > SOON && !scene.traced) scene.prepare(); app.pace.rest(real * 1000); ui.nav(input.nav, dt, input.navHeld); ui.tick?.(dt); if (app.still && scene && app.state !== 'play') { app.still = false; size(); scene.draw(app.eng || stage, 1, { hideTarget: false }); } }
 }
 function show(r) { if (r && params.has('fps')) { fpsBox.hidden = false; fpsBox.textContent = `${Math.round(1000 / r.mid)} fps of ${Math.round(1000 / app.pace.turn)}, worst frame ${dec1(r.worst)} ms, missed ${r.missed}, sharpness ${Math.round(r.sharp * 100)}%`; } }
 const dec1 = v => v.toFixed(1);

@@ -14,7 +14,7 @@ export const DENSE = 5;                              // squares of the coarse sh
 /* what glows and gives light: [kind, places in shares or metres of the box…] are cut out by hand, a little in front of the box */
 const FIRE = [9, 2.7, .42], LAVA = [11, 3.1, .5];
 const glows = b => {
-  const { x0, x1, z0, z1, y0, y1 } = b, x = (x0 + x1) / 2, z = (z0 + z1) / 2, o = [], put = (a, c, d, e, f, g, emit) => o.push({ x0: a, y0: c, z0: d, x1: e, y1: f, z1: g, kind: 'glow', emit }), out = .03;
+  const { x0, x1, z0, z1, y0, y1 } = b, x = (x0 + x1) / 2, z = (z0 + z1) / 2, o = [], put = (a, c, d, e, f, g, emit) => o.push({ x0: a, y0: c, z0: d, x1: e, y1: f, z1: g, kind: 'glow', emit, of: b }), out = .03;
   if (b.kind === 'smelter') { for (const [p, q] of [[z0 - out, z0], [z1, z1 + out]]) put(x - .85, y0 + .75, p, x + .85, y0 + 1.75, q, FIRE); for (const [p, q] of [[x0 - out, x0], [x1, x1 + out]]) for (const c of [z0 + 1, z1 - 1]) put(p, y0 + 1.9, c - .2, q, y0 + 2.1, c + .2, LAVA); }
   if (b.kind === 'furnace') for (const [p, q] of [[z0 - out, z0], [z1, z1 + out]]) put(x - .34, y0 + .7, p, x + .34, y0 + 1.06, q, LAVA);
   if (b.kind === 'boiler') put(x - .16, y0 + .66, z1, x + .16, y0 + .8, z1 + .06, LAVA);
@@ -38,18 +38,18 @@ export function lightBoxes(level) {
 export function tree(boxes) {
   const nodes = [], mid = (b, a) => a === 0 ? b.x0 + b.x1 : a === 1 ? b.y0 + b.y1 : b.z0 + b.z1, size = l => { const q = bounds(l); const w = q[3] - q[0], h = q[4] - q[1], d = q[5] - q[2]; return w * h + h * d + d * w; };
   const bounds = l => { const q = [1e9, 1e9, 1e9, -1e9, -1e9, -1e9]; for (const { b } of l) { q[0] = Math.min(q[0], b.x0); q[1] = Math.min(q[1], b.y0); q[2] = Math.min(q[2], b.z0); q[3] = Math.max(q[3], b.x1); q[4] = Math.max(q[4], b.y1); q[5] = Math.max(q[5], b.z1); } return q; };
-  const build = l => {
-    const n = { q: bounds(l), box: -1, next: 0 }; nodes.push(n); if (l.length === 1) n.box = l[0].i;
-    else { let best = Infinity, side = null; for (let a = 0; a < 3; a++) { l.sort((p, q) => mid(p.b, a) - mid(q.b, a)); for (let i = 1; i < l.length; i += Math.max(1, l.length >> 4)) { const s = size(l.slice(0, i)) * i + size(l.slice(i)) * (l.length - i); if (s < best) { best = s; side = [a, i]; } } } const [a, i] = side; l.sort((p, q) => mid(p.b, a) - mid(q.b, a)); build(l.slice(0, i)); build(l.slice(i)); }
-    n.next = nodes.length;
-  };
-  build(boxes.map((b, i) => ({ b, i }))); const data = new Float32Array(nodes.length * 8); nodes.forEach((n, i) => { data.set([n.q[0], n.q[1], n.q[2], n.next, n.q[3], n.q[4], n.q[5], n.box], i * 8); }); return { data, n: nodes.length };
+  const build = l => { if (l.length === 1) return { q: bounds(l), box: l[0].i };
+    let best = Infinity, side = null; for (let a = 0; a < 3; a++) { l.sort((p, q) => mid(p.b, a) - mid(q.b, a)); for (let i = 1; i < l.length; i += Math.max(1, l.length >> 4)) { const s = size(l.slice(0, i)) * i + size(l.slice(i)) * (l.length - i); if (s < best) { best = s; side = [a, i]; } } }
+    const [a, i] = side; l.sort((p, q) => mid(p.b, a) - mid(q.b, a)); return { q: bounds(l), a, low: build(l.slice(0, i)), high: build(l.slice(i)) }; };
+  /* written down eight times, once for every way a ray may go, the nearer half first: bit 0 of the row, the ray goes to +x, bit 1 +y, bit 2 +z */
+  const n = boxes.length * 2 - 1, data = new Float32Array(n * 64), put = (q, row) => { const i = nodes[row]++, o = (row * n + i) * 8; if (q.low) { const up = row >> q.a & 1; put(up ? q.low : q.high, row); put(up ? q.high : q.low, row); } data.set([q.q[0], q.q[1], q.q[2], nodes[row], q.q[3], q.q[4], q.q[5], q.box ?? -1], o); }, root = build(boxes.map((b, i) => ({ b, i }))); for (let row = 0; row < 8; row++) { nodes[row] = 0; put(root, row); }
+  return { data, n };
 }
 /* the nearest box along a ray: { t, box }; `any`: the first one found is enough */
 export function shoot({ data: D, n }, ox, oy, oz, dx, dy, dz, max, any = false) {
-  const ix = 1 / (dx || 1e-9), iy = 1 / (dy || 1e-9), iz = 1 / (dz || 1e-9); let i = 0, t = max, box = -1;
+  const ix = 1 / (dx || 1e-9), iy = 1 / (dy || 1e-9), iz = 1 / (dz || 1e-9); const from = ((dx > 0) + (dy > 0) * 2 + (dz > 0) * 4) * n; let i = 0, t = max, box = -1;
   while (i < n) {
-    const o = i * 8, a = (D[o] - ox) * ix, b = (D[o + 4] - ox) * ix, c = (D[o + 1] - oy) * iy, d = (D[o + 5] - oy) * iy, e = (D[o + 2] - oz) * iz, f = (D[o + 6] - oz) * iz, near = Math.max(Math.min(a, b), Math.min(c, d), Math.min(e, f)), far = Math.min(Math.max(a, b), Math.max(c, d), Math.max(e, f));
+    const o = (from + i) * 8, a = (D[o] - ox) * ix, b = (D[o + 4] - ox) * ix, c = (D[o + 1] - oy) * iy, d = (D[o + 5] - oy) * iy, e = (D[o + 2] - oz) * iz, f = (D[o + 6] - oz) * iz, near = Math.max(Math.min(a, b), Math.min(c, d), Math.min(e, f)), far = Math.min(Math.max(a, b), Math.max(c, d), Math.max(e, f));
     if (near > far || far < 0 || near >= t) { i = D[o + 3]; continue; } if (D[o + 7] >= 0 && near >= 0) { t = near; box = D[o + 7]; if (any) break; } i++;
   }
   return { t, box };
@@ -62,7 +62,7 @@ export function within({ data: D, n }, x, y, z) { let i = 0; while (i < n) { con
 export const WAYS = [['z', 'y'], ['x', 'z'], ['x', 'y']];
 export const point = (box, side, u, v, out = 0) => { const a = side >> 1, s = side & 1, c = a === 0 ? s ? box.x1 : box.x0 : a === 1 ? s ? box.y1 : box.y0 : s ? box.z1 : box.z0, w = c + (s ? out : -out); return a === 0 ? [w, v, u] : a === 1 ? [u, w, v] : [u, v, w]; };
 export function charts(level, boxes, t) {
-  const roofs = level.solid.filter(b => b.kind === 'roof'), all = [], of = new Map(), under = (x, y, z) => roofs.some(r => x > r.x0 && x < r.x1 && z > r.z0 && z < r.z1 && y < r.y0 + .11);
+  const roofs = level.solid.filter(b => b.kind === 'roof'), all = [], of = new Map(), under = (x, y, z) => y > level.base && (y > 0 || level.dug.some(([x0, v0, x1, v1]) => x > x0 && x < x1 && -z > v0 && -z < v1)) && roofs.some(r => x > r.x0 && x < r.x1 && z > r.z0 && z < r.z1 && y < r.y0 + .11);
   boxes.forEach((b, i) => { for (let side = 0; side < 6; side++) {
     const [p, q] = WAYS[side >> 1], U = [b[p + 0], b[p + 1]], V = [b[q + 0], b[q + 1]], nu = Math.max(1, Math.ceil((U[1] - U[0]) / .5)), nv = Math.max(1, Math.ceil((V[1] - V[0]) / .5)), r = [1e9, 1e9, -1e9, -1e9];
     for (let k = 0; k < nu; k++) for (let j = 0; j < nv; j++) { const u = U[0] + (U[1] - U[0]) * (k + .5) / nu, v = V[0] + (V[1] - V[0]) * (j + .5) / nv, at = point(b, side, u, v, .04); if (!under(...at) || within(t, ...at) >= 0) continue; r[0] = Math.min(r[0], k); r[1] = Math.min(r[1], j); r[2] = Math.max(r[2], k); r[3] = Math.max(r[3], j); }
