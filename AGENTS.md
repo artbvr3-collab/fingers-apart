@@ -1,0 +1,16 @@
+# Project rules
+
+Read `SOUL.md` first. Global rules are in the global instructions (`~/ai-kit/core/AGENTS.md`); this file holds only what is specific to this project.
+
+## Run and check
+- The game: http://127.0.0.1:8819/ (launchd job `com.pr1ce.fingers-apart`, on demand; no process between visits is normal). A change of the game needs only a reload of the page. By hand: `python3 serve.py --port 8820`.
+- After changing `serve.py`: `launchctl kill TERM gui/$(id -u)/com.pr1ce.fingers-apart` (the next request starts the new code). After editing the plist in `deploy/`: copy it to `~/Library/LaunchAgents/`, then `launchctl bootout gui/$(id -u)/com.pr1ce.fingers-apart; launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/com.pr1ce.fingers-apart.plist`.
+- Tests: `node --test tests/*.test.mjs` (about two minutes, the page tests need Chrome).
+- Frame times: `node tools/measure.mjs track 15`. Never measure while tests run.
+- Views of a map: `node tools/look.mjs DIR institute`; one shot frame by frame: `node tools/strip.mjs OUT.png factory/dock aim=1`; how enemies behave: `node tools/foes.mjs factory 4 4`; loudness: `node tools/loud.mjs`.
+- Sound files: `~/.local/share/stable-audio-3/optimized/mlx/.venv/bin/python tools/sounds.py make [name]` (`takes DIR [name]` for new takes to choose from).
+
+## Conventions
+- No libraries, no build step, no npm, no CDN: the page works offline. The server and tools use only the Python and Node standard libraries.
+- All text of the game is English.
+- `serve.py` serves only what `SERVED` lists; a new top-level folder the page needs goes in there.

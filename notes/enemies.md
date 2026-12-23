@@ -23,7 +23,7 @@ time, and hands out tasks. A new map needs nothing of its own: everything comes 
 
 ## Tuning
 By level in `foeTune`: `call` (seconds until a team knows), `flank`, `help` (chances), `late` (seconds of a fight before help). The rest are
-the constants at the top of `squad.js`. `node items/gamepad-trainer/tools/foes.mjs factory 4 4` plays runs and prints the numbers; tests: `tests/squad.test.mjs`.
+the constants at the top of `squad.js`. `node tools/foes.mjs factory 4 4` plays runs and prints the numbers; tests: `tests/squad.test.mjs`.
 
 Six runs each of the pretend player, before → after: deaths, factory 8.3 → 6.7, 11 → 11.5, 17 → 13.2 (levels 1, 4, 7), institute 8.5 → 8,
 12.8 → 12.3, 17.3 → 14.7; 5 to 15 attempts to go round per run. The pretend player does not turn round or use cover like a person, so this says
