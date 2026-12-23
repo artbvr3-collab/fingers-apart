@@ -4,11 +4,12 @@
    gun=1 (0 the Stitcher)  aim=0  ms=16,16,16…  or  step=16 n=12  do=crouch|run|jump|left|reload|after (a reload 0.1 s after a shot)  after=200 (ms from `do` to the shot)
    nade=4|5 instead of a shot: 0 ms takes a frag or a smoke into the hand, pull=400 pulls the trigger, let=700 lets go, from=0 the first picture
    boom=6: a frag lies 6 m ahead and goes off 50 ms after the first picture
+   kill=1: the first enemy of the view is shot down with the first picture (the signal rocket)
    look=yaw,pitch (degrees more than the view)  crop=x,y,w,h (shares of the screen)  cols=6  size=1920x1080  set={"ringSize":0} (settings)  fire=1  dir=DIR (every picture whole) */
 import fs from 'node:fs';
 import { open, sleep, until } from './chrome.mjs';
 import { VIEWS } from './look.mjs';
-const [out, where = 'factory', ...rest] = process.argv.slice(2), o = { gun: 1, aim: 0, step: 16, n: 12, after: 200, crop: '.2,.15,.5,.75', cols: 6, size: '1920x1080', set: '{}', fire: 1, wide: 420, nade: 0, boom: 0, pull: 400, let: 700, from: 0, look: '0,0', ...Object.fromEntries(rest.map(a => [a.slice(0, a.indexOf('=')), a.slice(a.indexOf('=') + 1)])) };
+const [out, where = 'factory', ...rest] = process.argv.slice(2), o = { gun: 1, aim: 0, step: 16, n: 12, after: 200, crop: '.2,.15,.5,.75', cols: 6, size: '1920x1080', set: '{}', fire: 1, wide: 420, nade: 0, boom: 0, kill: 0, pull: 400, let: 700, from: 0, look: '0,0', ...Object.fromEntries(rest.map(a => [a.slice(0, a.indexOf('=')), a.slice(a.indexOf('=') + 1)])) };
 const [place, view = 'start'] = where.split('/'), [w, h] = o.size.split('x').map(Number), steps = o.ms ? o.ms.split(',').map(Number) : Array(+o.n).fill(+o.step), c = await open();
 try {
   const p = await c.page({ w, h }); await p.go(); await p.eval(`__pad.on = true; Object.assign(trainer.settings, ${o.set}); trainer.pick = '${place}'; 0`); await sleep(200); if (o.lit !== '0') await until(() => p.eval('trainer.lit'), 40000, 'light');
@@ -23,6 +24,7 @@ try {
   /* the way of a grenade, by the clock */
   let clock = 0; if (+o.nade) await p.eval(`trainer.eng.mode.heal.stock[${+o.nade}] = 2; trainer.eng.mode.heal.nade = ${+o.nade}; 0`); const toss = async ms => { for (let left = ms; left > .01;) { const next = [0, +o.pull, +o.let].map(t => t - clock).filter(t => t > .01), s = Math.min(left, 16, ...next), now = clock, at = t => Math.abs(now - t) < .02; await run(s, { pressed: at(0) ? ['grenade'] : at(+o.pull) ? ['fire'] : [], held: { fire: now > o.pull - .02 && now < o.let - .02 } }); clock += s; left -= s; } }; if (+o.nade && +o.from) await toss(+o.from);
   if (+o.boom) await p.eval(`(async () => { const { cast, support, setLevel } = await import('/js/core/world.js'), e = trainer.eng, { p } = e.player, { f } = e.cam, l = Math.hypot(f.x, f.z); setLevel(e.level); const d = Math.min(${+o.boom}, cast(p.x, p.y + .5, p.z, f.x / l, 0, f.z / l, 30) - .5), x = p.x + f.x / l * d, z = p.z + f.z / l * d; e.mode.t = 1; e.mode.nades.live.push({ i: 4, id: 99, x, z, y: support(x, z, p.y, .1) + .06, v: { x: 0, y: 0, z: 0 }, t: 2.95, met: 1, floor: true, rest: true }); })()`);
+  if (+o.kill) await p.eval(`{ const e = trainer.eng, f = e.foes[0]; f.dead = .7; f.down = 1; f.step = h => { f.dead = Math.max(.001, f.dead - h); }; e.mode.step = h => { f.dead = Math.max(.001, f.dead - h); }; e.emit('kill', { at: { ...f.p }, head: false }); } 0`);
   const shots = [], take = async t => { const f = `${out}.${shots.length}.tmp.png`; await p.shot(f); if (o.dir) { fs.mkdirSync(o.dir, { recursive: true }); fs.copyFileSync(f, `${o.dir}/${String(Math.round(t)).padStart(4, '0')}.png`); } shots.push([t, fs.readFileSync(f).toString('base64')]); fs.rmSync(f); }; await take(0); let t = 0;
   for (const [i, ms] of steps.entries()) { if (+o.nade) { await toss(ms); t += ms; await take(t + +o.from); continue; } await run(ms, i || !+o.fire ? o.hold ? { held: { fire: true } } : {} : { pressed: ['fire'], held: { fire: true } }); t += ms; await take(t); }
   /* put the pieces together on a page */
