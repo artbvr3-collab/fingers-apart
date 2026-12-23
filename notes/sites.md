@@ -24,6 +24,13 @@ Lamps whose reach overlaps need different channels, at most 7 in one place: `sit
 the place when that is impossible; make their reach smaller.
 The dust in front of an open window is damped (`uOut` in `glsl-site.js`), else the storm outside is washed out to white.
 
+## Faces in one plane
+Two faces of different looks in one plane fight for every pixel: the picture shows torn strips that jump with the camera.
+A trim stands at least 4 mm out from what it lies on (12 mm on the long edges of the shaft, which are seen from afar), and a
+body ends 4 mm under its lid. Back faces are drawn too, so a box without thickness fights with itself. This is picture only:
+the solid boxes stay as they are. `tests/faces.test.mjs` finds such pairs and names the place; the machines of the factory
+that are older than the rule are listed there as known.
+
 ## To add a site
 1. A plan like `js/core/institute.js`; the head of `js/core/site.js` lists the fields. Put it into `js/core/sites.js`.
    `layered: true` when floors lie over each other nearly everywhere.
