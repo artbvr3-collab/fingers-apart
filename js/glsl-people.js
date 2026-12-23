@@ -1,5 +1,5 @@
 /* The shaders of people: a sculpted figure (models.js) carried by the bones of its pose, with cloth, leather and worn metal
-   instead of the walls and floors of glsl.js. The light is the same as everywhere: glsl.js and glsl-factory.js put BODY into
+   instead of the walls and floors of glsl.js. The light is the same as everywhere: glsl.js and glsl-site.js put BODY into
    their own light and hand over their programs here. */
 import { HEAD } from './glsl.js';
 import { BONES } from './bones.js';

@@ -1,8 +1,8 @@
-/* The shaders that trace the light of the factory once (bake.js). They draw on the sheet of factory-trace.js: every square of it
+/* The shaders that trace the light of the factory once (bake.js). They draw on the sheet of site-trace.js: every square of it
    is a small place on a wall, a floor or a machine. A ray walks the tree of boxes; what it hits is found on the same sheet. */
 import { HEAD } from './glsl.js';
-import { LAMP } from './glsl-factory.js';
-import { DENSE, NONE } from './core/factory-trace.js';
+import { LAMP } from './glsl-site.js';
+import { DENSE, NONE } from './core/site-trace.js';
 
 export const ROW = 1536;   // numbers per row of the table of sides
 export const RAYS = `
@@ -10,7 +10,7 @@ uniform highp sampler2D uTree, uSides, uStraight, uB; uniform int uNodes; unifor
 const float PI = 3.14159265;
 float hash(vec2 p){ vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
 bool filled(vec3 p){ int i = 0; while (i < uNodes) { vec4 a = texelFetch(uTree, ivec2(i * 2, 0), 0), b = texelFetch(uTree, ivec2(i * 2 + 1, 0), 0); if (any(lessThan(p, a.xyz)) || any(greaterThan(p, b.xyz))) { i = int(a.w); continue; } if (b.w >= 0.) return true; i++; } return false; }
-/* the nearest box: distance, which box, which of its sides (as in factory-trace.js) */
+/* the nearest box: distance, which box, which of its sides (as in site-trace.js) */
 float shoot(vec3 o, vec3 d, float far, out int box, out int side){
   vec3 v = 1. / (d + vec3(equal(d, vec3(0))) * 1e-9); int i = 0, row = (d.x > 0. ? 1 : 0) + (d.y > 0. ? 2 : 0) + (d.z > 0. ? 4 : 0); box = -1; side = 0; float t = far;
   while (i < uNodes) { vec4 a = texelFetch(uTree, ivec2(i * 2, row), 0), b = texelFetch(uTree, ivec2(i * 2 + 1, row), 0); vec3 p = (a.xyz - o) * v, q = (b.xyz - o) * v, lo = min(p, q), hi = max(p, q); float near = max(lo.x, max(lo.y, lo.z)), end = min(hi.x, min(hi.y, hi.z));

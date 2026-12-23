@@ -1,12 +1,10 @@
-/* The factory as rays see it, without any drawing: the boxes that stop light, a tree over them, the sheet on which the
+/* A site as rays see it, without any drawing: the boxes that stop light, a tree over them, the sheet on which the
    traced light of every visible side is kept (`charts`), and which lamps reach which cell of the building.
-   bake.js traces with it, gl-factory.js draws with it. The building and its lamps never change, so this is made once.
+   bake.js traces with it, gl-site.js draws with it. A building and its lamps never change, so this is made once.
    Every lamp has a channel of its own among the lamps it shares a cell with: the sheet of shadows keeps one number per channel. */
 import { CONE } from './lamps.js';
 
 export const CHANNELS = 7, NONE = 255, MOON = 7;   // lamps that may meet in one cell; no lamp; the channel after those belongs to the moon in the sheet, and to the worn lamp near by in the cells
-/* Holes in the roof for the moon, [x0, v0, x1, v1], between the trusses. The light goes a bit west and inwards on its way down. */
-export const SKY = [[.6, 2.7, 3.2, 5.4], [1.4, 18.1, 5.2, 21.5], [5.6, 26.9, 8.2, 30.2], [8.4, 35.9, 11, 38], [17.2, 21.3, 19.8, 24.5], [18.4, 7.9, 20.6, 11.2], [-15.2, 22.7, -12.8, 25.5], [-18.8, 6.6, -16.9, 8.8]];
 /* the cells: their edges run along the middle of walls and floors, so that no cell looks into two rooms */
 export const CELLS = { x: -23.1, y: -3.525, z: -51.7, size: [1.1, 1.7, 1.1], n: [42, 8, 52] };
 export const DENSE = 5;                              // squares of the coarse sheet per metre; the sheet of shadows has twice as many
@@ -25,12 +23,13 @@ const glows = b => {
   return o;
 };
 const cut = (list, h) => list.flatMap(b => { if (h.x0 >= b.x1 || h.x1 <= b.x0 || h.z0 >= b.z1 || h.z1 <= b.z0) return [b]; const l = Math.max(b.x0, h.x0), r = Math.min(b.x1, h.x1), p = Math.max(b.z0, h.z0), q = Math.min(b.z1, h.z1); return [{ ...b, x1: l }, { ...b, x0: r }, { ...b, x0: l, x1: r, z1: p }, { ...b, x0: l, x1: r, z0: q }].filter(c => c.x1 - c.x0 > .001 && c.z1 - c.z0 > .001); });
-export const holes = SKY.map(([x0, v0, x1, v1]) => ({ x0, x1, z0: -v1, z1: -v0 }));
+/* the holes in the roof */
+export const holes = plan => plan.sky.map(([x0, v0, x1, v1]) => ({ x0, x1, z0: -v1, z1: -v0 }));
 /* the bars across a hole in the roof: they draw stripes into the moonlight */
-export const bars = level => holes.flatMap(h => { const y0 = level.solid.find(b => b.kind === 'roof' && h.x0 > b.x0 && h.x1 < b.x1 && h.z0 > b.z0 && h.z1 < b.z1).y0 + .1, o = [], n = Math.round((h.x1 - h.x0) / .85); for (let i = 1; i < n; i++) { const x = h.x0 + (h.x1 - h.x0) * i / n; o.push({ x0: x - .05, x1: x + .05, y0, y1: y0 + .1, z0: h.z0, z1: h.z1, kind: 'bar' }); } const z = (h.z0 + h.z1) / 2; o.push({ x0: h.x0, x1: h.x1, y0, y1: y0 + .1, z0: z - .05, z1: z + .05, kind: 'bar' }); return o; });
+export const bars = level => holes(level.plan).flatMap(h => { const y0 = level.solid.find(b => b.kind === 'roof' && h.x0 > b.x0 && h.x1 < b.x1 && h.z0 > b.z0 && h.z1 < b.z1).y0 + .1, o = [], n = Math.round((h.x1 - h.x0) / level.plan.bars.x), m = level.plan.bars.z; for (let i = 1; i < n; i++) { const x = h.x0 + (h.x1 - h.x0) * i / n; o.push({ x0: x - .05, x1: x + .05, y0, y1: y0 + .1, z0: h.z0, z1: h.z1, kind: 'bar' }); } for (let i = 1; i < m; i++) { const z = h.z0 + (h.z1 - h.z0) * i / m; o.push({ x0: h.x0, x1: h.x1, y0, y1: y0 + .1, z0: z - .05, z1: z + .05, kind: 'bar' }); } return o; });
 /* everything that stops light: `from` is the box of the level it stands for */
 export function lightBoxes(level) {
-  const out = []; for (const b of level.solid) { if (b.thin || b.loose) continue; const own = { x0: b.x0, x1: b.x1, y0: b.y0, y1: b.y1, z0: b.z0, z1: b.z1, kind: b.kind, from: b }; out.push(...(b.kind === 'roof' ? holes.reduce(cut, [own]) : [own]), ...glows(b)); }
+  const out = [], open = holes(level.plan); for (const b of level.solid) { if (b.thin || b.loose) continue; const own = { x0: b.x0, x1: b.x1, y0: b.y0, y1: b.y1, z0: b.z0, z1: b.z1, kind: b.kind, from: b }; out.push(...(b.kind === 'roof' ? open.reduce(cut, [own]) : [own]), ...glows(b)); }
   for (const [x0, v0, x1, v1] of level.dug) out.push({ x0, x1, z0: -v1, z1: -v0, y0: level.base - .3, y1: level.base, kind: 'ground' }); out.push(...bars(level)); return out;
 }
 
@@ -61,13 +60,13 @@ export function within({ data: D, n }, x, y, z) { let i = 0; while (i < n) { con
 /* sides: 0 −x, 1 +x, 2 −y, 3 +y, 4 −z, 5 +z; on a side the two ways are [z, y], [x, z], [x, y] */
 export const WAYS = [['z', 'y'], ['x', 'z'], ['x', 'y']];
 export const point = (box, side, u, v, out = 0) => { const a = side >> 1, s = side & 1, c = a === 0 ? s ? box.x1 : box.x0 : a === 1 ? s ? box.y1 : box.y0 : s ? box.z1 : box.z0, w = c + (s ? out : -out); return a === 0 ? [w, v, u] : a === 1 ? [u, w, v] : [u, v, w]; };
-export function charts(level, boxes, t) {
+export function* charts(level, boxes, t) {
   const roofs = level.solid.filter(b => b.kind === 'roof'), all = [], of = new Map(), under = (x, y, z) => y > level.base && (y > 0 || level.dug.some(([x0, v0, x1, v1]) => x > x0 && x < x1 && -z > v0 && -z < v1)) && roofs.some(r => x > r.x0 && x < r.x1 && z > r.z0 && z < r.z1 && y < r.y0 + .11);
-  boxes.forEach((b, i) => { for (let side = 0; side < 6; side++) {
+  for (const [i, b] of boxes.entries()) { if (i % 24 === 23) yield; for (let side = 0; side < 6; side++) {
     const [p, q] = WAYS[side >> 1], U = [b[p + 0], b[p + 1]], V = [b[q + 0], b[q + 1]], nu = Math.max(1, Math.ceil((U[1] - U[0]) / .5)), nv = Math.max(1, Math.ceil((V[1] - V[0]) / .5)), r = [1e9, 1e9, -1e9, -1e9];
     for (let k = 0; k < nu; k++) for (let j = 0; j < nv; j++) { const u = U[0] + (U[1] - U[0]) * (k + .5) / nu, v = V[0] + (V[1] - V[0]) * (j + .5) / nv, at = point(b, side, u, v, .04); if (!under(...at) || within(t, ...at) >= 0) continue; r[0] = Math.min(r[0], k); r[1] = Math.min(r[1], j); r[2] = Math.max(r[2], k); r[3] = Math.max(r[3], j); }
     if (r[0] > r[2] || b.emit) continue; const at = (W, n, k) => W[0] + (W[1] - W[0]) * Math.max(0, Math.min(n, k)) / n, c = { box: i, side, u0: at(U, nu, r[0] - .5), u1: at(U, nu, r[2] + 1.5), v0: at(V, nv, r[1] - .5), v1: at(V, nv, r[3] + 1.5) }; c.w = Math.max(1, Math.ceil((c.u1 - c.u0) * DENSE - .01)); c.h = Math.max(1, Math.ceil((c.v1 - c.v0) * DENSE - .01)); all.push(c); of.set(i * 6 + side, c);
-  } });
+  } }
   /* shelves of one height, one square free around everything */
   const W = 1024; let x = 0, y = 0, tall = 0; for (const c of [...all].sort((p, q) => q.h - p.h || q.w - p.w)) { if (x + c.w + 2 > W) { x = 0; y += tall; tall = 0; } c.x = x + 1; c.y = y + 1; x += c.w + 2; tall = Math.max(tall, c.h + 2); }
   return { all, of, w: W, h: Math.ceil((y + tall) / 8) * 8 };
@@ -78,13 +77,13 @@ export const spot = (sheet, c, u, v) => [(c.x + (u - c.u0) / (c.u1 - c.u0) * c.w
 /* ---- which lamps reach which cell ---- */
 /* gives a channel to every lamp and fills `data`: two numbers of 32 bits per cell with the lamp of every channel, eight bits each, the last eight for the worn lamp whose bounced light is there */
 const TRY = Array.from({ length: 12 }, (_, i) => [(i * .7549 + .12) % 1, (i * .5698 + .3) % 1, (i * .3247 + .55) % 1]);
-export function reachable(lamps, t) {
+export function* reachable(lamps, t) {
   const { x: X, y: Y, z: Z, size: [sx, sy, sz], n: [nx, ny, nz] } = CELLS, sets = Array.from({ length: nx * ny * nz }, () => new Set()), at = (a, b, c) => (c * ny + b) * nx + a;
-  lamps.forEach((l, id) => { if (l.dead) return;
+  for (const [id, l] of lamps.entries()) { if (l.dead) continue; yield;
     const a0 = Math.max(0, Math.floor((l.x - l.reach - X) / sx)), a1 = Math.min(nx - 1, Math.floor((l.x + l.reach - X) / sx)), c0 = Math.max(0, Math.floor((l.z - l.reach - Z) / sz)), c1 = Math.min(nz - 1, Math.floor((l.z + l.reach - Z) / sz)), b0 = Math.max(0, Math.floor((l.y - l.reach - Y) / sy)), b1 = Math.min(ny - 1, Math.floor((l.y - Y) / sy)), seen = [];
     for (let c = c0; c <= c1; c++) for (let b = b0; b <= b1; b++) for (let a = a0; a <= a1; a++) if (TRY.some(([p, q, r]) => { const dx = l.x - X - (a + p) * sx, dy = l.y - .06 - Y - (b + q) * sy, dz = l.z - Z - (c + r) * sz, d = Math.hypot(dx, dy, dz); return d < l.reach && dy > d * CONE && within(t, l.x - dx, l.y - .06 - dy, l.z - dz) < 0 && shoot(t, l.x - dx, l.y - .06 - dy, l.z - dz, dx / d, dy / d, dz / d, d, true).box < 0; })) seen.push([a, b, c]);
     for (const [a, b, c] of seen) for (let k = -1; k <= 1; k++) for (let i = -1; i <= 1; i++) for (let j = -1; j <= 0; j++) if (a + i >= 0 && a + i < nx && b + j >= 0 && c + k >= 0 && c + k < nz) sets[at(a + i, b + j, c + k)].add(id);   // a cell more on every side: a narrow gap of light may have been missed
-  });
+  }
   const meet = lamps.map(() => new Set()); for (const s of sets) for (const p of s) for (const q of s) if (p !== q) meet[p].add(q);
   const channel = lamps.map(() => -1), taken = i => new Set([...meet[i]].map(j => channel[j]).filter(c => c >= 0)), left = new Set(lamps.flatMap((l, i) => l.dead ? [] : [i]));
   while (left.size) { let best = -1, score = -1; for (const i of left) { const s = taken(i).size * 100 + meet[i].size; if (s > score) { score = s; best = i; } } const no = taken(best); let c = 0; while (no.has(c)) c++; channel[best] = c; left.delete(best); }   // the one with the least choice first
@@ -95,5 +94,6 @@ export function reachable(lamps, t) {
 }
 /* the lamps at a place: ids */
 export const lampsAt = ({ data }, x, y, z) => { const { x: X, y: Y, z: Z, size: [sx, sy, sz], n: [nx, ny] } = CELLS, o = ((Math.floor((z - Z) / sz) * ny + Math.floor((y - Y) / sy)) * nx + Math.floor((x - X) / sx)) * 2, ids = []; for (let c = 0; c < CHANNELS; c++) { const id = data[o + (c >> 2)] >>> (c & 3) * 8 & 255; if (id !== NONE) ids.push(id); } return ids; };
-/* all of it for a level */
-export function survey(level) { const boxes = lightBoxes(level), t = tree(boxes), sheet = charts(level, boxes, t); return { boxes, tree: t, sheet, cells: reachable(level.lamps, t) }; }
+/* all of it for a level, in small steps, and at once */
+export function* surveying(level) { const boxes = lightBoxes(level), t = tree(boxes); yield; const sheet = yield* charts(level, boxes, t); yield; return { boxes, tree: t, sheet, cells: yield* reachable(level.lamps, t) }; }
+export const survey = level => { const g = surveying(level); for (;;) { const r = g.next(); if (r.done) return r.value; } };

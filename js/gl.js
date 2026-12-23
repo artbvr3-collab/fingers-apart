@@ -121,7 +121,7 @@ export class Renderer {
     }
     let from = this.done; this.glow.forEach((t, i) => { this.pass(this.down, t, w => { this.bind(7, gl.TEXTURE_2D, from.tex, w.uT); gl.uniform1f(w.uCut, i ? 0 : inside ? W ? .8 : 1.1 : 1.7); }); from = t; });
     gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE); for (let i = MIPS - 1; i > 0; i--) this.pass(this.up, this.glow[i - 1], w => this.bind(7, gl.TEXTURE_2D, this.glow[i].tex, w.uT), true); gl.disable(gl.BLEND);
-    this.pass(W ? W.last : this.last, null, w => { this.bind(7, gl.TEXTURE_2D, this.done.tex, w.uT); this.bind(8, gl.TEXTURE_2D, this.calm.tex, w.uSoft); this.bind(10, gl.TEXTURE_2D, this.glow[0].tex, w.uBloom); deep(w); gl.uniform1f(w.uFx, detail > 0 ? 1 : 0); gl.uniform1i(w.uIn, +inside); gl.uniform1f(w.uGlowK, inside ? W ? .10 : .085 : .04); gl.uniform1f(w.uBright, bright); gl.uniform1f(w.uGrain, (time * 60 % 64) * 5.588); });
+    this.pass(W ? W.last : this.last, null, w => { this.bind(7, gl.TEXTURE_2D, this.done.tex, w.uT); this.bind(8, gl.TEXTURE_2D, this.calm.tex, w.uSoft); this.bind(10, gl.TEXTURE_2D, this.glow[0].tex, w.uBloom); deep(w); gl.uniform1f(w.uFx, detail > 0 ? 1 : 0); gl.uniform1i(w.uIn, +inside); gl.uniform1f(w.uGlowK, inside ? W ? .10 : .085 : .04); gl.uniform1f(w.uBright, bright); gl.uniform1f(w.uGrain, (time * 60 % 64) * 5.588); if (W) W.tones(w); });
     for (let i = 6; i < 11; i++) this.bind(i, gl.TEXTURE_2D, null); if (W) for (let i = 0; i < 3; i++) this.bind(i, gl.TEXTURE_2D_ARRAY, null); gl.bindVertexArray(null); gl.depthMask(true);
   }
   /* `only`: a lamp, which needs just the parts within its reach; the picture needs those before the camera */

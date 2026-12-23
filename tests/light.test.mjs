@@ -1,15 +1,16 @@
-/* node --test items/gamepad-trainer/tests/light.test.mjs   the light of the factory: what factory-trace.js finds out about the
+/* node --test items/gamepad-trainer/tests/light.test.mjs   the light of the factory: what site-trace.js finds out about the
    building, and, in Chrome, whether an enemy of every look can be seen at every hiding place, in the dark ones too. About 25 seconds. */
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { factory } from '../js/core/factory.js';
+import { site } from '../js/core/site.js';
+import { FACTORY } from '../js/core/factory.js';
 import { CONE } from '../js/core/lamps.js';
 import { rng } from '../js/core/util.js';
-import { CELLS, CHANNELS, SKY, bars, lampsAt, point, shoot, spot, survey, within, WAYS } from '../js/core/factory-trace.js';
+import { CELLS, CHANNELS, bars, lampsAt, point, shoot, spot, survey, within, WAYS } from '../js/core/site-trace.js';
 import { LOOKS } from '../js/models.js';
 import { chrome, open, until } from '../tools/chrome.mjs';
 
-const level = factory(), found = survey(level), live = level.lamps.flatMap((l, i) => l.dead ? [] : [i]), at = p => p.map(v => v.toFixed(2)).join(' ');
+const level = site(FACTORY), found = survey(level), live = level.lamps.flatMap((l, i) => l.dead ? [] : [i]), at = p => p.map(v => v.toFixed(2)).join(' ');
 
 test('most of the building lies in the dark: lamps are dead, others hang in the open, every area keeps some', () => {
   assert.ok(live.length <= level.lamps.length * .65); assert.ok(level.lamps.some(l => l.worn && !l.dead));
@@ -40,7 +41,7 @@ test('a cell names every lamp that shines into it, each in a channel of its own'
 });
 test('the holes in the roof lie under the open sky and between the walls, with bars across them', () => {
   assert.equal(new Set(bars(level).map(b => b.kind)).size, 1);
-  for (const [x0, v0, x1, v1] of SKY) { const x = (x0 + x1) / 2 + .13, z = -(v0 + v1) / 2 + .13, h = shoot(found.tree, x, 20, z, 0, -1, 0, 40); assert.ok(h.box >= 0 && found.boxes[h.box].kind !== 'roof', `${x0} ${v0}: ${found.boxes[h.box].kind}`); assert.ok(20 - h.t < 9, 'something stands in the hole'); }
+  for (const [x0, v0, x1, v1] of FACTORY.sky) { const x = (x0 + x1) / 2 + .13, z = -(v0 + v1) / 2 + .13, h = shoot(found.tree, x, 20, z, 0, -1, 0, 40); assert.ok(h.box >= 0 && found.boxes[h.box].kind !== 'roof', `${x0} ${v0}: ${found.boxes[h.box].kind}`); assert.ok(20 - h.t < 9, 'something stands in the hole'); }
 });
 test('an enemy can be seen at every hiding place, the flashlight turned away', { skip: !chrome && 'no Chrome here' }, async () => {
   const c = await open(); try {

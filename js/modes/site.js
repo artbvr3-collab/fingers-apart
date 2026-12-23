@@ -1,31 +1,34 @@
-/* The factory (core/factory.js): nine areas on three levels, cleared in any order. An area is clear when nobody of it is
+/* A site (core/site.js): areas on several floors, cleared in any order. An area is clear when nobody of it is
    left; a quiet one, never announced as such, when most of its hiding places have been looked into. When all are clear the
-   gate at the far end opens, the last crew comes in through it, and behind it the run is over.
+   gate `exit` opens, the last crew comes in through it, and behind it the run is over.
    A knockdown starts one area over: the one of whoever shot, and the one the player fell in. Clear areas stay clear,
    in the others whoever is down stays down, and the player gets up at the nearest checkpoint nobody can see. `way` leads: to the nearest area that is not clear, inside one of them
-   only after a while without anybody in sight. */
+   only after a while without anybody in sight. `place`: which site, one of core/sites.js. */
 import { Fight, MERCY } from './fight.js';
 import { GUNS } from '../core/combat.js';
 import { Foe } from '../core/foe.js';
 import { Floors, CELL } from '../core/nav.js';
-import { factory, close, zoneAt, SHELVES, START, YARD } from '../core/factory.js';
+import { site, close, zoneAt } from '../core/site.js';
+import { siteOf } from '../core/sites.js';
 import { clear } from '../core/world.js';
 
 const OPEN = .45, HEARD = [16, 9], SEARCHED = .6, LOST = 7, COME = 20, SPARE = 8, PUSH = 6;   // seconds a gate takes; metres a shot is heard in the same area and in another one; share of the hiding places of a quiet area; seconds without a contact until `way` shows the last ones, until they come; metres another area must be nearer to become the next; seconds in an area before a pusher comes by itself
-const QUIET = [1, 2], NEVER = new Set(['dock', 'hall']), LOOT = { quiet: [2, 3], other: .75 }, CREW = [8.2, 11.8, 10], APART = 7;   // quiet areas in a run and those that never are; things in them, chance of one elsewhere; where the last crew waits; metres from a checkpoint to the nearest enemy
+const QUIET = [1, 2], LOOT = { quiet: [2, 3], other: .75 }, APART = 7;   // quiet areas in a run; things in them, chance of one elsewhere; metres from a checkpoint to the nearest enemy
 
-export class Factory extends Fight {
+export class Site extends Fight {
   constructor(eng, o) {
-    super(eng, o); const level = this.level = factory(this.rand); eng.player.p = { ...START }; eng.enter(level);
+    super(eng, o); const plan = this.plan = siteOf(o?.place) || siteOf('factory'), level = this.level = site(plan, this.rand); eng.player.p = { ...plan.start }; eng.enter(level);
     Object.assign(this, { nav: new Floors(level), cleared: 0, final: null, way: null, look: 0, idle: 0, inside: 0, next: null }); this.fill(); this.people([]); this.save();
   }
   get loot() { return this.level.loot; }
+  /* the id of the area a point lies in */
+  at(p) { return zoneAt(this.level.zones, p); }
   /* who waits where and what lies around */
   fill() {
-    const { level } = this, r = this.rand, any = a => a[Math.floor(r() * a.length)], quiet = new Set(), n = QUIET[0] + Math.floor(r() * (QUIET[1] - QUIET[0] + 1)); while (quiet.size < n) { const z = any(level.zones); if (!NEVER.has(z.id)) quiet.add(z); }
+    const { level, plan } = this, r = this.rand, any = a => a[Math.floor(r() * a.length)], quiet = new Set(), n = QUIET[0] + Math.floor(r() * (QUIET[1] - QUIET[0] + 1)); while (quiet.size < n) { const z = any(level.zones); if (!plan.loud.includes(z.id)) quiet.add(z); }
     for (const z of level.zones) {
       z.quiet = quiet.has(z); const many = z.quiet ? 0 : Math.max(z.few || 1, 1 + (r() < this.foe.more) + (r() < this.foe.third) + (r() < z.crowd)), spots = [...z.spots]; z.cast = Array.from({ length: many }, () => ({ zone: z, spot: spots.splice(Math.floor(r() * spots.length), 1)[0], watch: any(z.doors), ...this.pick() }));
-      const at = SHELVES.map(([x, v, y]) => ({ x, y, z: -v })).filter(p => zoneAt(p) === z.id), things = z.quiet ? LOOT.quiet[0] + Math.floor(r() * (LOOT.quiet[1] - LOOT.quiet[0] + 1)) : +(r() < LOOT.other); for (let i = 0; i < things && at.length; i++) level.loot.push({ ...at.splice(Math.floor(r() * at.length), 1)[0], item: this.thing(), taken: false });
+      const at = plan.shelves.map(([x, v, y]) => ({ x, y, z: -v })).filter(p => this.at(p) === z.id), things = z.quiet ? LOOT.quiet[0] + Math.floor(r() * (LOOT.quiet[1] - LOOT.quiet[0] + 1)) : +(r() < LOOT.other); for (let i = 0; i < things && at.length; i++) level.loot.push({ ...at.splice(Math.floor(r() * at.length), 1)[0], item: this.thing(), taken: false });
     }
   }
   people(dying = this.eng.foes) {
@@ -44,11 +47,11 @@ export class Factory extends Fight {
     this.act(h, { nav: this.nav, spots: [] }); this.progress(h);
   }
   progress(h) {
-    const { eng, level } = this, P = eng.player, c = eng.cam; if (P.down > 0) return; const alive = eng.foes.filter(f => !f.down);
-    if (this.final) { if (!alive.length && P.p.z < YARD.z + 1.6) { this.over = true; return; } }
+    const { eng, level, plan } = this, P = eng.player, c = eng.cam; if (P.down > 0) return; const alive = eng.foes.filter(f => !f.down);
+    if (this.final) { if (!alive.length && P.p.z < plan.yard.z + 1.6) { this.over = true; return; } }
     else for (const z of level.zones) if (!z.clear && !z.quiet && !alive.some(f => f.zone === z)) this.done(z);
     this.idle = alive.some(f => f.vis) ? 0 : this.idle + h; if ((this.look -= h) > 0) return; this.look = .1;
-    const here = level.zones.find(z => z.id === zoneAt(P.p)); this.inside = here === this.here ? this.inside + .1 : 0; this.here = here;
+    const here = level.zones.find(z => z.id === this.at(P.p)); this.inside = here === this.here ? this.inside + .1 : 0; this.here = here;
     if (here && !here.clear) {
       if (here.quiet) { let n = 0; for (const s of here.spots) { if (!s.done) { const x = s.x - c.x, y = s.y + .8 - c.y, q = s.z - c.z, l = Math.hypot(x, y, q); s.done = Math.hypot(s.x - P.p.x, s.z - P.p.z) < 1.6 || ((x * c.f.x + y * c.f.y + q * c.f.z) / l > .86 && clear(c, { x: s.x, y: s.y + .8, z: s.z })); } n += s.done; } if (n >= here.spots.length * SEARCHED) this.done(here); }
       if (this.inside > PUSH) for (const f of alive) if (f.zone === here && f.kind === 'pusher') f.hear(P.p);
@@ -58,7 +61,7 @@ export class Factory extends Fight {
   }
   done(z) {
     if (z.clear) return; const { level } = this; z.clear = true; this.cleared++; this.diff.hit(1); this.swing(true, ...level.gates.filter(g => g.from === z.id || g.to === z.id)); const left = level.zones.filter(q => !q.clear).length; this.eng.emit('open', { area: z.name, left });
-    if (!left) { const n = 2 + (this.rand() < this.foe.third), yard = level.zones.find(q => q.id === 'foundry'); this.final = Array.from({ length: n }, (_, i) => { const p = { x: CREW[i], y: 0, z: YARD.z - .6 }; return { ...this.pick(), kind: i === 1 ? 'runner' : 'pusher', zone: yard, watch: { x: 10, y: 0, z: -40 }, spot: { ...p, out: p } }; }); this.people(); for (const f of this.eng.foes) f.hear(this.eng.player.p); this.swing(true, level.gates.find(g => g.id === 'exit')); this.eng.emit('gate'); }
+    if (!left) { const n = 2 + (this.rand() < this.foe.third), { crew, yard } = this.plan, zone = level.zones.find(q => q.id === crew.zone); this.final = Array.from({ length: n }, (_, i) => { const p = { x: crew.at[i], y: yard.y, z: yard.z - .6 }; return { ...this.pick(), kind: i === 1 ? 'runner' : 'pusher', zone, watch: { ...crew.watch }, spot: { ...p, out: p } }; }); this.people(); for (const f of this.eng.foes) f.hear(this.eng.player.p); this.swing(true, level.gates.find(g => g.id === 'exit')); this.eng.emit('gate'); }
     this.next = null; this.save();
   }
   /* metres to walk from the player to a point, Infinity without a way */
@@ -66,9 +69,9 @@ export class Factory extends Fight {
   /* { name, to, x, z: a point some steps ahead on the way, far, rise } or null */
   lead() {
     const { eng, level, nav } = this, { p } = eng.player; let to = null, name = '';
-    if (this.final) { const f = eng.foes.find(q => !q.down); to = f && this.idle > LOST ? f.p : YARD; name = 'Way out'; }
+    if (this.final) { const f = eng.foes.find(q => !q.down); to = f && this.idle > LOST ? f.p : this.plan.yard; name = 'Way out'; }
     else {
-      const here = level.zones.find(z => z.id === zoneAt(p) && !z.clear);
+      const here = level.zones.find(z => z.id === this.at(p) && !z.clear);
       if (here) { name = here.name; this.next = here; if (Math.min(this.idle, this.inside) > LOST) { const all = (here.quiet ? here.spots.filter(s => !s.done) : eng.foes.filter(f => f.zone === here && !f.down).map(f => f.p)).map(q => [this.walk(q), q]).sort((a, b) => a[0] - b[0]); to = all[0]?.[1] || null; } }
       else { const open = level.zones.filter(z => !z.clear).map(z => [this.walk(z.at) - (z === this.next ? SPARE : 0), z]).sort((a, b) => a[0] - b[0]); if (open.length) { this.next = open[0][1]; to = this.next.at; name = this.next.name; } }
     }
@@ -78,18 +81,18 @@ export class Factory extends Fight {
   /* on the feet again at the nearest place that is out of sight */
   again() {
     this.fallen = false; const { eng, level, nav } = this, { p } = eng.player, by = this.final ? null : this.killer?.zone; this.shots = [];
-    for (const c of this.final || level.zones.filter(z => z === by || z.id === zoneAt(p)).flatMap(z => z.cast)) c.gone = false;
+    for (const c of this.final || level.zones.filter(z => z === by || z.id === this.at(p)).flatMap(z => z.cast)) c.gone = false;
     if (by) { by.falls = (by.falls || 0) + 1; if (by.falls % MERCY === 0 && by.cast.length > 1) by.cast = by.cast.filter(c => c !== this.killer.from); } this.people([]); this.loot.forEach((l, i) => { l.taken = this.saved.loot[i]; });
     const from = { ...p }, at = this.checkpoint(from); this.stand({ ...at }, 0); this.idle = this.inside = 0; this.lead(); const w = this.way; if (w?.to) eng.face(Math.atan2(w.x - at.x, at.z - w.z)); else { const q = nav.ahead(nav.field(from.x, from.z, from.y), at.x, at.z, at.y); if (q) eng.face(Math.atan2(q.x - at.x, at.z - q.z)); }
   }
   checkpoint(from) {
     const { eng, level } = this, eyes = eng.foes.flatMap(f => [f.spot, f.spot.out]); let best = level.checkpoints[0], score = Infinity;
-    for (const c of level.checkpoints) { const far = this.walk(from, c); if (far === Infinity) continue; const near = Math.min(...eyes.map(e => Math.hypot(e.x - c.x, (e.y - c.y) * 2, e.z - c.z))), seen = eyes.some(e => clear({ x: e.x, y: e.y + 1.5, z: e.z }, { x: c.x, y: c.y + 1.1, z: c.z }) || clear({ x: e.x, y: e.y + 1.5, z: e.z }, { x: c.x, y: c.y + 1.6, z: c.z })), s = far + (seen ? 1000 : 0) + (near < APART ? 500 : 0) + (this.final && c.z < -34 ? 300 : 0); if (s < score) { score = s; best = c; } }
+    for (const c of level.checkpoints) { const far = this.walk(from, c); if (far === Infinity) continue; const near = Math.min(...eyes.map(e => Math.hypot(e.x - c.x, (e.y - c.y) * 2, e.z - c.z))), seen = eyes.some(e => clear({ x: e.x, y: e.y + 1.5, z: e.z }, { x: c.x, y: c.y + 1.1, z: c.z }) || clear({ x: e.x, y: e.y + 1.5, z: e.z }, { x: c.x, y: c.y + 1.6, z: c.z })), s = far + (seen ? 1000 : 0) + (near < APART ? 500 : 0) + (this.final && this.at(c) === this.plan.crew.zone ? 300 : 0); if (s < score) { score = s; best = c; } }
     return best;
   }
   hitEnemy(...a) { const e = this.eng.enemy; super.hitEnemy(...a); if (e.down && e.from) e.from.gone = true; }
   /* a shot is heard near by, not in the whole building */
-  alarm() { const { p } = this.eng.player, here = zoneAt(p); for (const f of this.eng.foes) if (f.dead <= 0 && Math.hypot(f.p.x - p.x, (f.p.y - p.y) * 1.5, f.p.z - p.z) < HEARD[+(f.zone.id !== here)]) f.hear(p); }
+  alarm() { const { p } = this.eng.player, here = this.at(p); for (const f of this.eng.foes) if (f.dead <= 0 && Math.hypot(f.p.x - p.x, (f.p.y - p.y) * 1.5, f.p.z - p.z) < HEARD[+(f.zone.id !== here)]) f.hear(p); }
   get score() { return this.final ? 'All clear, get out' : `${this.cleared} of ${this.level.zones.length} areas clear`; }
-  result() { return { ...super.result(), place: 'factory', rooms: this.cleared, of: this.level.zones.length }; }
+  result() { return { ...super.result(), place: this.plan.id, rooms: this.cleared, of: this.level.zones.length }; }
 }

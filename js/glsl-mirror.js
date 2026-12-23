@@ -1,10 +1,10 @@
-/* Wet and polished floors of the factory show what stands over them: one ray per place, at half the size of the picture, drawn by
-   itself and laid over it afterwards. It goes through the boxes of factory-trace.js, whose light is on the traced sheet, and past
+/* Wet and polished floors of a site show what stands over them: one ray per place, at half the size of the picture, drawn by
+   itself and laid over it afterwards. It goes through the boxes of site-trace.js, whose light is on the traced sheet, and past
    the people, the loose cover and the shutters. Only at the highest "Light detail". */
 import { HEAD, SKY, DEPTH } from './glsl.js';
-import { LAMP, LIVE, WET, PEOPLE, SOLIDS } from './glsl-factory.js';
+import { LAMP, LIVE, WET, PEOPLE, SOLIDS } from './glsl-site.js';
 import { RAYS } from './glsl-bake.js';
-import { NONE } from './core/factory-trace.js';
+import { NONE } from './core/site-trace.js';
 
 export const MIRROR = `${HEAD}
 in vec2 uv; out vec4 o; ${DEPTH}${SKY}${LAMP}${LIVE}${RAYS}${WET}

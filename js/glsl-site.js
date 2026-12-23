@@ -1,13 +1,12 @@
-/* The shaders of the factory. The building never changes, so its shadows are kept: every lamp has a shadow map drawn once
-   (uStill), and only what moves is drawn anew (uMove). A place asks its cell (factory-trace.js) which lamps reach it at all.
+/* The shaders of the sites. A building never changes, so its shadows are kept: every lamp has a shadow map drawn once
+   (uStill), and only what moves is drawn anew (uMove). A place asks its cell (site-trace.js) which lamps reach it at all.
    On walls, floors and machines the traced light of bake.js takes over (`uReady`): uTrace, the light that arrives after one or more
    bounces, and uMask0/1, how much of each lamp is seen from there. The flashlight and the shots are always live (uLive). */
 import { HEAD, SKY, DEPTH, TOOLS, GGX, SURFACE } from './glsl.js';
-import { CELLS, NONE, MOON } from './core/factory-trace.js';
+import { CELLS, NONE, MOON } from './core/site-trace.js';
 import { FOES } from './models.js';
 
-const POLISH = .45;   // of the floor of the control room
-export const MANY = 60, SPOTS = 4, AIRY = 6, PEOPLE = 8, LIMBS = 256, SOLIDS = 6;   // lamps; the flashlight and up to three shots; lamps whose light hangs in the air; people, their capsules and loose boxes in a reflection
+export const SHINES = 8, MANY = 60, SPOTS = 4, AIRY = 6, PEOPLE = 8, LIMBS = 256, SOLIDS = 6;   // floors that are mirrors; lamps; the flashlight and up to three shots; lamps whose light hangs in the air; people, their capsules and loose boxes in a reflection
 const f = v => { const s = String(v); return /[.e]/.test(s) ? s : s + '.'; }, vec = a => `vec3(${a.map(f)})`;
 /* per lamp: place, reach | size, half of the tube, brightness now (1 is full), layer of the moving shadows or −1 | light now, strength of those shadows */
 export const LAMP = `
@@ -19,10 +18,12 @@ float reach(float d, float far){ float k = d / far; k *= k; k = clamp(1. - k * k
 vec3 lens(vec3 d){ float h = max(-d.y, .01); return vec3(.5 - .143373 * d.x / h, .5 + .143373 * d.z / h, 1.004637 - .1205565 / h); }
 uvec2 lampsAt(vec3 p){ ivec3 c = ivec3(floor((p - ${vec([CELLS.x, CELLS.y, CELLS.z])}) / ${vec(CELLS.size)})); return any(lessThan(c, ivec3(0))) || any(greaterThanEqual(c, ivec3(${CELLS.n}))) ? uvec2(0xffffffffu) : texelFetch(uCells, c, 0).rg; }
 int lampOf(uvec2 q, int c){ return int((c < 4 ? q.x : q.y) >> uint((c & 3) * 8) & 255u); }`;
-/* how wet a floor is (the formula of material 6 in glsl.js) or how polished, and how much of a mirror it is at that distance */
+/* how wet a floor is (the formula of material 6 in glsl.js) or how polished, and how much of a mirror it is at that distance.
+   uShine: x0, z0, x1, z1 of a floor; uShineY: its height, and how polished it is, less than 0: it has puddles */
 export const WET = `
-const float FAR0 = 11., FAR1 = 17.; float mirrorAt(float dist){ return 1. - smoothstep(FAR0, FAR1, dist); }
-vec2 wetAt(vec3 p, float dist){ float e = .02 + dist * .0015, w = 0.; vec2 q = p.xz * .42 + 5.; if (abs(p.y) < e || abs(p.y + 3.4) < e) w = smoothstep(.47, .60, n2(q) * .5 + n2(q * 2.1 + 7.) * .3 + n2(q * 4.7 + 3.) * .2); else if (abs(p.y - 3.4) < e && p.x < -11.15 && p.z > -20.75) w = ${POLISH}; return vec2(w, mirrorAt(dist)); }`;
+uniform vec4 uShine[${SHINES}]; uniform vec2 uShineY[${SHINES}]; uniform int uShines; const float FAR0 = 11., FAR1 = 17.; float mirrorAt(float dist){ return 1. - smoothstep(FAR0, FAR1, dist); }
+float shineAt(vec3 p, float e){ for (int i = 0; i < uShines; i++) { vec4 r = uShine[i]; if (abs(p.y - uShineY[i].x) < e && p.x > r.x && p.z > r.y && p.x < r.z && p.z < r.w) return uShineY[i].y; } return 0.; }
+vec2 wetAt(vec3 p, float dist){ float w = shineAt(p, .02 + dist * .0015); if (w < 0.) { vec2 q = p.xz * .42 + 5.; w = smoothstep(.47, .60, n2(q) * .5 + n2(q * 2.1 + 7.) * .3 + n2(q * 4.7 + 3.) * .2); } return vec2(w, mirrorAt(dist)); }`;
 export const LIVE = `
 uniform highp sampler2DArrayShadow uStill, uMove, uLive; uniform highp sampler2DShadow uMoon; uniform mat4 uMoonM; uniform vec3 uSunC;
 uniform vec4 uGrid[2]; uniform sampler3D uG0, uG1, uG2;
@@ -67,7 +68,7 @@ ${body ? '' : `  if (m == 17) { o = vec4(c * uL[int(vU.x) * 3 + 1].z, 1); return
   /* light that has bounced: from the points in the air, and on the building itself from the traced sheet */
   vec4 r, g, b; grid(vP + gn * .3, r, g, b); vec4 q = vec4(1, n); vec3 E = max(vec3(dot(r, q), dot(g, q), dot(b, q)), vec3(0));
   if (map) { vec4 t = texture(uTrace, vU.xy); int w = lampOf(near4, 7); vec3 e = t.rgb; if (w != ${NONE}) e += t.a * uL[w * 3 + 2].rgb; E = mix(E, max(e, vec3(0)), uReady); }
-  vec3 diff = E, spec = vec3(0); vec4 qr = vec4(1, R * mix(1.25, .8, rough)); float F = f0 + (1. - f0) * pow(1. - nv, 5.) * (1. - rough * .7); { float wet = gn.y < .9 || uMirror <= 0. ? 0. : m == 6 ? clamp((.5 - rough) / .43, 0., 1.) : m == 9 && vP.y > 3.3 ? ${POLISH} : 0.; spec += max(vec3(dot(r, qr), dot(g, qr), dot(b, qr)), vec3(0)) * F * (1. - rough * .5) * (1. - wet * mirrorAt(dist) * uMirror); }   // what glsl-mirror.js draws there is not counted twice
+  vec3 diff = E, spec = vec3(0); vec4 qr = vec4(1, R * mix(1.25, .8, rough)); float F = f0 + (1. - f0) * pow(1. - nv, 5.) * (1. - rough * .7); { float wet = gn.y < .9 || uMirror <= 0. ? 0. : m == 6 ? clamp((.5 - rough) / .43, 0., 1.) : m == 9 ? max(shineAt(vP, .02), 0.) : 0.; spec += max(vec3(dot(r, qr), dot(g, qr), dot(b, qr)), vec3(0)) * F * (1. - rough * .5) * (1. - wet * mirrorAt(dist) * uMirror); }   // what glsl-mirror.js draws there is not counted twice
   for (int i = 0; i < ${MOON}; i++) {
     int id = lampOf(near4, i); if (id == ${NONE}) continue; vec4 a0 = uL[id * 3], a1 = uL[id * 3 + 1], a2 = uL[id * 3 + 2]; vec3 L = a0.xyz - vP; float d = length(L); if (d > a0.w) continue; vec3 l = L / d; float k = cone(l.y) * reach(d, a0.w), nl = dot(gn, l); if (k * max(a2.x, a2.y) < .0015 || nl <= 0.) continue;
     vec3 off = gn * (.025 + .045 * (1. - nl)) - L; float s = 1., wide0 = (2.2 + 9. / (d + .5)) / 1024.; vec3 z = lens(off) - vec3(0, 0, .0002);
@@ -109,12 +110,12 @@ void main(){ vec4 a = uInv * vec4(uv * 2. - 1., 1, 1); vec3 d = a.xyz / a.w - uE
     else if (A > 0. && wv > 0.) t1 = 1e3; t1 = min(t1, min(far0, 24.)); if (t1 > t0) { float n = uSteps, h = (t1 - t0) / n; vec3 e = vec3(0); for (float i = 0.; i < n; i++) { float x = t0 + h * (i + dith); vec3 q = uEye + d * x, L = uTP - q; float r = length(L), k = torch(L, r) * smoothstep(.25, 1.6, r); vec3 z = spotUV(0, q); e += uTC * k * dust(q * 1.7) * texture(uLive, vec4(z.xy, 0., z.z - .0004)); } s += e * h * .34; } }
   for (int i = 0; i < ${SPOTS - 1}; i++) { if (i >= uFN) break; vec3 w = uFP[i].xyz - uEye; float x = clamp(dot(w, d), 0., far0), r = length(w - d * x); s += uFC[i].rgb * .35 * exp(-r * 1.6) * step(length(w) - .6, far0 + r); }
   vec4 r, g, b; grid(uEye + d * D * .5, r, g, b); o = vec4((s + vec3(r.x, g.x, b.x) * .10 * D) * uFog, 1); }`;
-/* the last pass: deep blacks, cold shadows and warm lights, never quite black where something can be */
+/* the last pass: deep blacks, shadows and lights in the tones of the place, never quite black where something can be */
 export const LAST = `${HEAD}
-in vec2 uv; out vec4 o; uniform sampler2D uT, uSoft, uBloom; ${DEPTH} uniform float uFx, uGlowK, uBright, uGrain;
+in vec2 uv; out vec4 o; uniform sampler2D uT, uSoft, uBloom; ${DEPTH} uniform float uFx, uGlowK, uBright, uGrain, uMuch; uniform vec3 uCold, uWarm;
 vec3 film(vec3 c){ c = (c * (2.51 * c + .03)) / (c * (2.43 * c + .59) + .14); return pow(clamp(c, 0., 1.), vec3(1. / 2.2)); }
 void main(){ vec3 c = texture(uT, uv).rgb; float ao = 1.; vec3 air = vec3(0);
   if (uFx > 0.) { float z = far(uv), w = 0.; vec4 s = vec4(0); vec2 e = .5 / vec2(textureSize(uSoft, 0)); for (int y = -1; y <= 1; y += 2) for (int x = -1; x <= 1; x += 2) { vec2 q = uv + vec2(x, y) * e; float k = 1. / (.02 + abs(far(q) - z) / z); s += textureLod(uSoft, q, 0.) * k; w += k; } s /= w; ao = s.a; air = s.rgb; }
   float lum = max(c.r, max(c.g, c.b)); c *= mix(ao, 1., clamp(lum * .35 - .1, 0., .8)); c += air; c += texture(uBloom, uv).rgb * uGlowK; vec2 q = uv - .5; c *= 1. - dot(q, q) * .75;
-  c = film(c * .95 * uBright); float g = dot(c, vec3(.3, .59, .11)); c = mix(vec3(g), c, 1.10); c = mix(c, c * c * (3. - 2. * c), .25); c *= mix(vec3(.86, .98, 1.14), vec3(1.03, 1., .96), smoothstep(.05, .55, g));
+  c = film(c * .95 * uBright); float g = dot(c, vec3(.3, .59, .11)); c = mix(vec3(g), c, uMuch); c = mix(c, c * c * (3. - 2. * c), .25); c *= mix(uCold, uWarm, smoothstep(.05, .55, g));
   o = vec4(c + (noise(gl_FragCoord.xy + uGrain) - .5) * .018, 1); }`;

@@ -1,12 +1,12 @@
-/* Traces the light of the factory once for as long as the page is open, in small pieces, on the graphics card: soft shadows of
+/* Traces the light of a site once for as long as the page is open, in small pieces, on the graphics card: soft shadows of
    every lamp (from maps drawn from 16 points of it), the light that comes straight, three bounces between walls, floors and
    machines, a fine last one, and the light at points in the air for everything that moves. The result is a sheet with a place for
-   every side of every box (core/factory-trace.js); glsl-factory.js reads it. `step(ms)` does about that much work.
+   every side of every box (core/site-trace.js); glsl-site.js reads it. `step(ms)` does about that much work.
    A worn lamp stutters, so its bounced light is kept apart (the fourth number) and follows it. */
 import { TILES, MASK, DIRECT, GATHER, SMOOTH, POINTS, LAYER, ROW } from './glsl-bake.js';
 import { FULL } from './glsl.js';
-import { MANY } from './glsl-factory.js';
-import { CELLS, point } from './core/factory-trace.js';
+import { MANY } from './glsl-site.js';
+import { CELLS, point } from './core/site-trace.js';
 import { tone } from './plant.js';
 import { lampView } from './gl.js';
 import { clamp } from './core/util.js';
@@ -21,13 +21,13 @@ const spread = (l, i) => { const u = (i * .7548777 + .37) % 1, v = (i * .5698403
 export class Bake {
   constructor(works, light) {
     this.works = works; this.r = works.r; const gl = this.gl = works.gl; this.light = light; this.done = false; this.speed = { ...GUESS }; this.spent = 0; this.held = []; this.async = gl.getExtension('KHR_parallel_shader_compile');
-    this.programs = Object.fromEntries(Object.entries({ mask: [TILES, MASK], direct: [TILES, DIRECT], gather: [TILES, GATHER], smooth: [TILES, SMOOTH], points: [FULL, POINTS], layer: [FULL, LAYER] }).map(([k, [v, f]]) => { const p = gl.createProgram(), s = [[gl.VERTEX_SHADER, v], [gl.FRAGMENT_SHADER, f]].map(([t, src]) => { const s = gl.createShader(t); gl.shaderSource(s, src); gl.compileShader(s); gl.attachShader(p, s); return s; }); gl.linkProgram(p); return [k, { p, s, u: null }]; }));
+    this.programs = this.r.tracing ??= Object.fromEntries(Object.entries({ mask: [TILES, MASK], direct: [TILES, DIRECT], gather: [TILES, GATHER], smooth: [TILES, SMOOTH], points: [FULL, POINTS], layer: [FULL, LAYER] }).map(([k, [v, f]]) => { const p = gl.createProgram(), s = [[gl.VERTEX_SHADER, v], [gl.FRAGMENT_SHADER, f]].map(([t, src]) => { const s = gl.createShader(t); gl.shaderSource(s, src); gl.compileShader(s); gl.attachShader(p, s); return s; }); gl.linkProgram(p); return [k, { p, s, u: null }]; }));
     this.fb = gl.createFramebuffer(); this.empty = gl.createVertexArray(); this.jobs = this.plan();
   }
   /* have the shaders been made? The browser does it on the side */
   compiled() {
     const { gl } = this; if (this.ready) return true; const all = Object.values(this.programs); if (this.async && !all.every(q => gl.getProgramParameter(q.p, this.async.COMPLETION_STATUS_KHR))) return false;
-    for (const q of all) { if (!gl.getProgramParameter(q.p, gl.LINK_STATUS)) { if (gl.isContextLost()) return false; throw new Error(q.s.map(s => gl.getShaderInfoLog(s)).join('\n') + gl.getProgramInfoLog(q.p)); } q.u = {}; for (let i = 0; i < gl.getProgramParameter(q.p, gl.ACTIVE_UNIFORMS); i++) { const name = gl.getActiveUniform(q.p, i).name.replace('[0]', ''); q.u[name] = gl.getUniformLocation(q.p, name); } const b = gl.getUniformBlockIndex(q.p, 'Lamps'); if (b !== gl.INVALID_INDEX) gl.uniformBlockBinding(q.p, b, 1); }
+    for (const q of all) { if (q.u) continue; if (!gl.getProgramParameter(q.p, gl.LINK_STATUS)) { if (gl.isContextLost()) return false; throw new Error(q.s.map(s => gl.getShaderInfoLog(s)).join('\n') + gl.getProgramInfoLog(q.p)); } q.u = {}; for (let i = 0; i < gl.getProgramParameter(q.p, gl.ACTIVE_UNIFORMS); i++) { const name = gl.getActiveUniform(q.p, i).name.replace('[0]', ''); q.u[name] = gl.getUniformLocation(q.p, name); } const b = gl.getUniformBlockIndex(q.p, 'Lamps'); if (b !== gl.INVALID_INDEX) gl.uniformBlockBinding(q.p, b, 1); }
     return this.ready = true;
   }
   flat(w, h, f, a, b, data = null, filter = this.gl.NEAREST) { const { gl } = this, t = gl.createTexture(); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, t); gl.texImage2D(gl.TEXTURE_2D, 0, f, w, h, 0, a, b, data); for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, filter], [gl.TEXTURE_MAG_FILTER, filter], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v); return t; }
@@ -36,7 +36,7 @@ export class Bake {
   plan() {
     const { gl, works: { survey: S, level } } = this, { sheet, boxes, tree } = S, W = sheet.w, H = sheet.h, half = [gl.RGBA16F, gl.RGBA, gl.HALF_FLOAT], wide = [gl.RGBA32F, gl.RGBA, gl.FLOAT]; this.size = [W, H];
     this.tree = this.flat(tree.n * 2, 8, ...wide, tree.data); this.nodes = tree.n;
-    const sides = new Float32Array(ROW * Math.ceil(boxes.length * 18 / ROW) * 4); boxes.forEach((b, i) => { for (let s = 0; s < 6; s++) { const o = (i * 6 + s) * 12, c = sheet.of.get(i * 6 + s); if (b.emit) sides.set(b.emit, o + 8); if (!c) continue; const kx = c.w / (c.u1 - c.u0), ky = c.h / (c.v1 - c.v0), [x, y, z] = point(b, s, (c.u0 + c.u1) / 2, (c.v0 + c.v1) / 2, .3); sides.set([c.x - c.u0 * kx, c.y - c.v0 * ky, kx, ky, ...tone(b, s, { x, y, z }), 1], o); } }); this.sides = this.flat(ROW, sides.length / ROW / 4, ...wide, sides);
+    const sides = new Float32Array(ROW * Math.ceil(boxes.length * 18 / ROW) * 4); boxes.forEach((b, i) => { for (let s = 0; s < 6; s++) { const o = (i * 6 + s) * 12, c = sheet.of.get(i * 6 + s); if (b.emit) sides.set(b.emit, o + 8); if (!c) continue; const kx = c.w / (c.u1 - c.u0), ky = c.h / (c.v1 - c.v0), [x, y, z] = point(b, s, (c.u0 + c.u1) / 2, (c.v0 + c.v1) / 2, .3); sides.set([c.x - c.u0 * kx, c.y - c.v0 * ky, kx, ky, ...tone(level, b, s, { x, y, z }), 1], o); } }); this.sides = this.flat(ROW, sides.length / ROW / 4, ...wide, sides);
     /* what glows: the middle of its outer side and which way it looks, half its size and its area, its light */
     const fires = boxes.flatMap(b => { if (!b.emit) return []; const lo = [b.x0, b.y0, b.z0], hi = [b.x1, b.y1, b.z1], d = hi.map((v, i) => v - lo[i]), a = d.indexOf(Math.min(...d)), mid = lo.map((v, i) => (v + hi[i]) / 2), s = +(mid[a] > [(b.of.x0 + b.of.x1) / 2, (b.of.y0 + b.of.y1) / 2, (b.of.z0 + b.of.z1) / 2][a]); mid[a] = s ? hi[a] : lo[a]; return [...mid, a * 2 + s, ...d.map((v, i) => i === a ? 0 : v / 2), d.reduce((m, v, i) => i === a ? m : m * v, 1), ...b.emit, 0]; }); this.fireN = fires.length / 12; this.fires = this.flat(3, this.fireN, ...wide, new Float32Array(fires));
     const tiles = [], info = []; for (const c of sheet.all) { const b = boxes[c.box], plane = point(b, c.side, 0, 0)[c.side >> 1]; for (let y = 0; y < c.h; y += PIECE) for (let x = 0; x < c.w; x += PIECE) { const x1 = Math.min(c.w, x + PIECE), y1 = Math.min(c.h, y + PIECE), r = [c.x + (x ? x : -1), c.y + (y ? y : -1), c.x + (x1 < c.w ? x1 : x1 + 1), c.y + (y1 < c.h ? y1 : y1 + 1)], du = (c.u1 - c.u0) / c.w, dv = (c.v1 - c.v0) / c.h; tiles.push(...r, c.x, c.y, du, dv, c.u0, c.v0, plane, c.side, c.u1, c.v1, 0, 0); const p = point(b, c.side, c.u0 + x * du, c.v0 + y * dv), q = point(b, c.side, c.u0 + x1 * du, c.v0 + y1 * dv); info.push({ area: (r[2] - r[0]) * (r[3] - r[1]), lo: p.map((v, k) => Math.min(v, q[k])), hi: p.map((v, k) => Math.max(v, q[k])), side: c.side }); } }

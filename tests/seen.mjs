@@ -3,7 +3,7 @@
    with the enemy all white, which tells the pixels it covers. `look`: one of the looks of models.js, or they take turns. `far`: mean distance of the colours of those pixels from what is behind
    them, 0…1; `share`: how many of them differ clearly; `n`: how many there are. */
 import { Foe } from '../js/core/foe.js';
-import { close } from '../js/core/factory.js';
+import { close } from '../js/core/site.js';
 import { clear, support } from '../js/core/world.js';
 
 const W = 640, H = 360, CLEAR = .055, ENOUGH = 120, STILL = { lx: 0, ly: 0, rx: 0, ry: 0, held: {}, pressed: [] };

@@ -4,11 +4,12 @@ import { C, hex, pool, capsule, cube, lathe, BUOY, BEACH, YELLOW, markCanvas } f
 import { house, doorColour } from './house.js';
 import { SIZE } from './core/rooms.js';
 import { LIGHT, RANGE, bake, flicker, grid } from './core/lamps.js';
-import { plant } from './plant.js';
-import * as works from './core/factory-lamps.js';
-import { factory } from './core/factory.js';
-import { survey } from './core/factory-trace.js';
-import { Works } from './gl-factory.js';
+import { planting, loosePicture, dressOf } from './plant.js';
+import * as works from './core/site-light.js';
+import { site } from './core/site.js';
+import { siteOf } from './core/sites.js';
+import { surveying } from './core/site-trace.js';
+import { Works } from './gl-site.js';
 import { Bake } from './bake.js';
 import { figure } from './figure.js';
 import { COLOURS, FOES, LOOKS } from './models.js';
@@ -19,42 +20,47 @@ import { verticalFov } from './core/settings.js';
 
 const WARN = { burst: hex('#ff4a22'), low: hex('#ffb400'), high: hex('#0d3fd0'), bomb: hex('#e0208a') }, RING = 72, MANY = 130, SLICE = 2, IRON = hex('#2b2f33'), SHUT = hex('#a86a24');   // SLICE: milliseconds of a frame for the bounced light
 const BEAM = [6.6, 7.0, 7.4], AIM = 9, LATE = 26;   // the flashlight: its light; metres at which it meets the look; how quickly it follows
-const EDGE = [.30, .58, .74, -.10], RIM = [.13, .20, .26, -.055];   // people in the factory: the light on their edges and the share of their own colour that is always there, never brighter or darker; the enemies and the player
+const EDGE = [.30, .58, .74, -.10], RIM = [.13, .20, .26, -.055];   // people in a site: the light on their edges and the share of their own colour that is always there, never brighter or darker; the enemies and the player
 /* the figures as the mirrors on the floor see them: a colour for every part of figure() */
 const FOE_PARTS = { suit: FOES.suit, plate: FOES.red, pack: FOES.dark, head: FOES.red, eyes: FOES.dark, gun: IRON, legs: FOES.suit, boots: FOES.dark }, OWN_PARTS = { suit: COLOURS.jacket, plate: COLOURS.rig, pack: COLOURS.pack, head: COLOURS.helmet, eyes: COLOURS.muffs, gun: IRON, legs: COLOURS.trousers, boots: COLOURS.boot }, GLASS = [...FOES.visor, 1];
-const FADE = .3, SPOT = 1.6, DIM = .012, FIRST = 30, REST = 9, PLAY = 2, NEARLY = 160, COME = 1.6;   // the factory: seconds in which a lamp takes the place of another; metres after which the choice is made anew; the least share of a lamp that counts; milliseconds of the first frame for the bounced light; of a frame for the traced light, in a menu and in play; what is left of it is done at once if it is less than that; seconds in which it comes in during play
+const FADE = .3, SPOT = 1.6, DIM = .012, FIRST = 30, REST = 9, PLAY = 2, NEARLY = 160, COME = 1.6;   // a site: seconds in which a lamp takes the place of another; metres after which the choice is made anew; the least share of a lamp that counts; milliseconds of the first frame for the bounced light; of a frame for the traced light, in a menu and in play; what is left of it is done at once if it is less than that; seconds in which it comes in during play
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
 
 const NEAR = [.6, 1.15];   // metres from the camera at which the figure is gone and fully there, indoors
 const HITS = [C.red, C.white, C.sun], HEADS = [C.sun, C.white], SHARDS = [C.aqua, C.white], DUST = [C.white, C.tile, C.aqua], BRASS = [C.sun];
 
 export class Scene {
-  constructor(canvas) { this.canvas = canvas; this.r = new Renderer(canvas, markCanvas()); this.pool = this.r.mesh(pool()); this.cap = this.r.mesh(capsule()); this.r.capsules(this.cap, this.r.mesh(capsule(8, 2))); this.buoy = this.r.mesh(lathe(BUOY)); this.ball = this.r.mesh(lathe(BEACH, 20)); this.yellow = this.r.mesh(lathe(YELLOW, 20)); this.post = this.r.mesh(cube(C.aqua)); this.cap2 = this.r.mesh(cube(C.white)); this.shutter = this.r.mesh(cubeOf(11)); this.rings = []; this.looks = new WeakMap(); this.met = 0; this.reset(); }
+  constructor(canvas) { this.canvas = canvas; this.r = new Renderer(canvas, markCanvas()); this.pool = this.r.mesh(pool()); this.cap = this.r.mesh(capsule()); this.r.capsules(this.cap, this.r.mesh(capsule(8, 2))); this.buoy = this.r.mesh(lathe(BUOY)); this.ball = this.r.mesh(lathe(BEACH, 20)); this.yellow = this.r.mesh(lathe(YELLOW, 20)); this.post = this.r.mesh(cube(C.aqua)); this.cap2 = this.r.mesh(cube(C.white)); this.shutter = this.r.mesh(cubeOf(11)); this.rings = []; this.sites = {}; this.kin = null; this.looks = new WeakMap(); this.met = 0; this.reset(); }
   /* the picture of a level is made once and kept until the next one; its bounced light is computed a little in every frame, the room of the player first */
   building(level, at) {
     if (this.shown !== level) { this.shown = level; const { data, parts, ink, inkParts } = house(level); this.house ??= this.r.mesh([]); this.ink ??= this.r.mesh([]); this.r.update(this.house, data); this.r.update(this.ink, ink); Object.assign(this, { parts, inkParts, grid: grid(level), lit: 0, baking: null, clock: 0 }); this.r.setGrid(this.grid.n, this.grid.sheets); }
     const { rooms } = level, t = performance.now(); while (this.lit < rooms.length && (this.lit <= at + 1 || performance.now() - t < SLICE)) { this.baking ??= bake(level, this.grid, this.lit); if (this.baking.next().done) { this.r.patchGrid(this.grid.n, this.grid.sheets, ...rooms[this.lit].probes); this.baking = null; this.lit++; } }
   }
-  /* The factory: its walls and lamps are always the same, so its mesh, its shadows and its bounced light are made once for as
-     long as the page is open. `plan` gives the loose cover of this run. */
-  factory(level) {
-    this.works ??= this.build(); if (this.shown !== level) { this.shown = level; this.house ??= this.r.mesh([]); const { loose, looseParts } = plant(level, this.works.survey); this.loose ??= this.r.mesh([]); this.r.update(this.loose, loose); Object.assign(this, { looseParts, strips: this.works.strips, clock: 0, slots: Array(LAMPS).fill(null), ranks: new Map(), gatesWere: '', hand: null }); this.grid = this.works.g; this.r.setGrid(this.grid.n, this.grid.sheets); }
-    this.settle(this.first); this.first = false;
+  /* The sites: walls and lamps of each are always the same, so its mesh, its shadows and its bounced light are made once for as
+     long as the page is open, and only when somebody wants to go there. The loose cover of a run is made anew */
+  site(level) {
+    const w = this.works = this.raise(level.place); if (this.shown !== level) { this.shown = level; const { data, parts } = loosePicture(level); this.loose ??= this.r.mesh([]); this.r.update(this.loose, data); Object.assign(this, { looseParts: parts, strips: w.strips, clock: 0, slots: Array(LAMPS).fill(null), ranks: new Map(), gatesWere: '', hand: null }); this.grid = w.g; this.r.setGrid(this.grid.n, this.grid.sheets); }
+    this.settle(w.first); w.first = false;
   }
-  build() {
-    const level = factory(), found = survey(level), { r } = this, { data, parts, uv, ink, inkParts, strips } = plant(level, found), mesh = r.mesh(data), letters = r.mesh(ink); r.extra(mesh, uv); const light = new Works(r), house = { mesh, parts }, g = works.grid(level); light.load(house, level, found, works.LIGHT.sun); this.first = true;
-    return { level, survey: found, light, house, ink: { mesh: letters, parts: inkParts, alpha: .99 }, strips, g, rough: works.bake(level, g), layer: g.n[2], trace: new Bake(light, works.LIGHT) };
+  /* the building of a place; without it: about `ms` of work on it, and nothing as long as it is not finished */
+  raise(place, ms = Infinity) {
+    const s = this.sites[place] ??= { work: this.build(place) }; if (s.done) return s.done; const t = performance.now(); do { const q = s.work.next(); if (q.done) return s.done = q.value; } while (performance.now() - t < ms); return null;
   }
-  /* is the light of the factory as good as it gets? */
-  get traced() { return this.works?.light.ready === 1; }
-  /* in a menu there is time: the people are made, the factory is built and its light traced before anybody goes there. After that
+  *build(place) {
+    const level = site(siteOf(place)), { light: sky } = level.plan, { r } = this; yield; const found = yield* surveying(level), { data, parts, uv, ink, inkParts, glass, glassParts, strips } = yield* planting(level, found); yield; const mesh = r.mesh(data); r.extra(mesh, uv); yield;
+    const light = this.kin = new Works(r, this.kin), house = { mesh, parts }, g = works.grid(level); yield* light.load(house, level, found, sky.sun, dressOf(place)); yield;
+    return { level, survey: found, sky, light, house, ink: { mesh: r.mesh(ink), parts: inkParts, alpha: .99 }, glass: glass.length ? { mesh: r.mesh(glass), parts: glassParts, alpha: .98 } : null, strips, g, rough: works.bake(level, g), layer: g.n[2], trace: new Bake(light, sky), first: true };
+  }
+  /* is the light of a place as good as it gets? */
+  traced(place) { return this.sites[place]?.done?.light.ready === 1; }
+  /* in a menu there is time: the people are made, the site is built and its light traced before anybody goes there. After that
      it costs nothing. True when there is something new to see. `ready`: a run starts, the people have to be there */
   ready() { this.r.people.make(); }
-  prepare() { if (!this.r.people.done) return this.r.people.make(REST); if (!this.works) this.works = this.build(); else if (!this.traced) { const { trace, light } = this.works; trace.step(REST, true); if (trace.done) light.take(trace, 1); } }
-  /* somebody is already in the factory: a rough bounced light is computed first, some milliseconds of it in every frame, while the
+  prepare(place) { if (!this.r.people.done) return this.r.people.make(REST); const w = this.raise(place, REST); if (w && w.light.ready < 1) { w.trace.step(REST, true); if (w.trace.done) w.light.take(w.trace, 1); } }
+  /* somebody is already in the site: a rough bounced light is computed first, some milliseconds of it in every frame, while the
      card traces the good one bit by bit; then that comes in softly */
   settle(first) {
-    const { trace, light, g } = this.works, dt = clamp((performance.now() - (this.then || 0)) / 1000, 0, .05); this.then = performance.now(); if (this.traced) return; if (first && trace.left < NEARLY) trace.step(NEARLY * 2, true); else if (!trace.done) trace.step(PLAY);
+    const { trace, light, g } = this.works, dt = clamp((performance.now() - (this.then || 0)) / 1000, 0, .05); this.then = performance.now(); if (light.ready === 1) return; if (first && trace.left < NEARLY) trace.step(NEARLY * 2, true); else if (!trace.done) trace.step(PLAY);
     if (trace.done) { if (first) light.take(trace, 1); else light.take(trace, Math.min(1, light.ready + dt / COME), [g.x, g.y, g.z, 0, ...g.size, 0]); return; }
     const w = this.works; if (!w.rough) return; const t = performance.now(), last = w.layer, ms = first ? FIRST : SLICE; let c = last; while (performance.now() - t < ms) { const q = w.rough.next(); if (q.done) { w.rough = null; this.r.setGrid(g.n, g.sheets); return; } if (q.value.whole) c = q.value.c; } if (c < last) { this.r.patchGrid(g.n, g.sheets, c, last - 1); w.layer = c; }
   }
@@ -63,7 +69,7 @@ export class Scene {
     const gates = level.gates.map(g => +(g.k > .3)).join(''); if (gates !== this.gatesWere) { this.gatesWere = gates; this.ranks.clear(); } const key = [cam.x, cam.y, cam.z].map(v => Math.round(v / SPOT)).join(), jump = !this.eye || Math.hypot(cam.x - this.eye.x, cam.y - this.eye.y, cam.z - this.eye.z) > 4 || this.clock < .1; this.eye = { x: cam.x, y: cam.y, z: cam.z };
     let list = this.ranks.get(key); if (!list) this.ranks.set(key, list = works.rank(level, this.eye, cast, clear)); const moves = [p, ...eng.foes.map(f => f.p), ...level.gates.filter(g => g.k < 1 && Math.hypot(g.x - cam.x, g.z - cam.z) < 24).map(g => ({ x: g.x, y: g.y, z: g.z })), ...this.looseParts.map(q => ({ x: (q.x0 + q.x1) / 2, y: q.y0, z: (q.z0 + q.z1) / 2 }))], want = list.filter(([l, k]) => k > DIM && moves.some(q => q.y < l.y && Math.hypot(q.x - l.x, q.y - l.y, q.z - l.z) < l.reach)).slice(0, LAMPS).map(([l]) => l), slots = this.slots; if (jump) slots.fill(null);
     slots.forEach((s, i) => { if (!s) return; s.k = clamp(s.k + (want.includes(s.l) ? dt : -dt) / FADE, 0, 1); if (!s.k) slots[i] = null; }); for (const l of want) if (!slots.some(s => s?.l === l)) { const i = slots.indexOf(null); if (i < 0) break; slots[i] = { l, id: level.lamps.indexOf(l), k: jump ? 1 : .01 }; }
-    return { works: this.works.light, sun: works.LIGHT.sun, sunny: works.LIGHT.sunny, fog: works.LIGHT.fog, now: level.lamps.map(l => l.dead ? 0 : calm.matches ? 1 : flicker(l, this.clock)), lamps: slots, airy: list.filter(([, k]) => k > DIM).map(([l]) => level.lamps.indexOf(l)), grid: this.grid, torch: null, focus: [p.x, p.y, p.z] };
+    const { sky } = this.works; return { works: this.works.light, sun: sky.sun, sunny: sky.sunny, fog: sky.fog, now: level.lamps.map(l => l.dead ? 0 : calm.matches ? 1 : flicker(l, this.clock)), lamps: slots, airy: list.filter(([, k]) => k > DIM).map(([l]) => level.lamps.indexOf(l)), grid: this.grid, torch: null, focus: [p.x, p.y, p.z] };
   }
   /* what a wet floor shows besides the building: loose cover and shutters that are down, the nearest ones */
   solids(level, cam) { const all = [...level.solid.filter(b => b.loose).map(b => ({ b, tint: [.24, .17, .10] })), ...level.gates.filter(g => g.k < .95).map(g => ({ b: { ...g.box, y0: g.box.y0 + (g.box.y1 - g.box.y0) * smooth(0, 1, g.k) }, tint: SHUT }))], far = ({ b }) => Math.hypot((b.x0 + b.x1) / 2 - cam.x, b.y0 - cam.y, (b.z0 + b.z1) / 2 - cam.z); return all.filter(q => far(q) < 20).sort((p, q) => far(p) - far(q)); }
@@ -106,7 +112,7 @@ export class Scene {
 
   draw(eng, dt, { hideTarget = false } = {}) {
     this.people = []; this.rough = []; const { p, e, cam, foes } = eng.view(), P = eng.player, indoors = eng.level, items = [], cap = this.cap, E = eng.enemy, m = eng.mode, flashes = [], tail = m?.tail ?? 0, at = m?.at ?? 0; let light = DAY; this.clock = (this.clock || 0) + dt;
-    if (indoors?.zones) { this.factory(indoors); const w = this.works; items.push(w.house, w.ink); if (this.looseParts.length) items.push({ mesh: this.loose, parts: this.looseParts }); light = this.shine(indoors, cam, dt, eng, p); light.torch = P.down > 0 ? null : this.torch(P, p, cam, dt); w.light.house = w.house; light.mirrors = (eng.s.detail ?? 2) > 1 && !!w.light.trace && !!this.r.deep; light.solids = light.mirrors ? this.solids(indoors, cam) : []; } else if (indoors) { this.building(indoors, at); const z1 = indoors.rooms[tail].z1 + .4, z0 = indoors.rooms[Math.min(at + 1, indoors.rooms.length - 1)].z0 - .4, seen = q => q.z1 > z0 && q.z0 < z1; items.push({ mesh: this.house, parts: this.parts.filter(seen) }, { mesh: this.ink, parts: this.inkParts.filter(seen), alpha: .99 }); light = this.lamps(items, indoors, tail, at, p); } else items.push({ mesh: this.pool });
+    if (indoors?.zones) { this.site(indoors); const w = this.works; items.push(w.house, w.ink); if (w.glass) items.push(w.glass); if (this.looseParts.length) items.push({ mesh: this.loose, parts: this.looseParts }); light = this.shine(indoors, cam, dt, eng, p); light.torch = P.down > 0 ? null : this.torch(P, p, cam, dt); w.light.house = w.house; light.mirrors = (eng.s.detail ?? 2) > 1 && !!w.light.trace && !!this.r.deep; light.solids = light.mirrors ? this.solids(indoors, cam) : []; } else if (indoors) { this.building(indoors, at); const z1 = indoors.rooms[tail].z1 + .4, z0 = indoors.rooms[Math.min(at + 1, indoors.rooms.length - 1)].z0 - .4, seen = q => q.z1 > z0 && q.z0 < z1; items.push({ mesh: this.house, parts: this.parts.filter(seen) }, { mesh: this.ink, parts: this.inkParts.filter(seen), alpha: .99 }); light = this.lamps(items, indoors, tail, at, p); } else items.push({ mesh: this.pool });
     if (indoors) { this.indoors(items, eng, p, cam, foes, dt, flashes); } else { figure(P, p, dt, this.pose); if (cam.far > .55) this.person('hero', P, p, this.pose); }
     if (e && !foes && !(E.dead > 0) && !hideTarget) this.target(items, E, e, m, P);
     if (m?.cover) { const { b, k } = m.cover, w = b.x1 - b.x0, tall = b.y1 - b.y0, y = b.y0 - (1 - smooth(0, 1, k)) * tall, solid = (mesh, sx, sy, cy) => items.push({ mesh, m: new Float32Array([sx, 0, 0, 0, 0, sy, 0, 0, 0, 0, sx, 0, (b.x0 + b.x1) / 2, cy, (b.z0 + b.z1) / 2, 1]), size: [sx, sy, sx] }); solid(this.post, w, tall - .1, y + (tall - .1) / 2); solid(this.cap2, w + .06, .1, y + tall - .05); }
@@ -150,7 +156,7 @@ export class Scene {
     const u = Math.hypot(d[0], d[2]) || 1, x = [-d[2] / u, 0, d[0] / u], y = [-d[0] * d[1] / u, u, -d[2] * d[1] / u], put = (b, r0, r1, glow) => items.push({ mesh: this.cap, a: o.map((v, i) => v + d[i] * r0 * .6), b, r: [r0, r1], glow, noShadow: true }); put(o.map((v, i) => v + d[i] * .30 * k), .030 * k, .004, [3, 2.3, 1, 1]);
     for (let i = 0; i < 3; i++) { const a = (this.star || 0) + i * 2.1, c = Math.cos(a), s = Math.sin(a); put(o.map((v, j) => v + (x[j] * c + y[j] * s + d[j] * .7) * .15 * k), .013 * k, .002, [3, 1.8, .6, 1]); }
   }
-  /* the factory: shutters that roll up, and a strip over every opening: red, the area behind is not clear yet, green, it is */
+  /* a site: shutters that roll up, and a strip over every opening: red, the area behind is not clear yet, green, it is */
   gates(items, level) {
     const put = (mesh, x, y, z, sx, sy, sz, more) => items.push({ mesh, m: new Float32Array([sx, 0, 0, 0, 0, sy, 0, 0, 0, 0, sz, 0, x, y, z, 1]), size: [sx, sy, sz], ...more });
     for (const g of level.gates) if (g.k < 1) { const { x0, x1, z0, z1, y0, y1 } = g.box, low = y0 + (y1 - y0) * smooth(0, 1, g.k), x = (x0 + x1) / 2, z = (z0 + z1) / 2; put(this.shutter, x, (low + y1) / 2, z, x1 - x0, y1 - low, z1 - z0, { tint: SHUT }); put(this.cap2, x, low + .08, z, x1 - x0 + .02, .16, z1 - z0 + .04, { tint: C.sun }); }
