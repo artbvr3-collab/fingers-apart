@@ -12,10 +12,10 @@ const STILL = 768, MOVE = 512, LIVE = 1024, MOONLIT = 2048, TORCH = perspective(
 const AT = [...POINTS.zero, 0, ...POINTS.n.map((n, i) => (n - 1) * POINTS.step[i]), 0];   // where the traced points in the air lie
 export class Works {
   constructor(r) {
-    const gl = this.gl = r.gl; this.r = r; this.main = r.program(VERT, FRAG); for (const [k, s] of Object.entries({ night: NIGHT, air: AIR, last: LAST })) this[k] = r.program(FULL, s);
-    this.table = new Float32Array(MANY * 12); this.ubo = gl.createBuffer(); gl.bindBuffer(gl.UNIFORM_BUFFER, this.ubo); gl.bufferData(gl.UNIFORM_BUFFER, this.table.byteLength, gl.DYNAMIC_DRAW); for (const p of [this.main, this.air]) this.block(p); this.glass = null;
+    const gl = this.gl = r.gl; this.r = r; this.main = r.program(VERT, FRAG); for (const [k, s] of Object.entries({ night: NIGHT, air: AIR, last: LAST, glass: MIRROR, lay: LAY })) this[k] = r.program(FULL, s);
+    this.table = new Float32Array(MANY * 12); this.ubo = gl.createBuffer(); gl.bindBuffer(gl.UNIFORM_BUFFER, this.ubo); gl.bufferData(gl.UNIFORM_BUFFER, this.table.byteLength, gl.DYNAMIC_DRAW); for (const p of [this.main, this.air, this.glass]) this.block(p);
+    this.limbs = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, this.limbs); gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA32F, 4, LIMBS); for (const k of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D, k, gl.NEAREST);   // the people in a reflection
     this.move = r.depths(MOVE, r.lampFb.length, gl.DEPTH_COMPONENT16); this.live = r.depths(LIVE, SPOTS, gl.DEPTH_COMPONENT24); this.moon = r.depths(MOONLIT, 0, gl.DEPTH_COMPONENT16); this.ready = 0; this.trace = this.field = null;   // the traced light: how much of it is shown, its sheet, its points in the air
-   
     this.blank = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, this.blank); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4)); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
   }
   block({ p }) { const { gl } = this, i = gl.getUniformBlockIndex(p, 'Lamps'); if (i !== gl.INVALID_INDEX) gl.uniformBlockBinding(p, i, 1); }
@@ -40,7 +40,7 @@ export class Works {
   }
   /* the mirrors on the floor, into `to`, which is half as big as the picture; set: what every pass over the depth needs */
   mirror(to, over, list, lot, light, eye, set) {
-    const { gl, r, trace: T } = this; if (!this.glass) { this.glass = r.program(FULL, MIRROR); this.lay = r.program(FULL, LAY); this.block(this.glass); this.limbs = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, this.limbs); gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA32F, 4, LIMBS); for (const k of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D, k, gl.NEAREST); }
+    const { gl, r, trace: T } = this;
     const groups = this.groups(list, eye), n = Math.min(LIMBS, list.length), solids = light.solids.slice(0, SOLIDS); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, this.limbs); if (n) gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, 4, n, gl.RGBA, gl.FLOAT, lot.data, 0); gl.bindTexture(gl.TEXTURE_2D, null);
     r.pass(this.glass, to, u => { this.lights(u, light); set(u, true); r.bind(7, gl.TEXTURE_2D, T.tree, u.uTree); r.bind(8, gl.TEXTURE_2D, T.sides, u.uSides); r.bind(9, gl.TEXTURE_2D, T.all, u.uAll); r.bind(10, gl.TEXTURE_2D, this.limbs, u.uLimbs); gl.uniform1i(u.uNodes, T.nodes); gl.uniform3fv(u.uSky, T.sky); gl.uniform1i(u.uGroups, groups.length); if (groups.length) gl.uniform4fv(u.uGroup, groups.flat()); gl.uniform1i(u.uSolids, solids.length); if (solids.length) gl.uniform4fv(u.uSolid, solids.flatMap(({ b, tint }) => [b.x0, b.y0, b.z0, 0, b.x1, b.y1, b.z1, 0, ...tint, 0])); });
     gl.enable(gl.BLEND); gl.blendColor(0, 0, 0, this.ready); gl.blendFunc(gl.CONSTANT_ALPHA, gl.ONE); r.pass(this.lay, over, u => { set(u); r.bind(7, gl.TEXTURE_2D, to.tex, u.uT); r.bind(8, gl.TEXTURE_2D, r.deep.tex, u.uThin); }, true); gl.disable(gl.BLEND);
