@@ -44,7 +44,7 @@ const app = {
   go() { scene.ready(); ui.hide(); hudBox.hidden = false; document.body.classList.add('play'); this.state = 'play'; this.pace.start(this.eng.level ? 'rooms' : 'pool'); },
   stop() { hudBox.hidden = true; document.body.classList.remove('play'); this.still = true; },
   pause(why) { if (this.state !== 'play') return; this.state = 'pause'; this.stop(); ui.pause(this.eng.mode.id, why); ui.settle(); },
-  resume() { if (!this.input.raw) return; this.go(); this.wait = 1; },
+  resume() { if (!this.input.raw) return; this.eng.mode.heal?.relax(); this.go(); this.wait = 1; },
   quit() { this.state = 'menu'; this.eng = null; this.stop(); ui.menu(); },
   finish() { const m = this.eng.mode, run = { at: Date.now(), ...m.result() }; store.levels[m.id] = m.diff.level; store.addRun(run); this.state = 'results'; this.stop(); play({ name: 'end' }); ui.results(run); ui.settle(); },
 };

@@ -1,6 +1,6 @@
 /* Numbers and signs over the arena. Touches the page only when something has changed. */
 import { CALL_NAME, bindingName } from './core/bindings.js';
-import { ITEMS } from './core/heal.js';
+import { ITEMS, FRAG, SMOKE, sectors } from './core/heal.js';
 import { SHIELD } from './core/combat.js';
 import { spreadOf, loadOf } from './core/player.js';
 import { recoilOf } from './core/recoil.js';
@@ -12,7 +12,7 @@ const VERDICT = { ok: 'Good', aim: 'Lost the target', wrong: 'Wrong button', lat
 const GOAL = { track: 'Track the buoy and keep moving. A command counts only if your aim stays on the buoy', duel: 'Keep moving: stand still and you get hit. Stay on the buoy and shoot', hold: 'Keep your aim on the buoy and don’t stop moving', precise: 'One ball, one shot. Misses count', balls: 'Striped balls: pistol. Yellow balls: SMG. Reload before you run dry, it’s quicker', rooms: 'Eight rooms, some of them empty. Everyone has the same guns, health and shield, and heads count for more. Nothing comes back by itself: heal, recharge', dodge: 'The buoy can’t be sunk. Dodge, and keep your aim on it' };
 
 export class Hud {
-  constructor() { this.el = $('#hud'); this.seen = new Map(); this.note = 0; this.pain = 0; this.side = 0; this.from = null; this.mark = 0; this.big = 0; this.dot = makeReticle($('#reticle')); this.wheel = wheel($('#wheel')); }
+  constructor() { this.el = $('#hud'); this.seen = new Map(); this.note = 0; this.pain = 0; this.side = 0; this.from = null; this.mark = 0; this.big = 0; this.dot = makeReticle($('#reticle')); this.wheel = null; }
   set(q, prop, v) { const k = q + prop; if (this.seen.get(k) === v) return; this.seen.set(k, v); const e = $(q); if (prop === 'text') e.textContent = v; else if (prop === 'scale') e.style.transform = `scaleX(${v})`; else if (prop === 'grow') e.style.transform = `scale(${v})`; else if (prop === 'turn') e.style.transform = `rotate(${v}deg)`; else if (prop === 'hidden') e.hidden = v; else if (prop === 'opacity') e.style.opacity = v; else e.classList.toggle(prop, v); }
   say(text, kind, time = .8) { const n = $('#note'); n.textContent = text; n.className = kind; this.note = time; }
   event(e, mode) {
@@ -27,32 +27,36 @@ export class Hud {
     if (e.name === 'hurt') { this.pain = mode.id === 'rooms' ? Math.max(this.pain, Math.min(1, .4 + e.n / 30)) : 1; if (mode.id === 'rooms') { this.from = e.from; this.side = 1; this.set('#from', 'head', !!e.head); } } if (e.name === 'down') this.say(mode.id === 'rooms' ? mode.way !== undefined ? 'Knocked down. Back a little' : 'Knocked down. Same room again' : 'Knocked down, get up', 'bad', 1.5);
   }
   /* the chosen item by the health bar, the one in use, the wheel */
-  heal(H, input) {
-    this.set('#item', 'hidden', !H); this.set('#use', 'hidden', !H?.use); this.wheel.el.toggleAttribute('hidden', !H?.open); if (!H) return;
-    this.set('#item kbd', 'text', bindingName(input.profile?.actions.heal, input.standard)); this.set('#item span', 'text', ITEMS[H.last].name); this.set('#item b', 'text', `${H.stock[H.last]}`); this.set('#item', 'none', !H.stock[H.last]);
+  heal(H, input, nade) {
+    this.set('#item', 'hidden', !H); this.set('#use', 'hidden', !H?.use); $('#wheel').toggleAttribute('hidden', !H?.open); const armed = !!H && H.n > FRAG; this.set('#nades', 'hidden', !armed); this.set('#hold', 'hidden', !nade); if (!H) return;
+    if (armed) { this.set('#nades kbd', 'text', this.key('grenade', input)); for (const [q, i] of [['frag', FRAG], ['smoke', SMOKE]]) { this.set(`#nades span.${q}`, 'text', ITEMS[i].name); this.set(`#nades b.${q}`, 'text', `${H.stock[i]}`); for (const t of ['span', 'b']) { this.set(`#nades ${t}.${q}`, 'none', !H.stock[i]); this.set(`#nades ${t}.${q}`, 'on', nade?.i === i); } } }
+    if (nade) { this.set('#hold kbd.throw', 'text', this.key('fire', input)); this.set('#hold kbd.stow', 'text', this.key('swap', input)); }
+    this.set('#item kbd', 'text', this.key('heal', input)); this.set('#item span', 'text', ITEMS[H.last].name); this.set('#item b', 'text', `${H.stock[H.last]}`); this.set('#item', 'none', !H.stock[H.last]);
     if (H.use) { this.set('#use span', 'text', ITEMS[H.use.i].name); this.set('#use u', 'scale', H.part.toFixed(3)); }
+    if (H.open && this.wheel?.n !== H.n) this.wheel = wheel($('#wheel'), H.n);
     if (H.open) this.wheel.parts.forEach((p, i) => { p.g.classList.toggle('on', H.pick === i); p.g.classList.toggle('none', !H.stock[i]); p.n.textContent = `× ${H.stock[i]}`; });
   }
+  key(action, input) { return bindingName(input.profile?.actions[action], input.standard); }
   draw(eng, dt, input, wait) {
     const m = eng.mode, P = eng.player, free = m.id === 'free', left = m.clock ?? m.length - Math.max(0, m.t), count = m.t < 0 && !free ? Math.ceil(-m.t) : wait > 0 ? Math.ceil(wait) : 0;
     this.set('#clock b', 'text', free ? 'Warm-up' : `${Math.floor(Math.ceil(left) / 60)}:${String(Math.ceil(left) % 60).padStart(2, '0')}`); this.set('#clock span', 'text', free ? 'Settings are in the pause menu' : m.score);
-    this.set('#level', 'hidden', free); this.set('#level b', 'text', dec(m.diff.level)); this.set('#level u', 'scale', (m.diff.level / MAX).toFixed(3)); drawReticle(this.dot, eng.s, { radius: conePixels(spreadOf(P), eng.s, P.ads, innerHeight), on: eng.on && m.id !== 'precise', recoil: recoilOf(P), height: innerHeight, grow: P.arms[P.weapon].jolt ? 0 : P.kick * .55, load: loadOf(P) }); this.set('#reticle', 'opacity', m.heal?.open ? 0 : P.healing ? .25 : 1);
+    this.set('#level', 'hidden', free); this.set('#level b', 'text', dec(m.diff.level)); this.set('#level u', 'scale', (m.diff.level / MAX).toFixed(3)); drawReticle(this.dot, eng.s, { radius: conePixels(spreadOf(P), eng.s, P.ads, innerHeight), on: eng.on && m.id !== 'precise', recoil: recoilOf(P), height: innerHeight, grow: P.arms[P.weapon].jolt ? 0 : P.kick * .55, load: loadOf(P) }); this.set('#reticle', 'opacity', m.heal?.open ? 0 : P.healing ? .25 : P.nade ? .45 : 1);
     this.mark = Math.max(0, this.mark - dt * 6); this.set('#mark', 'opacity', Math.min(1, this.mark * 1.5).toFixed(2)); this.set('#mark', 'grow', (.8 + .35 * Math.min(1, this.mark) + .25 * this.big).toFixed(2)); this.set('#mark', 'kill', !!this.big); this.set('#mark', 'head', !!this.skull);
     const c = m.t >= 0 ? m.command : null; this.set('#call', 'hidden', !c || c.left === null); if (c && c.left !== null) { this.note = 0; this.set('#call b', 'text', CALL_NAME[c.action]); this.set('#call kbd', 'hidden', m.diff.level >= 3); this.set('#call kbd', 'text', bindingName(input.profile?.actions[c.action], input.standard)); this.set('#call u', 'scale', Math.max(0, c.left).toFixed(3)); }
     this.note -= dt; if (this.note <= 0) $('#note').className = '';
     const goal = count ? free || wait > 0 ? '' : eng.level?.plan ? `${eng.level.plan.goal}; the arrow points to the nearest one that is not clear. Same guns, health and shield for everyone, nothing comes back by itself` : GOAL[m.id] : ''; const key = `${count}|${goal}`; if (this.seen.get('hint') !== key) { this.seen.set('hint', key); const b = document.createElement('b'); b.textContent = count; $('#hint').replaceChildren(...(count ? [b, goal] : [])); }
-    this.heal(m.heal, input); this.set('#health', 'hidden', !m.armed); this.set('#health u', 'scale', (Math.max(0, P.down > 0 ? 0 : P.hp) / 100).toFixed(2)); this.set('#health', 'low', P.hp < 35); this.set('#health b', 'text', P.down > 0 ? 0 : Math.ceil(P.hp));
+    this.heal(m.heal, input, P.nade); this.set('#health', 'hidden', !m.armed); this.set('#health u', 'scale', (Math.max(0, P.down > 0 ? 0 : P.hp) / 100).toFixed(2)); this.set('#health', 'low', P.hp < 35); this.set('#health b', 'text', P.down > 0 ? 0 : Math.ceil(P.hp));
     const H = m.heal, held = P.down > 0 ? 0 : P.shield; this.set('#shield', 'hidden', !H); if (H) { this.set('#shield u', 'scale', (held / SHIELD).toFixed(3)); this.set('#shield s', 'scale', Math.min(1, (held + H.charge) / SHIELD).toFixed(3)); this.set('#shield b', 'text', Math.ceil(held)); this.set('#shield', 'none', !held && !H.charge); }
-    this.set('#ammo b', 'text', P.reload > 0 ? 'Reloading' : `${P.ammo[P.weapon]}`); this.set('#ammo', 'low', !P.reload && P.ammo[P.weapon] <= P.arms[P.weapon].mag * .34); this.set('#ammo span', 'text', P.arms[P.weapon].name); this.pain = Math.max(0, this.pain - dt * 2.5); this.set('#pain', 'opacity', (this.pain * (m.id === 'rooms' ? .35 : .7)).toFixed(2));
+    this.set('#ammo b', 'text', P.nade ? `${m.heal.stock[P.nade.i]}` : P.reload > 0 ? 'Reloading' : `${P.ammo[P.weapon]}`); this.set('#ammo', 'low', !P.nade && !P.reload && P.ammo[P.weapon] <= P.arms[P.weapon].mag * .34); this.set('#ammo span', 'text', P.nade ? ITEMS[P.nade.i].name : P.arms[P.weapon].name); this.pain = Math.max(0, this.pain - dt * 2.5); this.set('#pain', 'opacity', (this.pain * (m.id === 'rooms' ? .35 : .7)).toFixed(2));
     /* the way: an arrow, the name of the area, how far it is and whether it is on another floor */
     const w = m.way && (m.way.to ? Number.isFinite(m.way.far) : !count) ? m.way : null; this.set('#way', 'hidden', !w); if (w) { this.set('#way b', 'text', w.name); this.set('#way span', 'text', w.to ? `${Math.max(1, Math.round(w.far))} m${w.rise > 0 ? ', up' : w.rise < 0 ? ', down' : ''}` : 'clear it'); this.set('#way svg', 'hide', !w.to); if (w.to) this.set('#way svg', 'turn', Math.round((Math.atan2(w.x - P.p.x, P.p.z - w.z) - P.yaw) * 180 / Math.PI)); }
     /* where the bullet came from: an arc around the reticle */
     this.side = Math.max(0, this.side - dt * 1.1); this.set('#from', 'opacity', Math.min(1, this.side * 2).toFixed(2)); if (this.side > 0) this.set('#from', 'turn', Math.round((Math.atan2(this.from.x - P.p.x, P.p.z - this.from.z) - P.yaw) * 180 / Math.PI));
   }
 }
-/* parts of a ring, in the order of ITEMS: up, right, down, left */
-function wheel(el) {
-  const NS = 'http://www.w3.org/2000/svg', make = (t, a, text) => { const e = document.createElementNS(NS, t); for (const [k, v] of Object.entries(a)) e.setAttribute(k, v); if (text) e.textContent = text; return e; }, step = Math.PI * 2 / ITEMS.length, at = (a, r) => `${(Math.sin(a) * r).toFixed(1)} ${(-Math.cos(a) * r).toFixed(1)}`;
-  const parts = ITEMS.map((item, i) => { const a = i * step - step / 2 + .03, b = i * step + step / 2 - .03, x = Math.sin(i * step) * 126, y = -Math.cos(i * step) * 126, g = make('g', {}), n = make('text', { x, y: y + 22 }); g.append(make('path', { d: `M${at(a, 62)}L${at(a, 194)}A194 194 0 0 1 ${at(b, 194)}L${at(b, 62)}A62 62 0 0 0 ${at(a, 62)}Z` }), make('text', { x, y: y - 24 }, item.short || item.name), make('text', { x, y: y - 3, class: 'small' }, `+${item.charge || item.hp} in ${item.time + (item.over || 0)} s`), n); return { g, n }; });
-  el.replaceChildren(...parts.map(p => p.g), make('circle', { r: 50 }), make('text', { y: -2, class: 'small' }, 'Point,'), make('text', { y: 16, class: 'small' }, 'let go')); return { el, parts };
+/* parts of a ring, one for each of the first `n` ITEMS, where heal.js puts them */
+function wheel(el, n) {
+  const NS = 'http://www.w3.org/2000/svg', make = (t, a, text) => { const e = document.createElementNS(NS, t); for (const [k, v] of Object.entries(a)) e.setAttribute(k, v); if (text) e.textContent = text; return e; }, at = (a, r) => `${(Math.sin(a) * r).toFixed(1)} ${(-Math.cos(a) * r).toFixed(1)}`;
+  const parts = sectors(n).map((q, i) => { const item = ITEMS[i], [mid, from, to] = q.map(v => v * Math.PI / 180), a = from + .03, b = to - .03, r = 132, x = Math.sin(mid) * r, y = -Math.cos(mid) * r, g = make('g', {}), n = make('text', { x, y: y + 22 }); if (item.nade) g.setAttribute('class', 'nade'); g.append(make('path', { d: `M${at(a, 62)}L${at(a, 194)}A194 194 0 0 1 ${at(b, 194)}L${at(b, 62)}A62 62 0 0 0 ${at(a, 62)}Z` }), make('text', { x, y: y - 24 }, item.short || item.name), make('text', { x, y: y - 3, class: 'small' }, item.note || `+${item.charge || item.hp} in ${item.time + (item.over || 0)} s`), n); return { g, n }; });
+  el.replaceChildren(...parts.map(p => p.g), make('circle', { r: 50 }), make('text', { y: -2, class: 'small' }, 'Point,'), make('text', { y: 16, class: 'small' }, 'let go')); return { n: parts.length, parts };
 }

@@ -10,6 +10,8 @@ import { Foe } from '../core/foe.js';
 import { Floors, CELL } from '../core/nav.js';
 import { site, close, zoneAt } from '../core/site.js';
 import { siteOf } from '../core/sites.js';
+import { ITEMS } from '../core/heal.js';
+import { Nades } from '../core/nades.js';
 import { clear } from '../core/world.js';
 
 const OPEN = .45, HEARD = [16, 9], SEARCHED = .6, LOST = 7, COME = 20, SPARE = 8, PUSH = 6;   // seconds a gate takes; metres a shot is heard in the same area and in another one; share of the hiding places of a quiet area; seconds without a contact until `way` shows the last ones, until they come; metres another area must be nearer to become the next; seconds in an area before a pusher comes by itself
@@ -18,8 +20,9 @@ const QUIET = [1, 2], LOOT = { quiet: [2, 3], other: .75 }, APART = 7;   // quie
 export class Site extends Fight {
   constructor(eng, o) {
     super(eng, o); const plan = this.plan = siteOf(o?.place) || siteOf('factory'), level = this.level = site(plan, this.rand); eng.player.p = { ...plan.start }; eng.enter(level);
-    Object.assign(this, { nav: new Floors(level), cleared: 0, final: null, way: null, look: 0, idle: 0, inside: 0, next: null }); this.fill(); this.people([]); this.save();
+    Object.assign(this, { nav: new Floors(level), cleared: 0, final: null, way: null, look: 0, idle: 0, inside: 0, next: null, nades: new Nades(eng, this.heal) }); this.fill(); this.people([]); this.save();
   }
+  get items() { return ITEMS.length; }
   get loot() { return this.level.loot; }
   /* the id of the area a point lies in */
   at(p) { return zoneAt(this.level.zones, p); }
@@ -42,7 +45,7 @@ export class Site extends Fight {
     const live = super.step(h, pressed), { eng, level } = this, P = eng.player;
     for (const g of level.gates) if (g.open ? g.k < 1 : g.k > 0) { const was = g.k; g.k = g.open ? Math.min(1, g.k + h / OPEN) : Math.max(0, g.k - h / OPEN); if ((was < .6) !== (g.k < .6)) { close(level); this.nav.gates(); } }
     if (this.t < 0) { P.ammo = GUNS.map(w => w.mag); P.reloads = P.quicks = 0; if ((this.look -= h) < 0) { this.look = .2; this.lead(); } return; }
-    if (!live) return; level.gates.find(g => g.id === 'start').open = true; this.heal.step(h, pressed, eng.input); if (P.down <= 0) this.collect();
+    if (!live) return; level.gates.find(g => g.id === 'start').open = true; this.heal.step(h, pressed, eng.input); this.nades.step(h, pressed, eng.input); if (P.down <= 0) this.collect();
     this.fly(h); if (this.fallen && P.down <= 0) this.again();
     this.act(h, { nav: this.nav, spots: [] }); this.progress(h);
   }

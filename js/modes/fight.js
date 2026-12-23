@@ -4,7 +4,7 @@
 import { Mode } from './mode.js';
 import { GUNS, HEALTH, SHIELD, STITCHER, ANVIL, damageOf, wound } from '../core/combat.js';
 import { foeTune, BULLET, HEAD, HEAR } from '../core/foe.js';
-import { Heal, ITEMS } from '../core/heal.js';
+import { Heal, ITEMS, HEALS } from '../core/heal.js';
 import { cast, floor } from '../core/world.js';
 
 const TOKENS = level => level < 4 ? 1 : 2, CLOSE = 1.05, FORGIVE = .04, REACH = .8;   // enemies that may shoot at the same time; a near miss; metres around the body; metres to pick something up
@@ -13,14 +13,18 @@ export const MERCY = 3; const EASE = .008;                                      
 
 export class Fight extends Mode {
   id = 'rooms'; armed = true;
+  /* how many things of heal.js there are here */
+  get items() { return HEALS; }
   constructor(eng, o) {
     super(eng, { length: Infinity, ...o }); const P = eng.player; P.arms = GUNS; P.strict = true; P.weapon = STITCHER; P.ammo = GUNS.map(w => w.mag); P.hp = HEALTH; P.shield = SHIELD; P.mend = 0;
-    Object.assign(this, { shots: [], deaths: 0, taken: 0, kills: 0, time: 0, fired: 0, landed: 0, heads: 0 }); this.heal = new Heal(P, eng.emit); this.saved = this.heal.save();
+    Object.assign(this, { shots: [], deaths: 0, taken: 0, kills: 0, time: 0, fired: 0, landed: 0, heads: 0 }); this.heal = new Heal(P, eng.emit, this.items); this.saved = this.heal.save();
   }
+  metered(a) { return super.metered(a) && !(this.eng.player.nade && (a === 'swap' || a === 'reload')); }   // there they only put the grenade away
+  get occupied() { const P = this.eng.player; return !!(this.heal?.open || P.nade); }
   spawn() {}                                                                  // the places bring their own
   retune() { super.retune(); this.foe = foeTune(this.diff.level); this.eng.tolerance = this.tune.exact + FORGIVE; }
   pick() { let r = this.rand() * KINDS.reduce((s, k) => s + k[1], 0), kind = 'camper'; for (const [k, w] of KINDS) if ((r -= w) < 0) { kind = k; break; } return { kind, weapon: this.rand() < ANVILS ? ANVIL : STITCHER }; }
-  thing() { let r = this.rand() * ITEMS.reduce((a, i) => a + i.often, 0), item = 0; while ((r -= ITEMS[item].often) >= 0 && item < ITEMS.length - 1) item++; return item; }
+  thing() { let r = this.rand() * ITEMS.reduce((a, i) => a + i.often, 0), item = 0; while ((r -= ITEMS[item].often) >= 0 && item < HEALS - 1) item++; return item; }
   /* walks over things on the floor; `loot`, all that lies around, comes from the place */
   collect() { const { p } = this.eng.player; for (const l of this.loot) if (!l.taken && Math.hypot(l.x - p.x, l.z - p.z) < REACH && Math.abs((l.y || 0) - p.y) < 1 && this.heal.add(l.item)) { l.taken = true; this.eng.emit('pickup', { item: l.item }); } }
   /* one step of everybody else. place: { nav, spots } for the enemies to find their ways and hiding places */

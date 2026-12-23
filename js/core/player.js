@@ -36,7 +36,7 @@ export const spreadOf = P => { const w = P.arms[P.weapon]; if (!w.hip) return 0;
 /* The reload as the reticle shows it: `part` 0…1 is full in the very step in which a shot is possible again, then `since` counts
    the seconds of the sign that says so. Null as soon as something breaks the reload off (a swap, an item, a new start). */
 export const READY = .3;
-export const loadOf = P => P.load && !P.swap && !P.healing && (P.load.full || P.reload) ? P.load : null;
+export const loadOf = P => P.load && !P.swap && !P.healing && !P.nade && (P.load.full || P.reload) ? P.load : null;
 export const SWAP = .55, HANDS = .3;          // the old weapon goes down, at HANDS seconds left the new one comes up
 
 export class Player {
@@ -50,6 +50,7 @@ export class Player {
     this.arms = WEAPONS; this.strict = false;                     // strict: nothing reloads by itself, and a full magazine is left alone
     this.dry = this.reloads = this.quicks = 0; this.heat = 0; this.mend = 15;   // mend: health that comes back by itself, per second
     this.healing = null; this.lock = false;                       // an item being used; the wheel of items is open, so no shooting
+    this.nade = null; this.toss = null;                           // a grenade in the hand; the arm that has just thrown one (nades.js)
     this.weapon = 0; this.ammo = WEAPONS.map(w => w.mag); this.reload = 0; this.swap = 0; this.cool = 0; this.kick = 0; this.shots = 0; this.load = null;
     this.buf = { jump: 0, roll: 0, slide: 0, fire: 0, swap: 0, reload: 0 }; this.airTime = 0; this.hp = 100; this.shield = 0; this.hurt = 9; this.down = 0;
   }
@@ -65,7 +66,7 @@ export class Player {
     const F = FEEL, { p, v, buf } = this;
     let { x, y, held, pressed } = input;
     if (this.down > 0) { this.down -= h; x = y = 0; held = {}; pressed = []; }
-    if (this.lock) { held = { ...held, fire: false }; pressed = pressed.filter(a => a !== 'fire'); buf.fire = 0; }
+    if (this.lock || this.nade) { held = { ...held, fire: false }; pressed = pressed.filter(a => a !== 'fire' && !(this.nade && (a === 'swap' || a === 'reload'))); buf.fire = 0; }   // with a grenade in the hand these three belong to it
     for (const k in buf) buf[k] = Math.max(0, buf[k] - h);
     for (const a of pressed) {
       if (a === 'jump' || a === 'roll' || a === 'fire') buf[a] = F.buffer;
@@ -79,7 +80,7 @@ export class Player {
     const m = Math.min(1, Math.hypot(x, y)), s = Math.sin(this.yaw), c = Math.cos(this.yaw);
     const wx = m ? (x * c - y * s) / Math.hypot(x, y) : 0, wz = m ? (x * s + y * c) / Math.hypot(x, y) : 0;   // where the stick points in the world
     if (m < .5 || Math.atan2(Math.abs(x), -y) > 1.4) this.sprint = false;     // sprint ends when the stick is let go or pulled back
-    const aiming = !!held.aim && this.state !== 'roll' && !this.healing, busy = aiming || held.fire;
+    const aiming = !!held.aim && this.state !== 'roll' && !this.healing, busy = aiming || held.fire || !!this.nade?.armed;
     this.running = this.sprint && !busy && this.state === 'run' && this.low < .35;
     this.rush = clamp(this.rush + (this.running ? h / F.sprintIn : -h / F.sprintOut), 0, 1);
 
@@ -142,7 +143,7 @@ export class Player {
   /* the weapon works apart from the legs; a sprint or a roll lowers it, and it needs a moment to come back up */
   hands(h, held, pressed, emit) {
     const F = FEEL, { buf } = this; this.cool = Math.max(0, this.cool - h); this.kick = ease(this.kick, 0, 16, h);
-    this.heat = Math.max(0, this.heat - (this.arms[this.weapon].calm || LOOSE.cool) * h); this.unready = this.running || this.healing || this.state === 'roll' ? F.raise : Math.max(0, this.unready - h);
+    this.heat = Math.max(0, this.heat - (this.arms[this.weapon].calm || LOOSE.cool) * h); this.unready = this.running || this.healing || this.nade || this.state === 'roll' ? F.raise : Math.max(0, this.unready - h);
     const gun = this.arms[this.weapon], back = gun.jolt ? Math.max(9, 4 / gun.every) : 9;   // a fast pistol is down again by the next shot
     this.punch.x = ease(this.punch.x, 0, back, h); this.punch.y = ease(this.punch.y, 0, back, h);
     if (this.reload > 0 && (this.reload -= h) <= 0) { this.reload = 0; if (this.load) this.load.full = true; this.ammo[this.weapon] = this.arms[this.weapon].mag; this.reloads++; if (this.fast) this.quicks++; emit('loaded', { quick: this.fast }); }
