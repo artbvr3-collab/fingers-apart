@@ -8,6 +8,7 @@ import { Fight, MERCY } from './fight.js';
 import { GUNS, BLAST, blastAt, spare, wound } from '../core/combat.js';
 import { Foe, TALL } from '../core/foe.js';
 import { Floors, CELL } from '../core/nav.js';
+import { Crew, mix } from '../core/squad.js';
 import { site, close, zoneAt } from '../core/site.js';
 import { siteOf } from '../core/sites.js';
 import { ITEMS, FRAG, SMOKE } from '../core/heal.js';
@@ -15,13 +16,13 @@ import { lerp, rng } from '../core/util.js';
 import { Nades } from '../core/nades.js';
 import { cast, clear } from '../core/world.js';
 
-const OPEN = .45, HEARD = [16, 9], SEARCHED = .6, LOST = 7, COME = 20, SPARE = 8, PUSH = 6;   // seconds a gate takes; metres a shot is heard in the same area and in another one; share of the hiding places of a quiet area; seconds without a contact until `way` shows the last ones, until they come; metres another area must be nearer to become the next; seconds in an area before a pusher comes by itself
+const OPEN = .45, HEARD = [16, 9], SEARCHED = .6, LOST = 7, COME = 20, SPARE = 8, PUSH = 6, HINT = 8;   // seconds a gate takes; metres a shot is heard in the same area and in another one; share of the hiding places of a quiet area; seconds without a contact until `way` shows the last ones, until they come; metres another area must be nearer to become the next; seconds in an area before a pusher comes by itself, and between two such hints
 const QUIET = [1, 2], LOOT = { quiet: [2, 3], other: .75, nade: .25 }, APART = 7;   // quiet areas in a run; things in them, chance of one elsewhere, the same for a grenade; metres from a checkpoint to the nearest enemy
 
 export class Site extends Fight {
   constructor(eng, o) {
     super(eng, o); const plan = this.plan = siteOf(o?.place) || siteOf('factory'), level = this.level = site(plan, this.rand); eng.player.p = { ...plan.start }; eng.enter(level);
-    Object.assign(this, { nav: new Floors(level), cleared: 0, final: null, way: null, look: 0, idle: 0, inside: 0, next: null, nades: new Nades(eng, this.heal), blasted: 0 }); this.nades.blast = at => this.blast(at); this.fill(); this.people([]); this.save();
+    Object.assign(this, { nav: new Floors(level), cleared: 0, final: null, way: null, look: 0, idle: 0, inside: 0, next: null, nades: new Nades(eng, this.heal), blasted: 0 }); this.nades.blast = at => this.blast(at); this.fill(); this.crew = new Crew(level, this.nav, this.rand); this.people([]); this.save();
   }
   get items() { return ITEMS.length; }
   get loot() { return this.level.loot; }
@@ -34,13 +35,15 @@ export class Site extends Fight {
       z.quiet = quiet.has(z); const many = z.quiet ? 0 : Math.max(z.few || 1, 1 + (r() < this.foe.more) + (r() < this.foe.third) + (r() < z.crowd)), spots = [...z.spots]; z.cast = Array.from({ length: many }, () => ({ zone: z, spot: spots.splice(Math.floor(r() * spots.length), 1)[0], watch: any(z.doors), ...this.pick() }));
       const at = plan.shelves.map(([x, v, y]) => ({ x, y, z: -v })).filter(p => this.at(p) === z.id), things = z.quiet ? LOOT.quiet[0] + Math.floor(r() * (LOOT.quiet[1] - LOOT.quiet[0] + 1)) : +(r() < LOOT.other); for (let i = 0; i < things && at.length; i++) level.loot.push({ ...at.splice(Math.floor(r() * at.length), 1)[0], item: this.thing(), taken: false });
     }
+    mix(level.zones, rng(7 + Math.floor(level.zones.reduce((n, z) => z.cast.reduce((a, c) => (a * 13 + Math.round(Math.abs(c.spot.x * 31 + c.spot.z * 17))) % 1e6, n), 1))));
     /* grenades have their own dice, so that the rest of a run stays what its seed makes of it: one in every quiet area (somewhere else when its shelves are full), elsewhere now and then */
     const own = rng(1 + level.loot.reduce((n, l) => n * 7 + l.item + Math.round(Math.abs(l.x * 31 + l.z * 17)), level.zones.reduce((n, z) => n * 5 + z.cast.length, 1)) % 1e6);
     for (const z of level.zones) if (z.quiet || own() < LOOT.nade) { const free = plan.shelves.map(([x, v, y]) => ({ x, y, z: -v })).filter(p => !level.loot.some(l => l.x === p.x && l.z === p.z && l.y === p.y)), here = free.filter(p => this.at(p) === z.id), at = here.length || !z.quiet ? here : free; if (at.length) level.loot.push({ ...at[Math.floor(own() * at.length)], item: own() < .55 ? FRAG : SMOKE, taken: false }); }
   }
   people(dying = this.eng.foes) {
+    this.crew.reset(); this.hint = 0;
     const { eng, level } = this, cast = (this.final || level.zones.filter(z => !z.clear).flatMap(z => z.cast)).filter(c => !c.gone);
-    eng.foes = [...dying, ...cast.map(c => { const f = new Foe(c.kind, c.spot, this.rand, c.watch, c.weapon); f.zone = c.zone; f.from = c; f.spots = c.zone.spots; return f; })]; eng.enemy = null; eng.valid = eng.on = false;
+    eng.foes = [...dying, ...cast.map(c => { const f = new Foe(c.kind, c.spot, this.rand, c.watch, c.weapon); f.zone = c.zone; f.from = c; f.spots = c.zone.spots; f.hunt = !!this.final; return f; })]; eng.enemy = null; eng.valid = eng.on = false;
   }
   save() { this.saved = { ...this.heal.save(), loot: this.loot.map(l => l.taken) }; }
   swing(open, ...gates) { for (const g of gates) g.open = open; }
@@ -51,18 +54,22 @@ export class Site extends Fight {
     if (this.t < 0) { P.ammo = GUNS.map(w => w.mag); P.reloads = P.quicks = 0; if ((this.look -= h) < 0) { this.look = .2; this.lead(); } return; }
     if (!live) return; level.gates.find(g => g.id === 'start').open = true; this.heal.step(h, pressed, eng.input); this.nades.step(h, pressed, eng.input); if (P.down <= 0) this.collect();
     this.fly(h); if (this.fallen && P.down <= 0) this.again();
-    this.act(h, { nav: this.nav, spots: [], frags: this.nades.live.filter(n => n.i === FRAG), clouds: level.clouds }); this.progress(h);
+    this.crew.step(h, P, eng.foes, this.foe); this.act(h, { nav: this.nav, crew: this.crew, spots: [], frags: this.nades.live.filter(n => n.i === FRAG), clouds: level.clouds }); this.progress(h);
   }
   progress(h) {
     const { eng, level, plan } = this, P = eng.player, c = eng.cam; if (P.down > 0) return; const alive = eng.foes.filter(f => !f.down);
+    if (this.final && (this.hint -= h) <= 0) { this.hint = HINT / 2; for (const f of alive) f.hear(P.p); }   // the last crew keeps coming
     if (this.final) { if (!alive.length && P.p.z < plan.yard.z + 1.6) { this.over = true; return; } }
     else for (const z of level.zones) if (!z.clear && !z.quiet && !alive.some(f => f.zone === z)) this.done(z);
     this.idle = alive.some(f => f.vis) ? 0 : this.idle + h; if ((this.look -= h) > 0) return; this.look = .1;
     const here = level.zones.find(z => z.id === this.at(P.p)); this.inside = here === this.here ? this.inside + .1 : 0; this.here = here;
     if (here && !here.clear) {
       if (here.quiet) { let n = 0; for (const s of here.spots) { if (!s.done) { const x = s.x - c.x, y = s.y + .8 - c.y, q = s.z - c.z, l = Math.hypot(x, y, q); s.done = Math.hypot(s.x - P.p.x, s.z - P.p.z) < 1.6 || ((x * c.f.x + y * c.f.y + q * c.f.z) / l > .86 && clear(c, { x: s.x, y: s.y + .8, z: s.z })); } n += s.done; } if (n >= here.spots.length * SEARCHED) this.done(here); }
-      if (this.inside > PUSH) for (const f of alive) if (f.zone === here && f.kind === 'pusher' && !f.hid) f.hear(P.p);
-      if (Math.min(this.idle, this.inside) > COME) for (const f of alive) if (f.zone === here && !f.hid) { f.kind = 'pusher'; f.hear(P.p, true); }   // nobody has to be hunted for
+      const near = a => a.sort((p, q) => Math.hypot(p.p.x - P.p.x, p.p.z - P.p.z) - Math.hypot(q.p.x - P.p.x, q.p.z - P.p.z))[0], mine = alive.filter(f => f.zone === here && !f.hid), quiet = Math.min(this.idle, this.inside);
+      if (this.inside > PUSH && (this.hint -= .1) <= 0) {   // now and then somebody hears where the player is; nobody has to be hunted for
+        this.hint = HINT; for (const f of mine) if (f.kind === 'pusher') f.hear(P.p);
+        if (quiet > COME) { const f = near(mine.filter(q => q.kind !== 'rat')) || quiet > COME * 2 && near(mine); if (f) { f.kind = 'pusher'; f.strike = f.mute = false; f.hear(P.p, true); } }
+      }
     }
     this.lead();
   }
@@ -106,8 +113,8 @@ export class Site extends Fight {
     if (P.down <= 0) { const n = spare(P, blastAt(far(P.p, P.tall)) * BLAST.own); if (n > 0) this.wound(n, { x: at.x, z: at.z, vx: 0, vz: 0, by: null }); }
     this.alarm(at); this.blasted += hits; return hits;
   }
-  /* a shot is heard near by, not in the whole building */
-  alarm(p = this.eng.player.p) { const here = this.at(p); for (const f of this.eng.foes) if (f.dead <= 0 && Math.hypot(f.p.x - p.x, (f.p.y - p.y) * 1.5, f.p.z - p.z) < HEARD[+(f.zone.id !== here)]) f.hear(p, false, true); }
+  /* a shot is heard near by, not in the whole building, and by whoever it was meant for */
+  alarm(p = this.eng.player.p) { const here = this.at(p); for (const f of this.eng.foes) if (f.dead <= 0 && (p === this.eng.player.p && f === this.eng.enemy || Math.hypot(f.p.x - p.x, (f.p.y - p.y) * 1.5, f.p.z - p.z) < HEARD[+(f.zone.id !== here)])) f.hear(p, false, true); }
   get score() { return this.final ? 'All clear, get out' : `${this.cleared} of ${this.level.zones.length} areas clear`; }
   result() { return { ...super.result(), place: this.plan.id, thrown: this.nades.thrown, blasted: this.blasted, rooms: this.cleared, of: this.level.zones.length }; }
 }

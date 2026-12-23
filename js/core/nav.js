@@ -46,6 +46,13 @@ export class Floors {
     flood(); if (q.length < 60) { const edge = q.flatMap(c => [0, 1, 2, 3].map(s => this.drop[c * 4 + s]).filter(k => k >= 0 && f[k] < 0)); for (const k of edge) if (f[k] < 0) { f[k] = 0; q = [k]; flood(); break; } }
     if (this.kept.size >= KEEP) this.kept.delete(this.kept.keys().next().value); this.kept.set(g, f); return f;
   }
+  /* The same for one way only, from a point to a goal, where some nodes are dearer than others: price(node) more steps. Ends `slack` steps
+     past the start, the rest stays −1. null: no way. For ahead(). */
+  wary(goal, start, price, slack = 40) {
+    const g = this.cell(goal.x, goal.z, goal.y), s = this.cell(start.x, start.z, start.y); if (g < 0 || s < 0) return null; const { walk, from, blocked } = this, f = new Int32Array(this.n).fill(-1), best = new Int32Array(this.n).fill(1e9), rows = [[g]]; best[g] = 0; let end = Infinity;
+    for (let d = 0; d < rows.length && d <= end; d++) { const q = rows[d]; if (!q) continue; rows[d] = null; for (const c of q) { if (f[c] >= 0 || best[c] !== d) continue; f[c] = d; if (c === s) end = d + slack; const l = d + 1 + price(c), to = k => { if (k < 0 || f[k] >= 0 || blocked[k] || best[k] <= l) return; best[k] = l; (rows[l] ||= []).push(k); }; for (let i = 0; i < 4; i++) to(walk[c * 4 + i]); for (const k of from[c]) to(k); } }
+    return f[s] < 0 ? null : f;
+  }
   /* where to go from here to come nearer: a point two cells ahead, or null at the goal */
   ahead(f, x, z, y = 0) {
     let c = this.cell(x, z, y); if (c < 0 || f[c] <= 0) return null; const { walk } = this;

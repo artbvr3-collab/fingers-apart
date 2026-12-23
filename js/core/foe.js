@@ -3,7 +3,11 @@
    health, the shield and the weapons of the player (combat.js), and is helpless while it reloads.
      camper: keeps to its hiding place and looks out of it
      runner: goes from one place to another
-     pusher: comes to the player, at once when it hears a reload */
+     pusher: comes to the player, at once when it hears a reload
+     rat: only in the sites; hides and waits
+   In the sites a crew (squad.js) hands out tasks, which go before the kind: { do: 'hold' a hiding place like a camper, 'go' somewhere,
+   'press' like a pusher }. There a pusher goes to where it last saw or heard the player (`at`, `news` seconds ago); in the older
+   rooms it always knows. `mute`: does not shoot now, `cover`: one burst at the place where the player was. */
 import { clamp, ease, lerp, smooth, wrap } from './util.js';
 import { clear, headroom, resolve, support } from './world.js';
 import { veiled } from './smoke.js';
@@ -19,6 +23,8 @@ export const foeTune = level => {
     lead: at(.3, .85), rest: at(1.4, .8),        // how well it leads a runner; seconds between bursts
     burst: Math.round(at(4, 7)), speed: at(2, 3.7), turn: at(4.5, 9),
     flee: at(.45, .9),                           // how often it runs from a frag
+    call: at(1.8, .6), flank: at(.6, 1),      // sites: seconds until the others of a team know; how often one goes round
+    late: at(6, 3), help: at(.35, .85),          // seconds of a fight until a neighbour may come to help, and how often
     more: at(.2, .8), third: at(-.25, .4),     // chances of a second and a third enemy in a room
   };
 };
@@ -37,6 +43,7 @@ export class Foe {
   constructor(kind, spot, rand, watch, weapon = STITCHER) {
     Object.assign(this, { kind, spot, rand, watch, weapon, hp: HEALTH, shield: SHIELD, ammo: GUNS[weapon].mag }); this.up = kind === 'camper' && !spot.low && rand() < .5; const p = this.up ? spot.out : spot; this.p = { x: p.x, y: p.y || 0, z: p.z }; this.v = { x: 0, y: 0, z: 0 };
     this.low = spot.low && kind === 'camper' ? 1 : 0; this.yaw = this.body = this.to(watch); this.dead = this.flash = 0; this.see = this.alert = this.vis = false; this.tick = rand() / 30; this.eye = 0; this.lost = 9; this.wait = 0; this.burst = 0; this.cool = 0; this.timer = this.between(STAY); this.rush = 0; this.met = null; this.stuck = 0; this.sway = rand() < .5 ? -1 : 1; this.hid = this.blind = this.deaf = 0; this.guess = this.wild = false;
+    this.news = Infinity; this.task = null; this.mute = this.cover = this.strike = false; if (kind === 'rat') this.low = spot.low ? 1 : 0;
   }
   get speed() { return Math.hypot(this.v.x, this.v.z); }
   get height() { return lerp(1.5, .95, this.low); }
@@ -44,7 +51,7 @@ export class Foe {
   get skull() { const k = smooth(0, 1, this.low), f = .03 + .21 * k; return { x: this.p.x + Math.sin(this.body) * f, y: this.p.y + lerp(1.7, 1.22, k), z: this.p.z - Math.cos(this.body) * f, r: .15 }; }
   to(q) { return Math.atan2(q.x - this.p.x, this.p.z - q.z); }
   between([a, b]) { return a + this.rand() * (b - a); }
-  hear(at, soon, shot) { this.alert = true; if (!this.see || !this.at) this.at = { x: at.x, y: at.y, z: at.z }; if (soon) this.rush = 3; if (shot && this.blind && this.deaf <= 0) { this.guess = true; this.deaf = AGAIN; } }
+  hear(at, soon, shot) { this.alert = true; this.news = 0; if (!this.see || !this.at) this.at = { x: at.x, y: at.y, z: at.z }; if (soon) this.rush = 3; if (shot && this.blind && this.deaf <= 0) { this.guess = true; this.deaf = AGAIN; } }
   hit() { this.flash = 1; if (this.kind === 'camper' && this.up && this.rand() < .4) this.timer = Math.min(this.timer, .2); }
 
   /* w: { P the player, nav, spots, free(spot), token(foe), shoot(foe, at) } */
@@ -52,20 +59,21 @@ export class Foe {
     this.flash = Math.max(0, this.flash - h * 9); this.kick = ease(this.kick, 0, 16, h); this.time += h; this.cool = Math.max(0, this.cool - h);
     if (this.dead > 0) { this.dead -= h; this.down = 1; return; }
     const { P } = w, up = P.down <= 0, d = Math.hypot(P.p.x - this.p.x, P.p.y - this.p.y, P.p.z - this.p.z);
-    if ((this.tick -= h) <= 0) { this.tick += 1 / 30; const was = this.see; this.see = up && this.look(P, w); if (this.see) { this.hid = 0; this.guess = this.wild = false; } else if (this.blind) { if (was) this.guess = true; if (this.alert && this.at) this.hid = HID; } }   // it vanishes: one burst at where it was
+    if ((this.tick -= h) <= 0) { this.tick += 1 / 30; const was = this.see; this.see = up && this.look(P, w); if (this.see) { this.hid = 0; this.guess = this.wild = this.cover = false; } else if (this.blind) { if (was) this.guess = true; if (this.alert && this.at) this.hid = HID; } }   // it vanishes: one burst at where it was
     this.hid = Math.max(0, this.hid - h); this.deaf = Math.max(0, this.deaf - h);
-    if (this.see) { this.delay ??= k.react * (.8 + .5 * this.rand()); this.eye += h; this.lost = 0; this.alert = true; this.at = { x: P.p.x, y: P.p.y, z: P.p.z }; }
+    this.news = this.see ? 0 : this.news + h; if (this.see) { this.delay ??= k.react * (.8 + .5 * this.rand()); this.eye += h; this.lost = 0; this.alert = true; this.at = { x: P.p.x, y: P.p.y, z: P.p.z }; }
     else { this.lost += h; if (this.lost > .3 && this.eye) { this.eye = 0; this.delay = k.react * (.5 + .3 * this.rand()); } if (this.lost > 4) this.delay = undefined; }
     this.rush = Math.max(0, this.rush - h); this.dread(h, k, w); this.move(h, k, w, d);
 
-    const lostIt = this.hid && !this.see && Math.hypot(this.at.x - this.p.x, this.at.z - this.p.z) < .6, watch = this.see ? this.to(P.p) : lostIt ? this.yaw + Math.sin(this.time * 1.3) : this.alert && this.at && this.speed < 1.2 ? this.to(this.at) : this.speed > .5 ? Math.atan2(this.v.x, -this.v.z) : this.alert && this.at ? this.to(this.at) : this.to(this.watch), off = wrap(watch - this.yaw);
+    const lostIt = this.hid && !this.see && Math.hypot(this.at.x - this.p.x, this.at.z - this.p.z) < .6, task = this.task, watch = this.see ? this.to(P.p) : task?.done && task.why === 'search' ? this.yaw + Math.sin(this.time * 1.6) : task?.watch && this.speed < 1.2 ? this.to(task.watch) : lostIt ? this.yaw + Math.sin(this.time * 1.3) : this.alert && this.at && this.speed < 1.2 ? this.to(this.at) : this.speed > .5 ? Math.atan2(this.v.x, -this.v.z) : this.alert && this.at ? this.to(this.at) : this.to(this.watch), off = wrap(watch - this.yaw);
     this.yaw = wrap(this.yaw + clamp(off, -k.turn * h, k.turn * h)); this.body = this.yaw; this.pitch = this.see ? ease(this.pitch, Math.atan2(P.p.y + P.tall * .6 - this.p.y - this.height, d), 10, h) : ease(this.pitch, 0, 5, h);
 
     const gun = GUNS[this.weapon]; if (this.reload > 0 && (this.reload -= h) <= 0) { this.reload = 0; this.ammo = gun.mag; }
     if (!this.reload && !this.burst && (!this.ammo || this.lost > CALM && this.ammo <= gun.mag / 2)) { this.reload = gun.reload * (this.ammo ? QUICK : 1); w.reload?.(d); }
     this.wait -= h; if (this.burst > 0) { if (this.lost > .2 && !this.wild || !up || !this.ammo || this.refuge) this.burst = 0; else if (!this.cool) { this.cool = gun.every; this.ammo--; this.burst--; this.kick = 1; w.shoot(this, this.aim); } if (!this.burst) { this.wait = k.rest * (.7 + .6 * this.rand()); this.wild = false; } }
+    else if (this.mute) this.cover = false;
     else if (this.see && this.eye > this.delay && Math.abs(off) < .2 && this.wait <= 0 && !this.reload && !this.cool && !this.refuge && w.token(this)) this.burst = gun.auto ? k.burst : 1;
-    else if (this.guess && !this.see && this.hid && Math.abs(off) < .2 && this.wait <= 0 && !this.reload && !this.cool && !this.refuge && w.token(this)) { this.guess = false; this.wild = true; this.burst = gun.auto ? Math.ceil(k.burst / 2) : 1; }
+    else if ((this.guess && this.hid || this.cover) && !this.see && this.at && Math.abs(off) < .2 && this.wait <= 0 && !this.reload && !this.cool && !this.refuge && w.token(this)) { this.guess = this.cover = false; this.wild = true; this.aim ??= 1.1; this.burst = gun.auto ? Math.ceil(k.burst / 2) : 1; }
   }
   /* the chest of the player, and the head only when nothing else is to be seen; a little more than the wall itself counts as cover */
   look(P, w = {}) {
@@ -81,22 +89,25 @@ export class Foe {
     if (!best) { const x = this.p.x - n.x, z = this.p.z - n.z, l = Math.hypot(x, z) || 1; best = { x: this.p.x + x / l * 4, y: this.p.y, z: this.p.z + z / l * 4, wild: true }; } this.refuge = best;
   }
   move(h, k, w, d) {
-    const { p, v } = this, { nav } = w; this.timer -= h; let goal = null, fast = k.speed, low = 0;
-    if (this.refuge) { goal = this.refuge; fast *= 1.35; low = +(Math.hypot(goal.x - p.x, goal.z - p.z) < .5); } else if (this.kind === 'camper') {
+    const { p, v, task } = this, { nav } = w, as = task ? { hold: 'camper', press: 'pusher', go: 'go' }[task.do] : this.kind; this.timer -= h; let goal = null, fast = k.speed, low = 0;
+    if (this.refuge) { goal = this.refuge; fast *= 1.35; low = +(Math.hypot(goal.x - p.x, goal.z - p.z) < .5); } else if (as === 'go') {
+      goal = task.at; fast *= task.slow ? .6 : 1.1; if (Math.hypot(goal.x - p.x, goal.z - p.z) < .35 && Math.abs((goal.y || 0) - p.y) < .6) task.done = true;
+    } else if (as === 'rat') { goal = this.strike ? this.spot.out : this.spot; low = this.spot.low && !this.strike && Math.hypot(goal.x - p.x, goal.z - p.z) < .8 ? 1 : 0;
+    } else if (as === 'camper') {
       if (this.reload && this.up) { this.up = false; this.timer = this.reload; }   // changes the magazine out of sight
       if (this.timer <= 0 && !this.burst && (this.alert || this.spot.low)) { this.up = !this.up; this.timer = this.between(this.up ? STAY : HIDE); }
       goal = this.up ? this.spot.out : this.spot; low = this.spot.low && !this.up ? 1 : 0;
-    } else if (this.kind === 'runner') {
+    } else if (as === 'runner') {
       if (this.timer <= 0 && !this.burst) { const free = (this.spots || w.spots).filter(s => s !== this.spot && w.free(s)); if (free.length) this.spot = free[Math.floor(this.rand() * free.length)]; this.timer = 9; this.there = false; }
       goal = this.spot.out; if (!this.alert) fast *= .7; if (!this.there && Math.hypot(goal.x - p.x, goal.z - p.z) < .3) { this.there = true; this.timer = this.between([.9, 2.2]); }
     } else {
-      if (!this.alert) goal = this.spot; else if (d > 2.8 || !this.see) goal = this.hid ? this.at : w.P.p; else { goal = { y: p.y, x: p.x + (p.z - w.P.p.z) / d * this.sway, z: p.z - (p.x - w.P.p.x) / d * this.sway }; if (this.timer <= 0) { this.sway = -this.sway; this.timer = .6 + this.rand(); } }   // near enough: steps from side to side
+      if (!this.alert || !this.at) goal = this.spot; else if (d > 2.8 || !this.see) goal = this.hid || w.crew ? this.at : w.P.p; else { goal = { y: p.y, x: p.x + (p.z - w.P.p.z) / d * this.sway, z: p.z - (p.x - w.P.p.x) / d * this.sway }; if (this.timer <= 0) { this.sway = -this.sway; this.timer = .6 + this.rand(); } }   // near enough: steps from side to side
       if (this.rush) fast *= 1.35; else if (this.see || this.reload) fast *= .75;
     }
     let tx = 0, tz = 0; const other = Math.abs((goal.y || 0) - p.y) > .6, left = Math.hypot(goal.x - p.x, goal.z - p.z) + (other ? 2 : 0);   // `other`: another floor, the way there is never straight
     if (left > .12) {
-      let q = goal; if (left > .9 && (other || !(nav.direct ? nav.direct(p, goal) : clear({ x: p.x, y: .5, z: p.z }, { x: goal.x, y: .5, z: goal.z }, RADIUS + .02)))) {
-        this.path = (this.path || 0) - h; if (!this.way || this.path <= 0 || this.goal !== goal) { this.goal = goal; this.path = .35; this.way = nav.field(goal.x, goal.z, goal.y); } q = nav.ahead(this.way, p.x, p.z, p.y) || goal; }
+      let q = goal; const far = task?.way && left > 1.6; if (left > .9 && (far || other || !(nav.direct ? nav.direct(p, goal) : clear({ x: p.x, y: .5, z: p.z }, { x: goal.x, y: .5, z: goal.z }, RADIUS + .02)))) {
+        if (far) this.way = null; else { this.path = (this.path || 0) - h; if (!this.way || this.path <= 0 || this.goal !== goal) { this.goal = goal; this.path = .35; this.way = nav.field(goal.x, goal.z, goal.y); } } q = nav.ahead(far ? task.way : this.way, p.x, p.z, p.y) || goal; }
       const x = q.x - p.x, z = q.z - p.z, l = Math.hypot(x, z) || 1, s = Math.min(fast, left * 7); tx = x / l * s; tz = z / l * s;
     }
     const a = Math.min(1, 16 * h / (Math.hypot(tx - v.x, tz - v.z) || 1)); v.x += (tx - v.x) * a; v.z += (tz - v.z) * a;

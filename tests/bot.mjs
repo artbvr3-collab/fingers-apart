@@ -42,12 +42,14 @@ Bot.prototype.lob = function (eng, dt, press, s) {
 /* rooms: looks into the hiding places one after another, then out through the exit */
 Bot.prototype.explore = function (eng, dt, press, s) {
   const P = eng.player, m = eng.mode, e = eng.enemy; if (!P.reload && !P.swap && (P.ammo[P.weapon] <= 1 || (!e && P.ammo[P.weapon] < P.arms[P.weapon].mag * .6)) && this.t > (this.free || 0)) { press('reload'); this.free = this.t + .3; }
+  /* somebody in sight it cannot hit, and who does not come: after a while it walks on, as a person would */
+  this.stare = eng.valid && m.fired === this.count ? (this.stare || 0) + dt : 0; this.count = m.fired; if (this.stare > 6) { this.stare = 0; this.bored = this.t + 3; } const busy = eng.valid && !(this.t < this.bored);
   const goal = m.level.zones ? this.roam(eng) : this.chain(eng);
   const H = m.heal, need = P.hp < 60 ? [2, 0, 1].find(i => H.stock[i]) : undefined, item = need ?? (P.shield + H.charge <= 35 && H.stock[3] ? 3 : undefined);
   if (item !== undefined && !eng.valid && !P.healing && !P.reload && this.t > (this.sip || 0)) { H.last = item; press('heal'); this.sip = this.t + 1; }
-  const q = m.nav.ahead(m.nav.field(goal.x, goal.z, goal.y), P.p.x, P.p.z, P.p.y) || goal, dx = q.x - P.p.x, dz = q.z - P.p.z, d = Math.hypot(dx, dz) || 1, c = Math.cos(P.yaw), n = Math.sin(P.yaw), run = eng.valid ? 0 : 1; let { lx, ly, rx, ry } = s;
+  const q = m.nav.ahead(m.nav.field(goal.x, goal.z, goal.y), P.p.x, P.p.z, P.p.y) || goal, dx = q.x - P.p.x, dz = q.z - P.p.z, d = Math.hypot(dx, dz) || 1, c = Math.cos(P.yaw), n = Math.sin(P.yaw), run = busy ? 0 : 1; let { lx, ly, rx, ry } = s;
   const under = [0, .4, .8].some(k => headroom(P.p.x + dx / d * k, P.p.z + dz / d * k, P.p.y, .45) < 1.8); if (under !== !!P.want && this.t > (this.bow || 0)) { press('slide'); this.bow = this.t + .3; }
-  if (!eng.valid) { rx = clamp(wrap(Math.atan2(dx, -dz) - P.yaw) * 1.5, -1, 1); ry = clamp(P.pitch * 3, -1, 1); }
+  if (!busy) { rx = clamp(wrap(Math.atan2(dx, -dz) - P.yaw) * 1.5, -1, 1); ry = clamp(P.pitch * 3, -1, 1); }
   return { lx: run ? (dx * c + dz * n) / d : lx * .8, ly: run ? (-dx * n + dz * c) / d : 0, rx, ry };
 };
 /* a chain of rooms: every hiding place, then the exit */

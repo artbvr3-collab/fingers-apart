@@ -49,7 +49,7 @@ test(`${id}: things on top of machines: one gets up by jumping, and down again`,
 });
 test(`${id}: enemies climb: a pusher comes to the player on another level by the stairs`, () => {
   for (const [from, to] of CLIMBS[id]) {
-    const e = new Engine(defaultSettings()), m = run(e, { rand: rng(3), level: 3 }); opened(m.level); m.nav.gates(); m.t = 1; e.player.p = { ...to }; e.player.v = { x: 0, y: 0, z: 0 }; const f = new Foe('pusher', { ...from, zone: ZONES[4].id, out: from, low: false }, rng(5), to, 0); f.zone = m.level.zones[4]; f.from = {}; f.spots = []; e.foes = [f]; e.player.hp = 1e9; let near = Infinity;
+    const e = new Engine(defaultSettings()), m = run(e, { rand: rng(3), level: 3 }); opened(m.level); m.nav.gates(); m.t = 1; e.player.p = { ...to }; e.player.v = { x: 0, y: 0, z: 0 }; const f = new Foe('pusher', { ...from, zone: ZONES[4].id, out: from, low: false }, rng(5), to, 0); f.zone = m.level.zones[4]; f.from = {}; f.spots = []; f.hunt = true; e.foes = [f]; e.player.hp = 1e9; let near = Infinity;
     for (let i = 0; i < 60 * 40 && near > 1; i++) { if (i % 30 === 0) f.hear(e.player.p, true); e.player.hp = 1e9; e.frame(1 / 60, idle); const { p } = e.player; if (Math.abs(f.p.y - p.y) < 1 && (f.vis || Math.hypot(f.p.x - p.x, f.p.z - p.z) < 4)) near = 0; } assert.ok(near <= 1, `from ${at(from)} to ${at(to)}: got to ${at(f.p)}`);
   }
 });
