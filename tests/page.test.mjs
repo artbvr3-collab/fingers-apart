@@ -52,5 +52,10 @@ test('factory: the first in the menu and the usual choice; the arrow leads; the 
   for (const [x, y, z] of [[0, -3.4, -26.6], [-14, 3.4, -10], [20, 3.4, -32], [8.4, 0, -41.5]]) { await p.eval(`trainer.eng.player.p = { x: ${x}, y: ${y}, z: ${z} }; 0`); await sleep(250); } const d = await p.eval('__draws'); await sleep(200); assert.ok(await p.eval('__draws') > d);
   await p.eval('for (const z of trainer.eng.level.zones) trainer.eng.mode.done(z); 0'); await sleep(300); assert.match(await p.eval('document.getElementById("hud").innerText'), /All clear/); assert.ok(await p.eval('trainer.eng.foes.length >= 2 && trainer.eng.level.gates.find(g => g.id === "exit").open'));
 });
+test('a step of the sharpness leaves the canvas alone, which would stop the game; a new window size reaches it', opt, async () => {
+  const seen = () => p.eval(`[canvasOf().width, canvasOf().height, ...trainer.scene.r.inner, trainer.scene.r.gl.getError()]`); await fresh(); await p.eval(`window.canvasOf = () => document.getElementById('view'); 0`); await click('Warm-up'); await until(() => p.eval('trainer.state === "play"'), 3000, 'run'); await sleep(200);
+  const [w, h, ...full] = await seen(); assert.deepEqual(full, [w, h, 0]); await p.eval('trainer.pace.play = () => null; trainer.pace.sharp = .5; 0'); await sleep(200); assert.deepEqual(await seen(), [w, h, Math.round(w / 2), Math.round(h / 2), 0]);
+  await p.size(1000, 600); try { await sleep(300); const [a, b, c, d] = await seen(); assert.ok(Math.abs(a / b - 1000 / 600) < .01 && Math.abs(a / c - 2) < .01 && Math.abs(b / d - 2) < .01, `${[a, b, c, d]}`); } finally { await p.size(1200, 750); }
+});
 test('losing the pad in a run pauses it', opt, async () => { await fresh(); await click('Warm-up'); await sleep(200); await p.eval('__pad.on = false; 0'); await sleep(200); assert.match(await text(), /Gamepad connection lost/); });
 test('no errors in the console', opt, () => assert.deepEqual(p.errors, []));

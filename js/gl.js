@@ -64,7 +64,9 @@ export class Renderer {
   setGrid(n, sheets) { const gl = this.gl; this.grid ??= [0, 1, 2].map(() => gl.createTexture()); this.grid.forEach((t, i) => { gl.bindTexture(gl.TEXTURE_3D, t); gl.texImage3D(gl.TEXTURE_3D, 0, gl.RGBA16F, ...n, 0, gl.RGBA, gl.FLOAT, sheets[i]); for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_R, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_3D, k, v); }); }
   /* new layers from..to of the grid */
   patchGrid(n, sheets, from, to) { const gl = this.gl, s = n[0] * n[1] * 4; this.grid.forEach((t, i) => { gl.bindTexture(gl.TEXTURE_3D, t); gl.texSubImage3D(gl.TEXTURE_3D, 0, 0, 0, from, n[0], n[1], to - from + 1, gl.RGBA, gl.FLOAT, sheets[i].subarray(from * s, (to + 1) * s)); }); }
-  size(w, h) { w = Math.max(8, Math.round(w)); h = Math.max(8, Math.round(h)); if (this.canvas.width !== w || this.canvas.height !== h) { this.canvas.width = w; this.canvas.height = h; } }
+  /* the canvas, and how much of that the picture inside is drawn with. A new size of the canvas stops the game for some 50 ms, so
+     the sharpness changes only the pictures inside; the last pass enlarges them */
+  size(w, h, sharp = 1) { const whole = v => Math.max(8, Math.round(v)), c = this.canvas; this.inner = [whole(w * sharp), whole(h * sharp)]; w = whole(w); h = whole(h); if (c.width !== w || c.height !== h) { c.width = w; c.height = h; } }
   /* the pictures the passes write into; made again when the size changes */
   room(w, h) {
     if (this.wh === `${w}x${h}`) return; this.wh = `${w}x${h}`; const gl = this.gl; for (const t of this.targets) { gl.deleteFramebuffer(t.fb); if (t.tex) gl.deleteTexture(t.tex); if (t.depth) gl.deleteTexture(t.depth); for (const b of t.bufs || []) gl.deleteRenderbuffer(b); } this.targets = [];
@@ -80,7 +82,7 @@ export class Renderer {
      people: everybody in the picture (people.js); rough: the same as capsules { a, b, r, tint, glow, who }, for the mirrors.
      light: { sun, sunny, lamps: [{ at, half, colour, reach }], fog, grid } indoors, DAY outside; flashes: [{ at, reach, colour }]; detail 0…2; bright: 1 is normal */
   frame({ eye, f, up, fovY, focus, items, people = [], rough = [], light = DAY, flashes = [], detail = 2, bright = 1, time = 0 }) {
-    const gl = this.gl, { width, height } = this.canvas, inside = !!light.lamps, W = light.works, lamps = W ? [] : (light.lamps || []).slice(0, LAMPS), [near, end] = [.06, inside ? 120 : 260], P = perspective(fovY, width / height, near, end), VP = mul(P, lookAlong(eye, f, up)), inv = invert(VP); this.room(width, height);
+    const gl = this.gl, [width, height] = this.inner || [this.canvas.width, this.canvas.height], inside = !!light.lamps, W = light.works, lamps = W ? [] : (light.lamps || []).slice(0, LAMPS), [near, end] = [.06, inside ? 120 : 260], P = perspective(fovY, width / height, near, end), VP = mul(P, lookAlong(eye, f, up)), inv = invert(VP); this.room(width, height);
     /* the shadow map follows the player in whole texels, or the edges would crawl */
     const L = lookAlong([0, 0, 0], light.sun.map(k => -k)), tx = 2 * HALF / MAP, c = [0, 1, 2].map(r => L[r] * focus[0] + L[4 + r] * focus[1] + L[8 + r] * focus[2]), lx = Math.round(c[0] / tx) * tx, ly = Math.round(c[1] / tx) * tx;
     const O = new Float32Array([1 / HALF, 0, 0, 0, 0, 1 / HALF, 0, 0, 0, 0, -1 / 40, 0, -lx / HALF, -ly / HALF, c[2] / 40, 1]), SM = mul(O, L), LM = lamps.map(l => lampView(l.at));
