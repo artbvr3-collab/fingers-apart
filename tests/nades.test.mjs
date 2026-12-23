@@ -6,7 +6,10 @@ import { defaultSettings } from '../js/core/settings.js';
 import { Site } from '../js/modes/site.js';
 import { Rooms } from '../js/modes/rooms.js';
 import { ITEMS, FRAG, SMOKE, nearest, sectors } from '../js/core/heal.js';
-import { DRAW, BACK, SWING, AFTER } from '../js/core/nades.js';
+import { DRAW, BACK, SWING, AFTER, FLY, FUSE, fly, due } from '../js/core/nades.js';
+import { clear, meet, setLevel } from '../js/core/world.js';
+import { figure } from '../js/figure.js';
+import { VIEWS } from '../tools/look.mjs';
 import { loadOf, SWAP } from '../js/core/player.js';
 import { recoilOf } from '../js/core/recoil.js';
 import { defaults } from '../js/core/bindings.js';
@@ -65,4 +68,34 @@ test('the button is new: a saved layout keeps its own, and gets this one only if
 });
 test('no button is judged by what happens with a grenade in the hand', () => {
   const e = site(), m = e.mode; assert.ok(!m.metered('grenade') && !m.metered('heal')); assert.ok(m.metered('swap') && !m.occupied); tap(e, 'grenade'); assert.ok(!m.metered('swap') && !m.metered('reload') && m.metered('jump')); assert.ok(m.occupied);
+});
+
+/* the flight */
+const inside = (level, n, r) => [...level.solid.filter(b => !b.thin || b.kind === 'glass'), ...level.shut].find(b => ['x', 'y', 'z'].every(c => n[c] > b[c + '0'] - r && n[c] < b[c + '1'] + r));
+test('it flies as the arc says, in both sites, through no wall and no floor', () => {
+  for (const place of ['factory', 'institute']) for (const [name, [x, v, y, yaw]] of Object.entries(VIEWS[place])) for (const pitch of [-35, 0, 25]) {
+    const e = site(place, [x, v, y, yaw]), P = e.player, N = e.mode.nades; go(e, .02); P.pitch = pitch * Math.PI / 180; go(e, .02); const id = `${place} ${name} ${pitch}`;
+    for (const i of [FRAG, SMOKE]) {
+      const arc = N.arc(i), n = N.aim(i), from = { x: P.p.x, y: P.p.y + P.eye, z: P.p.z }; assert.ok(clear(from, n), `${id}: starts behind a wall`); assert.ok(!inside(e.level, n, FLY.r - .01), `${id}: starts in a wall`);
+      while (!due(n)) { fly(n); const b = inside(e.level, n, FLY.r - .02); assert.ok(!b, `${id}: in ${JSON.stringify(b)}`); assert.ok(n.y > N.floor, `${id}: fell out of the world`); } assert.deepEqual([n.x, n.y, n.z], arc.end, id);
+    }
+  }
+});
+test('the thrown one takes that way too, whatever the frame rate', () => {
+  for (const fps of [30, 60, 144, 500]) { const e = site('factory', [0, 14, 0, 20]), N = e.mode.nades; tap(e, 'grenade'); go(e, .4); tap(e, 'fire', { fire: true }); let arc, at; const all = []; for (let k = 0; k < 6 * fps && !at; k++) { if (!N.live.length) arc = N.arc(FRAG); e.frame(1 / fps, idle); for (const q of e.events.splice(0)) { all.push(q.name); if (q.name === 'blast') at = q.at; } } assert.ok(at, `${fps}`); [at.x, at.y, at.z].forEach((v, i) => assert.ok(Math.abs(v - arc.end[i]) < 1e-6, `${fps}: ${v} ${arc.end[i]}`)); assert.ok(all.filter(n => n === 'clink').length >= 1); assert.equal(N.live.length, 0); }
+});
+test('how far it goes: ten metres looking level, two looking down, more upwards; running adds nothing', () => {
+  const reach = (deg, v = 0) => { const n = { i: FRAG, x: 0, y: 1.7, z: 0, t: 0, v: { x: 0, y: 0, z: 0 } }; const a = (deg + 9) * Math.PI / 180; n.v = { x: 0, y: FLY.speed * Math.sin(a), z: -FLY.speed * Math.cos(a) }; setLevel({ solid: [] }); while (!n.floor && n.t < 5) fly(n); setLevel(null); return -n.z; };
+  assert.ok(Math.abs(reach(0) - 9.8) < .5, `${reach(0)}`); assert.ok(reach(-40) < 2.6); assert.ok(reach(20) > 14);
+  const at = move => { const e = site('factory', [0, 14, 0]), P = e.player; go(e, .5, move); const n = e.mode.nades.aim(FRAG); return Math.hypot(n.v.x, n.v.y, n.v.z); }; assert.ok(Math.abs(at({}) - at({ ly: -1 })) < 1e-9);
+});
+test('glass and shut gates throw it back, a railing lets it through, and it can leave the padding of a box', () => {
+  const box = { x0: -1, x1: 1, y0: 0, y1: 3, z0: -.1, z1: .1 }, on = more => setLevel({ solid: [{ ...box, ...more }] }), p = { x: 0, y: 1, z: 1 }, d = { x: 0, y: 0, z: -2 };
+  on({}); assert.deepEqual([meet(p, d, .1).axis, meet(p, d, .1).sign], ['z', 1]); assert.ok(Math.abs(meet(p, d, .1).k - .4) < 1e-9); on({ thin: true, kind: 'glass' }); assert.ok(meet(p, d, .1)); on({ thin: true, kind: 'rail' }); assert.equal(meet(p, d, .1), null);
+  on({}); const near = { x: 0, y: 1, z: .15 }; assert.equal(meet(near, { x: 0, y: 0, z: 1 }, .1), null); assert.equal(meet(near, { x: 0, y: 0, z: -1 }, .1).k, 0); setLevel(null);
+  const e = site('factory'), g = e.level.gates.find(q => q.id !== 'start' && q.id !== 'exit'), b = g.box, m = { x: (b.x0 + b.x1) / 2, y: (b.y0 + b.y1) / 2, z: (b.z0 + b.z1) / 2 }, wide = b.x1 - b.x0 > b.z1 - b.z0, a = { ...m, [wide ? 'z' : 'x']: m[wide ? 'z' : 'x'] - .6 }, w = { x: 0, y: 0, z: 0, [wide ? 'z' : 'x']: 1.2 }; setLevel(e.level); assert.equal(meet(a, w, .06), null); g.open = false; g.k = 0; close(e.level); assert.ok(meet(a, w, .06));
+});
+test('the arm: out of the belt, back behind the head, and the hand is where the grenade leaves', () => {
+  for (const side of [1, -1]) { const e = site('factory', [0, 14, 0]), P = e.player, pose = {}, look = (sec, more) => { const n = Math.round(sec * 120); let at; for (let i = 0; i < n; i++) { e.frame(1 / 120, { ...idle, ...more, pressed: i ? [] : more?.pressed || [] }); figure(P, P.p, 1 / 120, pose); at = pose.palm?.at || at; } return at; };
+    look(.1); if (side < 0) { look(.02, { pressed: ['shoulder'] }); look(.6); } look(.01, { pressed: ['grenade'] }); const belt = look(.05), ready = look(.6), back = look(.5, { ...FIRE, pressed: ['fire'] }), last = look(BACK), start = e.mode.nades.live[0]; assert.ok(start); assert.ok(ready[1] > belt[1] + .2, 'comes up'); assert.ok(back[2] > ready[2] + .3, 'goes back'); assert.ok(back[1] > ready[1] + .1); assert.ok(back[0] * side > .2, 'on the side of the camera'); assert.ok(last[2] < back[2] - .4, 'swings over'); assert.equal(pose.palm, null); assert.ok(last.every(Number.isFinite)); assert.ok(last[1] > P.p.y + 1.4 && Math.abs(last[0] - P.p.x) < .7); }
 });

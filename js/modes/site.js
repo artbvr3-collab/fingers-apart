@@ -83,7 +83,7 @@ export class Site extends Fight {
   }
   /* on the feet again at the nearest place that is out of sight */
   again() {
-    this.fallen = false; const { eng, level, nav } = this, { p } = eng.player, by = this.final ? null : this.killer?.zone; this.shots = [];
+    this.fallen = false; const { eng, level, nav } = this, { p } = eng.player, by = this.final ? null : this.killer?.zone; this.shots = []; this.nades.clear();
     for (const c of this.final || level.zones.filter(z => z === by || z.id === this.at(p)).flatMap(z => z.cast)) c.gone = false;
     if (by) { by.falls = (by.falls || 0) + 1; if (by.falls % MERCY === 0 && by.cast.length > 1) by.cast = by.cast.filter(c => c !== this.killer.from); } this.people([]); this.loot.forEach((l, i) => { l.taken = this.saved.loot[i]; });
     const from = { ...p }, at = this.checkpoint(from); this.stand({ ...at }, 0); this.idle = this.inside = 0; this.lead(); const w = this.way; if (w?.to) eng.face(Math.atan2(w.x - at.x, at.z - w.z)); else { const q = nav.ahead(nav.field(from.x, from.z, from.y), at.x, at.z, at.y); if (q) eng.face(Math.atan2(q.x - at.x, at.z - q.z)); }

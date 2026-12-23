@@ -104,5 +104,17 @@ export function cast(ox, oy, oz, dx, dy, dz, max, pad = 0, walls = true) {
   }
   return best;
 }
+/* What a small ball of radius r meets on its way from p along d: { k: share of the way, axis, sign: where the side looks }, or null. Unlike a
+   look it meets glass as well; railings let it through. Whoever starts inside the padding of a box may leave it, but not go deeper. */
+export function meet(p, d, r) {
+  let best = 1, axis = '', sign = 0; if (d.y < 0) { const k = (floor(p.x, p.z) + r - p.y) / d.y; if (k < best) { best = Math.max(0, k); axis = 'y'; sign = 1; } }   // the ground under everything
+  const near = b => {
+    if (b.thin && b.kind !== 'glass') return; let a = -Infinity, z = Infinity, on = ''; for (const c of AXES) { const lo = b[c + '0'] - r - p[c], hi = b[c + '1'] + r - p[c], v = d[c]; if (v > -1e-12 && v < 1e-12) { if (lo > 0 || hi < 0) return; continue; } const u = (v > 0 ? lo : hi) / v, w = (v > 0 ? hi : lo) / v; if (u > a) { a = u; on = c; } if (w < z) z = w; if (a > z || z < 0 || a >= best) return; }
+    if (a >= 0) { best = a; axis = on; sign = d[on] > 0 ? -1 : 1; return; } let deep = Infinity, c0 = '', s = 0; for (const c of AXES) { const lo = p[c] - b[c + '0'] + r, hi = b[c + '1'] + r - p[c]; if (lo < deep) { deep = lo; c0 = c; s = -1; } if (hi < deep) { deep = hi; c0 = c; s = 1; } } if (deep <= r && d[c0] * s < 0) { best = 0; axis = c0; sign = s; }
+  };
+  if (level?.index) { for (const b of level.index.at(p.x, p.z)) near(b); for (const b of level.shut) near(b); } else for (const b of level ? level.solid : SOLID) near(b);
+  return axis ? { k: best, axis, sign } : null;
+}
+const AXES = ['x', 'y', 'z'];
 /* Is there nothing solid between two points? */
 export const clear = (o, q, pad = 0) => { const x = q.x - o.x, y = q.y - o.y, z = q.z - o.z, l = Math.hypot(x, y, z) || 1; return cast(o.x, o.y, o.z, x / l, y / l, z / l, l, pad, false) > l - .01; };
