@@ -23,7 +23,7 @@ export const FEEL = {
 };
 export const WEAPONS = [
   { name: 'Rifle', mag: 24, every: .11, auto: true, damage: 9, reload: 1.7, kick: .0062, side: .0035 },
-  { name: 'Pistol', mag: 8, every: .2, auto: false, damage: 24, reload: 1.3, kick: .021, side: .006, jolt: true },
+  { name: 'Pistol', mag: 8, every: .2, auto: false, damage: 24, reload: 1.3, kick: .063, side: .018, jolt: true },
 ];
 export const QUICK = .65;                      // a reload with rounds left takes this share of one from empty
 /* The cone a bullet leaves in, radians from its middle to its edge. Weapons without `hip` are exact. From the hip it is
@@ -142,7 +142,8 @@ export class Player {
   hands(h, held, pressed, emit) {
     const F = FEEL, { buf } = this; this.cool = Math.max(0, this.cool - h); this.kick = ease(this.kick, 0, 16, h);
     this.heat = Math.max(0, this.heat - (this.arms[this.weapon].calm || LOOSE.cool) * h); this.unready = this.running || this.healing || this.state === 'roll' ? F.raise : Math.max(0, this.unready - h);
-    this.punch.x = ease(this.punch.x, 0, 9, h); this.punch.y = ease(this.punch.y, 0, 9, h);
+    const gun = this.arms[this.weapon], back = gun.jolt ? Math.max(9, 4 / gun.every) : 9;   // a fast pistol is down again by the next shot
+    this.punch.x = ease(this.punch.x, 0, back, h); this.punch.y = ease(this.punch.y, 0, back, h);
     if (this.reload > 0 && (this.reload -= h) <= 0) { this.reload = 0; this.ammo[this.weapon] = this.arms[this.weapon].mag; this.reloads++; if (this.fast) this.quicks++; emit('loaded', { quick: this.fast }); }
     if (this.swap > 0) { const was = this.swap; this.swap = Math.max(0, was - h); if (was > HANDS && this.swap <= HANDS) this.weapon = 1 - this.weapon; }
     if (buf.swap && !this.swap) { this.swap = SWAP; this.reload = 0; buf.swap = 0; emit('swap'); }
