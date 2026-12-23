@@ -78,7 +78,8 @@ const vec2 DISC[9] = vec2[9](vec2(0), vec2(.53,.14), vec2(-.41,.38), vec2(.07,-.
   if (m == 20) rough = .62;
 
 `;
-export const FRAG = `${HEAD}
+/* `body`: what stands in the place of SURFACE for people, `more`: what it needs besides (glsl-people.js) */
+export const frag = (body = '', more = '') => `${HEAD}
 in vec3 vP, vN, vC; flat in float vM; flat in vec4 vG; flat in float vA; out vec4 o;
 uniform vec3 uEye; uniform sampler2D uText; uniform float uTime; uniform vec4 uFP[${FLASHES}]; uniform vec4 uFC[${FLASHES}]; uniform int uFN; uniform float uTaps;
 ${SKY}${LAMP}
@@ -86,8 +87,8 @@ ${TOOLS}/* four places on the rim first: where they agree there is no edge of a 
 float sun(vec3 n){ vec3 q = (uSM * vec4(vP + n * .04, 1)).xyz * .5 + .5; if (any(lessThan(q, vec3(0))) || any(greaterThan(q, vec3(1)))) return 1.; float s = 0., r = 2.1 / float(textureSize(uSh, 0).x); q.z -= .0007; for (int i = 5; i < 9; i++) s += textureLod(uSh, vec3(q.xy + DISC[i] * r, q.z), 0.); if (s < .001 || s > 3.999) return s * .25; for (int i = 0; i < 5; i++) s += textureLod(uSh, vec3(q.xy + DISC[i] * r, q.z), 0.); return s / 9.; }
 /* the edge of a shadow is softer far from the lamp */
 float shade(int i, vec3 p, float d){ vec3 q = lampUV(i, p); if (q.x < 0. || q.y < 0. || q.x > 1. || q.y > 1.) return 0.; float s = 0., r = (2.2 + 9. / (d + .5)) / 1024., z = q.z - .00016; for (int k = 5; k < 9; k++) s += texture(uLS, vec4(q.xy + DISC[k] * r, float(i), z)); if (s < .001 || s > 3.999 || uTaps < 6.) return s * .25; for (int k = 0; k < 5; k++) s += texture(uLS, vec4(q.xy + DISC[k] * r, float(i), z)); return s / 9.; }
-${GGX}void main(){
-${SURFACE}  vec3 lit; float ink = self.x;
+${more}${GGX}void main(){
+${body || SURFACE}  vec3 lit; float ink = self.x;
   if (!uIn) {                                                                    // the pool, in the open
     float l = max(dot(n, uSun), 0.) * sun(n), up = n.y * .5 + .5; lit = c * (uSunC * l + mix(vec3(.26, .40, .42), vec3(.36, .54, .70), up) * .66);
     float gloss = m == 1 || m == 3 || m == 4 ? .5 : .15, f = pow(1. - max(dot(n, v), 0.), 4.); lit += skyc(reflect(-v, n)) * (f * .5 + .03) * gloss; lit += vec3(1.4, 1.2, .9) * pow(max(dot(n, normalize(uSun + v)), 0.), 60.) * gloss * l;
@@ -102,7 +103,7 @@ ${SURFACE}  vec3 lit; float ink = self.x;
     }
     float sl = dot(gn, uSun); if (uSunC.x > 0. && sl > 0.) { float s = sun(gn); if (s > 0.) { diff += uSunC * max(dot(n, uSun), 0.) * s; spec += uSunC * s * ggx(n, v, uSun, max(rough, .16), 1.) * (f0 + (1. - f0) * pow(1. - max(dot(v, normalize(v + uSun)), 0.), 5.)); } }
     for (int i = 0; i < ${FLASHES}; i++) { if (i >= uFN) break; vec3 L = uFP[i].xyz - vP; float d2 = dot(L, L), d = sqrt(d2); if (d < uFP[i].w) diff += uFC[i].rgb * (max(dot(n, L / d), 0.) * .85 + .15) * pow(1. - d / uFP[i].w, 2.) / (d2 + .25); }
-    spec = min(spec, vec3(12.)); lit = c * diff * (1. - metal * .5) + spec * mix(vec3(1), c * 6., metal);
+${body ? '    diff = tame(diff * mix(.35, 1., open)); spec *= open; spec /= 1. + max(spec.x, max(spec.y, spec.z)) * .7;\n' : ''}    spec = min(spec, vec3(12.)); lit = c * diff * (1. - metal * .5) + spec * mix(vec3(1), c * 6., metal);
     if (m == 20) lit += c * E * pow(1. - nv, 3.) * 1.6 + E * pow(1. - nv, 4.) * .25;   // people stand out from the wall behind them
     if (m == 12) { o = vec4(lit, ink * .85); return; } lit += self;
   }
@@ -110,6 +111,7 @@ ${SURFACE}  vec3 lit; float ink = self.x;
   if (!uIn) lit = mix(lit, skyc(normalize(vP - uEye) * vec3(1, .2, 1)), (1. - exp(-max(dist - 24., 0.) * .0045)) * (1. - vG.a * .6));
   o = vec4(lit, vA);
 }`;
+export const FRAG = frag();
 export const SHADOW = `${HEAD}
 in vec3 vP; void main(){}`;
 export const FULL = `${HEAD}

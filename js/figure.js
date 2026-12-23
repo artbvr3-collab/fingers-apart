@@ -1,44 +1,63 @@
-/* The runner as capsules: poses come from the state of the player, limbs find their joints themselves. */
-import { C } from './shapes.js';
+/* The pose of a person: from the state of the player or an enemy to the bones of bones.js. Everything is worked out in the
+   body's own directions and turned into the world at the end. Reads the game, never changes it. */
 import { clamp, lerp, smooth, wrap } from './core/util.js';
 import { FEEL, SWAP } from './core/player.js';
+import { ARM, LEG, BONE, BONES, REST, HEAD, NECK, CHEST, add, between, carry, cross, dot, frame, mix, spot, unit } from './bones.js';
 
-const add = (a, b, k = 1) => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k], sub = (a, b) => add(a, b, -1), len = a => Math.hypot(...a), unit = a => { const l = len(a) || 1; return a.map(k => k / l); };
-/* middle joint of a two-part limb, bent towards `pole` */
-function joint(a, b, l1, l2, pole) {
-  let d = sub(b, a), L = len(d); const max = (l1 + l2) * .998; if (L > max) { b = add(a, d, max / L); L = max; d = sub(b, a); } const u = d.map(k => k / (L || 1)), x = (l1 * l1 - l2 * l2 + L * L) / (2 * L || 1), h = Math.sqrt(Math.max(0, l1 * l1 - x * x)), k = pole[0] * u[0] + pole[1] * u[1] + pole[2] * u[2], s = unit(add(pole, u, -k)); return [add(add(a, u, x), s, h), b];
+const UP = [0, 1, 0], MUZZLE = [.52, .245], HOLD = [.25, 0];   // SMG, pistol: metres from the grip to the muzzle and to the other hand
+/* the middle joint of a limb, pushed towards `pole` → its three frames' places and the direction it bends to */
+function limb(a, b, l1, l2, pole) {
+  let d = add(b, a, -1), L = Math.hypot(...d); const max = (l1 + l2) * .998; if (L > max) { b = add(a, d, max / L); L = max; d = add(b, a, -1); }
+  const u = unit(d), x = (l1 * l1 - l2 * l2 + L * L) / (2 * L || 1), h = Math.sqrt(Math.max(0, l1 * l1 - x * x)), s = unit(add(pole, u, -dot(pole, u))), m = add(add(a, u, x), s, h), across = cross(add(m, a, -1), s.map(v => -v)), bend = q => cross(across, q), p = add(m, a, -1), q = add(b, m, -1); return { up: frame(a, p, bend(p)), low: frame(m, q, bend(q)), end: b };
 }
-/* what the player wears; the enemies bring colours of their own */
-const SUIT = { suit: C.navy, cap: C.sun, pack: C.red, eyes: C.navy, shoes: C.white };
-export function figure(items, mesh, P, pos, dt, pose, K = SUIT) {
-  const s = Math.sin(P.body), c = Math.cos(P.body), F = [s, 0, -c], R = [c, 0, s], U = [0, 1, 0], at = (r, u, f) => [pos.x + R[0] * r + F[0] * f, pos.y + u, pos.z + R[2] * r + F[2] * f];
-  const v = [P.v.x, 0, P.v.z], sp = P.speed, ahead = (v[0] * F[0] + v[2] * F[2]) / FEEL.jog, side = (v[0] * R[0] + v[2] * R[2]) / FEEL.jog;
-  const want = { slide: P.state === 'slide' ? 1 : 0, roll: P.state === 'roll' ? 1 : 0, air: P.grounded ? 0 : 1, down: P.down > 0 ? 1 : 0, run: P.running ? 1 : 0 };
-  for (const k in want) pose[k] = lerp(pose[k] ?? 0, want[k], 1 - Math.exp(-dt * (k === 'roll' ? 26 : 15)));
-  const { slide, air, down } = pose, crouch = P.state === 'slide' ? 0 : smooth(0, 1, P.low) + (P.spring ? .45 : 0), go = clamp(sp / FEEL.jog, 0, 1.4), step = P.stride * (P.running ? 1.75 : 2.15), bounce = Math.abs(Math.sin(step)) * .05 * go * (1 - air);
-  const limb = (a, b, r0, r1, tint) => items.push({ mesh, a, b, r: [r0, r1], tint });
+const blend = (a, b, k) => k <= 0 ? a : k >= 1 ? b : frame(mix(a.o, b.o, k), mix(a.y, b.y, k), mix(a.z, b.z, k));
+/* a direction by its turn to the right and its lean forwards */
+const facing = (yaw, lean) => { const f = [Math.sin(yaw), 0, Math.cos(yaw)], s = Math.sin(lean), c = Math.cos(lean); return { y: [f[0] * s, c, f[2] * s], z: [f[0] * c, -s, f[2] * c] }; };
 
-  if (want.roll) {   // a tight ball turning over forwards
-    const a = Math.min(1, P.time / FEEL.roll) * Math.PI * 2, ca = Math.cos(a), sa = Math.sin(a), q = (r, u, f) => at(r, .48 + u * ca - f * sa, f * ca + u * sa);
-    limb(q(0, -.16, -.12), q(0, .2, -.06), .19, .2, K.suit); limb(q(0, .33, .1), q(0, .35, .12), .135, .13, K.cap); for (const e of [-1, 1]) { const k = q(e * .13, .06, .3), h = q(e * .11, -.22, -.04), f = q(e * .12, -.32, .2); limb(h, k, .1, .085, K.suit); limb(k, f, .08, .06, K.suit); limb(q(e * .24, .2, 0), q(e * .22, -.02, .26), .06, .05, C.skin); }
-    return;
+/* pose keeps what goes on from frame to frame and takes the result: bones, muzzle and dir of the weapon, lamp (height and distance
+   of the flashlight before the body), side of it, rough: capsules for the reflections */
+export function figure(P, pos, dt, pose) {
+  const s = Math.sin(P.body), c = Math.cos(P.body), local = ([x, y, z]) => [x * c + z * s, y, x * s - z * c], world = ([r, u, f]) => [pos.x + c * r + s * f, pos.y + u, pos.z + s * r - c * f], turn = ([r, u, f]) => [c * r + s * f, u, s * r - c * f];
+  const v = local([P.v.x, 0, P.v.z]), side = v[0] / FEEL.jog, ahead = v[2] / FEEL.jog, go = clamp(P.speed / FEEL.jog, 0, 1.4), want = { slide: +(P.state === 'slide'), roll: +(P.state === 'roll'), air: +!P.grounded, down: +(P.down > 0), run: +!!P.running, heal: +!!P.healing };
+  for (const k in want) pose[k] = lerp(pose[k] ?? 0, want[k], 1 - Math.exp(-dt * (k === 'roll' ? 26 : 15)));
+  const { slide, air, down, roll } = pose, up = 1 - roll, crouch = P.state === 'slide' ? 0 : smooth(0, 1, P.low) + (P.spring ? .45 : 0), step = P.stride * (P.running ? 1.75 : 2.15), walk = Math.min(1, go) * (1 - air) * up * (1 - slide), bounce = Math.abs(Math.sin(step)) * .05 * go * (1 - air), still = (1 - Math.min(1, go * 2)) * (1 - air) * (1 - slide) * (1 - down) * up;
+
+  /* where the weapon looks: with the camera, not with the hips; turned far away from it, running, it is carried low */
+  const cp = Math.cos(P.pitch), A = local([Math.sin(P.yaw) * cp, Math.sin(P.pitch), -Math.cos(P.yaw) * cp]), off = wrap(P.yaw - P.body), low = Math.max(smooth(.7, 1.3, Math.abs(off)) * (P.ads > .3 ? 0 : 1), pose.run, down) * .999;
+  if (P.reload > (pose.was || 0) + .02) pose.whole = P.reload; pose.was = P.reload; const load = P.reload > 0 ? 1 - P.reload / (pose.whole || P.reload) : 1, busy = P.reload > 0 ? smooth(0, .12, load) * smooth(1, .88, load) : 0, change = P.swap > 0 ? Math.sin(P.swap / SWAP * Math.PI) : 0, heal = pose.heal, hand = clamp(P.side, -1, 1), ready = (1 - low) * up;
+
+  /* trunk and head */
+  const sway = Math.sin(step) * walk, twist = clamp(off, -1, 1) * .5 * (1 - low) * up + hand * .5 * ready * (1 - .4 * pose.heal), tilt = clamp(ahead, -1, 1.5) * .1 + pose.run * .16 - slide * .62 + crouch * .42 + down * .62;
+  let hip = [0, .93 - slide * .74 - crouch * .44 - down * .47 + bounce * (1 - down) - P.dip * .8, -slide * .12]; hip = mix(hip, [0, .33, -.17], roll); const bow = lerp(tilt, .8, roll), belly = facing(twist * .35 - sway * .07, bow * .75), pelvis = frame(hip, belly.y, belly.z);
+  const chestAt = add(add(hip, [0, Math.cos(bow), Math.sin(bow)], CHEST - .93), [1, 0, 0], P.lean * .05 * up), rib = facing(twist + sway * (.06 + .06 * pose.run), lerp(bow * (1 - .25 * crouch), 1.25, roll)), chest = frame(chestAt, add(rib.y, [1, 0, 0], P.lean * .08), rib.z);
+  const nod = lerp(tilt * .6, 1.5, roll), neck = add(chestAt, [0, Math.cos(nod), Math.sin(nod)], NECK - CHEST), look = facing(clamp(off, -1.1, 1.1) * up * (1 - down), clamp(-P.pitch * .55 + down * .7 + pose.run * .05, -.45, .8) * up + roll * 1.9), head = frame(add(neck, mix([0, HEAD[1] - NECK, HEAD[2] + slide * .06], [0, .02, .12], roll)), look.y, look.z);
+
+  /* the weapon */
+  const sd = unit(local([Math.cos(P.yaw), 0, Math.sin(P.yaw)])), one = P.weapon ? 1 : 0, rest = [-.62 * hand, -.42, .5]; let dir = unit([lerp(A[0], rest[0], low), lerp(A[1], rest[1], low) - busy * .3 - heal * .5 - change * .9 + P.kick * (one ? .12 : .045), lerp(A[2], rest[2], low)]), grip = add(add(add(chestAt, sd, (.19 - low * .05) * hand), dir, lerp(.30, .24, low) - P.kick * (one ? .06 : .035)), UP, P.ads * .15 * (1 - low) - .02 - change * .25 - low * .06 - heal * .08);
+  if (one) grip = add(grip, dir, .08 * (1 - low)); if (roll > 0) { dir = unit(mix(dir, [-.85 * hand, .5, .2], roll)); grip = mix(grip, [.12 * hand, .40, .26], roll); }
+  const lay = -hand * (busy * .5 + low * .35), over = unit(add(UP, unit(cross(UP, dir)), lay)), gun = frame(grip, over, dir), at = (x, y, z) => spot(gun, x, y, z);   // gun.z looks out of the barrel, gun.y is its upper side
+
+  /* hands: one on the grip, the other one before it or around it; for a reload that one takes the magazine to the belt and a new one back */
+  const fist = (e, o, along, thumb, rod = .078, palm = .03) => { const f = frame(o, along, thumb); return { ...f, o: spot(f, -e * palm, -rod, 0) }; };
+  const trigger = e => fist(e, at(0, -.075, -.012), gun.z, gun.y), support = e => one ? fist(e, at(e * .012, -.085, .004), add(gun.z, gun.x, -e * .55), gun.y, .085, .055) : fist(e, at(0, -.075, HOLD[0]), add(gun.z, gun.x, -e * .25), gun.y);
+  const take = smooth(.06, .2, load) * smooth(1, .84, load), away = smooth(.22, .42, load) * smooth(.74, .54, load), well = one ? [0, -.03, .06] : [0, -.13, .1];
+  const free = e => { let f = support(e); if (take > 0 || heal > .01) { const m = fist(e, at(...well), add(gun.z, gun.x, -e * 1.6), gun.y), belt = frame(add(hip, [e * .19, .08, .1]), [e * -.1, -.75, .5], [0, .4, .9]), pouch = frame(add(chestAt, [e * .06, -.12 + .05 * Math.sin(P.time * 9), .2]), [-e * .8, .3, .3], UP); f = blend(blend(f, m, take), belt, away); f = blend(f, pouch, heal); } return f; };
+  const hands = [1, -1].map(e => { const k = smooth(0, 1, (e * hand + 1) / 2); return k >= 1 ? trigger(e) : k <= 0 ? free(e) : blend(free(e), trigger(e), k); });
+
+  const M = pose.bones ??= new Float32Array(BONES * 12), { arm, leg } = BONE, rough = pose.rough ??= [], put = (i, a, b, r, kind) => { const q = rough[i] ??= { r: [r, r], kind }; q.a = a; q.b = b; }; carry(M, BONE.pelvis, pelvis, REST.pelvis); carry(M, BONE.chest, chest, REST.chest); carry(M, BONE.head, head, REST.head); between(M, BONE.spine, BONE.pelvis, BONE.chest, [0, 1.12, 0]); between(M, BONE.neck, BONE.chest, BONE.head, [0, NECK, 0]); carry(M, BONE.gun, gun, REST.gun); const other = hands[hand >= 0 ? 1 : 0]; carry(M, BONE.mag, P.reload > 0 && away > 0 ? blend(gun, { ...gun, o: add(spot(other, (hand >= 0 ? -1 : 1) * .03, .078, 0), spot({ ...gun, o: [0, 0, 0] }, ...well), -1) }, smooth(0, .25, away)) : gun, REST.gun);
+  put(0, spot(pelvis, 0, .03, 0), spot(chest, 0, -.06, 0), .15, 'suit'); put(1, spot(chest, -.1, .02, 0), spot(chest, .1, .02, 0), .115, 'plate'); put(2, spot(chest, 0, -.22, -.17), spot(chest, 0, .03, -.17), .09, 'pack'); put(3, spot(head, 0, 0, -.01), spot(head, 0, .045, -.01), .125, 'head'); put(4, spot(head, -.04, .035, .1), spot(head, .04, .035, .1), .036, 'eyes'); put(5, at(0, 0, one ? -.03 : -.18), at(0, 0, MUZZLE[one]), .024, 'gun');
+  for (const [i, e] of [[0, 1], [1, -1]]) {
+    const Q = REST.limbs[i], b = arm[i], sh = spot(chest, e * .18, .06, 0), H = hands[i], { up: u, low: l, end } = limb(sh, H.o, ...ARM, add(add([0, -1, 0], [1, 0, 0], e * (.75 + .5 * roll - .3 * P.ads * ready)), [0, 0, 1], -.35)), h = { ...H, o: end };
+    carry(M, b + 1, u, Q.arm[0]); carry(M, b + 3, l, Q.arm[1]); carry(M, b + 4, h, Q.arm[2]); between(M, b, BONE.chest, b + 1, Q.arm[0].o); between(M, b + 2, b + 1, b + 3, Q.arm[1].o); put(6 + i, u.o, l.o, .06, 'suit'); put(8 + i, l.o, spot(h, 0, .08, 0), .046, 'suit');
+    /* legs: the foot is ahead when it lands, the heel leaves the floor first */
+    const ph = step + (e > 0 ? Math.PI : 0), cos = Math.cos(ph), lift = Math.max(0, -Math.sin(ph)) * (.16 + .2 * pose.run) * Math.min(1, go), way = Math.abs(ahead) + Math.abs(side) > .1 ? cos * .36 * go : 0, back = clamp(cos * Math.sign(ahead || 1), -1, 1); let toe = walk * Math.min(1, Math.abs(ahead)) * (.75 * smooth(.1, -1, back) - .3 * smooth(.45, 1, back)) + lift * .8, foot = [e * (.1 + still * .035 + crouch * .035) + way * side * .8, .075 + lift + Math.max(0, toe) * .07 * walk, way * ahead + still * -.10 * e * hand + crouch * (1 - Math.min(1, go)) * -.13 * e * hand];
+    foot = mix(foot, [e * .13, hip[1] - (e > 0 ? .62 : .48), e > 0 ? .12 : -.22], air); toe = lerp(toe, e > 0 ? .25 : .7, air); foot = mix(foot, [e * .12, e > 0 ? .1 : .2, e > 0 ? .78 : .42], slide); toe = lerp(toe, e > 0 ? -.75 : -.2, slide); foot = mix(foot, [e * .13, .09, -.38], down); toe = lerp(toe, 1.35, down); foot = mix(foot, [e * .1, .15, .1], roll); toe = lerp(toe, .5, roll);
+    const j = spot(pelvis, e * .1, 0, 0), g = limb(j, foot, ...LEG, [e * (.10 + .35 * crouch * still + .5 * roll) + twist * .3, slide * 1.2 + roll * .6, 1]), f = facing(twist * .3 + e * .12 * (still + crouch * .5), toe), ft = frame(g.end, f.y, f.z), n = leg[i];
+    carry(M, n + 1, g.up, Q.leg[0]); carry(M, n + 3, g.low, Q.leg[1]); carry(M, n + 4, ft, Q.leg[2]); between(M, n, BONE.pelvis, n + 1, Q.leg[0].o); between(M, n + 2, n + 1, n + 3, Q.leg[1].o); put(10 + i, g.up.o, g.low.o, .078, 'legs'); put(12 + i, g.low.o, g.end, .058, 'legs'); put(14 + i, spot(ft, 0, -.02, -.02), spot(ft, 0, -.025, .12), .048, 'boots');
   }
-  const hipY = .93 - slide * .62 - crouch * .44 - down * .5 + bounce - P.dip * .8, hip = at(0, hipY, -slide * .12), tilt = clamp(ahead, -1, 1.5) * .1 + pose.run * .16 - slide * .62 + crouch * .42 + down * .5;
-  const chest = add(add(add(hip, U, .43 * Math.cos(tilt)), F, .43 * Math.sin(tilt)), R, P.lean * .05), neck = add(add(chest, U, .16 * Math.cos(tilt * .6)), F, .16 * Math.sin(tilt * .6)), head = add(add(neck, U, .15), F, .03 - slide * -.06);
-  limb(hip, add(hip, U, .07), .15, .15, K.suit); limb(add(hip, U, .1), chest, .15, .185, K.suit); limb(neck, add(neck, U, .05), .06, .06, C.skin); limb(head, add(head, U, .04), .115, .115, C.skin); limb(add(add(head, U, .055), F, -.018), add(add(head, U, .075), F, -.022), .122, .112, K.cap);
-  limb(add(add(head, F, .1), R, -.045), add(add(head, F, .1), R, .045), .034, .034, K.eyes); limb(add(chest, F, -.17), add(hip, add(U.map(k => k * .16), F, -.17)), .1, .1, K.pack);   // goggles and a float on the back
-  /* legs */
-  for (const e of [-1, 1]) {
-    const h = add(hip, R, e * .1), ph = step + (e > 0 ? Math.PI : 0), swing = Math.cos(ph) * .36 * go, lift = Math.max(0, -Math.sin(ph)) * (.16 + .2 * pose.run) * Math.min(1, go);
-    let foot = at(e * .1 + swing * side * .8, .075 + lift, swing * ahead * (Math.abs(ahead) + Math.abs(side) > .1 ? 1 : 0)); const up = at(e * .13, hipY - (e > 0 ? .62 : .48), e > 0 ? .12 : -.22), out = at(e * .12, e > 0 ? .1 : .2, e > 0 ? .78 : .42);
-    foot = foot.map((k, i) => lerp(lerp(k, up[i], air), out[i], slide)); const [knee, end] = joint(h, foot, .45, .45, add(F, U, slide * 1.2)); limb(h, knee, .098, .075, K.suit); limb(knee, end, .072, .052, K.suit); const toe = add(add(end, F, .15), U, slide * .12 - .01); limb(add(end, U, -.015), toe, .058, .05, K.shoes);
-  }
-  /* weapon and arms: the barrel looks where the camera looks, not where the hips do */
-  const cp = Math.cos(P.pitch), A = [Math.sin(P.yaw) * cp, Math.sin(P.pitch), -Math.cos(P.yaw) * cp], side2 = [Math.cos(P.yaw) * P.side, 0, Math.sin(P.yaw) * P.side], turned = Math.abs(wrap(P.body - P.yaw)), low = smooth(.7, 1.3, turned) * (P.ads > .3 ? 0 : 1) * .999;
-  const busy = P.healing ? 1 : P.reload > 0 ? Math.sin(Math.min(1, P.reload / .3) * Math.PI / 2) : 0, change = P.swap > 0 ? Math.sin(P.swap / SWAP * Math.PI) : 0, dir = unit([lerp(A[0], F[0] * .4 + R[0] * -.6, low), lerp(A[1], -.55, low) - busy * .35 - change * .9 + P.kick * .09, lerp(A[2], F[2] * .4 + R[2] * -.6, low)]);
-  const shoulder = add(add(chest, side2, .17), U, .06), grip = add(add(add(chest, side2, .24 - low * .16), dir, .3 - P.kick * .11), U, lerp(.0, .15, P.ads) - change * .25), long = P.weapon ? .24 : .52, muzzle = add(grip, dir, long);
-  limb(add(grip, dir, P.weapon ? -.04 : -.2), add(grip, dir, long * .6), .036, .034, C.navy); limb(add(grip, dir, long * .5), muzzle, .02, .018, C.steel); limb(grip, add(grip, U, -.11), .026, .024, C.navy); if (!P.weapon) limb(add(add(grip, dir, .14), U, -.03), add(add(grip, dir, .17), U, -.17 - busy * .1), .026, .024, C.sun);
-  const hold = P.weapon ? add(add(grip, U, -.05), side2, -.04) : add(add(grip, dir, .3), U, -.045), belt = add(hip, R, -.2 * P.side), left = hold.map((k, i) => lerp(k, belt[i], busy * (.5 + .5 * Math.sin(P.reload * 7))));
-  for (const [sh, hand, e] of [[shoulder, add(grip, U, -.06), 1], [add(add(chest, side2, -.18), U, .06), left, -1]]) { const [el, end] = joint(sh, hand, .29, .27, add(add([0, -1, 0], side2, e * .7), F, -.2)); limb(sh, el, .068, .052, K.suit); limb(el, end, .05, .04, C.skin); limb(end, add(end, dir, .04), .045, .04, C.skin); }
-  pose.muzzle = muzzle; pose.dir = dir;
+  /* a roll turns all of it over forwards; then into the world */
+  let ca = 1, sa = 0, drop = 0; if (P.state === 'roll') { const a = Math.min(1, P.time / FEEL.roll) * Math.PI * 2; ca = Math.cos(a); sa = Math.sin(a); drop = .12 * Math.sin(clamp((a - 2) / 3.6, 0, 1) * Math.PI); }   /* drop: down on the pack */ const spin = ([r, u, f]) => [r, .48 - drop + (u - .48) * ca - f * sa, f * ca + (u - .48) * sa], over2 = sa || ca < 1;
+  for (let b = 0; b < BONES; b++) { const k = b * 12; for (let j = 0; j < 4; j++) { let r = M[k + j], u = M[k + 4 + j], f = M[k + 8 + j]; if (over2) { const t = j === 3 ? .48 : 0, w = u - t; u = t + w * ca - f * sa - (j === 3 ? drop : 0); f = f * ca + w * sa; } M[k + j] = c * r + s * f + (j === 3 ? pos.x : 0); M[k + 4 + j] = u + (j === 3 ? pos.y : 0); M[k + 8 + j] = s * r - c * f + (j === 3 ? pos.z : 0); } }
+  for (const q of rough) { q.a = world(over2 ? spin(q.a) : q.a); q.b = world(over2 ? spin(q.b) : q.b); }
+  pose.muzzle = world(at(0, one ? .017 : .004, MUZZLE[one])); pose.dir = turn(gun.z); pose.side = hand; const lamp = spot(chest, hand * .15, .16, .09); pose.lamp = [lerp(lamp[1], .7, roll), lerp(lamp[2], .1, roll), Math.abs(lamp[0])]; return pose;
 }

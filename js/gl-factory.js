@@ -1,9 +1,10 @@
 /* What the renderer (gl.js) does differently in the factory: shadows of the building drawn once per lamp, small maps for what
    moves, the flashlight and the shots, the lamps as one table, and the programs of glsl-factory.js. The scene owns one of
    these and passes it along as `light.works`. */
-import { VERT, FRAG, NIGHT, AIR, LAST, MANY, SPOTS, AIRY, PEOPLE, LIMBS, SOLIDS } from './glsl-factory.js';
+import { VERT, FRAG, frag, NIGHT, AIR, LAST, MANY, SPOTS, AIRY, PEOPLE, LIMBS, SOLIDS } from './glsl-factory.js';
 import { MIRROR, LAY } from './glsl-mirror.js';
 import { FULL } from './glsl.js';
+import * as folk from './glsl-people.js';
 import { lookAlong, perspective, mul, lampView, LENS } from './gl.js';
 import { CELLS } from './core/factory-trace.js';
 import { AIRY as POINTS } from './bake.js';
@@ -12,8 +13,8 @@ const STILL = 768, MOVE = 512, LIVE = 1024, MOONLIT = 2048, TORCH = perspective(
 const AT = [...POINTS.zero, 0, ...POINTS.n.map((n, i) => (n - 1) * POINTS.step[i]), 0];   // where the traced points in the air lie
 export class Works {
   constructor(r) {
-    const gl = this.gl = r.gl; this.r = r; this.main = r.program(VERT, FRAG); for (const [k, s] of Object.entries({ night: NIGHT, air: AIR, last: LAST, glass: MIRROR, lay: LAY })) this[k] = r.program(FULL, s);
-    this.table = new Float32Array(MANY * 12); this.ubo = gl.createBuffer(); gl.bindBuffer(gl.UNIFORM_BUFFER, this.ubo); gl.bufferData(gl.UNIFORM_BUFFER, this.table.byteLength, gl.DYNAMIC_DRAW); for (const p of [this.main, this.air, this.glass]) this.block(p);
+    const gl = this.gl = r.gl; this.r = r; this.main = r.program(VERT, FRAG); this.folk = r.program(folk.VERT, frag(folk.BODY, folk.NOISE)); for (const [k, s] of Object.entries({ night: NIGHT, air: AIR, last: LAST, glass: MIRROR, lay: LAY })) this[k] = r.program(FULL, s);
+    this.table = new Float32Array(MANY * 12); this.ubo = gl.createBuffer(); gl.bindBuffer(gl.UNIFORM_BUFFER, this.ubo); gl.bufferData(gl.UNIFORM_BUFFER, this.table.byteLength, gl.DYNAMIC_DRAW); for (const p of [this.main, this.folk, this.air, this.glass]) this.block(p);
     this.limbs = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, this.limbs); gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA32F, 4, LIMBS); for (const k of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D, k, gl.NEAREST);   // the people in a reflection
     this.move = r.depths(MOVE, r.lampFb.length, gl.DEPTH_COMPONENT16); this.live = r.depths(LIVE, SPOTS, gl.DEPTH_COMPONENT24); this.moon = r.depths(MOONLIT, 0, gl.DEPTH_COMPONENT16); this.ready = 0; this.trace = this.field = null;   // the traced light: how much of it is shown, its sheet, its points in the air
     this.blank = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, this.blank); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4)); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
@@ -45,14 +46,14 @@ export class Works {
     r.pass(this.glass, to, u => { this.lights(u, light); set(u, true); r.bind(7, gl.TEXTURE_2D, T.tree, u.uTree); r.bind(8, gl.TEXTURE_2D, T.sides, u.uSides); r.bind(9, gl.TEXTURE_2D, T.all, u.uAll); r.bind(10, gl.TEXTURE_2D, this.limbs, u.uLimbs); gl.uniform1i(u.uNodes, T.nodes); gl.uniform3fv(u.uSky, T.sky); gl.uniform1i(u.uGroups, groups.length); if (groups.length) gl.uniform4fv(u.uGroup, groups.flat()); gl.uniform1i(u.uSolids, solids.length); if (solids.length) gl.uniform4fv(u.uSolid, solids.flatMap(({ b, tint }) => [b.x0, b.y0, b.z0, 0, b.x1, b.y1, b.z1, 0, ...tint, 0])); });
     gl.enable(gl.BLEND); gl.blendColor(0, 0, 0, this.ready); gl.blendFunc(gl.CONSTANT_ALPHA, gl.ONE); r.pass(this.lay, over, u => { set(u); r.bind(7, gl.TEXTURE_2D, to.tex, u.uT); r.bind(8, gl.TEXTURE_2D, r.deep.tex, u.uThin); }, true); gl.disable(gl.BLEND);
   }
-  /* the shadows of this frame. casters: things that move; lot: the capsules, the first `others` of them are not the player.
+  /* the shadows of this frame. casters, lot: things and capsules that move; crowd: the people.
      light: { lamps: [{ id, now, layer, strong }], torch: { at, dir, colour }, focus }; flashes: [{ at, dir, reach, colour }] */
-  shadows(casters, lot, others, light, flashes) {
+  shadows(casters, lot, crowd, light, flashes) {
     const { gl, r, table: T, level } = this; level.lamps.forEach((l, i) => { const o = i * 12, k = light.now[i]; T[o] = l.x; T[o + 1] = l.y - .06; T[o + 2] = l.z; T[o + 3] = l.reach; T[o + 4] = l.half[0]; T[o + 5] = l.half[2]; T[o + 6] = k; T[o + 7] = -1; T[o + 8] = l.colour[0] * l.power * k; T[o + 9] = l.colour[1] * l.power * k; T[o + 10] = l.colour[2] * l.power * k; T[o + 11] = 0; });
-    light.lamps.forEach((s, i) => { if (!s) return; const l = level.lamps[s.id], at = [l.x, l.y - .06, l.z]; T[s.id * 12 + 7] = i; T[s.id * 12 + 11] = s.k; this.into(this.move, i); r.draw(r.dark, lampView(at), casters, lot, 'coarse', { at, reach: l.reach }); }); gl.bindBuffer(gl.UNIFORM_BUFFER, this.ubo); gl.bufferSubData(gl.UNIFORM_BUFFER, 0, T); gl.bindBufferBase(gl.UNIFORM_BUFFER, 1, this.ubo);
-    const all = [this.house, ...casters], { torch: t, focus: c } = light; this.spots = new Float32Array(16 * SPOTS); const put = (i, M, items, n) => { this.spots.set(M, i * 16); this.into(this.live, i); r.draw(r.dark, M, items, { ...lot, n }, 'coarse'); };
-    if (t) put(0, mul(TORCH, lookAlong(t.at, t.dir)), all, others); this.flashes = flashes.slice(0, SPOTS - 2); this.flashes.forEach((q, i) => put(i + 1, mul(LENS, lookAlong(q.at, q.dir)), all.slice(0, 1), 0));
-    const V = this.view, e = [0, 1, 2].map(k => V[k] * c[0] + V[4 + k] * c[1] + V[8 + k] * c[2]); put(SPOTS - 1, mul(new Float32Array([1 / AROUND, 0, 0, 0, 0, 1 / AROUND, 0, 0, 0, 0, -1 / 20, 0, -e[0] / AROUND, -e[1] / AROUND, e[2] / 20, 1]), V), casters, lot.n);
+    light.lamps.forEach((s, i) => { if (!s) return; const l = level.lamps[s.id], at = [l.x, l.y - .06, l.z]; T[s.id * 12 + 7] = i; T[s.id * 12 + 11] = s.k; this.into(this.move, i); const V = lampView(at), near = { at, reach: l.reach }; r.draw(r.dark, V, casters, lot, 'coarse', near); crowd.dark(V, () => true, 'coarse', near); }); gl.bindBuffer(gl.UNIFORM_BUFFER, this.ubo); gl.bufferSubData(gl.UNIFORM_BUFFER, 0, T); gl.bindBufferBase(gl.UNIFORM_BUFFER, 1, this.ubo);
+    const all = [this.house, ...casters], { torch: t, focus: c } = light; this.spots = new Float32Array(16 * SPOTS); const put = (i, M, items, things, who) => { this.spots.set(M, i * 16); this.into(this.live, i); r.draw(r.dark, M, items, things, 'coarse'); if (who) crowd.dark(M, who, 'coarse'); };
+    if (t) put(0, mul(TORCH, lookAlong(t.at, t.dir)), all, lot, q => !q.own); this.flashes = flashes.slice(0, SPOTS - 2); this.flashes.forEach((q, i) => put(i + 1, mul(LENS, lookAlong(q.at, q.dir)), all.slice(0, 1), { n: 0 }));
+    const V = this.view, e = [0, 1, 2].map(k => V[k] * c[0] + V[4 + k] * c[1] + V[8 + k] * c[2]); put(SPOTS - 1, mul(new Float32Array([1 / AROUND, 0, 0, 0, 0, 1 / AROUND, 0, 0, 0, 0, -1 / 20, 0, -e[0] / AROUND, -e[1] / AROUND, e[2] / 20, 1]), V), casters, lot, () => true);
   }
   /* everything about the light for a program */
   lights(u, light) {
