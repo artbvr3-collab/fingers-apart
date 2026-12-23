@@ -1,11 +1,12 @@
 /* node --test items/gamepad-trainer/tests/light.test.mjs   the light of the factory: what factory-trace.js finds out about the
-   building, and, in Chrome, whether an enemy can be seen at every hiding place, in the dark ones too. About ten seconds. */
+   building, and, in Chrome, whether an enemy of every look can be seen at every hiding place, in the dark ones too. About 25 seconds. */
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { factory } from '../js/core/factory.js';
 import { CONE } from '../js/core/lamps.js';
 import { rng } from '../js/core/util.js';
 import { CELLS, CHANNELS, SKY, bars, lampsAt, point, shoot, spot, survey, within, WAYS } from '../js/core/factory-trace.js';
+import { LOOKS } from '../js/models.js';
 import { chrome, open, until } from '../tools/chrome.mjs';
 
 const level = factory(), found = survey(level), live = level.lamps.flatMap((l, i) => l.dead ? [] : [i]), at = p => p.map(v => v.toFixed(2)).join(' ');
@@ -43,10 +44,10 @@ test('the holes in the roof lie under the open sky and between the walls, with b
 });
 test('an enemy can be seen at every hiding place, the flashlight turned away', { skip: !chrome && 'no Chrome here' }, async () => {
   const c = await open(); try {
-    const p = await c.page({ w: 960, h: 540 }); await p.go(); await p.eval('__pad.on = true; 0'); await until(() => p.eval('!!trainer.input.raw'), 5000, 'the gamepad'); await p.eval(`trainer.start('rooms', 'factory')`); await until(() => p.eval('trainer.lit'), 60000, 'the light');
+    const start = async p => { await p.go(); await p.eval('__pad.on = true; 0'); await until(() => p.eval('!!trainer.input.raw'), 5000, 'the gamepad'); await p.eval(`trainer.start('rooms', 'factory')`); await until(() => p.eval('trainer.lit'), 60000, 'the light'); }, p = await c.page({ w: 960, h: 540 }); await start(p);
     const [bad, most, mid] = await p.eval(`(() => { const { gl } = trainer.scene.r, f = gl.createFramebuffer(), { w, h } = trainer.scene.works.survey.sheet, a = new Float32Array(w * h * 4); gl.bindFramebuffer(gl.FRAMEBUFFER, f); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, trainer.scene.works.light.trace.sheet, 0); gl.readPixels(0, 0, w, h, gl.RGBA, gl.FLOAT, a); gl.deleteFramebuffer(f); const all = []; let bad = 0; for (const c of trainer.scene.works.survey.sheet.all) for (let y = c.y; y < c.y + c.h; y++) for (let x = c.x; x < c.x + c.w; x++) { const v = a.subarray((y * w + x) * 4, (y * w + x) * 4 + 4); if (!v.every(q => q >= 0 && q < 1e3)) bad++; all.push(Math.max(v[0], v[1], v[2])); } all.sort((a, b) => a - b); return [bad, all.at(-1), all[all.length >> 1]]; })()`);
     assert.equal(bad, 0); assert.ok(most > .3 && most < 20, `the brightest square has ${most}`); assert.ok(mid > .016 && mid < .12, `dim, but more than the least there is: ${mid}`);
-    const all = await p.eval(`import('/items/gamepad-trainer/tests/seen.mjs').then(m => m.seen(trainer))`), r = all.filter(q => q.far !== null), text = q => `${q.zone} ${q.at} from ${q.from}: ${q.far}, ${q.share}`; assert.ok(r.length > all.length * .95, `${all.length - r.length} places without a view`);
-    assert.deepEqual(r.filter(q => q.far < .09 || q.share < .7).map(text), []); assert.deepEqual(p.errors, []);
+    const look = async (id, q) => { const all = await q.eval(`import('/items/gamepad-trainer/tests/seen.mjs').then(m => m.seen(trainer, { look: '${id}' }))`), r = all.filter(q => q.far !== null); assert.ok(r.length > all.length * .95, `${all.length - r.length} places without a view`); assert.deepEqual(q.errors, []); return r.filter(q => q.far < .09 || q.share < .7).map(q => `${id}: ${q.zone} ${q.at} from ${q.from}: ${q.far}, ${q.share}`); };
+    const more = await Promise.all(LOOKS.slice(1).map(async id => { const q = await c.page({ w: 960, h: 540 }); await start(q); return look(id, q); }).concat(look(LOOKS[0], p))); assert.deepEqual(more.flat(), []);
   } finally { await c.close(); }
 });
