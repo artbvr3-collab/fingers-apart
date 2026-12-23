@@ -15,16 +15,16 @@ const LOOK = {
 export const doorColour = place => LOOK[place].door;
 const PAINTS = [rust, hex('#2f5d62'), hex('#a8782a'), hex('#5b6b46'), hex('#7f8a8c')];
 /* a number between 0 and 1 that belongs to a place, so that a crate keeps its colour */
-const luck = (b, k = 0) => { const v = Math.sin(b.x0 * 12.9 + b.z0 * 78.2 + k * 37.7) * 43758.5; return v - Math.floor(v); };
+export const luck = (b, k = 0) => { const v = Math.sin(b.x0 * 12.9 + b.z0 * 78.2 + k * 37.7) * 43758.5; return v - Math.floor(v); };
 
-function pipe(o, a, b, r, col, m = 8, sides = 8) {
+export function pipe(o, a, b, r, col, m = 8, sides = 8) {
   const d = b.map((v, i) => v - a[i]), l = Math.hypot(...d), y = d.map(v => v / l), x = Math.abs(y[1]) > .9 ? [1, 0, 0] : [y[2], 0, -y[0]], z = [x[1] * y[2] - x[2] * y[1], x[2] * y[0] - x[0] * y[2], x[0] * y[1] - x[1] * y[0]];
   const at = (p, i) => { const t = i / sides * 2 * Math.PI, c = Math.cos(t), s = Math.sin(t); return { n: x.map((v, j) => v * c + z[j] * s), p: p.map((v, j) => v + (x[j] * c + z[j] * s) * r) }; };
   for (let i = 0; i < sides; i++) { const q = [at(a, i), at(b, i), at(b, i + 1), at(a, i + 1)]; for (const j of [0, 1, 2, 0, 2, 3]) o.push(...q[j].p, ...q[j].n, ...col, m); }
 }
 /* a plate in front of the four sides of a box, from height a to b */
-const belt = (o, b, y0, y1, col, m = 0, out = .02) => box(o, b.x0 - out, y0, b.z0 - out, b.x1 + out, y1, b.z1 + out, col, m);
-const DRAW = {
+export const belt = (o, b, y0, y1, col, m = 0, out = .02) => box(o, b.x0 - out, y0, b.z0 - out, b.x1 + out, y1, b.z1 + out, col, m);
+export const DRAW = {
   crate(o, b) { const c = PAINTS[Math.floor(luck(b) * 5)], w = b.x1 - b.x0, d = b.z1 - b.z0, n = Math.max(1, Math.round(Math.max(w, d) / 1)), long = w > d; for (let i = 0; i < n; i++) { const x0 = long ? b.x0 + w * i / n : b.x0, x1 = long ? b.x0 + w * (i + 1) / n : b.x1, z0 = long ? b.z0 : b.z0 + d * i / n, z1 = long ? b.z1 : b.z0 + d * (i + 1) / n, q = { x0: x0 + .015, x1: x1 - .015, z0: z0 + .015, z1: z1 - .015 }, wood = luck(b, i) < .4; box(o, q.x0, .08, q.z0, q.x1, b.y1, q.z1, wood ? hex('#a87b4a') : c, wood ? 15 : 8); for (const y of [.08, b.y1 - .14]) belt(o, q, y, y + .14, wood ? hex('#8a623a') : iron, wood ? 15 : 8, .012); } box(o, b.x0 + .06, 0, b.z0 + .06, b.x1 - .06, .1, b.z1 - .06, dark); },
   stack(o, b) { const h = b.y1, c = PAINTS[Math.floor(luck(b) * 5)]; for (let i = 0; i < 2; i++) { const s = i * .05, q = { x0: b.x0 + s, x1: b.x1 - s, z0: b.z0 + s, z1: b.z1 - s }; box(o, q.x0, h * i / 2 + .02, q.z0, q.x1, h * (i + 1) / 2, q.z1, i ? c : PAINTS[Math.floor(luck(b, 3) * 5)], 8); belt(o, q, h * i / 2 + .02, h * i / 2 + .12, iron, 8); belt(o, q, h * (i + 1) / 2 - .1, h * (i + 1) / 2, iron, 8); } },
   container(o, b) { const c = PAINTS[Math.floor(luck(b) * 5)], h = b.y1; box(o, b.x0 + .04, .1, b.z0 + .04, b.x1 - .04, h - .06, b.z1 - .04, c, 11); for (const y of [[0, .16], [h - .16, h]]) belt(o, b, ...y, c.map(v => v * .6), 8, 0); for (const x of [b.x0, b.x1 - .16]) for (const z of [b.z0, b.z1 - .16]) box(o, x, 0, z, x + .16, h, z + .16, c.map(v => v * .6), 8); },
@@ -43,7 +43,7 @@ const DRAW = {
   turnstile(o, b) { const w = b.x1 - b.x0, n = Math.max(1, Math.round(w / 1.2)); for (let i = 0; i < n; i++) { const x0 = b.x0 + w * i / n + .02, x1 = b.x0 + w * (i + 1) / n - .02; box(o, x0, 0, b.z0, x1, b.y1 - .06, b.z1, hex('#9aa09c'), 8); box(o, x0 - .01, b.y1 - .06, b.z0 - .02, x1 + .01, b.y1, b.z1 + .02, dark, 8); box(o, x0 + .3, .78, b.z1, x1 - .3, .9, b.z1 + .015, i % 2 ? [2.4, .3, .12] : [.2, 2, .7], 2); } },
   bench(o, b) { box(o, b.x0 + .05, .08, b.z0 + .1, b.x1 - .05, b.y1 - .05, b.z1 - .1, hex('#7a5230'), 15); for (const x of [b.x0, b.x1 - .1]) box(o, x, 0, b.z0, x + .1, b.y1, b.z1, iron, 8); box(o, b.x0, b.y1 - .07, b.z0, b.x1, b.y1, b.z1, iron, 8); box(o, b.x0, .4, b.z0, b.x1, .48, b.z1, hex('#8a5f38'), 15); },
 };
-function disc(o, x, y, z, r, col) { for (let i = 0; i < 20; i++) { const a = i / 20 * 6.2832, b = (i + 1) / 20 * 6.2832; for (const [u, v] of [[0, 0], [Math.cos(b) * r, Math.sin(b) * r], [Math.cos(a) * r, Math.sin(a) * r]]) o.push(x + u, y, z + v, 0, 1, 0, ...col, 8); } }
+export function disc(o, x, y, z, r, col) { for (let i = 0; i < 20; i++) { const a = i / 20 * 6.2832, b = (i + 1) / 20 * 6.2832; for (const [u, v] of [[0, 0], [Math.cos(b) * r, Math.sin(b) * r], [Math.cos(a) * r, Math.sin(a) * r]]) o.push(x + u, y, z + v, 0, 1, 0, ...col, 8); } }
 
 /* returns { data, parts, ink, inkParts }: a part is { at, n, z0, z1 }, one per room; ink is the lettering, drawn over the walls */
 export function house(level) {

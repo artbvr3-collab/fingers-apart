@@ -13,6 +13,7 @@ import { Hold } from './modes/hold.js';
 import { Precise } from './modes/precise.js';
 import { Balls } from './modes/balls.js';
 import { Rooms } from './modes/rooms.js';
+import { Factory } from './modes/factory.js';
 import { PLACES } from './core/plans.js';
 import { Free } from './modes/free.js';
 import { UI } from './ui.js';
@@ -29,11 +30,11 @@ const app = {
   settings: store.settings, input: new Input(), eng: null, state: 'menu', still: true, wait: 0, pace: new Pace(),
   get sharp() { return this.state === 'play' ? this.pace.sharp : 1; },   // a menu is one still frame, it can be sharp
   changed() { store.save(); setVolume(this.settings.volume); if (this.state !== 'play') this.still = true; },
-  /* place: a building of the rooms, 'any' for a new one every time; left out, the last choice stays */
+  /* place: 'factory', a building of the rooms, or 'any' for a new one of them every time; left out, the last choice stays */
   start(id, place) {
-    if (!this.input.raw) { ui.check(); return; } if (place) this.pick = place; if (id === 'rooms') { const other = PLACES.filter(p => p.id !== this.place); this.place = this.pick && this.pick !== 'any' ? this.pick : other[Math.floor(Math.random() * other.length)].id; }
+    if (!this.input.raw) { ui.check(); return; } if (place) this.pick = place; if (id === 'rooms') { this.pick ??= 'factory'; const other = PLACES.filter(p => p.id !== this.place); this.place = this.pick !== 'any' ? this.pick : other[Math.floor(Math.random() * other.length)].id; }
     const runs = store.last('track', 6), counts = {}; for (const r of runs) for (const [a, v] of Object.entries(r.tax.acts)) counts[a] = (counts[a] || 0) + v.n;
-    this.eng = new Engine(this.settings); new MODES[id](this.eng, { level: nextStart(store.levels[id] ?? (id === 'balls' ? store.levels.precise : id === 'rooms' ? store.levels.balls * .5 : 0)), counts, place: this.place }); scene.reset(); this.go(); this.wait = 0;
+    this.eng = new Engine(this.settings); new (id === 'rooms' && this.place === 'factory' ? Factory : MODES[id])(this.eng, { level: nextStart(store.levels[id] ?? (id === 'balls' ? store.levels.precise : id === 'rooms' ? store.levels.balls * .5 : 0)), counts, place: this.place }); scene.reset(); this.go(); this.wait = 0;
   },
   go() { ui.hide(); hudBox.hidden = false; document.body.classList.add('play'); this.state = 'play'; this.pace.start(this.eng.level ? 'rooms' : 'pool'); },
   stop() { hudBox.hidden = true; document.body.classList.remove('play'); this.still = true; },

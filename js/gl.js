@@ -15,9 +15,13 @@ const MAP = 2048, HALF = 21, LMAP = 1024, MIPS = 5, SAMPLES = 4;
 /* the light of the open pool; indoors the scene brings its own */
 export const DAY = { sun: norm([.54, .62, .42]), sunny: [2.25, 1.82, 1.26] };
 
-const INST = 16, LENS = perspective(148 * Math.PI / 180, 1, .12, 13);
+const INST = 16, LENS = perspective(148 * Math.PI / 180, 1, .12, 26);
 /* what a lamp under the ceiling sees when it looks down */
 const lampView = p => mul(LENS, lookAlong(p, [0, -1, 0], [0, 0, 1]));
+
+/* a part { x0, x1, y0, y1, z0, z1 } (only z in the rooms) and a lamp; a part and the view: is any of its corners on the right side of every edge? */
+const lit = (q, { at: [x, y, z], reach: r }) => q.z0 < z + r && q.z1 > z - r && (q.x0 === undefined || q.x0 < x + r && q.x1 > x - r && q.y0 < y);
+function ahead(q, M) { let out = 31; for (let i = 0; i < 8; i++) { const x = i & 1 ? q.x1 : q.x0, y = i & 2 ? q.y1 : q.y0, z = i & 4 ? q.z1 : q.z0, a = M[0] * x + M[4] * y + M[8] * z + M[12], b = M[1] * x + M[5] * y + M[9] * z + M[13], w = M[3] * x + M[7] * y + M[11] * z + M[15]; out &= (a < -w) | (a > w) << 1 | (b < -w) << 2 | (b > w) << 3 | (w < 0) << 4; if (!out) return true; } return false; }
 
 export class Renderer {
   constructor(canvas, text) {
@@ -96,13 +100,13 @@ export class Renderer {
     this.pass(this.last, null, w => { this.bind(7, gl.TEXTURE_2D, this.done.tex, w.uT); this.bind(8, gl.TEXTURE_2D, this.calm.tex, w.uSoft); this.bind(10, gl.TEXTURE_2D, this.glow[0].tex, w.uBloom); deep(w); gl.uniform1f(w.uFx, detail > 0 ? 1 : 0); gl.uniform1i(w.uIn, +inside); gl.uniform1f(w.uGlowK, inside ? .085 : .04); gl.uniform1f(w.uBright, bright); gl.uniform1f(w.uGrain, (time * 60 % 64) * 5.588); });
     for (let i = 6; i < 11; i++) this.bind(i, gl.TEXTURE_2D, null); gl.bindVertexArray(null); gl.depthMask(true);
   }
-  /* `only`: a lamp, which needs just the parts within its reach */
+  /* `only`: a lamp, which needs just the parts within its reach; the picture needs those before the camera */
   draw({ p, u }, VP, items, lot, how, only) {
     const gl = this.gl; gl.useProgram(p); gl.uniformMatrix4fv(u.uVP, false, VP);
     for (const i of items) {
       gl.uniform1i(u.uKind, i.m ? 1 : 0); if (i.m) { gl.uniformMatrix4fv(u.uM, false, i.m); if (u.uSize) gl.uniform3fv(u.uSize, i.size || [1, 1, 1]); }
       if (u.uTint) gl.uniform3fv(u.uTint, i.tint || [1, 1, 1]); if (u.uGlow) gl.uniform4fv(u.uGlow, i.glow || [0, 0, 0, 0]); if (u.uAlpha) gl.uniform1f(u.uAlpha, i.alpha ?? 1);
-      gl.bindVertexArray(i.mesh.vao); if (i.parts) { for (const q of i.parts) if (!only || q.z0 < only.at[2] + only.reach && q.z1 > only.at[2] - only.reach) gl.drawArrays(gl.TRIANGLES, q.at, q.n); } else gl.drawArrays(gl.TRIANGLES, 0, i.mesh.n);
+      gl.bindVertexArray(i.mesh.vao); if (i.parts) { for (const q of i.parts) if (only ? lit(q, only) : q.x0 === undefined || ahead(q, VP)) gl.drawArrays(gl.TRIANGLES, q.at, q.n); } else gl.drawArrays(gl.TRIANGLES, 0, i.mesh.n);
     }
     if (lot.n) { gl.uniform1i(u.uKind, 2); gl.bindVertexArray(lot[how].vao); gl.drawArraysInstanced(gl.TRIANGLES, 0, lot[how].n, lot.n); }
   }

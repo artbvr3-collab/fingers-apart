@@ -4,24 +4,39 @@ import { C, hex, pool, capsule, cube, lathe, BUOY, BEACH, YELLOW, markCanvas } f
 import { house, doorColour } from './house.js';
 import { SIZE } from './core/rooms.js';
 import { LIGHT, RANGE, bake, flicker, grid } from './core/lamps.js';
+import { plant } from './plant.js';
+import * as works from './core/factory-lamps.js';
 import { figure } from './figure.js';
-import { floor } from './core/world.js';
+import { floor, cast, clear } from './core/world.js';
 import { WAVE, BLAST } from './modes/duel.js';
 import { clamp, ease, smooth } from './core/util.js';
 import { verticalFov } from './core/settings.js';
 
-const WARN = { burst: hex('#ff4a22'), low: hex('#ffb400'), high: hex('#0d3fd0'), bomb: hex('#e0208a') }, RING = 72, MANY = 130, SLICE = 2, IRON = hex('#2b2f33');   // SLICE: milliseconds of a frame for the bounced light
+const WARN = { burst: hex('#ff4a22'), low: hex('#ffb400'), high: hex('#0d3fd0'), bomb: hex('#e0208a') }, RING = 72, MANY = 130, SLICE = 2, IRON = hex('#2b2f33'), SHUT = hex('#a86a24');   // SLICE: milliseconds of a frame for the bounced light
+const FADE = .3, SPOT = 1.6, DIM = .012, FIRST = 30;   // the factory: seconds in which a lamp takes the place of another; metres after which the choice is made anew; the least share of a lamp that counts; milliseconds of the first frame for the bounced light
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
 
 const FOE = { suit: hex('#c22a17'), cap: C.white, pack: C.navy, eyes: C.navy, shoes: C.navy }, NEAR = [.6, 1.15];   // metres from the camera at which the figure is gone and fully there, indoors
 const HITS = [C.red, C.white, C.sun], HEADS = [C.sun, C.white], SHARDS = [C.aqua, C.white], DUST = [C.white, C.tile, C.aqua], BRASS = [C.sun];
 
 export class Scene {
-  constructor(canvas) { this.canvas = canvas; this.r = new Renderer(canvas, markCanvas()); this.pool = this.r.mesh(pool()); this.cap = this.r.mesh(capsule()); this.r.capsules(this.cap, this.r.mesh(capsule(8, 2))); this.buoy = this.r.mesh(lathe(BUOY)); this.ball = this.r.mesh(lathe(BEACH, 20)); this.yellow = this.r.mesh(lathe(YELLOW, 20)); this.post = this.r.mesh(cube(C.aqua)); this.cap2 = this.r.mesh(cube(C.white)); this.rings = []; this.reset(); }
+  constructor(canvas) { this.canvas = canvas; this.r = new Renderer(canvas, markCanvas()); this.pool = this.r.mesh(pool()); this.cap = this.r.mesh(capsule()); this.r.capsules(this.cap, this.r.mesh(capsule(8, 2))); this.buoy = this.r.mesh(lathe(BUOY)); this.ball = this.r.mesh(lathe(BEACH, 20)); this.yellow = this.r.mesh(lathe(YELLOW, 20)); this.post = this.r.mesh(cube(C.aqua)); this.cap2 = this.r.mesh(cube(C.white)); this.shutter = this.r.mesh(cubeOf(11)); this.rings = []; this.reset(); }
   /* the picture of a level is made once and kept until the next one; its bounced light is computed a little in every frame, the room of the player first */
   building(level, at) {
     if (this.shown !== level) { this.shown = level; const { data, parts, ink, inkParts } = house(level); this.house ??= this.r.mesh([]); this.ink ??= this.r.mesh([]); this.r.update(this.house, data); this.r.update(this.ink, ink); Object.assign(this, { parts, inkParts, grid: grid(level), lit: 0, baking: null, clock: 0 }); this.r.setGrid(this.grid.n, this.grid.sheets); }
     const { rooms } = level, t = performance.now(); while (this.lit < rooms.length && (this.lit <= at + 1 || performance.now() - t < SLICE)) { this.baking ??= bake(level, this.grid, this.lit); if (this.baking.next().done) { this.r.patchGrid(this.grid.n, this.grid.sheets, ...rooms[this.lit].probes); this.baking = null; this.lit++; } }
+  }
+  /* the factory: its walls and lamps are always the same, so its bounced light is computed once for as long as the page is open */
+  factory(level) {
+    const first = this.shown !== level; if (first) { this.shown = level; const { data, parts, ink, inkParts, strips } = plant(level); this.house ??= this.r.mesh([]); this.ink ??= this.r.mesh([]); this.r.update(this.house, data); this.r.update(this.ink, ink); Object.assign(this, { parts, inkParts, strips, clock: 0, slots: Array(LAMPS).fill(null), ranks: new Map(), gatesWere: '' }); if (!this.works) { const g = works.grid(level); this.works = { g, bake: works.bake(level, g), done: false }; } this.grid = this.works.g; this.r.setGrid(this.grid.n, this.grid.sheets); }
+    const w = this.works; if (w.done) return; const t = performance.now(), last = this.layer ?? this.grid.n[2]; let c = last; while (performance.now() - t < (first ? FIRST : SLICE)) { const q = w.bake.next(); if (q.done) { w.done = true; w.bake = null; this.r.setGrid(this.grid.n, this.grid.sheets); this.layer = undefined; return; } if (q.value.whole) c = q.value.c; } if (c < last) { this.r.patchGrid(this.grid.n, this.grid.sheets, c, last - 1); this.layer = c; }
+  }
+  /* LAMPS of its lamps shine directly, those that give most to what can be seen from here; they take turns softly */
+  shine(level, cam, dt) {
+    const gates = level.gates.map(g => +(g.k > .3)).join(''); if (gates !== this.gatesWere) { this.gatesWere = gates; this.ranks.clear(); } const key = [cam.x, cam.y, cam.z].map(v => Math.round(v / SPOT)).join(), jump = !this.eye || Math.hypot(cam.x - this.eye.x, cam.y - this.eye.y, cam.z - this.eye.z) > 4 || this.clock < .1; this.eye = { x: cam.x, y: cam.y, z: cam.z };
+    let list = this.ranks.get(key); if (!list) this.ranks.set(key, list = works.rank(level, this.eye, cast, clear)); const want = list.slice(0, LAMPS).filter(([, k]) => k > DIM).map(([l]) => l), slots = this.slots; if (jump) slots.fill(null);
+    slots.forEach((s, i) => { if (!s) return; s.k = clamp(s.k + (want.includes(s.l) ? dt : -dt) / FADE, 0, 1); if (!s.k) slots[i] = null; }); for (const l of want) if (!slots.some(s => s?.l === l)) { const i = slots.indexOf(null); if (i < 0) break; slots[i] = { l, k: jump ? 1 : .01 }; }
+    const lamps = slots.filter(Boolean).map(({ l, k }) => { const f = k * (calm.matches ? 1 : flicker(l, this.clock)); return { at: [l.x, l.y - .06, l.z], half: l.half, colour: l.colour.map(v => v * f * l.power), reach: l.reach }; }); return { sun: works.LIGHT.sun, sunny: works.LIGHT.sunny, fog: works.LIGHT.fog, lamps, grid: this.grid };
   }
   /* the lamps that matter from here, the nearest first; the next room is still behind a shut door */
   lamps(items, level, tail, at, p) {
@@ -51,18 +66,18 @@ export class Scene {
       fx.shake += (.5 + e.n * .02) * k; fx.roll += (Math.random() < .5 ? -1 : 1) * .035 * k; fx.zoom -= .03 * k; }
     if (e.name === 'down') fx.shake += .8;
   }
-  burst(p, n, v, colours, size = 1) { for (let i = 0; i < n && this.sparks.length < MANY; i++) { const a = Math.random() * 6.28, u = Math.random() * 1.6 - .5; this.sparks.push({ x: p.x, y: p.y, z: p.z, vx: Math.cos(a) * v * (.4 + Math.random()), vy: u * v, vz: Math.sin(a) * v * (.4 + Math.random()), t: 0, c: colours[i % colours.length], size }); } }
+  burst(p, n, v, colours, size = 1) { const low = this.shown?.zones && p ? p.y - cast(p.x, p.y, p.z, 0, -1, 0, 12) : null; for (let i = 0; i < n && this.sparks.length < MANY; i++) { const a = Math.random() * 6.28, u = Math.random() * 1.6 - .5; this.sparks.push({ x: p.x, y: p.y, z: p.z, vx: Math.cos(a) * v * (.4 + Math.random()), vy: u * v, vz: Math.sin(a) * v * (.4 + Math.random()), t: 0, c: colours[i % colours.length], size, low }); } }
 
   draw(eng, dt, { hideTarget = false } = {}) {
     const { p, e, cam, foes } = eng.view(), P = eng.player, indoors = eng.level, items = [], cap = this.cap, E = eng.enemy, m = eng.mode, flashes = [], tail = m?.tail ?? 0, at = m?.at ?? 0; let light = DAY; this.clock = (this.clock || 0) + dt;
-    if (indoors) { this.building(indoors, at); const z1 = indoors.rooms[tail].z1 + .4, z0 = indoors.rooms[Math.min(at + 1, indoors.rooms.length - 1)].z0 - .4, seen = q => q.z1 > z0 && q.z0 < z1; items.push({ mesh: this.house, parts: this.parts.filter(seen) }, { mesh: this.ink, parts: this.inkParts.filter(seen), alpha: .99 }); light = this.lamps(items, indoors, tail, at, p); } else items.push({ mesh: this.pool });
+    if (indoors?.zones) { this.factory(indoors); items.push({ mesh: this.house, parts: this.parts }, { mesh: this.ink, parts: this.inkParts, alpha: .99 }); light = this.shine(indoors, cam, dt); } else if (indoors) { this.building(indoors, at); const z1 = indoors.rooms[tail].z1 + .4, z0 = indoors.rooms[Math.min(at + 1, indoors.rooms.length - 1)].z0 - .4, seen = q => q.z1 > z0 && q.z0 < z1; items.push({ mesh: this.house, parts: this.parts.filter(seen) }, { mesh: this.ink, parts: this.inkParts.filter(seen), alpha: .99 }); light = this.lamps(items, indoors, tail, at, p); } else items.push({ mesh: this.pool });
     if (indoors) { this.indoors(items, eng, p, cam, foes, dt, flashes); } else if (cam.far > .55) figure(items, cap, P, p, dt, this.pose); else this.pose.muzzle = [p.x, p.y + 1.3, p.z];
     if (e && !foes && !(E.dead > 0) && !hideTarget) this.target(items, E, e, m, P);
     if (m?.cover) { const { b, k } = m.cover, w = b.x1 - b.x0, tall = b.y1 - b.y0, y = b.y0 - (1 - smooth(0, 1, k)) * tall, solid = (mesh, sx, sy, cy) => items.push({ mesh, m: new Float32Array([sx, 0, 0, 0, 0, sy, 0, 0, 0, 0, sx, 0, (b.x0 + b.x1) / 2, cy, (b.z0 + b.z1) / 2, 1]), size: [sx, sy, sx] }); solid(this.post, w, tall - .1, y + (tall - .1) / 2); solid(this.cap2, w + .06, .1, y + tall - .05); }
     if (this.flash > 0 && this.pose.muzzle && cam.far > .55) { const o = this.pose.muzzle, k = this.flash, d = this.pose.dir, big = P.weapon ? 1.8 : 1.4; flashes.push({ at: o.map((v, i) => v + d[i] * .25), reach: 6, colour: [2.6 * k * big, 1.6 * k * big, .65 * k * big] }); items.push({ mesh: cap, a: o, b: o.map((v, i) => v + d[i] * .34 * big * k), r: [.075 * big * k, .01], glow: [3, 2.3, 1, 1], noShadow: true }); for (let i = 0; i < 3; i++) { const a = this.star + i * 2.1, u = [-d[2] * Math.cos(a), Math.sin(a), d[0] * Math.cos(a)]; items.push({ mesh: cap, a: o, b: o.map((v, j) => v + (u[j] + d[j] * .5) * .2 * big * k), r: [.03 * k, .004], glow: [3, 1.8, .6, 1], noShadow: true }); } this.flash = Math.max(0, this.flash - dt / .05); }
     for (const s of m?.shots || []) { const k = Math.min(s.t, .03); items.push({ mesh: cap, a: [s.x - s.vx * k, s.y - s.vy * k, s.z - s.vz * k], b: [s.x, s.y, s.z], r: indoors ? [.018, .045] : [.05, .13], glow: [1.5, .16, .03, 1], noShadow: true }); }
     this.tracers = this.tracers.filter(t => { t.t += dt; const k = t.t / .06; if (k > 1) return false; const a = t.a || [p.x, p.y + 1.2, p.z], b = [t.to.x, t.to.y, t.to.z], at = q => a.map((v, i) => v + (b[i] - v) * q); items.push({ mesh: cap, a: at(clamp(k - .3, 0, 1)), b: at(clamp(k + .25, 0, 1)), r: [.012 + .012 * t.big, .02 + .02 * t.big], glow: [2.6, 2.1, 1, 1], noShadow: true }); return true; });
-    this.sparks = this.sparks.filter(s => { s.t += dt; s.vy -= 16 * dt; s.x += s.vx * dt; s.y += s.vy * dt; s.z += s.vz * dt; const f = floor(s.x, s.z) + .05; if (s.y < f) { s.y = f; s.vy *= -.4; s.vx *= .6; s.vz *= .6; } const k = (1 - s.t / .8) * s.size; if (k <= 0) return false; items.push({ mesh: cap, a: [s.x, s.y, s.z], b: [s.x - s.vx * .02, s.y - s.vy * .02, s.z - s.vz * .02], r: [.05 * k, .04 * k], tint: s.c, noShadow: true }); return true; });
+    this.sparks = this.sparks.filter(s => { s.t += dt; s.vy -= 16 * dt; s.x += s.vx * dt; s.y += s.vy * dt; s.z += s.vz * dt; const f = (s.low ?? floor(s.x, s.z)) + .05; if (s.y < f) { s.y = f; s.vy *= -.4; s.vx *= .6; s.vz *= .6; } const k = (1 - s.t / .8) * s.size; if (k <= 0) return false; items.push({ mesh: cap, a: [s.x, s.y, s.z], b: [s.x - s.vx * .02, s.y - s.vy * .02, s.z - s.vz * .02], r: [.05 * k, .04 * k], tint: s.c, noShadow: true }); return true; });
     let used = 0; const hoop = (x, z, r, from, to, inset, glow, alpha) => { const mesh = this.rings[used++] ??= this.r.mesh([], true); this.r.update(mesh, ring(x, z, r, from, to, inset)); items.push({ mesh, glow, alpha, noShadow: true }); };
     for (const w of m?.waves || []) hoop(w.x, w.z, w.r, WAVE[w.kind].from + .03, WAVE[w.kind].to, .25, [...WARN[w.kind], .85], .82 * smooth(26, 20, w.r));
     /* a shell: the outer hoop is the edge of the blast, the inner one reaches it at the moment of impact */
@@ -79,11 +94,18 @@ export class Scene {
     eng.foes.forEach((f, n) => { let pose = this.poses.get(f); if (!pose) this.poses.set(f, pose = {}); const from = items.length, at = foes[n], sink = f.dead > 0 ? smooth(.45, 0, f.dead) : 0; figure(items, this.cap, f, { x: at.x, y: at.y - sink * 1.4, z: at.z }, dt, pose, FOE);
       if (f.flash > 0) for (let i = from; i < items.length; i++) items[i].glow = [2.2, 2.1, 1.7, f.flash * .22]; if (f.kick > .5 && !(f.dead > 0)) flashes.push({ at: pose.muzzle, reach: 5, colour: [3.4 * f.kick, 1.7 * f.kick, .6 * f.kick] }); if (f.kick > .5 && !f.dead) items.push({ mesh: this.cap, a: pose.muzzle, b: pose.muzzle.map((v, i) => v + pose.dir[i] * .3), r: [.08 * f.kick, .01], glow: [3, 1.6, .6, 1], noShadow: true }); });
     const T = performance.now() / 1000, c = Math.cos(T * 1.4), s = Math.sin(T * 1.4), block = (l, sx, sy, sz, y, tint, dy = 0) => items.push({ mesh: this.cap2, m: new Float32Array([c * sx, 0, s * sx, 0, 0, sy, 0, 0, -s * sz, 0, c * sz, 0, l.x, y + dy, l.z, 1]), size: [sx, sy, sz], tint });
-    for (const r of eng.level.rooms) for (const l of r.loot) if (!l.taken) { const y = .42 + Math.sin(T * 2 + l.x) * .05; items.push({ mesh: this.cap, a: [l.x, .03, l.z], b: [l.x, .031, l.z], r: [.34, .34], glow: [1.6, 1.25, .3, .5], alpha: .35, noShadow: true });   // the same things as on the wheel
+    const level = eng.level, loot = level.loot || level.rooms.flatMap(r => r.loot); for (const l of loot) if (!l.taken) { const h = l.y || 0, y = h + .42 + Math.sin(T * 2 + l.x) * .05; items.push({ mesh: this.cap, a: [l.x, h + .03, l.z], b: [l.x, h + .031, l.z], r: [.34, .34], glow: [1.6, 1.25, .3, .5], alpha: .35, noShadow: true });   // the same things as on the wheel
       if (l.item === 0) { block(l, .46, .32, .2, y, C.red); block(l, .2, .06, .22, y, C.white); block(l, .06, .2, .22, y, C.white); } else if (l.item === 1) { items.push({ mesh: this.cap, a: [l.x - c * .14, y - .1, l.z - s * .14], b: [l.x + c * .14, y + .1, l.z + s * .14], r: [.07, .07], tint: C.sun }, { mesh: this.cap, a: [l.x + c * .14, y + .1, l.z + s * .14], b: [l.x + c * .24, y + .17, l.z + s * .24], r: [.02, .012], tint: C.steel }); } else if (l.item === 3) { block(l, .26, .34, .22, y, C.aqua); block(l, .28, .06, .24, y, C.white, .06); block(l, .12, .06, .12, y, C.steel, .2); } else { items.push({ mesh: this.cap, a: [l.x - c * .1, y, l.z - s * .1], b: [l.x + c * .1, y, l.z + s * .1], r: [.14, .14], tint: C.white }); block(l, .05, .3, .3, y, C.red); } }
+    if (level.zones) { this.gates(items, level); return; }
     for (const d of eng.level.gates) if (d.k < 1) { const { x0, x1, z0, z1, y1 } = d.box, w = x1 - x0, shift = Math.sign(d.x) * w * smooth(0, 1, d.k), slab = (sx, sy, sz, y, tint) => items.push({ mesh: this.cap2, m: new Float32Array([sx, 0, 0, 0, 0, sy, 0, 0, 0, 0, sz, 0, (x0 + x1) / 2 + shift, y, (z0 + z1) / 2, 1]), size: [sx, sy, sz], tint }); slab(w, y1, z1 - z0, y1 / 2, doorColour(eng.level.place)); slab(w, .12, z1 - z0 + .02, SIZE.low + .25, C.white); }
     /* a strip over every door: red is shut, green is open */
     for (const d of eng.level.gates) if (d.box.y1 === SIZE.doorHigh) items.push({ mesh: this.cap2, m: new Float32Array([.7, 0, 0, 0, 0, .07, 0, 0, 0, 0, .56, 0, d.x, SIZE.doorHigh + .16, d.z, 1]), size: [.7, .07, .56], glow: d.open ? [.1, 2.6, .7, 1] : [3, .07, .03, 1], noShadow: true });
+  }
+  /* the factory: shutters that roll up, and a strip over every opening: red, the area behind is not clear yet, green, it is */
+  gates(items, level) {
+    const put = (mesh, x, y, z, sx, sy, sz, more) => items.push({ mesh, m: new Float32Array([sx, 0, 0, 0, 0, sy, 0, 0, 0, 0, sz, 0, x, y, z, 1]), size: [sx, sy, sz], ...more });
+    for (const g of level.gates) if (g.k < 1) { const { x0, x1, z0, z1, y0, y1 } = g.box, low = y0 + (y1 - y0) * smooth(0, 1, g.k), x = (x0 + x1) / 2, z = (z0 + z1) / 2; put(this.shutter, x, (low + y1) / 2, z, x1 - x0, y1 - low, z1 - z0, { tint: SHUT }); put(this.cap2, x, low + .08, z, x1 - x0 + .02, .16, z1 - z0 + .04, { tint: C.sun }); }
+    for (const s of this.strips) { if (Math.hypot(s.x - this.eye.x, s.z - this.eye.z) > 26) continue; const free = s.to === 'exit' ? level.gates.find(g => g.id === 'exit').open : level.zones.find(q => q.id === s.to).clear; put(this.cap2, s.x, s.y, s.z, s.axis === 'v' ? .9 : .06, .07, s.axis === 'v' ? .06 : .9, { glow: free ? [.1, 2.6, .7, 1] : [3, .07, .03, 1], noShadow: true }); }
   }
   target(items, E, e, m, P) {
     if (E.life) { const r = E.shape.r * smooth(0, .12, E.pop) * (E.age > E.life - .5 ? .8 + .2 * Math.cos((E.life - E.age) * 40) : 1), c = Math.cos(E.pop * 3) * r, s = Math.sin(E.pop * 3) * r; items.push({ mesh: E.gun === 0 ? this.yellow : this.ball, m: new Float32Array([c, s, 0, 0, -s * .8, c * .8, r * .6, 0, s * .6, -c * .6, r * .8, 0, e.x, e.y, e.z, 1]), size: [r, r, r], glow: E.flash > 0 ? [2, 2, 1.8, E.flash * .6] : undefined }); return; }
@@ -95,6 +117,7 @@ export class Scene {
     const top = [e.x + up[0] * 1.76 * h, y + up[1] * 1.76 * h, e.z + up[2] * 1.76 * h], fx = P.p.x - e.x, fz = P.p.z - e.z, d = Math.hypot(fx, fz) || 1; items.push({ mesh: this.cap, a: top, b: top, r: [.2 * grow, .2 * grow], tint: C.white }, { mesh: this.cap, a: [top[0] + fx / d * .1, top[1], top[2] + fz / d * .1], b: [top[0] + fx / d * .12, top[1], top[2] + fz / d * .12], r: [.12 * grow, .11 * grow], tint: C.navy, glow: charge > 0 ? [...WARN[kind || 'burst'].map(k => k * 2.4), .4 + .6 * charge] : [0, 0, 0, 0] });
   }
 }
+const cubeOf = m => { const o = cube(); for (let i = 9; i < o.length; i += 10) o[i] = m; return o; };
 /* an expanding hoop that follows the slope of the floor */
 function ring(cx, cz, radius, from, to, inset) {
   const o = new Float32Array(RING * 6 * STRIDE); let k = 0; const v = (a, y, r) => { const x = cx + Math.cos(a) * r, z = cz + Math.sin(a) * r, u = [x, floor(clamp(x, -12.5, 12.5), z) + y, z, Math.cos(a), .3, Math.sin(a), 1, 1, 1, 0]; o.set(u, k); k += STRIDE; };

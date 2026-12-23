@@ -46,14 +46,14 @@ float sun(vec3 n){ vec3 q = (uSM * vec4(vP + n * .04, 1)).xyz * .5 + .5; if (any
 float shade(int i, vec3 p, float d){ vec3 q = lampUV(i, p); if (q.x < 0. || q.y < 0. || q.x > 1. || q.y > 1.) return 0.; float s = 0., r = (2.2 + 9. / (d + .5)) / 1024., z = q.z - .00016; for (int k = 5; k < 9; k++) s += texture(uLS, vec4(q.xy + DISC[k] * r, float(i), z)); if (s < .001 || s > 3.999 || uTaps < 6.) return s * .25; for (int k = 0; k < 5; k++) s += texture(uLS, vec4(q.xy + DISC[k] * r, float(i), z)); return s / 9.; }
 float ggx(vec3 n, vec3 v, vec3 l, float rough, float wide){ vec3 h = normalize(l + v); float a = rough * rough, a2 = a * a, nh = max(dot(n, h), 0.), q = nh * nh * (a2 - 1.) + 1., k = a / 2. + .001, nv = max(dot(n, v), .02), nl = max(dot(n, l), .02); return a2 / (q * q) / (4. * (nv * (1. - k) + k) * (nl * (1. - k) + k)) * nl * wide; }
 void main(){
-  int m = int(vM + .5); vec3 n = normalize(vN), c = vC, V = uEye - vP; float dist = length(V); vec3 v = V / dist, an = abs(n); float rough = .55, f0 = .04, metal = 0., near = smoothstep(26., 6., dist); vec3 self = vec3(0);
+  int m = int(vM + .5); vec3 n = normalize(vN), c = vC, V = uEye - vP; float dist = length(V); vec3 v = V / dist, an = abs(n); float rough = .55, f0 = .04, metal = 0., near = smoothstep(26., 6., dist); vec3 self = vec3(0); float foot = vP.y < 0. && uIn ? vP.y + 3.4 : vP.y;   // height over the floor; the factory has tunnels
   vec2 u = an.y > .6 ? vP.xz : an.x > an.z ? vP.zy : vP.xy; bool flatUp = an.y > .6;
   if (m == 2) { o = vec4(c, vA); return; }                                       // a light source
   if (m == 12) { float t = texture(uText, vC.xy).r; o = vec4(vec3(0), 0); c = mix(vec3(.02,.03,.04), vec3(.75,.2,.04), vC.z); if (t < .03) discard; self = vec3(t); }   // letters on a wall
   if (m == 1 || m == 3 || m == 4) {                                              // glazed tiles, 3: with a mark of the depth, 4: a floor without lanes
     if (m == 3) c = vec3(.653, .820, .790);
     float id = h1(floor(u * 4. + .001)), far = smoothstep(38., 8., dist); c *= 1. + (id - .5) * .16 * far; float seam = max(line(u.x, .25, .006), line(u.y, .25, .006)); c = mix(c, vec3(.52, .70, .71), seam * .75 * far); c = mix(c, vec3(.40, .60, .63), max(line(u.x, 2.5, .016), line(u.y, 2.5, .016)) * .7);
-    rough = .2 + seam * .5 + (id - .5) * .08; if (uIn) { vec2 e = vec2(h1(floor(u * 4. + .001) + 3.) - .5, h1(floor(u * 4. + .001) + 9.) - .5) * .022 * near; n = normalize(n + (flatUp ? vec3(e.x, 0, e.y) : an.x > an.z ? vec3(0, e.y, e.x) : vec3(e.x, e.y, 0))); float dirt = fbm(u * .9); c *= mix(1., .72, smoothstep(.45, .8, dirt)); if (m == 4) rough = mix(rough, .1, smoothstep(.5, .62, fbm(u * .55 + 11.))); if (!flatUp) c *= mix(.68, 1., smoothstep(0., .35, vP.y + dirt * .15)); }
+    rough = .2 + seam * .5 + (id - .5) * .08; if (uIn) { vec2 e = vec2(h1(floor(u * 4. + .001) + 3.) - .5, h1(floor(u * 4. + .001) + 9.) - .5) * .022 * near; n = normalize(n + (flatUp ? vec3(e.x, 0, e.y) : an.x > an.z ? vec3(0, e.y, e.x) : vec3(e.x, e.y, 0))); float dirt = fbm(u * .9); c *= mix(1., .72, smoothstep(.45, .8, dirt)); if (m == 4) rough = mix(rough, .1, smoothstep(.5, .62, fbm(u * .55 + 11.))); if (!flatUp) c *= mix(.68, 1., smoothstep(0., .35, foot + dirt * .15)); }
     if (m == 3) { float t = texture(uText, vC.xy).r; c = mix(c, vec3(.012, .05, .12), t); }
     if (m == 1 && !uIn && flatUp && vC.r > .5) {                                  // swimming lanes on the floor
       float lane = line(vP.x + 1.25, 2.5, .13) * step(abs(vP.x), 11.6) * (1. - step(22., abs(vP.z))); float t = band(abs(vP.z), 22., .13) * step(abs(fract((vP.x + 1.25) / 2.5 + .5) - .5) * 2.5, .5) * step(abs(vP.x), 12.); c = mix(c, vec3(.018, .085, .20), max(lane, t) * .93);
@@ -61,13 +61,13 @@ void main(){
   }
   if (m == 5) {                                                                  // concrete: cast in panels, holes of the ties, runs of water
     float s = fbm(u * 1.3), g = n2(u * 38.); c *= .74 + s * .42 + (g - .5) * .12 * near; vec2 q = vec2(1.8, 1.4); float seam = max(line(u.x, q.x, .008), line(u.y, q.y, .008)); c *= 1. - seam * .55; vec2 w = abs(fract(u / q) - .5) * q; c *= 1. - .6 * smoothstep(.035, .02, length(w - vec2(.55, .4))) * near;
-    if (!flatUp) { c *= 1. - .3 * smoothstep(.55, .85, n2(vec2(u.x * 3.1, u.y * .22))); c *= mix(.6, 1., smoothstep(0., .5, vP.y + s * .3)); } rough = .8;
+    if (!flatUp) { c *= 1. - .3 * smoothstep(.55, .85, n2(vec2(u.x * 3.1, u.y * .22))); c *= mix(.6, 1., smoothstep(0., .5, foot + s * .3)); } rough = .8;
   }
   if (m == 6) {                                                                  // a poured floor with wet places
     float s = fbm(u * .7), g = n2(u * 45.), wet = smoothstep(.47, .60, fbm(u * .42 + 5.)); c *= .72 + s * .5 + (g - .5) * .1 * near; c *= 1. - .6 * max(line(u.x, 3., .009), line(u.y, 3., .009)); c *= 1. - wet * .35; rough = mix(.5 + g * .1, .07, wet); vec2 e = (vec2(n2(u * 9.), n2(u * 9. + 40.)) - .5) * .02 * (1. - wet) * near; n = normalize(n + vec3(e.x, 0, e.y));
   }
   if (m == 7) {                                                                  // white panels with dark joints
-    vec2 q = flatUp ? vec2(1.2) : vec2(1.2, 1.5); float seam = max(line(u.x, q.x, .007), line(u.y, q.y, .007)); c *= .93 + .1 * h1(floor(u / q)); c *= 1. - seam * .75; float s = fbm(u * 1.1); c *= 1. - .14 * smoothstep(.5, .8, s); if (!flatUp) c *= mix(.72, 1., smoothstep(0., .25, vP.y + s * .1)); rough = .3 + s * .15 + seam * .4;
+    vec2 q = flatUp ? vec2(1.2) : vec2(1.2, 1.5); float seam = max(line(u.x, q.x, .007), line(u.y, q.y, .007)); c *= .93 + .1 * h1(floor(u / q)); c *= 1. - seam * .75; float s = fbm(u * 1.1); c *= 1. - .14 * smoothstep(.5, .8, s); if (!flatUp) c *= mix(.72, 1., smoothstep(0., .25, foot + s * .1)); rough = .3 + s * .15 + seam * .4;
   }
   if (m == 8) {                                                                  // painted metal, worn to the steel
     float s = fbm(u * 4.6 + vC.xy * 9.), wear = smoothstep(.72, .77, s + n2(u * 23.) * .09); c = mix(c * (.86 + .22 * n2(u * 1.7)), vec3(.20, .17, .15), wear * .8); rough = mix(.42, .65, wear); metal = wear * .4;
@@ -78,6 +78,10 @@ void main(){
   }
   if (m == 13) { float b = fbm(vec2((vP.x + vP.z) * 3., vP.y * 2. - uTime * .35)), rim = pow(1. - abs(dot(n, v)), 2.); self = c * (.12 + b * b * 1.5 + rim * .7); c *= .15; rough = .06; }   // a tank of glowing water
   if (m == 14) { vec2 q = vec2(.09, .055), i = floor(u / q), w = abs(fract(u / q) - .5); float r = h1(i + floor(vP.xz * .5)), on = step(.72, r) * step(.35, h1(i + floor(uTime * (1. + r * 5.)))); float d = step(w.x, .16) * step(w.y, .2); self = d * on * (r > .95 ? vec3(2.6, .7, .1) : r > .84 ? vec3(.2, 2.2, 1.2) : vec3(.3, 1.1, 2.6)); c *= .7 + .5 * step(.44, w.y); rough = .4; }   // a rack of servers
+  if (m == 10) {                                                                 // brick, a corner here and there gone
+    vec2 q = vec2(.24, .08); if (flatUp) q = vec2(.24, .12); float row = floor(u.y / q.y); vec2 w = vec2(u.x + q.x * .5 * mod(row, 2.), u.y); float id = h1(floor(w / q + .001)), s = fbm(u * .8), far = smoothstep(22., 7., dist), seam = max(line(w.x, q.x, .006), line(w.y, q.y, .006)) * far; c *= .72 + s * .45 + (id - .5) * .34 * far; c = mix(c, vec3(.30, .28, .25), seam * .55); if (!flatUp) c *= mix(.6, 1., smoothstep(0., .5, foot + s * .3)); rough = .85;
+  }
+  if (m == 16) { vec2 w = u * 9., i = floor(w); w = fract(w) - .5; w = mod(i.x + i.y, 2.) > .5 ? w : w.yx; float d = smoothstep(.12, .04, abs(w.x)) * smoothstep(.45, .3, abs(w.y)) * smoothstep(12., 4., dist), s = fbm(u * 1.4); c *= .72 + s * .4 + d * .55; rough = .45 - d * .15 + s * .1; metal = .3; }   // a floor plate with ribs
   if (m == 15) { float g = n2(vec2(u.x * 2.2, u.y * 34.)); c *= .72 + g * .4; c *= 1. - .7 * line(u.y, .3, .008); rough = .75; }   // boards
   if (m == 20) rough = .62;
 

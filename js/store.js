@@ -15,5 +15,5 @@ export const store = {
   setProfile(id, { sticks, actions }) { this.pads[id] = { sticks, actions }; this.save(); },
   resetProfile(id) { delete this.pads[id]; this.save(); },
   addRun(run) { this.runs = [...this.runs, run].slice(-KEEP); this.save(); },
-  last(mode, n = 10) { return this.runs.filter(r => r.mode === mode).slice(-n); },
+  last(mode, n = 10, like = () => true) { return this.runs.filter(r => r.mode === mode && like(r)).slice(-n); },
 };
