@@ -75,6 +75,8 @@ const vec2 DISC[9] = vec2[9](vec2(0), vec2(.53,.14), vec2(-.41,.38), vec2(.07,-.
   }
   if (m == 16) { vec2 w = u * 9., i = floor(w); w = fract(w) - .5; w = mod(i.x + i.y, 2.) > .5 ? w : w.yx; float d = smoothstep(.12, .04, abs(w.x)) * smoothstep(.45, .3, abs(w.y)) * smoothstep(12., 4., dist), s = fbm(u * 1.4); c *= .72 + s * .4 + d * .55; rough = .45 - d * .15 + s * .1; metal = .3; }   // a floor plate with ribs
   if (m == 15) { float g = n2(vec2(u.x * 2.2, u.y * 34.)); c *= .72 + g * .4; c *= 1. - .7 * line(u.y, .3, .008); rough = .75; }   // boards
+  if (m == 21) { float s = fbm(u * 1.6), g = n2(vec2(u.x * 3., u.y * 40.)); c *= .9 + s * .16; c *= 1. - .10 * smoothstep(.72, .95, g) * near; if (!flatUp) c *= mix(.8, 1., smoothstep(0., .22, foot + s * .08)); rough = .26 + s * .2; }   // enamel: clean, a little scuffed
+  if (m == 19) { float s = fbm(u * 2.3), g = n2(u * 60.); c *= .86 + s * .2; n = normalize(n + (vec3(n2(u * 7.), 0, n2(u * 7. + 30.)) - vec3(.5, 0, .5)) * .35 * near); self = vec3(.5, .7, 1.) * smoothstep(.93, .99, g * (.8 + .2 * n2(u * 60. + 9.))) * .05 * near; rough = .85; }   // snow
   if (m == 20) rough = .62;
 
 `;

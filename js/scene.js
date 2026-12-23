@@ -13,7 +13,7 @@ import { Works } from './gl-site.js';
 import { Bake } from './bake.js';
 import { figure } from './figure.js';
 import { COLOURS, FOES, LOOKS } from './models.js';
-import { floor, cast, clear } from './core/world.js';
+import { floor, cast, clear, support } from './core/world.js';
 import { WAVE, BLAST } from './modes/duel.js';
 import { clamp, ease, smooth } from './core/util.js';
 import { verticalFov } from './core/settings.js';
@@ -41,6 +41,12 @@ export class Scene {
   site(level) {
     const w = this.works = this.raise(level.place); if (this.shown !== level) { this.shown = level; const { data, parts } = loosePicture(level); this.loose ??= this.r.mesh([]); this.r.update(this.loose, data); Object.assign(this, { looseParts: parts, strips: w.strips, clock: 0, slots: Array(LAMPS).fill(null), ranks: new Map(), gatesWere: '', hand: null }); this.grid = w.g; this.r.setGrid(this.grid.n, this.grid.sheets); }
     this.settle(w.first); w.first = false;
+  }
+  /* flakes that fall in through a hole in the roof, each always down the same way to the first floor under it */
+  snow(items, level, t) {
+    const area = level.plan.snowfall; if (!area) return; const [x0, v0, x1, v1] = area, share = k => { const v = Math.sin(k * 127.1) * 43758.5; return v - Math.floor(v); };
+    this.flakes ??= Array.from({ length: 130 }, (_, i) => { const x = x0 + share(i + 1) * (x1 - x0), z = -v0 - share(i + 200) * (v1 - v0); return { x, z, low: support(x - 1, z - .8, level.high, 0), at: share(i + 400) * 30, v: .9 + share(i + 600) * .7, r: .008 + share(i + 800) * .009 }; });
+    for (const f of this.flakes) { const h = level.high - f.low, y = h - (t * f.v + f.at) % h, k = 1 - y / h, x = f.x - k * 1 + Math.sin(t * .9 + f.at) * .22, z = f.z - k * .8 + Math.cos(t * .7 + f.at * 2) * .22; items.push({ mesh: this.cap, a: [x, f.low + y, z], b: [x + .006, f.low + y + .02, z], r: [f.r, f.r], tint: [.8, .9, 1], glow: [.42, .56, .8, .55], alpha: .8, noShadow: true }); }
   }
   /* the building of a place; without it: about `ms` of work on it, and nothing as long as it is not finished */
   raise(place, ms = Infinity) {
@@ -112,7 +118,7 @@ export class Scene {
 
   draw(eng, dt, { hideTarget = false } = {}) {
     this.people = []; this.rough = []; const { p, e, cam, foes } = eng.view(), P = eng.player, indoors = eng.level, items = [], cap = this.cap, E = eng.enemy, m = eng.mode, flashes = [], tail = m?.tail ?? 0, at = m?.at ?? 0; let light = DAY; this.clock = (this.clock || 0) + dt;
-    if (indoors?.zones) { this.site(indoors); const w = this.works; items.push(w.house, w.ink); if (w.glass) items.push(w.glass); if (this.looseParts.length) items.push({ mesh: this.loose, parts: this.looseParts }); light = this.shine(indoors, cam, dt, eng, p); light.torch = P.down > 0 ? null : this.torch(P, p, cam, dt); w.light.house = w.house; light.mirrors = (eng.s.detail ?? 2) > 1 && !!w.light.trace && !!this.r.deep; light.solids = light.mirrors ? this.solids(indoors, cam) : []; } else if (indoors) { this.building(indoors, at); const z1 = indoors.rooms[tail].z1 + .4, z0 = indoors.rooms[Math.min(at + 1, indoors.rooms.length - 1)].z0 - .4, seen = q => q.z1 > z0 && q.z0 < z1; items.push({ mesh: this.house, parts: this.parts.filter(seen) }, { mesh: this.ink, parts: this.inkParts.filter(seen), alpha: .99 }); light = this.lamps(items, indoors, tail, at, p); } else items.push({ mesh: this.pool });
+    if (indoors?.zones) { this.site(indoors); const w = this.works; items.push(w.house, w.ink); if (w.glass) items.push(w.glass); this.snow(items, indoors, performance.now() / 1000); if (this.looseParts.length) items.push({ mesh: this.loose, parts: this.looseParts }); light = this.shine(indoors, cam, dt, eng, p); light.torch = P.down > 0 ? null : this.torch(P, p, cam, dt); w.light.house = w.house; light.mirrors = (eng.s.detail ?? 2) > 1 && !!w.light.trace && !!this.r.deep; light.solids = light.mirrors ? this.solids(indoors, cam) : []; } else if (indoors) { this.building(indoors, at); const z1 = indoors.rooms[tail].z1 + .4, z0 = indoors.rooms[Math.min(at + 1, indoors.rooms.length - 1)].z0 - .4, seen = q => q.z1 > z0 && q.z0 < z1; items.push({ mesh: this.house, parts: this.parts.filter(seen) }, { mesh: this.ink, parts: this.inkParts.filter(seen), alpha: .99 }); light = this.lamps(items, indoors, tail, at, p); } else items.push({ mesh: this.pool });
     if (indoors) { this.indoors(items, eng, p, cam, foes, dt, flashes); } else { figure(P, p, dt, this.pose); if (cam.far > .55) this.person('hero', P, p, this.pose); }
     if (e && !foes && !(E.dead > 0) && !hideTarget) this.target(items, E, e, m, P);
     if (m?.cover) { const { b, k } = m.cover, w = b.x1 - b.x0, tall = b.y1 - b.y0, y = b.y0 - (1 - smooth(0, 1, k)) * tall, solid = (mesh, sx, sy, cy) => items.push({ mesh, m: new Float32Array([sx, 0, 0, 0, 0, sy, 0, 0, 0, 0, sx, 0, (b.x0 + b.x1) / 2, cy, (b.z0 + b.z1) / 2, 1]), size: [sx, sy, sx] }); solid(this.post, w, tall - .1, y + (tall - .1) / 2); solid(this.cap2, w + .06, .1, y + tall - .05); }

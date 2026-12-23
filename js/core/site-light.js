@@ -12,7 +12,7 @@ export const WARM = [1, .66, .32], PALE = [1, .86, .58], COLD = [.62, .86, 1.1],
 /* the lamps of a plan: [x, v, y, look, colour, brightness (DEAD: the lamp only hangs there), reach, worn: it stutters]; a tube and a cage hang under a low ceiling, a bell in a high hall */
 export const hang = lamps => lamps.map(([x, v, y, kind, colour, power, reach, worn = 0]) => ({ x, y, z: -v, kind, colour, power: power * STRONG, reach, worn, dead: !power, size: { tube: .05, cage: .13, bell: .28 }[kind], half: kind === 'tube' ? [0, 0, .75] : [.07, 0, 0], beat: false }));
 /* the fires: the light they give to the places around them, in the grid only */
-const EMIT = { smelter: [.5, .16, .035], ladle: [.34, .11, .02], mould: [.4, .13, .025], furnace: [.24, .075, .015], console: [.012, .03, .034], rack: [.008, .02, .036] };
+const EMIT = { smelter: [.5, .16, .035], ladle: [.34, .11, .02], mould: [.4, .13, .025], furnace: [.24, .075, .015], console: [.012, .03, .034], rack: [.008, .02, .036], growrack: [.11, .024, .09], reactor: [.02, .12, .115], cores: [.012, .04, .07] };
 const PAINT = { wall: [.40, .37, .33], sill: [.40, .37, .33], roof: [.22, .21, .20], earth: [.30, .29, .27], lid: [.30, .29, .27], deck: [.20, .21, .21], step: [.24, .24, .23], container: [.42, .24, .14], crate: [.36, .28, .19], partition: [.55, .56, .55] }, OTHER = [.27, .24, .21], GROUND = [.24, .23, .21];
 
 const RAYS = Array.from({ length: 40 }, (_, i) => { const y = 1 - 2 * (i + .5) / 40, a = i * 2.399963, r = Math.sqrt(1 - y * y); return [Math.cos(a) * r, y, Math.sin(a) * r]; }), AGAIN = 1.15, SQUARE = 2.2;

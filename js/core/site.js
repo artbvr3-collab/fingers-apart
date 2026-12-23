@@ -15,7 +15,11 @@
      walls: [line, from, to, bottom, top]; roofs: [x0, v0, x1, v1, y]; ground, dug: the ground and what is dug out of it, open: where that has no lid
      decks: floors above, [x0, v0, x1, v1, y (UP)]; gaps: holes in them; stairs: [across0, across1, axis, foot, direction it climbs, y at the foot]
      rails, panes: [x0, v0, x1, v1, y, (height)]; things: machines and cover, [kind, x0, v0, x1, v1, height, y of its floor]; loose: cover that is there in half of the runs
-     shelves: things to find lie here; checkpoints: after a knockdown, the nearest nobody can see; start, yard: where a run begins and ends */
+     shelves: things to find lie here; checkpoints: after a knockdown, the nearest nobody can see; start, yard: where a run begins and ends
+     floors: the heights of all floors, [BASE, 0, UP] if left out; sky: holes in the roof, bars: how far apart and how many fields the bars across them make; snowfall: where flakes fall in
+     layered: floors lie over and under each other nearly everywhere: whoever steps off a crate looks for the floor beside it more carefully
+       (the factory does without, its ways are tuned as they are)
+     loud: areas that are never quiet; crew: who comes in through the exit at the end: into which area, where they stand (x), where they look */
 import { Index } from './world.js';
 import { CAMERA, SIZE } from './rooms.js';
 import { hang } from './site-light.js';

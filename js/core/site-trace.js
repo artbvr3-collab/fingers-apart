@@ -20,6 +20,9 @@ const glows = b => {
   if (b.kind === 'mould') put(x0 + .1, y1, z0 + .12, x1 - .1, y1 + out, z1 - .12, [4.4, 1.3, .2]);
   if (b.kind === 'console') for (const [p, q] of [[z0 - out, z0], [z1, z1 + out]]) put(x0 + .1, y0 + .7, p, x1 - .1, y0 + .98, q, [.10, .34, .40]);
   if (b.kind === 'rack') for (const [p, q] of [[x0 - out, x0], [x1, x1 + out]]) put(p, y0 + .2, z0 + .06, q, y1 - .1, z1 - .06, [.02, .07, .14]);
+  if (b.kind === 'growrack') for (const [p, q] of [[x0 - out, x0], [x1, x1 + out]]) for (const y of [.3, 1.0, 1.68]) put(p, y0 + y, z0 + .1, q, y0 + y + .3, z1 - .1, [.62, .13, .52]);
+  if (b.kind === 'reactor') { const h = y1 - y0; for (const [p, q] of [[z0 - out, z0], [z1, z1 + out]]) put(x - 1.2, y0 + 1, p, x + 1.2, y1 - 1.2, q, [.10, .62, .60]); for (const [p, q] of [[x0 - out, x0], [x1, x1 + out]]) put(p, y0 + 1, z - 1.2, q, y0 + h - 1.2, z + 1.2, [.10, .62, .60]); }
+  if (b.kind === 'cores') { const long = x1 - x0 > z1 - z0; for (const s of [0, 1]) long ? put(x0 + .05, y1 - .2, s ? z1 : z0 - out, x1 - .05, y1 - .1, s ? z1 + out : z0, [.35, 1.2, 2.1]) : put(s ? x1 : x0 - out, y1 - .2, z0 + .05, s ? x1 + out : x0, y1 - .1, z1 - .05, [.35, 1.2, 2.1]); }
   return o;
 };
 const cut = (list, h) => list.flatMap(b => { if (h.x0 >= b.x1 || h.x1 <= b.x0 || h.z0 >= b.z1 || h.z1 <= b.z0) return [b]; const l = Math.max(b.x0, h.x0), r = Math.min(b.x1, h.x1), p = Math.max(b.z0, h.z0), q = Math.min(b.z1, h.z1); return [{ ...b, x1: l }, { ...b, x0: r }, { ...b, x0: l, x1: r, z1: p }, { ...b, x0: l, x1: r, z0: q }].filter(c => c.x1 - c.x0 > .001 && c.z1 - c.z0 > .001); });
@@ -86,9 +89,11 @@ export function* reachable(lamps, t) {
   }
   const meet = lamps.map(() => new Set()); for (const s of sets) for (const p of s) for (const q of s) if (p !== q) meet[p].add(q);
   const channel = lamps.map(() => -1), taken = i => new Set([...meet[i]].map(j => channel[j]).filter(c => c >= 0)), left = new Set(lamps.flatMap((l, i) => l.dead ? [] : [i]));
-  while (left.size) { let best = -1, score = -1; for (const i of left) { const s = taken(i).size * 100 + meet[i].size; if (s > score) { score = s; best = i; } } const no = taken(best); let c = 0; while (no.has(c)) c++; channel[best] = c; left.delete(best); }   // the one with the least choice first
+  /* the one with the least choice first; if that takes too many channels, step back and try another one for those before */
+  const next = () => { let best = -1, score = -1; for (const i of left) { const s = taken(i).size * 100 + meet[i].size; if (s > score) { score = s; best = i; } } return best; }; let tries = 20000;
+  const paint = () => { if (!left.size) return true; if (--tries < 0) return false; const i = next(), no = taken(i); left.delete(i); for (let c = 0; c < CHANNELS; c++) if (!no.has(c)) { channel[i] = c; if (paint()) return true; } channel[i] = -1; left.add(i); return false; }, done = paint();
   const data = new Uint32Array(sets.length * 2).fill(0xffffffff), put = (o, c, id) => { const k = o * 2 + (c >> 2), s = (c & 3) * 8; data[k] = (data[k] & ~(255 << s) | id << s) >>> 0; };
-  const need = Math.max(...channel) + 1; if (need > CHANNELS) throw new Error(`${need} lamps in one place, at most ${CHANNELS} can meet`); sets.forEach((s, o) => { for (const id of s) put(o, channel[id], id); });
+  if (!done) { const s = sets.reduce((a, b) => b.size > a.size ? b : a); throw new Error(`too many lamps meet, ${CHANNELS} can; in one cell ${[...s].map(i => `${lamps[i].x} ${-lamps[i].z}`).join(', ')}`); } sets.forEach((s, o) => { for (const id of s) put(o, channel[id], id); });
   const worn = lamps.map((l, id) => ({ l, id })).filter(q => q.l.worn && !q.l.dead); for (let c = 0; c < nz; c++) for (let b = 0; b < ny; b++) for (let a = 0; a < nx; a++) { const x = X + (a + .5) * sx, y = Y + (b + .5) * sy, z = Z + (c + .5) * sz; let best = NONE, far = 14; for (const { l, id } of worn) { const d = Math.hypot(l.x - x, (Math.floor((l.y + 3.52) / 3.4) - Math.floor((y + 3.52) / 3.4)) * 6, l.z - z); if (d < far) { far = d; best = id; } } put(at(a, b, c), 7, best); }
   return { data, channel, most: Math.max(...sets.map(s => s.size)) };
 }

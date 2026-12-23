@@ -6,7 +6,7 @@ import { HEAD, SKY, DEPTH, TOOLS, GGX, SURFACE } from './glsl.js';
 import { CELLS, NONE, MOON } from './core/site-trace.js';
 import { FOES } from './models.js';
 
-export const SHINES = 8, MANY = 60, SPOTS = 4, AIRY = 6, PEOPLE = 8, LIMBS = 256, SOLIDS = 6;   // floors that are mirrors; lamps; the flashlight and up to three shots; lamps whose light hangs in the air; people, their capsules and loose boxes in a reflection
+export const SHINES = 12, MANY = 64, SPOTS = 4, AIRY = 6, PEOPLE = 8, LIMBS = 256, SOLIDS = 6;   // floors that are mirrors; lamps; the flashlight and up to three shots; lamps whose light hangs in the air; people, their capsules and loose boxes in a reflection
 const f = v => { const s = String(v); return /[.e]/.test(s) ? s : s + '.'; }, vec = a => `vec3(${a.map(f)})`;
 /* per lamp: place, reach | size, half of the tube, brightness now (1 is full), layer of the moving shadows or −1 | light now, strength of those shadows */
 export const LAMP = `
@@ -63,6 +63,12 @@ ${more}
 void main(){
 ${body || SURFACE}
 ${body ? '' : `  if (m == 17) { o = vec4(c * uL[int(vU.x) * 3 + 1].z, 1); return; }             // the glass of a lamp
+  /* a pane, vC: where on it and how high it is. Clear in the middle, frost along the edges, more of a mirror the flatter one looks */
+  if (m == 18) {
+    if (dot(n, v) < 0.) n = -n; float nv = dot(n, v), fr = pow(1. - nv, 4.), hi = vC.z, y = vC.y * hi, w = min(vC.x, 1. - vC.x) / max(fwidth(vC.x), 1e-5) * length(fwidth(u)), f = n2(u * 5.) * .5 + n2(u * 13.) * .3 + n2(u * 31.) * .2;
+    float frost = smoothstep(.30, .0, min(w, y * 1.2) - f * .34) * .42 + smoothstep(.62, .9, fbm(u * vec2(1.7, .5) + 3.)) * .035, a = .045 + frost + fr * .5; vec4 r, g, b; grid(vP + n * .4, r, g, b); vec3 E = max(vec3(r.x, g.x, b.x), vec3(0)); vec4 q = vec4(1, reflect(-v, n) * 1.3); vec3 M = max(vec3(dot(r, q), dot(g, q), dot(b, q)), vec3(0));
+    vec3 L = uTP - vP; float d = length(L), t = torch(L, d); vec3 k = E * vec3(.62, .74, .80) * 1.3 + uTC * t * .22; vec3 s = M * 1.1 + uTC * t * ggx(n, v, L / d, .2, 1.) * .05; o = vec4((k * (frost + .045) + s * (fr * .5 + .02)) / a, a); return;
+  }
 `}  vec3 lit; float ink = self.x, nv = max(dot(n, v), 0.); vec3 gn = normalize(vN), R = reflect(-v, n); uvec2 near4 = lampsAt(vP + gn * .05);
   bool map = vU.z > .5 && uReady > 0., mask = vU.z > 1.5 && uReady > 0.; vec4 m0 = vec4(0), m1 = vec4(0); if (mask) { m0 = texture(uMask0, vU.xy); m1 = texture(uMask1, vU.xy); }
   /* light that has bounced: from the points in the air, and on the building itself from the traced sheet */
@@ -90,26 +96,37 @@ ${body ? `  /* a negative share: a thin edge of cold light and a little of its o
 ` : '  lit = mix(lit, vG.rgb, vG.a);\n'}  o = vec4(lit, vA);
 }`;
 export const FRAG = frag();
-/* the night over the holes in the roof */
+/* The night outside. uOut 0: clouds over the holes in the roof. 1: mountains under a torn sky, and snow driving past: `far` and `close`
+   ridges, a slope of snow below, flakes in three depths that move with the wind and not with the player */
 export const NIGHT = `${HEAD}
-in vec2 uv; out vec4 o; uniform mat4 uInv; uniform vec3 uEye; ${SKY}
-void main(){ vec4 a = uInv * vec4(uv * 2. - 1., 1, 1); vec3 d = normalize(a.xyz / a.w - uEye); float s = max(dot(d, uSun), 0.), cloud = n2(d.xz / (d.y + .2) * 2.) * .6 + n2(d.xz / (d.y + .2) * 5.) * .4; vec3 c = mix(vec3(.035,.055,.10), vec3(.10,.15,.25), cloud) + vec3(.35,.5,.8) * (pow(s, 12.) * .5 + pow(s, 200.) * 1.5) + vec3(5., 6., 7.5) * smoothstep(.9990, .9994, s); o = vec4(c, 1); }`;
+in vec2 uv; out vec4 o; uniform mat4 uInv; uniform vec3 uEye; uniform float uOut, uTime; ${SKY}
+/* how high the ridge stands in a direction (east, south); noise in the plane, so that it closes behind one's back */
+float ridge(vec2 a, float k, float s){ float h = 0., w = .5; for (int i = 0; i < 5; i++) { h += w * (1. - abs(n2(a * k + s) * 2. - 1.)); k *= 2.1; w *= .48; s += 7.3; } return h; }
+/* snow and rock on a slope, by which way it falls */
+vec3 slopes(vec2 a, float e, float h, float k, float s, vec3 mist, float fog){ float d = (ridge(a + vec2(-a.y, a.x) * .012, k, s) - ridge(a - vec2(-a.y, a.x) * .012, k, s)) * 9., z = atan(a.x, a.y), r = n2(vec2(z * k * 9. + e * 8., e * 21. + s)) * .5 + n2(vec2(z * k * 21. - e * 14., e * 52.)) * .3 + n2(vec2(z * k * 50., e * 110.)) * .2; float lit = clamp(.42 - d * .8 + (r - .5) * .5, .05, 1.), rock = smoothstep(.52, .70, r + (e / max(h, .01) - .5) * .25); return mix(mix(vec3(.085, .125, .20) * lit * 1.5, vec3(.007, .010, .018), rock * .85), mist, fog); }
+void main(){ vec4 q = uInv * vec4(uv * 2. - 1., 1, 1); vec3 d = normalize(q.xyz / q.w - uEye); float s = max(dot(d, uSun), 0.);
+  if (uOut < .5) { float cloud = n2(d.xz / (d.y + .2) * 2.) * .6 + n2(d.xz / (d.y + .2) * 5.) * .4; vec3 c = mix(vec3(.035,.055,.10), vec3(.10,.15,.25), cloud) + vec3(.35,.5,.8) * (pow(s, 12.) * .5 + pow(s, 200.) * 1.5) + vec3(5., 6., 7.5) * smoothstep(.9990, .9994, s); o = vec4(c, 1); return; }
+  float a = atan(d.x, -d.z), e = d.y / max(length(d.xz), .001); vec2 b = normalize(d.xz), w = d.xz / (max(d.y, 0.) + .22) + uTime * vec2(.012, .006); float cloud = n2(w * 1.6) * .5 + n2(w * 3.7) * .3 + n2(w * 8.) * .2, gap = smoothstep(.60, .42, cloud);
+  vec3 mist = vec3(.020, .034, .062), c = mix(vec3(.010, .017, .034), vec3(.034, .054, .096), cloud) * (1. - gap * .5) + vec3(.35, .5, .8) * (pow(s, 8.) * .16 + pow(s, 90.) * .5) * (.4 + .6 * gap); c += vec3(5., 6., 7.5) * smoothstep(.9988, .9993, s) * (.35 + .65 * gap); c += vec3(.5, .62, .8) * step(.9965, h1(floor(d.xz / (d.y + .6) * 90.))) * gap * .3 * smoothstep(.15, .5, d.y); c = mix(mist * 1.6, c, smoothstep(.0, .5, e));
+  float far1 = .05 + .36 * ridge(b, 1.7, 3.) - .1, near1 = -.03 + .24 * ridge(b, 2.6, 21.) - .08; if (e < far1) c = slopes(b, e, far1, 1.7, 3., mist, .40 + .6 * smoothstep(.13, -.03, e)); if (e < near1) c = slopes(b, e, near1, 2.6, 21., mist, .08 + .92 * smoothstep(.09, -.03, e)); if (e < -.03) { vec2 p = d.xz / -d.y * 9. + uEye.xz; float g = n2(p * .13) * .6 + n2(p * .5) * .4; c = mix(vec3(.045, .068, .112) * (.5 + .7 * g), mist, smoothstep(-.7, -.03, e)); }
+  for (float k = 0.; k < 3.; k++) { float n = 34. + k * 26.; vec2 p = vec2(a * n * .5, e * n * .5) + uTime * vec2(-2.6 - k * .7, 3.2 + k * .5) + k * 17.; vec2 i = floor(p), f = fract(p) - .5; float r = h1(i + k * 9.); vec2 m = f - (vec2(r, h1(i + 5.)) - .5) * .7; float l = length(vec2(m.x + m.y * .4, m.y * .5)); c += vec3(.17, .23, .33) * smoothstep(.10 - k * .015, .02, l) * step(.5, r) * (.8 - k * .2); }
+  o = vec4(c, 1); }`;
 /* light hanging in the dust, along the look: lamps, the moon, the beam of the flashlight, a shot */
 export const AIR = `${HEAD}
 in vec2 uv; out vec4 o; ${DEPTH}${SKY.replace('uniform vec3 uSun;', 'uniform vec3 uSun; ')}${LAMP}${LIVE}
-uniform mat4 uInv; uniform vec3 uEye; uniform float uFog, uSteps, uTime; uniform int uNear[${AIRY}], uNN; uniform vec4 uFP[${SPOTS - 1}], uFC[${SPOTS - 1}]; uniform int uFN;
+uniform mat4 uInv; uniform vec3 uEye; uniform float uFog, uSteps, uTime, uOut; uniform int uNear[${AIRY}], uNN; uniform vec4 uFP[${SPOTS - 1}], uFC[${SPOTS - 1}]; uniform int uFN;
 float dust(vec3 q){ vec2 a = q.xz * .55 + q.y * vec2(.31, -.47) + uTime * vec2(.05, .03); return .45 + 1.1 * (n2(a) * .65 + n2(a * 2.7 + q.y) * .35); }
 void main(){ vec4 a = uInv * vec4(uv * 2. - 1., 1, 1); vec3 d = a.xyz / a.w - uEye; float l = length(d); d /= l; float far0 = length(view(uv)), D = min(far0, 26.), st = D / uSteps, dith = noise(gl_FragCoord.xy), t = st * dith; vec3 s = vec3(0); float mu = dot(d, uSun), ph = .35 + .9 * pow(max(mu * .5 + .5, 0.), 5.);
   for (float i = 0.; i < uSteps; i++) { vec3 q = uEye + d * t; t += st; vec3 e = vec3(0); { float m = 0.; for (float j = -1.; j < 2.; j++) { vec3 w = (uMoonM * vec4(q + d * st * j / 3., 1)).xyz * .5 + .5; m += texture(uMoon, vec3(w.xy, w.z - .001)); } e += uSunC * ph * .8 * m; }   // its edges are sharp: three places per step
     for (int k = 0; k < ${AIRY}; k++) { if (k >= uNN) break; int id = uNear[k]; vec4 a0 = uL[id * 3], a2 = uL[id * 3 + 2]; vec3 L = a0.xyz - q; float r = length(L); if (r > a0.w) continue; float c = cone(L.y / r); if (c <= 0.) continue; vec3 w = lens(-L); e += a2.rgb * c * reach(r, a0.w) * .5 * texture(uStill, vec4(w.xy, float(id), w.z - .0003)); }
     s += min(e, vec3(5.)) * dust(q) * exp(-t * uFog * .7); }
-  s *= st;
+  s *= st; float open = uOut > .5 && far0 > 60. ? .12 : 1.; s *= open;   // in front of a window hangs the storm that NIGHT paints, and no dust
   /* the beam is narrow: its own steps, only between the places where the look enters and leaves the cone */
   { const float C = .9216, C2 = C * C; vec3 w = uEye - uTP; float dv = dot(d, uTD), wv = dot(w, uTD), A = dv * dv - C2, B = 2. * (dv * wv - dot(d, w) * C2), K = wv * wv - dot(w, w) * C2, det = B * B - 4. * A * K, t0 = 0., t1 = 0.;
     if (det > 0.) { float h = sqrt(det), u0 = (-B - h) / (2. * A), u1 = (-B + h) / (2. * A); if (u0 > u1) { float x = u0; u0 = u1; u1 = x; } bool in0 = wv > 0. && K > 0.; if (A < 0.) { t0 = max(u0, 0.); t1 = u1; if (wv + dv * .5 * (max(u0, 0.) + u1) < 0.) t1 = t0; } else { if (in0) { t0 = 0.; t1 = u0 > 0. ? u0 : 1e3; } else { t0 = u1 > 0. && wv + dv * u1 > 0. ? u1 : u0 > 0. && wv + dv * u0 > 0. ? u0 : 1e3; t1 = 1e3; } } }
     else if (A > 0. && wv > 0.) t1 = 1e3; t1 = min(t1, min(far0, 24.)); if (t1 > t0) { float n = uSteps, h = (t1 - t0) / n; vec3 e = vec3(0); for (float i = 0.; i < n; i++) { float x = t0 + h * (i + dith); vec3 q = uEye + d * x, L = uTP - q; float r = length(L), k = torch(L, r) * smoothstep(.25, 1.6, r); vec3 z = spotUV(0, q); e += uTC * k * dust(q * 1.7) * texture(uLive, vec4(z.xy, 0., z.z - .0004)); } s += e * h * .34; } }
   for (int i = 0; i < ${SPOTS - 1}; i++) { if (i >= uFN) break; vec3 w = uFP[i].xyz - uEye; float x = clamp(dot(w, d), 0., far0), r = length(w - d * x); s += uFC[i].rgb * .35 * exp(-r * 1.6) * step(length(w) - .6, far0 + r); }
-  vec4 r, g, b; grid(uEye + d * D * .5, r, g, b); o = vec4((s + vec3(r.x, g.x, b.x) * .10 * D) * uFog, 1); }`;
+  vec4 r, g, b; grid(uEye + d * D * .5, r, g, b); o = vec4((s + vec3(r.x, g.x, b.x) * .10 * D * open) * uFog, 1); }`;
 /* the last pass: deep blacks, shadows and lights in the tones of the place, never quite black where something can be */
 export const LAST = `${HEAD}
 in vec2 uv; out vec4 o; uniform sampler2D uT, uSoft, uBloom; ${DEPTH} uniform float uFx, uGlowK, uBright, uGrain, uMuch; uniform vec3 uCold, uWarm;
