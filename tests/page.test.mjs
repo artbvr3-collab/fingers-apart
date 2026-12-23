@@ -47,6 +47,11 @@ test('a reload draws its arc around the reticle, without ring and dot as well; a
   assert.equal((await arc())[0], 'none'); await p.eval('trainer.eng.player.ammo[0] = 0; 0'); await press('reload'); await sleep(500); const [shown, part, done, clear] = await arc(); assert.equal(shown, 'inline'); assert.ok(part > .15 && part < .8, `${part}`); assert.equal(done, false); assert.equal(clear, 1);
   await until(async () => (await arc())[2], 3000, 'the sign at the end'); assert.equal(await p.eval('trainer.eng.player.reload'), 0); await until(async () => (await arc())[0] === 'none', 1000, 'its end'); await p.eval('trainer.eng.player.ammo[0] = 0; 0'); await press('reload'); await sleep(200); assert.equal((await arc())[0], 'inline'); await press('swap'); assert.equal((await arc())[0], 'none');
 });
+test('a shot of the Anvil throws the reticle on the screen itself, and it is back in the middle before the next one', opt, async () => {
+  await fresh(); await p.eval('trainer.start("rooms", "factory"); trainer.eng.mode.t = 1; trainer.eng.mode.step = () => {}; trainer.eng.foes = []; trainer.eng.player.weapon = 1; 0'); await sleep(300);
+  const r = await p.eval(`(async () => { const P = trainer.eng.player, dot = document.querySelector('#reticle .spot.line'), y = () => { const b = dot.getBoundingClientRect(); return innerHeight / 2 - (b.top + b.bottom) / 2; }, seen = []; const calm = y(); __tap(trainer.input.profile.actions.fire.i, 60); for (const end = performance.now() + 1700; performance.now() < end;) { await new Promise(requestAnimationFrame); seen.push([P.shots && 1.5 - P.cool, y()]); } return { calm, top: Math.max(...seen.map(s => s[1])), late: Math.max(...seen.filter(s => s[0] > 1).map(s => Math.abs(s[1]))), shots: P.shots }; })()`);
+  assert.equal(r.shots, 1); assert.ok(Math.abs(r.calm) < .6, `${r.calm}`); assert.ok(r.top > 750 * .08, `${r.top} px up`); assert.ok(r.late < .6, `${r.late} px off`);
+});
 test('the older buildings are out of the menu, and a choice of one falls back to the factory', opt, async () => {
   await fresh(); assert.doesNotMatch(await text(), /Rooms|Baths|Station|Lab|Depot/); await p.eval('trainer.start("rooms", "depot")'); assert.equal(await p.eval('trainer.eng.level.place'), 'factory'); await p.eval('trainer.pick = "any"; trainer.start("rooms")'); assert.equal(await p.eval('trainer.eng.level.place'), 'factory');
 });

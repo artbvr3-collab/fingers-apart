@@ -33,9 +33,6 @@ export const QUICK = .65;                      // a reload with rounds left take
 export const HIP = { smg: .024, pistol: .024 };
 const LOOSE = { move: .4, air: .5, heat: .5, most: 1.58, crouch: .85, zoomed: 3, closed: .92, cool: 3.2 };   // shares of the hip cone, all together never more than `most` times it; times the aimed cone in a long burst; `ads` at which it is closed; heat lost per second
 export const spreadOf = P => { const w = P.arms[P.weapon]; if (!w.hip) return 0; const hip = w.hip * (P.crouched ? LOOSE.crouch : 1) * Math.min(LOOSE.most, 1 + LOOSE.move * Math.min(1.4, P.speed / FEEL.jog) + (P.grounded ? 0 : LOOSE.air) + LOOSE.heat * P.heat); return lerp(hip, w.aimed * (1 + LOOSE.zoomed * P.heat), smooth(0, LOOSE.closed, P.ads)); };
-/* How far a pistol's reticle is thrown by the last shot: up at once, back exactly when the next one is ready.
-   Only the picture: nothing can be fired while it is away, so the bullet still goes to the middle. */
-export const joltOf = P => { const w = P.arms[P.weapon]; if (!w.jolt || !P.cool) return 0; const gone = w.every - P.cool; return Math.min(1, gone / .04) * (1 - smooth(0, 1, gone / w.every)); };
 /* The reload as the reticle shows it: `part` 0…1 is full in the very step in which a shot is possible again, then `since` counts
    the seconds of the sign that says so. Null as soon as something breaks the reload off (a swap, an item, a new start). */
 export const READY = .3;

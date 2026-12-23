@@ -11,7 +11,8 @@ import { Rooms } from '../js/modes/rooms.js';
 import { building, use, Nav, SIZE, CAMERA } from '../js/core/rooms.js';
 import { ITEMS } from '../js/core/heal.js';
 import { GUNS, STITCHER, ANVIL, HEALTH, SHIELD, damageOf, wound } from '../js/core/combat.js';
-import { spreadOf, joltOf, loadOf, READY, cameraOf } from '../js/core/player.js';
+import { spreadOf, loadOf, READY, cameraOf } from '../js/core/player.js';
+import { recoilOf } from '../js/core/recoil.js';
 import { Foe, foeTune } from '../js/core/foe.js';
 import { Free } from '../js/modes/free.js';
 import { FEEL, SWAP, QUICK, HIP } from '../js/core/player.js';
@@ -59,8 +60,8 @@ test('the other shoulder: the camera crosses, the reticle stays on its point', (
 });
 test('recoil lifts the aim and gives it back', () => { const e = fresh(), P = e.player; go(e, .3); const p = P.pitch; go(e, .5, { held: { fire: true } }); assert.ok(P.punch.y > .004); go(e, 1); assert.ok(Math.abs(P.punch.y) < 1e-4 && P.pitch === p); });
 test('a pistol shot throws the reticle, and it is back when the next shot is ready', () => {
-  const e = fresh(Balls), P = e.player; go(e, 3.2); assert.equal(joltOf(P), 0); go(e, .05, { pressed: ['fire'] }); assert.ok(joltOf(P) > .5, `${joltOf(P)}`); go(e, KIT[PISTOL].every); assert.equal(P.cool, 0); assert.equal(joltOf(P), 0);
-  go(e, .05, { pressed: ['fire'] }); P.weapon = SMG; assert.equal(joltOf(P), 0, 'the SMG has none');
+  const e = fresh(Balls), P = e.player; go(e, 3.2); assert.equal(recoilOf(P).gun, 0); go(e, .05, { pressed: ['fire'] }); assert.ok(recoilOf(P).gun > .35, `${recoilOf(P).gun}`); go(e, KIT[PISTOL].every); assert.equal(P.cool, 0); assert.equal(recoilOf(P).gun, 0);
+  go(e, .05, { pressed: ['fire'] }); P.weapon = SMG; assert.equal(recoilOf(P).gun, 0, 'the SMG has none');
 });
 /* reloads and holds the trigger all the time; `also` does something on the way. The part of the arc in every step, and the step of the shot */
 const loading = (M, gun, ammo, also = () => ({})) => {

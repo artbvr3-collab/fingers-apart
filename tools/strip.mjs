@@ -1,0 +1,28 @@
+/* node items/gamepad-trainer/tools/strip.mjs OUT.png [factory|institute][/view] [option=value…]
+   One shot in steps of some milliseconds, side by side: the clock of the game stands still between two pictures, so a
+   motion of a tenth of a second can be looked at. Views are those of look.mjs.
+   gun=1 (0 the Stitcher)  aim=0  ms=16,16,16…  or  step=16 n=12  do=crouch|run|jump|left|reload|after (a reload 0.1 s after a shot)  after=200 (ms from `do` to the shot)
+   crop=x,y,w,h (shares of the screen)  cols=6  size=1920x1080  set={"ringSize":0} (settings)  fire=1  dir=DIR (every picture whole) */
+import fs from 'node:fs';
+import { open, sleep, until } from './chrome.mjs';
+import { VIEWS } from './look.mjs';
+const [out, where = 'factory', ...rest] = process.argv.slice(2), o = { gun: 1, aim: 0, step: 16, n: 12, after: 200, crop: '.2,.15,.5,.75', cols: 6, size: '1920x1080', set: '{}', fire: 1, wide: 420, ...Object.fromEntries(rest.map(a => [a.slice(0, a.indexOf('=')), a.slice(a.indexOf('=') + 1)])) };
+const [place, view = 'start'] = where.split('/'), [w, h] = o.size.split('x').map(Number), steps = o.ms ? o.ms.split(',').map(Number) : Array(+o.n).fill(+o.step), c = await open();
+try {
+  const p = await c.page({ w, h }); await p.go(); await p.eval(`__pad.on = true; Object.assign(trainer.settings, ${o.set}); trainer.pick = '${place}'; 0`); await sleep(200); if (o.lit !== '0') await until(() => p.eval('trainer.lit'), 40000, 'light');
+  /* the page goes on, the game only when told to: __run(ms, input) */
+  await p.eval(`trainer.start('rooms', '${place}'); (async () => {
+    const { Foe } = await import('/items/gamepad-trainer/js/core/foe.js'), { close } = await import('/items/gamepad-trainer/js/core/site.js'), e = trainer.eng, m = e.mode, P = e.player, S = trainer.scene; m.t = 1; m.step = () => {}; trainer.pace.play = () => null; trainer.pace.sharp = 1; for (const g of e.level.gates) if (!['start', 'exit'].includes(g.id)) { g.open = true; g.k = 1; } close(e.level);
+    const idle = { lx: 0, ly: 0, rx: 0, ry: 0, held: {}, pressed: [] }, frame = e.frame.bind(e), draw = S.draw.bind(S); let due = 0, input = idle; window.__hold = {}; e.frame = () => { if (due > 0) frame(due, input); }; S.draw = (eng, dt, q) => { if (due > 0) { draw(eng, due, q); due = 0; } };
+    window.__run = async (ms, i = {}) => { while (due > 0) await new Promise(r => setTimeout(r, 2)); input = { ...idle, ...__hold, ...i, held: { ...__hold.held, ...i.held } }; due = ms / 1000; while (due > 0) await new Promise(r => setTimeout(r, 2)); await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))); };
+    window.__place = ([x, v, y, yaw, pitch, ...foes]) => { Object.assign(P.p, { x, y, z: -v }); P.v = { x: 0, y: 0, z: 0 }; e.prev.p = { ...P.p }; e.prev.ref = null; P.weapon = ${+o.gun}; e.face(yaw * Math.PI / 180); e.foes = foes.map(([a, b, h], i) => { const at = { x: a, y: h, z: -b }, f = new Foe('camper', { ...at, out: at }, () => .3, P.p, 1 - i % 2); f.zone = e.level.zones[0]; f.step = f.hit = () => {}; return f; }); }; })()`);
+  await sleep(300); await p.eval(`__place(${JSON.stringify(VIEWS[place][view])}); __hold = { held: { aim: ${!!+o.aim} } }; 0`); const run = (ms, i) => p.eval(`__run(${ms}, ${JSON.stringify(i || {})})`), many = async (ms, i) => { for (let t = 0; t < ms; t += 16) { await run(16, i); if (i) i = { ...i, pressed: [] }; } };
+  await many(600); for (const d of (o.do || '').split('+')) { if (d === 'left') await many(400, { pressed: ['shoulder'] }); if (d === 'crouch') await many(500, { pressed: ['slide'] }); if (d === 'run') { await p.eval('__hold.ly = -1; 0'); await many(+o.after); } if (d === 'jump') await many(+o.after, { pressed: ['jump'] }); if (d === 'after') { await run(4, { pressed: ['fire'], held: { fire: true } }); await many(96); await run(4, { pressed: ['reload'] }); } if (d === 'reload') { await p.eval(`trainer.eng.player.ammo[${+o.gun}] = ${o.left || 0}; 0`); await run(4, { pressed: ['reload'] }); } }
+  const shots = [], take = async t => { const f = `${out}.${shots.length}.tmp.png`; await p.shot(f); if (o.dir) { fs.mkdirSync(o.dir, { recursive: true }); fs.copyFileSync(f, `${o.dir}/${String(Math.round(t)).padStart(4, '0')}.png`); } shots.push([t, fs.readFileSync(f).toString('base64')]); fs.rmSync(f); }; await take(0); let t = 0;
+  for (const [i, ms] of steps.entries()) { await run(ms, i || !+o.fire ? o.hold ? { held: { fire: true } } : {} : { pressed: ['fire'], held: { fire: true } }); t += ms; await take(t); }
+  /* put the pieces together on a page */
+  const [cx, cy, cw, ch] = o.crop.split(',').map(Number), W = +o.wide, k = W / (cw * w), H = Math.round(ch * h * k), cols = Math.min(+o.cols, shots.length), rows = Math.ceil(shots.length / cols), sheet = await c.page({ w: cols * (W + 4), h: rows * (H + 4) });
+  await sheet.eval(`document.body.style.cssText = 'margin:0;background:#111;display:grid;grid-template-columns:repeat(${cols},${W}px);gap:4px'; 0`);
+  for (const [t, data] of shots) await sheet.eval(`(async () => { const d = document.createElement('div'), i = new Image(), s = document.createElement('b'); d.style.cssText = 'position:relative;overflow:hidden;width:${W}px;height:${H}px'; i.src = 'data:image/png;base64,${data}'; await i.decode(); i.style.cssText = 'position:absolute;width:${w * k}px;left:${-cx * w * k}px;top:${-cy * h * k}px'; s.textContent = '${Math.round(t)} ms'; s.style.cssText = 'position:absolute;left:6px;top:4px;font:700 15px sans-serif;color:#fff;text-shadow:0 0 3px #000,0 0 3px #000'; d.append(i, s); document.body.append(d); })()`);
+  await sheet.shot(out); console.log(out, `${shots.length} pictures`); if (p.errors.length) { console.log('ERRORS', p.errors); process.exitCode = 1; }
+} finally { await c.close(); }

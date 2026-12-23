@@ -2,6 +2,7 @@
    body's own directions and turned into the world at the end. Reads the game, never changes it. */
 import { clamp, lerp, smooth, wrap } from './core/util.js';
 import { FEEL, SWAP } from './core/player.js';
+import { RECOIL, recoilOf } from './core/recoil.js';
 import { ARM, LEG, BONE, BONES, REST, HEAD, NECK, CHEST, add, between, carry, cross, dot, frame, mix, spot, unit } from './bones.js';
 
 const UP = [0, 1, 0], MUZZLE = [.52, .245], HOLD = [.25, 0];   // SMG, pistol: metres from the grip to the muzzle and to the other hand
@@ -11,6 +12,8 @@ function limb(a, b, l1, l2, pole) {
   const u = unit(d), x = (l1 * l1 - l2 * l2 + L * L) / (2 * L || 1), h = Math.sqrt(Math.max(0, l1 * l1 - x * x)), s = unit(add(pole, u, -dot(pole, u))), m = add(add(a, u, x), s, h), across = cross(add(m, a, -1), s.map(v => -v)), bend = q => cross(across, q), p = add(m, a, -1), q = add(b, m, -1); return { up: frame(a, p, bend(p)), low: frame(m, q, bend(q)), end: b };
 }
 const blend = (a, b, k) => k <= 0 ? a : k >= 1 ? b : frame(mix(a.o, b.o, k), mix(a.y, b.y, k), mix(a.z, b.z, k));
+/* a direction turned by `a` around the axis `s`, a unit vector */
+const swing = (v, s, a) => { const c = Math.cos(a), x = cross(s, v), k = dot(s, v) * (1 - c), n = Math.sin(a); return [0, 1, 2].map(i => v[i] * c + x[i] * n + s[i] * k); };
 /* a direction by its turn to the right and its lean forwards */
 const facing = (yaw, lean) => { const f = [Math.sin(yaw), 0, Math.cos(yaw)], s = Math.sin(lean), c = Math.cos(lean); return { y: [f[0] * s, c, f[2] * s], z: [f[0] * c, -s, f[2] * c] }; };
 
@@ -25,17 +28,18 @@ export function figure(P, pos, dt, pose) {
   /* where the weapon looks: with the camera, not with the hips; turned far away from it, running, it is carried low */
   const cp = Math.cos(P.pitch), A = local([Math.sin(P.yaw) * cp, Math.sin(P.pitch), -Math.cos(P.yaw) * cp]), off = wrap(P.yaw - P.body), low = Math.max(smooth(.7, 1.3, Math.abs(off)) * (P.ads > .3 ? 0 : 1), pose.run, down) * .999;
   if (P.reload > (pose.was || 0) + .02) pose.whole = P.reload; pose.was = P.reload; const load = P.reload > 0 ? 1 - P.reload / (pose.whole || P.reload) : 1, busy = P.reload > 0 ? smooth(0, .12, load) * smooth(1, .88, load) : 0, change = P.swap > 0 ? Math.sin(P.swap / SWAP * Math.PI) : 0, heal = pose.heal, hand = clamp(P.side, -1, 1), ready = (1 - low) * up;
+  const shot = recoilOf(P), loose = ready * (1 - change), flick = shot.gun * loose, heave = shot.arms * loose * lerp(RECOIL.hip, 1, P.ads), give = P.arms ? shot.body * loose : 0;   // the enemies move only gun and arms: head and trunk stay where hits count
 
   /* trunk and head */
-  const sway = Math.sin(step) * walk, twist = clamp(off, -1, 1) * .5 * (1 - low) * up + hand * .5 * ready * (1 - .4 * pose.heal), tilt = clamp(ahead, -1, 1.5) * .1 + pose.run * .16 - slide * .62 + crouch * .42 + down * .62;
-  let hip = [0, .93 - slide * .74 - crouch * .44 - down * .47 + bounce * (1 - down) - P.dip * .8, -slide * .12]; hip = mix(hip, [0, .33, -.17], roll); const bow = lerp(tilt, .8, roll), belly = facing(twist * .35 - sway * .07, bow * .75), pelvis = frame(hip, belly.y, belly.z);
+  const sway = Math.sin(step) * walk, twist = clamp(off, -1, 1) * .5 * (1 - low) * up + hand * (.5 * ready * (1 - .4 * pose.heal) + give * RECOIL.twist), tilt = clamp(ahead, -1, 1.5) * .1 + pose.run * .16 - slide * .62 + crouch * .42 + down * .62 - give * RECOIL.body;
+  let hip = [0, .93 - slide * .74 - crouch * .44 - down * .47 + bounce * (1 - down) - P.dip * .8 - give * RECOIL.sink, -slide * .12 - give * RECOIL.sink * .7]; hip = mix(hip, [0, .33, -.17], roll); const bow = lerp(tilt, .8, roll), belly = facing(twist * .35 - sway * .07, bow * .75), pelvis = frame(hip, belly.y, belly.z);
   const chestAt = add(add(hip, [0, Math.cos(bow), Math.sin(bow)], CHEST - .93), [1, 0, 0], P.lean * .05 * up), rib = facing(twist + sway * (.06 + .06 * pose.run), lerp(bow * (1 - .25 * crouch), 1.25, roll)), chest = frame(chestAt, add(rib.y, [1, 0, 0], P.lean * .08), rib.z);
   const nod = lerp(tilt * .6, 1.5, roll), neck = add(chestAt, [0, Math.cos(nod), Math.sin(nod)], NECK - CHEST), look = facing(clamp(off, -1.1, 1.1) * up * (1 - down), clamp(-P.pitch * .55 + down * .7 + pose.run * .05, -.45, .8) * up + roll * 1.9), head = frame(add(neck, mix([0, HEAD[1] - NECK, HEAD[2] + slide * .06], [0, .02, .12], roll)), look.y, look.z);
 
   /* the weapon */
-  const sd = unit(local([Math.cos(P.yaw), 0, Math.sin(P.yaw)])), one = P.weapon ? 1 : 0, rest = [-.62 * hand, -.42, .5]; let dir = unit([lerp(A[0], rest[0], low), lerp(A[1], rest[1], low) - busy * .3 - heal * .5 - change * .9 + P.kick * (one ? .12 : .045), lerp(A[2], rest[2], low)]), grip = add(add(add(chestAt, sd, (.19 - low * .05) * hand), dir, lerp(.30, .24, low) - P.kick * (one ? .06 : .035)), UP, P.ads * .15 * (1 - low) - .02 - change * .25 - low * .06 - heal * .08);
-  if (one) grip = add(grip, dir, .08 * (1 - low)); if (roll > 0) { dir = unit(mix(dir, [-.85 * hand, .5, .2], roll)); grip = mix(grip, [.12 * hand, .40, .26], roll); }
-  const lay = -hand * (busy * .5 + low * .35), over = unit(add(UP, unit(cross(UP, dir)), lay)), gun = frame(grip, over, dir), at = (x, y, z) => spot(gun, x, y, z);   // gun.z looks out of the barrel, gun.y is its upper side
+  const sd = unit(local([Math.cos(P.yaw), 0, Math.sin(P.yaw)])), one = P.weapon ? 1 : 0, rest = [-.62 * hand, -.42, .5]; let dir = unit([lerp(A[0], rest[0], low), lerp(A[1], rest[1], low) - busy * .3 - heal * .5 - change * .9 + (one ? 0 : P.kick * .06), lerp(A[2], rest[2], low)]); const flat = unit(cross(dir, UP)), reach = swing(dir, flat, heave * RECOIL.arms); let grip = add(add(add(chestAt, sd, (.19 - low * .05 + heave * RECOIL.out) * hand), reach, lerp(.30, .24, low) - (one ? shot.arms * loose * RECOIL.back : P.kick * .045)), UP, P.ads * .15 * (1 - low) - .02 - change * .25 - low * .06 - heal * .08);
+  if (one) grip = add(grip, reach, .08 * (1 - low)); if (roll > 0) { dir = unit(mix(dir, [-.85 * hand, .5, .2], roll)); grip = mix(grip, [.12 * hand, .40, .26], roll); }
+  const lay = -hand * (busy * .5 + low * .35), tip = Math.min(1.9, heave * RECOIL.arms + flick * RECOIL.wrist), over = swing(unit(add(UP, unit(cross(UP, dir)), lay)), flat, tip); if (tip) dir = unit(add(swing(dir, flat, tip), sd, flick * shot.turn * .16)); const gun = frame(grip, over, dir), at = (x, y, z) => spot(gun, x, y, z);   // gun.z looks out of the barrel, gun.y is its upper side
 
   /* hands: one on the grip, the other one before it or around it; for a reload that one takes the magazine to the belt and a new one back */
   const fist = (e, o, along, thumb, rod = .078, palm = .03) => { const f = frame(o, along, thumb); return { ...f, o: spot(f, -e * palm, -rod, 0) }; };
