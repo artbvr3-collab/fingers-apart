@@ -46,9 +46,9 @@ Bot.prototype.chain = function (eng) {
   const last = room.i > 8, goal = home || !this.todo.length ? { x: doors[last || home ? m.at : m.at + 1].x, z: last ? room.z1 - 1.5 : (home ? room.z1 - .8 : room.z0 + 1.2) } : this.todo[0]; if (!home && this.todo.length && Math.hypot(goal.x - P.p.x, goal.z - P.p.z) < 1.2) this.todo.shift();
   return goal;
 };
-/* the factory: the hiding places of the area the pointer names, the nearest first; when the gate is open, out */
+/* a site: the hiding places of the area the pointer names, the nearest first; when the gate is open, out */
 Bot.prototype.roam = function (eng) {
-  const P = eng.player, m = eng.mode; if (m.final) return m.way?.to || { x: 10, y: 0, z: -48.6 }; const zone = m.next; if (!zone) return P.p;
+  const P = eng.player, m = eng.mode; if (m.final) return m.way?.to || eng.level.plan.yard; const zone = m.next; if (!zone) return P.p;
   if (this.zone !== zone || m.deaths !== this.died || !this.todo.length) { this.zone = zone; this.died = m.deaths; this.todo = zone.spots.map(q => q.out); }
   const near = q => m.walk(q); if (!this.now || !this.todo.includes(this.now)) this.now = this.todo.map(q => [near(q), q]).sort((a, b) => a[0] - b[0])[0][1]; if (Math.hypot(this.now.x - P.p.x, this.now.z - P.p.z) < 1.2 && Math.abs(this.now.y - P.p.y) < .5) { this.todo = this.todo.filter(q => q !== this.now); this.now = null; return P.p; } return this.now;
 };

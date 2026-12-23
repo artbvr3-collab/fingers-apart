@@ -1,23 +1,25 @@
-/* node --test items/gamepad-trainer/tests/light.test.mjs   the light of the factory: what site-trace.js finds out about the
-   building, and, in Chrome, whether an enemy of every look can be seen at every hiding place, in the dark ones too. About 25 seconds. */
+/* node --test items/gamepad-trainer/tests/light.test.mjs   the light of the sites: what site-trace.js finds out about the
+   building, and, in Chrome, whether an enemy of every look can be seen at every hiding place, in the dark ones too. About 25 seconds a site; the names
+   begin with the site, for --test-name-pattern. */
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { site } from '../js/core/site.js';
-import { FACTORY } from '../js/core/factory.js';
+import { SITES } from '../js/core/sites.js';
 import { CONE } from '../js/core/lamps.js';
 import { rng } from '../js/core/util.js';
 import { CELLS, CHANNELS, bars, lampsAt, point, shoot, spot, survey, within, WAYS } from '../js/core/site-trace.js';
 import { LOOKS } from '../js/models.js';
 import { chrome, open, until } from '../tools/chrome.mjs';
 
-const level = site(FACTORY), found = survey(level), live = level.lamps.flatMap((l, i) => l.dead ? [] : [i]), at = p => p.map(v => v.toFixed(2)).join(' ');
+for (const plan of SITES) {
+const level = site(plan), found = survey(level), live = level.lamps.flatMap((l, i) => l.dead ? [] : [i]), at = p => p.map(v => v.toFixed(2)).join(' ');
 
-test('most of the building lies in the dark: lamps are dead, others hang in the open, every area keeps some', () => {
+test(`${plan.id}: most of the building lies in the dark: lamps are dead, others hang in the open, every area keeps some`, () => {
   assert.ok(live.length <= level.lamps.length * .65); assert.ok(level.lamps.some(l => l.worn && !l.dead));
   for (const l of level.lamps) assert.ok(within(found.tree, l.x, l.y - .1, l.z) < 0, `a lamp in a wall ${at([l.x, l.y, l.z])}`);
   for (const z of level.zones) assert.ok(z.spots.some(s => lampsAt(found.cells, s.out.x, s.out.y + 1, s.out.z).length), `no lamp at all in ${z.id}`);
 });
-test('the tree finds the same box as asking them all', () => {
+test(`${plan.id}: the tree finds the same box as asking them all`, () => {
   const rand = rng(5), { boxes, tree } = found; let hits = 0;
   for (let i = 0; i < 1500; i++) {
     const o = [rand() * 42 - 21, rand() * 12 - 3.4, 2 - rand() * 48], a = rand() * 6.28, y = rand() * 2 - 1, r = Math.sqrt(1 - y * y), d = [Math.cos(a) * r, y, Math.sin(a) * r]; if (within(tree, ...o) >= 0) continue; let t = 60;
@@ -26,12 +28,12 @@ test('the tree finds the same box as asking them all', () => {
   }
   assert.ok(hits > 800);
 });
-test('every side has its own place on the sheet, with room around it', () => {
+test(`${plan.id}: every side has its own place on the sheet, with room around it`, () => {
   const { all, w, h } = found.sheet, taken = new Uint8Array(w * h); assert.ok(w <= 1024 && h <= 1024, `${w}×${h}`);
   for (const c of all) { assert.ok(c.x > 0 && c.y > 0 && c.x + c.w < w && c.y + c.h < h); for (let y = c.y - 1; y <= c.y + c.h; y++) for (let x = c.x - 1; x <= c.x + c.w; x++) { const inner = x >= c.x && y >= c.y && x < c.x + c.w && y < c.y + c.h, k = y * w + x; assert.ok(!taken[k] || !inner && taken[k] === 1, `two sides at ${x} ${y}`); taken[k] = inner ? 2 : 1; } }
   const c = all[0], b = found.boxes[c.box]; assert.deepEqual(spot(found.sheet, c, c.u0, c.v0), [c.x / w, c.y / h]); assert.ok(b[WAYS[c.side >> 1][0] + '0'] <= c.u0 + 1e-9);
 });
-test('a cell names every lamp that shines into it, each in a channel of its own', () => {
+test(`${plan.id}: a cell names every lamp that shines into it, each in a channel of its own`, () => {
   const { cells, tree } = found, rand = rng(9), wrong = []; let asked = 0; assert.ok(cells.channel.every((c, i) => level.lamps[i].dead ? c === -1 : c >= 0 && c < CHANNELS));
   for (const s of found.sheet.all) for (let k = 0; k < 4; k++) {
     const u = s.u0 + (s.u1 - s.u0) * (.02 + rand() * .96), v = s.v0 + (s.v1 - s.v0) * (.02 + rand() * .96), p = point(found.boxes[s.box], s.side, u, v, .05); if (within(tree, ...p) >= 0) continue; const ids = lampsAt(cells, ...p); assert.equal(new Set(ids.map(i => cells.channel[i])).size, ids.length);
@@ -39,16 +41,17 @@ test('a cell names every lamp that shines into it, each in a channel of its own'
   }
   assert.ok(asked > 2000); assert.deepEqual(wrong, []);
 });
-test('the holes in the roof lie under the open sky and between the walls, with bars across them', () => {
+test(`${plan.id}: the holes in the roof lie under the open sky and between the walls, with bars across them`, () => {
   assert.equal(new Set(bars(level).map(b => b.kind)).size, 1);
-  for (const [x0, v0, x1, v1] of FACTORY.sky) { const x = (x0 + x1) / 2 + .13, z = -(v0 + v1) / 2 + .13, h = shoot(found.tree, x, 20, z, 0, -1, 0, 40); assert.ok(h.box >= 0 && found.boxes[h.box].kind !== 'roof', `${x0} ${v0}: ${found.boxes[h.box].kind}`); assert.ok(20 - h.t < 9, 'something stands in the hole'); }
+  for (const [x0, v0, x1, v1] of plan.sky) { const x = (x0 + x1) / 2 + .13, z = -(v0 + v1) / 2 + .13, h = shoot(found.tree, x, 20, z, 0, -1, 0, 40); assert.ok(h.box >= 0 && found.boxes[h.box].kind !== 'roof', `${x0} ${v0}: ${found.boxes[h.box].kind}`); assert.ok(20 - h.t < plan.high - .5, 'something stands in the hole'); }
 });
-test('an enemy can be seen at every hiding place, the flashlight turned away', { skip: !chrome && 'no Chrome here' }, async () => {
+test(`${plan.id}: an enemy can be seen at every hiding place, the flashlight turned away`, { skip: !chrome && 'no Chrome here' }, async () => {
   const c = await open(); try {
-    const start = async p => { await p.go(); await p.eval('__pad.on = true; 0'); await until(() => p.eval('!!trainer.input.raw'), 5000, 'the gamepad'); await p.eval(`trainer.start('rooms', 'factory')`); await until(() => p.eval('trainer.lit'), 60000, 'the light'); }, p = await c.page({ w: 960, h: 540 }); await start(p);
+    const start = async p => { await p.go(); await p.eval('__pad.on = true; 0'); await until(() => p.eval('!!trainer.input.raw'), 5000, 'the gamepad'); await p.eval(`trainer.start('rooms', '${plan.id}')`); await until(() => p.eval('trainer.lit'), 60000, 'the light'); }, p = await c.page({ w: 960, h: 540 }); await start(p);
     const [bad, most, mid] = await p.eval(`(() => { const { gl } = trainer.scene.r, f = gl.createFramebuffer(), { w, h } = trainer.scene.works.survey.sheet, a = new Float32Array(w * h * 4); gl.bindFramebuffer(gl.FRAMEBUFFER, f); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, trainer.scene.works.light.trace.sheet, 0); gl.readPixels(0, 0, w, h, gl.RGBA, gl.FLOAT, a); gl.deleteFramebuffer(f); const all = []; let bad = 0; for (const c of trainer.scene.works.survey.sheet.all) for (let y = c.y; y < c.y + c.h; y++) for (let x = c.x; x < c.x + c.w; x++) { const v = a.subarray((y * w + x) * 4, (y * w + x) * 4 + 4); if (!v.every(q => q >= 0 && q < 1e3)) bad++; all.push(Math.max(v[0], v[1], v[2])); } all.sort((a, b) => a - b); return [bad, all.at(-1), all[all.length >> 1]]; })()`);
     assert.equal(bad, 0); assert.ok(most > .3 && most < 20, `the brightest square has ${most}`); assert.ok(mid > .016 && mid < .12, `dim, but more than the least there is: ${mid}`);
     const look = async (id, q) => { const all = await q.eval(`import('/items/gamepad-trainer/tests/seen.mjs').then(m => m.seen(trainer, { look: '${id}' }))`), r = all.filter(q => q.far !== null); assert.ok(r.length > all.length * .95, `${all.length - r.length} places without a view`); assert.deepEqual(q.errors, []); return r.filter(q => q.far < .09 || q.share < .7).map(q => `${id}: ${q.zone} ${q.at} from ${q.from}: ${q.far}, ${q.share}`); };
     const more = await Promise.all(LOOKS.slice(1).map(async id => { const q = await c.page({ w: 960, h: 540 }); await start(q); return look(id, q); }).concat(look(LOOKS[0], p))); assert.deepEqual(more.flat(), []);
   } finally { await c.close(); }
 });
+}

@@ -12,7 +12,7 @@ function* views(at) {
   const head = { x: at.x, y: at.y + 1.2, z: at.z }, belt = { ...head, y: at.y + .7 };
   for (const d of [8, 10, 6.5, 12, 5]) for (let i = 0; i < 24; i++) {
     const a = i * 2.399, x = at.x + Math.sin(a) * d, z = at.z - Math.cos(a) * d;
-    for (const y of new Set([at.y, 3.4, 0, -3.4])) {
+    for (const y of new Set([at.y, 6.8, 3.4, 0, -3.4])) {
       const eye = { x, y: y + 1.75, z };
       if (support(x, z, y + .1, .3) === y && clear(head, eye, .1) && clear(belt, eye, .05) && clear({ x, y: y + .5, z }, { x, y: y + 2, z }, .4)) { yield { x, y, z }; break; }
     }
