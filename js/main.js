@@ -1,6 +1,6 @@
 /* The page: one loop that reads the pad, moves the game and draws. In menus the arena is a
    still picture, drawn once, so an open tab does not heat the machine.
-   URL: ?fps shows frame times. */
+   URL: ?fps shows frame times, ?old puts the older buildings (Baths, Station, Lab, Depot) back into the menu. */
 import { store } from './store.js';
 import { Input } from './input.js';
 import { Engine } from './core/engine.js';
@@ -29,12 +29,13 @@ let scene = null; try { scene = new Scene(canvas); } catch (e) { if (e.message !
 const app = {
   settings: store.settings, input: new Input(), eng: null, state: 'menu', still: true, wait: 0, pace: new Pace(),
   get scene() { return scene; },
+  old: params.has('old'),
   get lit() { return !!scene?.traced; },   // the light of the factory is traced
   get sharp() { return this.state === 'play' ? this.pace.sharp : 1; },   // a menu is one still frame, it can be sharp
   changed() { store.save(); setVolume(this.settings.volume); if (this.state !== 'play') this.still = true; },
-  /* place: 'factory', a building of the rooms, or 'any' for a new one of them every time; left out, the last choice stays */
+  /* place: 'factory' or, with ?old, one of the older buildings or 'any' for a new one of them every time; left out, the last choice stays; what the menu does not offer becomes the factory */
   start(id, place) {
-    if (!this.input.raw) { ui.check(); return; } if (place) this.pick = place; if (id === 'rooms') { this.pick ??= 'factory'; const other = PLACES.filter(p => p.id !== this.place); this.place = this.pick !== 'any' ? this.pick : other[Math.floor(Math.random() * other.length)].id; }
+    if (!this.input.raw) { ui.check(); return; } if (place) this.pick = place; if (id === 'rooms') { if (!this.pick || this.pick !== 'factory' && !this.old) this.pick = 'factory'; const other = PLACES.filter(p => p.id !== this.place); this.place = this.pick !== 'any' ? this.pick : other[Math.floor(Math.random() * other.length)].id; }
     const runs = store.last('track', 6), counts = {}; for (const r of runs) for (const [a, v] of Object.entries(r.tax.acts)) counts[a] = (counts[a] || 0) + v.n;
     this.eng = new Engine(this.settings); new (id === 'rooms' && this.place === 'factory' ? Factory : MODES[id])(this.eng, { level: nextStart(store.levels[id] ?? (id === 'balls' ? store.levels.precise : id === 'rooms' ? store.levels.balls * .5 : 0)), counts, place: this.place }); scene.reset(); this.go(); this.wait = 0;
   },
