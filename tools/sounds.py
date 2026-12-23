@@ -1,0 +1,143 @@
+"""Makes the recorded-like sounds in ../sounds with Stable Audio 3 (small-sfx), which runs on this Mac.
+
+The model lives outside the project, in ~/.local/share/stable-audio-3 (its GitHub repository, a .venv in
+optimized/mlx, the weights in weights/). Run this with its Python:
+
+    PY=~/.local/share/stable-audio-3/optimized/mlx/.venv/bin/python
+    $PY tools/sounds.py takes DIR [name ...]    several takes of every sound as WAV, with measurements
+    $PY tools/sounds.py make  [name ...]        the chosen takes, cut and levelled, into ../sounds
+
+RECIPES says everything: what is asked for, which seeds were chosen, how they are cut. The same seed gives the same take.
+"""
+import json
+import math
+import os
+import sys
+from pathlib import Path
+
+HOME = Path.home() / ".local/share/stable-audio-3"
+os.environ.setdefault("HF_HOME", str(HOME / "weights"))
+os.environ.setdefault("HF_HUB_DISABLE_TELEMETRY", "1")
+sys.path[:0] = [str(HOME / "optimized/mlx"), str(HOME / "optimized/mlx/scripts")]
+import numpy as np  # noqa: E402
+
+RATE = 44100
+OUT = Path(__file__).resolve().parent.parent / "sounds"
+RECIPES = json.loads((Path(__file__).resolve().parent / "sounds.json").read_text())
+
+
+class Model:
+    """One load for many takes; the steps are those of scripts/sa3_mlx.py."""
+
+    def __init__(self):
+        import mlx.core as mx
+        import sa3_mlx as sa
+        self.mx, self.sa, self.dits = mx, sa, {}
+        self.ckpt = str(sa.ensure_local(sa.DIT_CHOICES["sm-sfx"]["ckpt"]))
+        self.text = sa.T5Gemma.from_npz(str(sa.ensure_local(sa.T5GEMMA_NPZ_REL)))
+        self.pad, self.secs = sa.load_conditioner_from_npz(self.ckpt, prefix="cond.")
+        self.decoder, self.chunks, (self.chunk, self.over) = sa.load_decoder("same-s", mx.float32)
+
+    def take(self, prompt, seconds, seed, steps=8):
+        mx, sa, half = self.mx, self.sa, self.mx.float16
+        frames = math.ceil(seconds * RATE / sa.SAMPLES_PER_LATENT)
+        frames += frames % 2
+        if frames not in self.dits:
+            self.dits[frames] = sa.load_dit("sm-sfx", T_lat=frames, dtype=half)[0]
+        words, mask = self.text.encode([prompt], max_len=256)
+        length = self.secs(seconds).astype(half)
+        cross = mx.concatenate([sa.apply_prompt_padding(words.astype(half), mask, self.pad.astype(half)), length], axis=1)
+        noise = mx.random.normal((1, 256, frames), dtype=half, key=mx.random.key(seed))
+        sigmas = sa.build_pingpong_schedule(steps, sigma_max=1.0, use_logsnr_shift=True)
+        latents = sa.sample_flow_pingpong(lambda x, t: self.dits[frames](x, t, cross, length[:, 0, :], local_add_cond=None),
+                                          noise, sigmas, seed=seed + 1)
+        return self.sound(latents)[:, :int(seconds * RATE)]
+
+    def sound(self, latents):
+        z = latents.astype(self.mx.float32)
+        long = z.shape[-1] > self.chunk + 2 * self.over
+        patches = self.chunks(self.decoder, z, self.chunk, self.over) if long else self.decoder(z)
+        return np.array(self.sa.patched_decode(patches, patch_size=256, channels=2).astype(self.mx.float32))[0]
+
+
+def envelope(x, ms=1.0):
+    n = max(1, int(RATE * ms / 1000))
+    k = len(x) // n
+    return np.sqrt((x[:k * n].reshape(k, n) ** 2).mean(1) + 1e-12)
+
+
+def onset(x):
+    """First sample that reaches a tenth of the peak, a little before it."""
+    return max(0, int(np.argmax(np.abs(x) > np.abs(x).max() * .1)) - int(.0007 * RATE))
+
+
+def measure(x):
+    """What can be read off a take without ears: how fast it hits, how long it rings, how much is low, how many hits there are."""
+    x = x / (np.abs(x).max() + 1e-9)
+    s = onset(x)
+    e = envelope(x[s:])
+    peak = int(np.argmax(e))
+    rest = np.nonzero(e > e.max() * .03)[0]
+    spec = np.abs(np.fft.rfft(x[s:s + RATE // 2])) ** 2
+    f = np.fft.rfftfreq(len(x[s:s + RATE // 2]), 1 / RATE)
+    slow = envelope(x[s:], 20)
+    hits = 1 + int(sum(slow[i] > .35 * slow.max() and slow[i] > 2.2 * slow[max(0, i - 3):i].min() for i in range(3, len(slow))))
+    return {"start": round(s / RATE, 3), "rise_ms": peak, "ring": round(rest[-1] / 1000, 2), "hits": hits,
+            "low": round(float(spec[f < 200].sum() / spec.sum()), 2), "high": round(float(spec[f > 2500].sum() / spec.sum()), 2)}
+
+
+def save(path, x):
+    import soundfile
+    path.parent.mkdir(parents=True, exist_ok=True)
+    soundfile.write(str(path), x.T if x.ndim > 1 else x, RATE, subtype="PCM_16")
+
+
+def cut(x, r, start=None):
+    """Mono, from the hit on, faded out and brought to the level the recipe asks for (loudness of its strongest 50 ms)."""
+    x = x.mean(0) if x.ndim > 1 else x
+    if r.get("loop"):
+        over, n = int(1.5 * RATE), int(r["loop"] * RATE)
+        s = int(r.get("from", .5) * RATE)
+        x = x[s:s + n + over].copy()
+        ramp = np.sin(np.linspace(0, np.pi / 2, over))
+        x[:over] = x[:over] * ramp + x[n:n + over] * ramp[::-1]
+        x = x[:n]
+        x = np.concatenate([x[-RATE // 5:], x, x[:RATE // 5]])        # .2 s more on both sides: the player loops inside
+    else:
+        s = int(start * RATE) if start is not None else onset(x)
+        x = x[s:s + int(r["length"] * RATE)].copy()
+        n = min(len(x), int(r.get("fade", .25) * RATE))
+        x[-n:] *= np.linspace(1, 0, n) ** 2
+        x[:16] *= np.linspace(0, 1, 16)
+    loud = envelope(x, 50).max() if len(x) > RATE // 10 else envelope(x, 10).max()
+    x = x * r.get("level", .2) / loud
+    top = np.abs(x).max()
+    if top > .98:                                                       # rounds the peaks off instead of cutting them
+        x = np.tanh(x * 1.2) / np.tanh(max(1.2, top * 1.2)) * .98
+    return x
+
+
+def main():
+    what, args = sys.argv[1], sys.argv[2:]
+    model = Model()
+    if what == "takes":
+        out, names = Path(args[0]), args[1:] or list(RECIPES)
+        for name in names:
+            r = RECIPES[name]
+            for seed in range(1, r.get("takes", 10) + 1):
+                x = model.take(r["prompt"], r["seconds"], seed)
+                save(out / f"{name}-{seed}.wav", x)
+                print(name, seed, json.dumps(measure(x.mean(0))), flush=True)
+    elif what == "make":
+        for name in args or list(RECIPES):
+            r = RECIPES[name]
+            for i, pick in enumerate(r["picks"], 1):
+                seed, start = pick if isinstance(pick, list) else (pick, None)
+                x = cut(model.take(r["prompt"], r["seconds"], seed), r, start)
+                path = OUT / f"{name}-{i}.flac"
+                save(path, x)
+                print(path.name, round(len(x) / RATE, 2), "s", path.stat().st_size // 1024, "KB", flush=True)
+
+
+if __name__ == "__main__":
+    main()

@@ -20,7 +20,7 @@ import { Free } from './modes/free.js';
 import { UI } from './ui.js';
 import { Hud } from './hud.js';
 import { Scene } from './scene.js';
-import { play, setVolume } from './audio.js';
+import { play, setVolume, setReal, setPlace } from './audio.js';
 
 const MODES = { track: Track, duel: Duel, hold: Hold, precise: Precise, balls: Balls, rooms: Rooms, dodge: Dodge, free: Free }, params = new URLSearchParams(location.search), canvas = document.getElementById('view'), fpsBox = document.getElementById('fps'), hudBox = document.getElementById('hud');
 /* strong motor, milliseconds, weak motor */
@@ -34,15 +34,15 @@ const app = {
   offers(place) { return !!siteOf(place) || this.old && (place === 'any' || PLACES.some(p => p.id === place)); },
   get lit() { return !!scene?.traced(this.state === 'menu' ? this.pick : this.place); },   // the light of the site is traced
   get sharp() { return this.state === 'play' ? this.pace.sharp : 1; },   // a menu is one still frame, it can be sharp
-  changed() { store.save(); setVolume(this.settings.volume); if (this.state !== 'play') this.still = true; },
+  changed() { store.save(); setVolume(this.settings.volume); setReal(this.settings.real); if (this.state !== 'play') this.still = true; },
   /* place: a site or, with ?old, one of the older buildings or 'any' for a new one of them every time; left out, the last choice stays; what the menu does not offer becomes the first site */
   start(id, place) {
     if (!this.input.raw) { ui.check(); return; } if (place) this.pick = place; if (id === 'rooms') { if (!this.offers(this.pick)) this.pick = SITES[0].id; const other = PLACES.filter(p => p.id !== this.place); this.place = this.pick !== 'any' ? this.pick : other[Math.floor(Math.random() * other.length)].id; }
     const runs = store.last('track', 6), counts = {}; for (const r of runs) for (const [a, v] of Object.entries(r.tax.acts)) counts[a] = (counts[a] || 0) + v.n;
     this.eng = new Engine(this.settings); new (id === 'rooms' && siteOf(this.place) ? Site : MODES[id])(this.eng, { level: nextStart(store.levels[id] ?? (id === 'balls' ? store.levels.precise : id === 'rooms' ? store.levels.balls * .5 : 0)), counts, place: this.place }); scene.reset(); this.go(); this.wait = 0;
   },
-  go() { scene.ready(); ui.hide(); hudBox.hidden = false; document.body.classList.add('play'); this.state = 'play'; this.pace.start(this.eng.level ? 'rooms' : 'pool'); },
-  stop() { hudBox.hidden = true; document.body.classList.remove('play'); this.still = true; },
+  go() { scene.ready(); ui.hide(); hudBox.hidden = false; document.body.classList.add('play'); this.state = 'play'; this.pace.start(this.eng.level ? 'rooms' : 'pool'); setPlace(this.eng.mode.id === 'rooms' ? this.place : 'pool'); },
+  stop() { hudBox.hidden = true; document.body.classList.remove('play'); this.still = true; setPlace(null); },
   pause(why) { if (this.state !== 'play') return; this.state = 'pause'; this.stop(); ui.pause(this.eng.mode.id, why); ui.settle(); },
   resume() { if (!this.input.raw) return; this.eng.mode.heal?.relax(); this.go(); this.wait = 1; },
   quit() { this.state = 'menu'; this.eng = null; this.stop(); ui.menu(); },
@@ -80,5 +80,5 @@ function frame(now) {
 }
 function show(r) { if (r && params.has('fps')) { fpsBox.hidden = false; fpsBox.textContent = `${Math.round(1000 / r.mid)} fps of ${Math.round(1000 / app.pace.turn)}, worst frame ${dec1(r.worst)} ms, missed ${r.missed}, sharpness ${Math.round(r.sharp * 100)}%`; } }
 const dec1 = v => v.toFixed(1);
-if (scene) { setVolume(app.settings.volume); ui.menu(); window.trainer = app; requestAnimationFrame(frame); }
+if (scene) { setVolume(app.settings.volume); setReal(app.settings.real); ui.menu(); window.trainer = app; requestAnimationFrame(frame); }
 else { const p = document.createElement('p'); p.className = 'sign side'; p.textContent = 'This browser has no WebGL2, and the arena needs it. Open the page in a recent Chrome, Firefox or Safari.'; document.getElementById('ui').append(p); }

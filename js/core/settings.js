@@ -13,6 +13,7 @@ export const SETTINGS = [
   { id: 'bright', head: 'Picture', name: 'Brightness', hint: 'Raise it if you lose enemies in the dark.', min: .5, max: 2, step: .1, def: 1, show: v => `${Math.round(v * 100)}%` },
   { id: 'detail', name: 'Light detail', hint: 'Lower it if the picture is not smooth.', min: 0, max: 2, step: 1, def: 2, show: v => ['low', 'medium', 'high'][Math.round(v)] },
   { id: 'volume', head: 'Sound and feel', name: 'Volume', min: 0, max: 1, step: .05, def: .5, show: v => v ? `${Math.round(v * 100)}%` : 'off' },
+  { id: 'real', name: 'Sampled guns', hint: 'New sounds of guns, reloads, frags and the factory hall. Off: the old synthesised ones.', bool: true, def: true },
   { id: 'shake', name: 'Camera shake', hint: 'From shots, blasts and hits. It never moves your aim.', min: 0, max: 1, step: .1, def: 1, show: v => v ? `${Math.round(v * 100)}%` : 'off' },
   { id: 'rumble', name: 'Vibration', bool: true, def: true },
   { id: 'ringSize', head: 'Reticle', name: 'Circle size', hint: 'Radius. 0 hides the circle.', min: 0, max: 40, step: 1, def: 12, show: px },

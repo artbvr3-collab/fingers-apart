@@ -1,0 +1,12 @@
+{
+  "anvil": {"prompt": "TrackType: SFX. A single gunshot from a heavy .44 magnum revolver, close microphone, instant sharp crack, deep powerful low-end punch, short echo in a large concrete hall", "seconds": 3, "picks": [1, 13, 5], "length": 0.9, "fade": 0.35, "level": 0.4},
+  "stitcher": {"prompt": "TrackType: SFX. A single gunshot from a small caliber submachine gun, close microphone, instant sharp crack, tight low-end punch, very short echo", "seconds": 2, "picks": [2, 4, 5, 9], "length": 0.4, "fade": 0.2, "level": 0.16},
+  "anvil-open": {"prompt": "TrackType: SFX. Revolver cylinder clicks open, one hard metallic click, close microphone, dry", "seconds": 1, "picks": [1], "length": 0.2, "fade": 0.08, "level": 0.03},
+  "anvil-in": {"prompt": "TrackType: SFX. Bullets pushed into a revolver cylinder, one short metallic clack, close microphone, dry", "seconds": 1, "picks": [1], "length": 0.5, "fade": 0.1, "level": 0.03},
+  "anvil-shut": {"prompt": "TrackType: SFX. Revolver cylinder snaps shut, one hard metallic click, close microphone, dry", "seconds": 1, "picks": [1], "length": 0.2, "fade": 0.1, "level": 0.1},
+  "stitcher-out": {"prompt": "TrackType: SFX. Pistol magazine ejected, one metallic click and a short slide, close microphone, dry", "seconds": 1, "picks": [7], "length": 0.6, "fade": 0.1, "level": 0.03},
+  "stitcher-in": {"prompt": "TrackType: SFX. Full metal magazine slammed into a submachine gun, one solid clack, close microphone, dry foley", "seconds": 1, "picks": [4], "length": 0.4, "fade": 0.1, "level": 0.032},
+  "stitcher-bolt": {"prompt": "TrackType: SFX. Submachine gun charging handle pulled back and released, fast metallic clack, close microphone, dry foley", "seconds": 1, "picks": [1], "length": 0.25, "fade": 0.1, "level": 0.045},
+  "blast": {"prompt": "TrackType: SFX. A single grenade explosion, close, instant sharp crack, powerful deep low-end punch, debris, echo in a large concrete hall", "seconds": 4, "picks": [7, 3], "length": 2, "fade": 0.8, "level": 0.5},
+  "hall": {"prompt": "TrackType: SFX. Wind blowing softly through a big abandoned factory building, constant airy hiss, distant ventilation fan, no knocks", "seconds": 24, "takes": 6, "picks": [4], "loop": 20, "from": 1, "level": 0.03}
+}

@@ -146,7 +146,7 @@ export class Player {
     this.heat = Math.max(0, this.heat - (this.arms[this.weapon].calm || LOOSE.cool) * h); this.unready = this.running || this.healing || this.nade || this.state === 'roll' ? F.raise : Math.max(0, this.unready - h);
     const gun = this.arms[this.weapon], back = gun.jolt ? Math.max(9, 4 / gun.every) : 9;   // a fast pistol is down again by the next shot
     this.punch.x = ease(this.punch.x, 0, back, h); this.punch.y = ease(this.punch.y, 0, back, h);
-    if (this.reload > 0 && (this.reload -= h) <= 0) { this.reload = 0; if (this.load) this.load.full = true; this.ammo[this.weapon] = this.arms[this.weapon].mag; this.reloads++; if (this.fast) this.quicks++; emit('loaded', { quick: this.fast }); }
+    if (this.reload > 0 && (this.reload -= h) <= 0) { this.reload = 0; if (this.load) this.load.full = true; this.ammo[this.weapon] = this.arms[this.weapon].mag; this.reloads++; if (this.fast) this.quicks++; emit('loaded', { quick: this.fast, weapon: this.weapon }); }
     if (this.swap > 0) { const was = this.swap; this.swap = Math.max(0, was - h); if (was > HANDS && this.swap <= HANDS) this.weapon = 1 - this.weapon; }
     if (buf.swap && !this.swap) { this.swap = SWAP; this.reload = 0; buf.swap = 0; emit('swap'); }
     if (buf.reload && !this.reload && !this.swap && !this.healing) { buf.reload = 0; this.startReload(emit); }
@@ -164,7 +164,7 @@ export class Player {
   }
   /* after the bullet has left: it goes where the reticle was */
   recoil() { const w = this.arms[this.weapon], k = this.crouched ? .7 : 1; this.punch.y += w.kick * k; this.punch.x += w.side * k * Math.sin(this.shots * 2.4); this.heat = Math.min(1, this.heat + (w.heat || 0)); }
-  startReload(emit) { const w = this.arms[this.weapon], left = this.ammo[this.weapon]; if (this.strict && left >= w.mag) return; this.fast = left > 0; this.reload = w.reload * (this.fast ? QUICK : 1); this.load = { part: 0, since: 0, full: false }; emit('reload', { time: this.reload }); }
+  startReload(emit) { const w = this.arms[this.weapon], left = this.ammo[this.weapon]; if (this.strict && left >= w.mag) return; this.fast = left > 0; this.reload = w.reload * (this.fast ? QUICK : 1); this.load = { part: 0, since: 0, full: false }; emit('reload', { time: this.reload, weapon: this.weapon }); }
 }
 
 /* Over the shoulder (`side` 1 is the right one, −1 the left); closer when aiming. Never goes through a wall.

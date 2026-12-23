@@ -1,19 +1,24 @@
-/* Short synthesised sounds. Browsers allow sound only after a click or a key, so the context
-   is made at the first of them; a pad alone may leave the game silent. */
-let ctx = null, out = null, noise = null, volume = .5;
+/* Short sounds: synthesised here, and for the guns, their reloads, the frag and the hall of the factory also from
+   files (samples.js), which the setting “Sampled guns” turns on. Browsers allow sound only after a click or a key,
+   so the context is made at the first of them; a pad alone may leave the game silent. */
+import { Samples } from './samples.js';
+let ctx = null, out = null, noise = null, volume = .5, files = null, real = null, place = null;
 export const setVolume = v => { volume = v; if (out) out.gain.value = v * v; };
 function wake() {
   if (ctx) { if (ctx.state === 'suspended') ctx.resume().catch(() => {}); return; }
   try { ctx = new AudioContext({ latencyHint: 'interactive' }); } catch { return; }
   out = ctx.createGain(); const press = ctx.createDynamicsCompressor(); press.threshold.value = -14; press.ratio.value = 5; press.attack.value = .002; press.release.value = .09; out.connect(press).connect(ctx.destination); setVolume(volume); noise = ctx.createBuffer(1, ctx.sampleRate / 2, ctx.sampleRate); const d = noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+  files = new Samples(ctx, out); files.ready.then(surround);
 }
 for (const e of ['pointerdown', 'keydown']) addEventListener(e, wake, { passive: true });
 export const audible = () => ctx?.state === 'running' && volume > 0;
 function tone(f0, f1, time, gain, type = 'sine', delay = 0) { const t = ctx.currentTime + delay, o = ctx.createOscillator(), g = ctx.createGain(); o.type = type; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + time); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(gain, t + .004); g.gain.exponentialRampToValueAtTime(.0008, t + time); o.connect(g).connect(out); o.start(t); o.stop(t + time + .02); }
 function hiss(f, q, time, gain, delay = 0, type = 'bandpass') { const t = ctx.currentTime + delay, s = ctx.createBufferSource(), b = ctx.createBiquadFilter(), g = ctx.createGain(); s.buffer = noise; b.type = type; b.frequency.value = f; b.Q.value = q; g.gain.setValueAtTime(gain, t); g.gain.exponentialRampToValueAtTime(.0008, t + time); s.connect(b).connect(g).connect(out); s.start(t, Math.random() * .2); s.stop(t + time); }
+/* what the bullet met: a dry knock of its own right behind the shot, the same with both kinds of guns */
+function knock(e) { if (e.dud) tone(180, 90, .09, .5, 'square', .03); else if (e.head) { tone(2900, 2500, .11, .5, 'triangle', .03); tone(4350, 3900, .07, .25, 'sine', .03); hiss(5200, 4, .04, .7, .03); } else if (e.hit) { tone(2100, 1500, .035, .4, 'square', .03); hiss(3400, 3, .04, .7, .03); tone(340, 120, .07, .5, 'triangle', .03); } }
 const SOUND = {
   /* a crack, a body and a tail; a hit adds a dry knock of its own right behind it */
-  shot: e => { const p = e.weapon; hiss(5200, .7, .025, .8); hiss(p ? 1300 : 1900, .5, p ? .16 : .09, p ? 1.1 : .7, 0, 'lowpass'); tone(p ? 190 : 230, 42, p ? .17 : .09, p ? 1 : .6, 'triangle'); if (p && e.every > .6) { tone(95, 30, .32, .9); hiss(260, .5, .5, .35, .02, 'lowpass'); } hiss(600, .5, p ? .34 : .16, .16, .03); if (e.dud) tone(180, 90, .09, .5, 'square', .03); else if (e.head) { tone(2900, 2500, .11, .5, 'triangle', .03); tone(4350, 3900, .07, .25, 'sine', .03); hiss(5200, 4, .04, .7, .03); } else if (e.hit) { tone(2100, 1500, .035, .4, 'square', .03); hiss(3400, 3, .04, .7, .03); tone(340, 120, .07, .5, 'triangle', .03); } },
+  shot: e => { const p = e.weapon; hiss(5200, .7, .025, .8); hiss(p ? 1300 : 1900, .5, p ? .16 : .09, p ? 1.1 : .7, 0, 'lowpass'); tone(p ? 190 : 230, 42, p ? .17 : .09, p ? 1 : .6, 'triangle'); if (p && e.every > .6) { tone(95, 30, .32, .9); hiss(260, .5, .5, .35, .02, 'lowpass'); } hiss(600, .5, p ? .34 : .16, .16, .03); knock(e); },
   reload: () => { hiss(3200, 4, .05, .4); hiss(2500, 4, .06, .4, .22); }, empty: () => { hiss(4200, 6, .03, .7); tone(900, 700, .03, .15, 'square'); }, loaded: () => hiss(3800, 5, .05, .5), swap: () => { hiss(1800, 3, .08, .35); hiss(3000, 5, .04, .35, .16); },
   jump: () => hiss(700, 1, .12, .25), land: () => hiss(260, 1, .1, .5), roll: () => { hiss(420, .8, .32, .5); tone(120, 60, .12, .3, 'triangle', .1); }, slide: () => hiss(900, .7, .5, .4), crouch: () => hiss(500, 1, .12, .22), stand: () => hiss(650, 1, .13, .16), shoulder: () => hiss(1500, 2, .07, .22),
   call: () => { tone(660, 660, .09, .3, 'triangle'); tone(990, 990, .13, .3, 'triangle', .08); }, verdict: e => e.kind === 'ok' ? (tone(880, 880, .08, .22), tone(1320, 1320, .16, .22, 'sine', .07)) : tone(220, 150, .22, .3, 'triangle'),
@@ -28,4 +33,22 @@ const SOUND = {
   healStart: () => { hiss(1300, 1.5, .16, .45); hiss(2300, 2, .1, .3, .16); }, healStop: () => tone(360, 200, .16, .22, 'triangle'), healed: () => { tone(523, 523, .12, .22, 'triangle'); tone(784, 784, .22, .24, 'triangle', .09); }, healNo: () => tone(230, 190, .1, .22, 'square'), pickup: () => { tone(660, 660, .07, .22, 'triangle'); tone(990, 990, .12, .22, 'triangle', .06); },
   hurt: e => { const g = e.head === undefined ? 1 : Math.min(1, .35 + e.n / 25); tone(150, 38, .26 * g, g, 'triangle'); hiss(420, .7, .16 * g, .9 * g, 0, 'lowpass'); hiss(2600, 2, .05, .4 * g); if (e.head) tone(1250, 1100, .2, .45, 'triangle'); }, whiz: () => { hiss(3000, 5, .09, .5); hiss(1500, 4, .12, .4, .05); }, lob: () => tone(900, 260, .5, .12), boom: e => { const g = Math.max(.25, 1.1 - e.far / 16); tone(110, 28, .5, g, 'triangle'); hiss(700, .4, .4, g, 0, 'lowpass'); hiss(2400, .6, .06, g * .6); }, lost: () => tone(300, 190, .14, .2), down: () => tone(300, 50, .8, .4, 'triangle'), kill: e => { hiss(1100, .4, e.small ? .14 : .34, .9, .02, 'lowpass'); if (!e.small) tone(130, 36, .34, .9, 'triangle', .02); tone(620, 620, .07, .26, 'triangle', .05); tone(1240, 1240, .16, .26, 'triangle', .11); }, dodge: () => tone(700, 1000, .09, .14), end: () => [523, 659, 784].forEach((f, i) => tone(f, f, .3, .2, 'triangle', i * .12)),
 };
-export function play(e) { if (audible()) SOUND[e.name]?.(e); }
+/* The same events from files; a gun and a frag get a short synthesised crack on top, the files are a little soft there. false: there is none, take the synthesised one. The reload comes in three parts: the last one belongs to
+   `loaded`, so the gun snaps shut in the very moment it can fire again */
+const NAMES = [['stitcher-out', 'stitcher-in', 'stitcher-bolt'], ['anvil-open', 'anvil-in', 'anvil-shut']], INSERT = .52;
+const REAL = {
+  /* the quick pistol of the other modes is the same gun with a lighter round */
+  shot: e => { if (!files.hit(e.weapon ? 'anvil' : 'stitcher', e.weapon && e.every < .6 ? { rate: 1.3, gain: .55 } : {})) return false; if (e.weapon) hiss(5200, .7, .025, .5); knock(e); return true; },
+  foeShot: e => { const g = Math.max(.2, 1 - e.far / 18); return files.hit(e.weapon ? 'anvil' : 'stitcher', { gain: g * .45, low: 1400 + 9000 * g * g }); },
+  reload: e => { const n = NAMES[e.weapon]; files.cut(); return files.hit(n[0], { hold: true }) && files.hit(n[1], { delay: e.time * INSERT, hold: true }); },
+  loaded: e => files.hit(NAMES[e.weapon][2]),
+  blast: e => { const g = Math.max(.3, 1.15 - e.far / 26); if (!files.hit('blast', { gain: g, low: 18000 / (1 + e.far / 12), vary: .06 })) return false; hiss(4200, .4, .05, 1.2 * g); return true; },
+};
+const BREAKS = new Set(['swap', 'healStart', 'draw', 'down']);   // these end a reload
+export function play(e) { if (!audible()) return; if (BREAKS.has(e.name)) files.cut(); if (!(real && REAL[e.name]?.(e))) SOUND[e.name]?.(e); }
+/* the hall of the factory hums while a run is going there; `at` is the place, null in the menus */
+const surround = () => files?.under(real && place === 'factory' ? 'hall' : null);
+export function setPlace(at) { place = at; surround(); if (!at) files?.cut(); }
+/* files or not; a change is heard at once, with a shot of the Anvil */
+export function setReal(on) { const was = real; real = on; surround(); if (was !== null && was !== on) play({ name: 'shot', weapon: 1, every: 1.5 }); }
+export const samples = () => files;   // for the tests

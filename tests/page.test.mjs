@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { open, chrome, sleep, until } from '../tools/chrome.mjs';
 
 const opt = { skip: !chrome && 'no Chrome here' }; let c, p;
-before(async () => { if (chrome) { c = await open(); p = await c.page({ w: 1200, h: 750 }); } }); after(() => c?.close());
+before(async () => { if (chrome) { c = await open({ flags: ['--autoplay-policy=no-user-gesture-required'] }); p = await c.page({ w: 1200, h: 750 }); } }); after(() => c?.close());
 const text = () => p.eval('document.getElementById("ui").innerText'), tap = (i, ms) => p.eval(`__tap(${i}, ${ms || 90})`), fresh = async (pad = true, query = '') => { await p.go(); await p.eval('localStorage.clear()'); await p.go(query); if (pad) { await p.eval('__pad.on = true; 0'); await sleep(150); } };
 const click = t => p.eval(`(() => { const b = [...document.querySelectorAll('#ui button')].find(b => b.innerText.includes(${JSON.stringify(t)})); if (!b) throw new Error('no button ${t}'); b.click(); })()`);
 
@@ -82,6 +82,14 @@ test('a grenade: D-pad up takes it, RT held shows the arc, a pause in between th
   await p.eval('__pad.b[7] = 1; 0'); await sleep(400); await p.eval('__pad.b[7] = 0; 0'); await until(() => p.eval('__seen.includes("toss")'), 3000, 'the throw'); assert.equal(await p.eval('trainer.eng.mode.heal.stock[4]'), 1); await until(() => p.eval('__seen.includes("blast")'), 6000, 'the blast');
   await p.eval('trainer.eng.mode.heal.nade = 5; 0'); await sleep(500); await tap(12); await until(() => p.eval('trainer.eng.player.nade?.t > .35'), 3000, 'smoke in the hand'); await p.eval('__pad.b[7] = 1; 0'); await sleep(300); await p.eval('__pad.b[7] = 0; 0'); await until(() => p.eval('trainer.eng.mode.nades.clouds.length === 1'), 6000, 'the cloud'); await sleep(1000);
   assert.ok(await p.eval('trainer.eng.mode.nades.clouds[0].front > 3')); assert.equal(await p.eval('trainer.state'), 'play'); await tap(9); await sleep(150);
+});
+test('sound files: all of them load, the hall hums only in a run of the factory, a swap breaks a reload off, the setting brings the old sounds back', opt, async () => {
+  await fresh(); await p.eval(`dispatchEvent(new Event('pointerdown')); import('/items/gamepad-trainer/js/audio.js').then(m => { window.__audio = m; return m.samples().ready; }).then(() => 0)`); const files = 'window.__audio.samples()';
+  assert.deepEqual(await p.eval(`${files}.missing`), []); assert.ok(await p.eval(`Object.values(${files}.bank).flat().every(b => b.duration > .1 && b.getChannelData(0).some(v => Math.abs(v) > .03))`));
+  await p.eval(`window.__hits = []; { const f = ${files}, hit = f.hit; f.hit = function (n, o) { __hits.push(n); return hit.call(this, n, o); }; } 0`); const hits = () => p.eval('__hits.splice(0)'), loop = () => p.eval(`${files}.loop?.name || null`); assert.equal(await loop(), null);
+  await p.eval('trainer.start("rooms", "factory"); trainer.eng.mode.t = 1; trainer.eng.mode.step = () => {}; trainer.eng.foes = []; trainer.eng.player.weapon = 1; 0'); await sleep(300); assert.equal(await loop(), 'hall');
+  const press = a => p.eval(`__tap(trainer.input.profile.actions.${a}.i, 60)`); await press('fire'); assert.deepEqual(await hits(), ['anvil']); await sleep(1500); await press('reload'); await sleep(200); assert.deepEqual(await hits(), ['anvil-open', 'anvil-in']); assert.ok(await p.eval(`${files}.busy.length`)); await press('swap'); await sleep(100); assert.equal(await p.eval(`${files}.busy.length`), 0);
+  await p.eval('trainer.pause(); 0'); assert.equal(await loop(), null); await p.eval('trainer.settings.real = false; trainer.changed(); trainer.resume(); trainer.wait = 0; 0'); await sleep(900); await hits(); await press('fire'); await sleep(100); assert.deepEqual(await hits(), []); assert.equal(await loop(), null); assert.ok(await p.eval('trainer.eng.player.shots') > 1);
 });
 test('losing the pad in a run pauses it', opt, async () => { await fresh(); await click('Warm-up'); await sleep(200); await p.eval('__pad.on = false; 0'); await sleep(200); assert.match(await text(), /Gamepad connection lost/); });
 test('no errors in the console', opt, () => assert.deepEqual(p.errors, []));
