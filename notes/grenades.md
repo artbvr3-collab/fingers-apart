@@ -5,8 +5,8 @@ Owner's wish (2026-12-23): variety in the run, after the item wheel of ARC Raide
 ## Hands
 - The wheel (hold LB) has six places: bandage, medkit, stim, shield, frag, smoke. Heals keep their directions; a tap on LB
   still uses the last heal at once.
-- D-pad up takes the last grenade into the hand, again (or swap) puts it away; reload puts it away and reloads. Hold RT: the arm
-  goes back and the arc shows; let go: it flies. No cooking: the 3 s begin when it leaves the hand. A pause never throws.
+- D-pad up takes the last grenade into the hand, again (or swap) puts it away; reload puts it away and reloads. The arc
+  shows as soon as it is in the hand. Hold RT: the arm goes back; let go: it flies. No cooking: the 3 s begin when it leaves the hand. A pause never throws.
 - Pocket: starts with one of each, at most two of each. On the shelves: one for every quiet area, .25 elsewhere, with dice
   of their own, so the enemies and things of an old seed stay the same (this is what makes bot runs comparable).
 
