@@ -5,8 +5,8 @@ import { LAMP } from './glsl-factory.js';
 import { DENSE, NONE } from './core/factory-trace.js';
 
 export const ROW = 1536;   // numbers per row of the table of sides
-const RAYS = `
-uniform highp sampler2D uTree, uSides, uD, uB; uniform int uNodes; uniform vec3 uSky, uFill;
+export const RAYS = `
+uniform highp sampler2D uTree, uSides, uStraight, uB; uniform int uNodes; uniform vec3 uSky, uFill;
 const float PI = 3.14159265;
 float hash(vec2 p){ vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
 bool filled(vec3 p){ int i = 0; while (i < uNodes) { vec4 a = texelFetch(uTree, ivec2(i * 2, 0), 0), b = texelFetch(uTree, ivec2(i * 2 + 1, 0), 0); if (any(lessThan(p, a.xyz)) || any(greaterThan(p, b.xyz))) { i = int(a.w); continue; } if (b.w >= 0.) return true; i++; } return false; }
@@ -21,7 +21,7 @@ vec4 sideOf(int box, int side, int k){ int i = (box * 6 + side) * 3 + k; return 
 vec4 seen(vec3 o, vec3 d){
   int box, side; float t = shoot(o, d, 80., box, side); if (box < 0) return vec4(d.y > 0. ? uSky : vec3(0), 0);
   vec4 col = sideOf(box, side, 1); if (col.w < .5) return vec4(0);
-  vec4 at = sideOf(box, side, 0); vec3 p = o + d * t; vec2 q = side < 2 ? p.zy : side < 4 ? p.xz : p.xy, uv = (at.xy + q * at.zw) / vec2(textureSize(uD, 0)); vec4 e = max(textureLod(uD, uv, 0.), 0.) + max(textureLod(uB, uv, 0.), 0.); return vec4(col.rgb * (e.rgb + uFill), dot(col.rgb, vec3(.3, .59, .11)) * e.a);
+  vec4 at = sideOf(box, side, 0); vec3 p = o + d * t; vec2 q = side < 2 ? p.zy : side < 4 ? p.xz : p.xy, uv = (at.xy + q * at.zw) / vec2(textureSize(uStraight, 0)); vec4 e = max(textureLod(uStraight, uv, 0.), 0.) + max(textureLod(uB, uv, 0.), 0.); return vec4(col.rgb * (e.rgb + uFill), dot(col.rgb, vec3(.3, .59, .11)) * e.a);
 }
 /* The fires and screens are small and bright: rays seldom find them, so each is asked by itself. A place on the g-th of them, and
    how much light comes from there: with the angles, before the shadow */
@@ -68,9 +68,10 @@ void main(){ vec2 a = onSide(), b; if (!open(a, b)) { o = vec4(0, 0, 0, -1); ret
   if (a == b) o = (s0 + s1) / float(uRays); else o = (dot(s0.rgb, vec3(1)) < dot(s1.rgb, vec3(1)) ? s0 : s1) * 2. / float(uRays); }`;
 /* The noise is smoothed inside a side, and the part of the worn lamps is written as a share of the one that is nearest */
 export const SMOOTH = `${HEAD}
-out vec4 o; uniform sampler2D uRaw; ${LAMP}${RAYS}${PLACE}
+out vec4 o; uniform sampler2D uRaw; uniform bool uWhole; ${LAMP}${RAYS}${PLACE}
 void main(){ ivec2 at = ivec2(gl_FragCoord.xy), lo = ivec2(vAt.xy), hi = lo + ivec2(abs((vEnd.xy - vUV.xy) / vAt.zw) + .5) - 1; vec4 s = vec4(0); float w = 0.;
   for (int j = -2; j <= 2; j++) for (int i = -2; i <= 2; i++) { ivec2 q = clamp(at + ivec2(i, j), lo, hi); vec4 e = texelFetch(uRaw, q, 0); if (e.a < 0.) continue; float k = exp(-float(i * i + j * j) * .32); s += e * k; w += k; } s /= max(w, 1e-4);
+  if (uWhole) s += max(texelFetch(uStraight, at, 0), 0.);   // all the light together, for the mirrors on the floor
   vec2 a = onSide(), b; open(a, b); int id = lampOf(lampsAt(lift(a, .05)), 7); if (id == ${NONE}) { s.rgb += s.a * vec3(1., .8, .55); s.a = 0.; } else s.a /= max(dot(uL[id * 3 + 2].rgb, vec3(.3, .59, .11)), .01); o = vec4(s.rgb + uFill, s.a); }`;
 /* the points in the air, one layer of them at a time: light from all around, and which way it leans */
 export const POINTS = `${HEAD}

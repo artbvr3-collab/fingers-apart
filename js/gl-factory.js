@@ -1,7 +1,8 @@
 /* What the renderer (gl.js) does differently in the factory: shadows of the building drawn once per lamp, small maps for what
    moves, the flashlight and the shots, the lamps as one table, and the programs of glsl-factory.js. The scene owns one of
    these and passes it along as `light.works`. */
-import { VERT, FRAG, NIGHT, AIR, LAST, MANY, SPOTS, AIRY } from './glsl-factory.js';
+import { VERT, FRAG, NIGHT, AIR, LAST, MANY, SPOTS, AIRY, PEOPLE, LIMBS, SOLIDS } from './glsl-factory.js';
+import { MIRROR, LAY } from './glsl-mirror.js';
 import { FULL } from './glsl.js';
 import { lookAlong, perspective, mul, lampView, LENS } from './gl.js';
 import { CELLS } from './core/factory-trace.js';
@@ -12,7 +13,7 @@ const AT = [...POINTS.zero, 0, ...POINTS.n.map((n, i) => (n - 1) * POINTS.step[i
 export class Works {
   constructor(r) {
     const gl = this.gl = r.gl; this.r = r; this.main = r.program(VERT, FRAG); for (const [k, s] of Object.entries({ night: NIGHT, air: AIR, last: LAST })) this[k] = r.program(FULL, s);
-    this.table = new Float32Array(MANY * 12); this.ubo = gl.createBuffer(); gl.bindBuffer(gl.UNIFORM_BUFFER, this.ubo); gl.bufferData(gl.UNIFORM_BUFFER, this.table.byteLength, gl.DYNAMIC_DRAW); for (const p of [this.main, this.air]) this.block(p);
+    this.table = new Float32Array(MANY * 12); this.ubo = gl.createBuffer(); gl.bindBuffer(gl.UNIFORM_BUFFER, this.ubo); gl.bufferData(gl.UNIFORM_BUFFER, this.table.byteLength, gl.DYNAMIC_DRAW); for (const p of [this.main, this.air]) this.block(p); this.glass = null;
     this.move = r.depths(MOVE, r.lampFb.length, gl.DEPTH_COMPONENT16); this.live = r.depths(LIVE, SPOTS, gl.DEPTH_COMPONENT24); this.moon = r.depths(MOONLIT, 0, gl.DEPTH_COMPONENT16); this.ready = 0; this.trace = this.field = null;   // the traced light: how much of it is shown, its sheet, its points in the air
    
     this.blank = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, this.blank); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4)); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
@@ -29,8 +30,20 @@ export class Works {
   into({ fbs, size }, i) { const { gl } = this; gl.bindFramebuffer(gl.FRAMEBUFFER, fbs[i]); gl.viewport(0, 0, size, size); gl.clear(gl.DEPTH_BUFFER_BIT); }
   /* shows the traced light; k: how much of it. While it comes in, its points in the air are laid over the rough ones, which lie at `box` */
   take(bake, k, box) {
-    const { gl } = this; if (!this.trace) { this.trace = { sheet: bake.sheet, masks: bake.masks }; if (k < 1) { const tex = [0, 1, 2].map(() => bake.solid(POINTS.n)); bake.over(tex, this.r.grid, 1, box); this.field = this.shown = { tex, box: AT }; } }
+    const { gl } = this; if (!this.trace) { this.trace = { sheet: bake.sheet, masks: bake.masks, all: bake.all, tree: bake.tree, sides: bake.sides, nodes: bake.nodes, sky: bake.light.sky }; if (k < 1) { const tex = [0, 1, 2].map(() => bake.solid(POINTS.n)); bake.over(tex, this.r.grid, 1, box); this.field = this.shown = { tex, box: AT }; } }
     if (k < 1) bake.over(this.shown.tex, bake.points, (k - this.ready) / (1 - this.ready)); else { this.field = { tex: bake.points, box: AT }; if (this.shown) for (const t of this.shown.tex) gl.deleteTexture(t); this.shown = null; } this.ready = k;
+  }
+  /* what stands on a wet floor and moves: people as groups of capsules, [middle, radius, from, to] */
+  groups(list, eye) {
+    const out = []; let k = 0; while (k < list.length) { const { who } = list[k]; let e = k + 1; if (who === undefined) { k = e; continue; } while (e < list.length && list[e].who === who) e++; if (e <= LIMBS) { const m = [0, 1, 2].map(i => { let a = 1e9, b = -1e9; for (let j = k; j < e; j++) { a = Math.min(a, list[j].a[i], list[j].b[i]); b = Math.max(b, list[j].a[i], list[j].b[i]); } return (a + b) / 2; }); let r = 0; for (let j = k; j < e; j++) for (const p of [list[j].a, list[j].b]) r = Math.max(r, Math.hypot(p[0] - m[0], p[1] - m[1], p[2] - m[2]) + Math.max(...list[j].r)); out.push({ far: Math.hypot(m[0] - eye[0], m[1] - eye[1], m[2] - eye[2]), v: [...m, r, k, e, 0, 0] }); } k = e; }
+    return out.filter(g => g.far < 24).sort((a, b) => a.far - b.far).slice(0, PEOPLE).map(g => g.v);
+  }
+  /* the mirrors on the floor, into `to`, which is half as big as the picture; set: what every pass over the depth needs */
+  mirror(to, over, list, lot, light, eye, set) {
+    const { gl, r, trace: T } = this; if (!this.glass) { this.glass = r.program(FULL, MIRROR); this.lay = r.program(FULL, LAY); this.block(this.glass); this.limbs = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, this.limbs); gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA32F, 4, LIMBS); for (const k of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D, k, gl.NEAREST); }
+    const groups = this.groups(list, eye), n = Math.min(LIMBS, list.length), solids = light.solids.slice(0, SOLIDS); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, this.limbs); if (n) gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, 4, n, gl.RGBA, gl.FLOAT, lot.data, 0); gl.bindTexture(gl.TEXTURE_2D, null);
+    r.pass(this.glass, to, u => { this.lights(u, light); set(u, true); r.bind(7, gl.TEXTURE_2D, T.tree, u.uTree); r.bind(8, gl.TEXTURE_2D, T.sides, u.uSides); r.bind(9, gl.TEXTURE_2D, T.all, u.uAll); r.bind(10, gl.TEXTURE_2D, this.limbs, u.uLimbs); gl.uniform1i(u.uNodes, T.nodes); gl.uniform3fv(u.uSky, T.sky); gl.uniform1i(u.uGroups, groups.length); if (groups.length) gl.uniform4fv(u.uGroup, groups.flat()); gl.uniform1i(u.uSolids, solids.length); if (solids.length) gl.uniform4fv(u.uSolid, solids.flatMap(({ b, tint }) => [b.x0, b.y0, b.z0, 0, b.x1, b.y1, b.z1, 0, ...tint, 0])); });
+    gl.enable(gl.BLEND); gl.blendColor(0, 0, 0, this.ready); gl.blendFunc(gl.CONSTANT_ALPHA, gl.ONE); r.pass(this.lay, over, u => { set(u); r.bind(7, gl.TEXTURE_2D, to.tex, u.uT); r.bind(8, gl.TEXTURE_2D, r.deep.tex, u.uThin); }, true); gl.disable(gl.BLEND);
   }
   /* the shadows of this frame. casters: things that move; lot: the capsules, the first `others` of them are not the player.
      light: { lamps: [{ id, now, layer, strong }], torch: { at, dir, colour }, focus }; flashes: [{ at, dir, reach, colour }] */
@@ -44,7 +57,7 @@ export class Works {
   /* everything about the light for a program */
   lights(u, light) {
     const { gl, r } = this, B = (...a) => r.bind(...a); B(0, gl.TEXTURE_2D_ARRAY, this.still.tex, u.uStill); B(1, gl.TEXTURE_2D_ARRAY, this.move.tex, u.uMove); B(2, gl.TEXTURE_2D_ARRAY, this.live.tex, u.uLive); (this.field?.tex || r.grid).forEach((t, i) => B(3 + i, gl.TEXTURE_3D, t, u['uG' + i])); B(11, gl.TEXTURE_2D, this.moon.tex, u.uMoon); B(12, gl.TEXTURE_3D, this.cells, u.uCells);
-    if (u.uTrace) { const t = this.trace; B(13, gl.TEXTURE_2D, t?.sheet || this.blank, u.uTrace); B(14, gl.TEXTURE_2D, t?.masks[0] || this.blank, u.uMask0); B(15, gl.TEXTURE_2D, t?.masks[1] || this.blank, u.uMask1); gl.uniform1f(u.uReady, this.ready); }
+    if (u.uTrace) { const t = this.trace; B(13, gl.TEXTURE_2D, t?.sheet || this.blank, u.uTrace); B(14, gl.TEXTURE_2D, t?.masks[0] || this.blank, u.uMask0); B(15, gl.TEXTURE_2D, t?.masks[1] || this.blank, u.uMask1); gl.uniform1f(u.uReady, this.ready); gl.uniform1f(u.uMirror, light.mirrors ? this.ready : 0); }
     gl.uniformMatrix4fv(u.uMoonM, false, this.moonM); gl.uniform3fv(u.uSun, light.sun); gl.uniform3fv(u.uSunC, light.sunny); const g = light.grid; gl.uniform4fv(u.uGrid, this.field?.box || [g.x, g.y, g.z, 0, ...g.size, 0]); gl.uniformMatrix4fv(u.uSpotM, false, this.spots);
     const t = light.torch; gl.uniform3fv(u.uTP, t ? t.at : [0, 99, 0]); gl.uniform3fv(u.uTD, t ? t.dir : [0, 1, 0]); gl.uniform3fv(u.uTC, t ? t.colour : [0, 0, 0]); if (u.uBounce) { gl.uniform4fv(u.uBounce, t ? [...t.hit, .35] : [0, 99, 0, 1]); gl.uniform4fv(u.uBounceC, t ? [...t.back, 0] : [0, 0, 0, 0]); }
     const fl = this.flashes; gl.uniform1i(u.uFN, fl.length); if (fl.length) { gl.uniform4fv(u.uFP, fl.flatMap(q => [...q.at, q.reach])); gl.uniform4fv(u.uFC, fl.flatMap(q => [...q.colour, 0])); }

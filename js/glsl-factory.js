@@ -5,7 +5,8 @@
 import { HEAD, SKY, DEPTH, TOOLS, GGX, SURFACE } from './glsl.js';
 import { CELLS, NONE, MOON } from './core/factory-trace.js';
 
-export const MANY = 60, SPOTS = 4, AIRY = 6, PEOPLE = 8, LIMBS = 160;   // lamps; the flashlight and up to three shots; lamps whose light hangs in the air; people and their capsules in a reflection
+const POLISH = .45;   // of the floor of the control room
+export const MANY = 60, SPOTS = 4, AIRY = 6, PEOPLE = 8, LIMBS = 256, SOLIDS = 6;   // lamps; the flashlight and up to three shots; lamps whose light hangs in the air; people, their capsules and loose boxes in a reflection
 const f = v => { const s = String(v); return /[.e]/.test(s) ? s : s + '.'; }, vec = a => `vec3(${a.map(f)})`;
 /* per lamp: place, reach | size, half of the tube, brightness now (1 is full), layer of the moving shadows or −1 | light now, strength of those shadows */
 export const LAMP = `
@@ -17,7 +18,11 @@ float reach(float d, float far){ float k = d / far; k *= k; k = clamp(1. - k * k
 vec3 lens(vec3 d){ float h = max(-d.y, .01); return vec3(.5 - .143373 * d.x / h, .5 + .143373 * d.z / h, 1.004637 - .1205565 / h); }
 uvec2 lampsAt(vec3 p){ ivec3 c = ivec3(floor((p - ${vec([CELLS.x, CELLS.y, CELLS.z])}) / ${vec(CELLS.size)})); return any(lessThan(c, ivec3(0))) || any(greaterThanEqual(c, ivec3(${CELLS.n}))) ? uvec2(0xffffffffu) : texelFetch(uCells, c, 0).rg; }
 int lampOf(uvec2 q, int c){ return int((c < 4 ? q.x : q.y) >> uint((c & 3) * 8) & 255u); }`;
-const LIVE = `
+/* how wet a floor is (the formula of material 6 in glsl.js) or how polished, and how much of a mirror it is at that distance */
+export const WET = `
+const float FAR0 = 11., FAR1 = 17.; float mirrorAt(float dist){ return 1. - smoothstep(FAR0, FAR1, dist); }
+vec2 wetAt(vec3 p, float dist){ float e = .02 + dist * .0015, w = 0.; vec2 q = p.xz * .42 + 5.; if (abs(p.y) < e || abs(p.y + 3.4) < e) w = smoothstep(.47, .60, n2(q) * .5 + n2(q * 2.1 + 7.) * .3 + n2(q * 4.7 + 3.) * .2); else if (abs(p.y - 3.4) < e && p.x < -11.15 && p.z > -20.75) w = ${POLISH}; return vec2(w, mirrorAt(dist)); }`;
+export const LIVE = `
 uniform highp sampler2DArrayShadow uStill, uMove, uLive; uniform highp sampler2DShadow uMoon; uniform mat4 uMoonM; uniform vec3 uSunC;
 uniform vec4 uGrid[2]; uniform sampler3D uG0, uG1, uG2;
 uniform vec3 uTP, uTD, uTC; uniform mat4 uSpotM[${SPOTS}];
@@ -46,7 +51,8 @@ in vec3 vP, vN, vC, vU; flat in float vM; flat in vec4 vG; flat in float vA; out
 uniform vec3 uEye; uniform sampler2D uText; uniform float uTime, uTaps, uReady; uniform vec4 uFP[${SPOTS - 1}], uFC[${SPOTS - 1}]; uniform int uFN; uniform vec4 uBounce, uBounceC;
 uniform sampler2D uTrace, uMask0, uMask1; const bool uIn = true;
 ${SKY}${LAMP}${LIVE}
-${TOOLS}${GGX}
+${TOOLS}${GGX}${WET}
+uniform float uMirror;
 /* four places on the rim first: where they agree there is no edge of a shadow, and that is nearly everywhere */
 float soft(highp sampler2DArrayShadow m, vec3 q, float layer, float r){ if (q.x < 0. || q.y < 0. || q.x > 1. || q.y > 1.) return 0.; float s = 0.; for (int k = 5; k < 9; k++) s += texture(m, vec4(q.xy + DISC[k] * r, layer, q.z)); if (s < .001 || s > 3.999 || uTaps < 6.) return s * .25; for (int k = 0; k < 5; k++) s += texture(m, vec4(q.xy + DISC[k] * r, layer, q.z)); return s / 9.; }
 float moon(vec3 p){ vec3 q = (uMoonM * vec4(p, 1)).xyz * .5 + .5; float s = 0.; for (int k = 5; k < 9; k++) s += texture(uMoon, vec3(q.xy + DISC[k] * .0016, q.z - .0009)); return s * .25; }
@@ -58,7 +64,7 @@ ${SURFACE}
   /* light that has bounced: from the points in the air, and on the building itself from the traced sheet */
   vec4 r, g, b; grid(vP + gn * .3, r, g, b); vec4 q = vec4(1, n); vec3 E = max(vec3(dot(r, q), dot(g, q), dot(b, q)), vec3(0));
   if (map) { vec4 t = texture(uTrace, vU.xy); int w = lampOf(near4, 7); vec3 e = t.rgb; if (w != ${NONE}) e += t.a * uL[w * 3 + 2].rgb; E = mix(E, max(e, vec3(0)), uReady); }
-  vec3 diff = E, spec = vec3(0); vec4 qr = vec4(1, R * mix(1.25, .8, rough)); float F = f0 + (1. - f0) * pow(1. - nv, 5.) * (1. - rough * .7); spec += max(vec3(dot(r, qr), dot(g, qr), dot(b, qr)), vec3(0)) * F * (1. - rough * .5);
+  vec3 diff = E, spec = vec3(0); vec4 qr = vec4(1, R * mix(1.25, .8, rough)); float F = f0 + (1. - f0) * pow(1. - nv, 5.) * (1. - rough * .7); { float wet = gn.y < .9 || uMirror <= 0. ? 0. : m == 6 ? clamp((.5 - rough) / .43, 0., 1.) : m == 9 && vP.y > 3.3 ? ${POLISH} : 0.; spec += max(vec3(dot(r, qr), dot(g, qr), dot(b, qr)), vec3(0)) * F * (1. - rough * .5) * (1. - wet * mirrorAt(dist) * uMirror); }   // what glsl-mirror.js draws there is not counted twice
   for (int i = 0; i < ${MOON}; i++) {
     int id = lampOf(near4, i); if (id == ${NONE}) continue; vec4 a0 = uL[id * 3], a1 = uL[id * 3 + 1], a2 = uL[id * 3 + 2]; vec3 L = a0.xyz - vP; float d = length(L); if (d > a0.w) continue; vec3 l = L / d; float k = cone(l.y) * reach(d, a0.w), nl = dot(gn, l); if (k * max(a2.x, a2.y) < .0015 || nl <= 0.) continue;
     vec3 off = gn * (.025 + .045 * (1. - nl)) - L; float s = 1., wide0 = (2.2 + 9. / (d + .5)) / 1024.; vec3 z = lens(off) - vec3(0, 0, .0002);
@@ -70,7 +76,7 @@ ${SURFACE}
   float sl = dot(gn, uSun); if (sl > 0.) { float s = moon(vP + gn * (.03 + .115 * sqrt(1. - sl * sl))); if (s > 0.) { vec3 mv = spotUV(${SPOTS - 1}, vP + gn * .04); if (mv.x > 0. && mv.y > 0. && mv.x < 1. && mv.y < 1.) s *= soft(uLive, mv - vec3(0, 0, .0012), ${f(SPOTS - 1)}, .0022); diff += uSunC * max(dot(n, uSun), 0.) * s; spec += uSunC * s * ggx(n, v, uSun, max(rough, .16), 1.) * (f0 + (1. - f0) * pow(1. - max(dot(v, normalize(v + uSun)), 0.), 5.)); } }
   { vec3 L = uTP - vP; float d = length(L), nl = dot(gn, L) / d; if (nl > 0.) { float k = torch(L, d); if (k > .0005) { vec3 z = spotUV(0, vP + gn * (.012 + .012 * d * (1. - nl))); k *= soft(uLive, z - vec3(0, 0, .00006), 0., .0016); if (k > 0.) { vec3 l = L / d; diff += uTC * k * max(dot(n, l), 0.); spec += uTC * k * ggx(n, v, l, max(rough, .12), 1.) * (f0 + (1. - f0) * pow(1. - max(dot(v, normalize(v + l)), 0.), 5.)); } } } }
   { vec3 L = uBounce.xyz - vP; float d2 = dot(L, L), d = sqrt(d2); diff += uBounceC.rgb * (max(dot(n, L / d), 0.) * .7 + .3) * exp(-d * uBounce.w) / (d2 + 1.2); }   // what the spot of the flashlight gives back
-  for (int i = 0; i < ${SPOTS - 1}; i++) { if (i >= uFN) break; vec3 L = uFP[i].xyz - vP; float d2 = dot(L, L), d = sqrt(d2); if (d >= uFP[i].w) continue; float s = 1.; vec3 z = spotUV(i + 1, vP + gn * .03); if (i < ${SPOTS - 2}) { if (z.x > 0. && z.y > 0. && z.x < 1. && z.y < 1.) s = soft(uLive, z - vec3(0, 0, .0006), float(i + 1), .003); else s = .25; } diff += uFC[i].rgb * s * (max(dot(n, L / d), 0.) * .85 + .15) * pow(1. - d / uFP[i].w, 2.) / (d2 + .25); }
+  for (int i = 0; i < ${SPOTS - 1}; i++) { if (i >= uFN) break; vec3 L = uFP[i].xyz - vP; float d2 = dot(L, L), d = sqrt(d2); if (d >= uFP[i].w) continue; float s = 1.; vec3 z = spotUV(i + 1, vP + gn * .03); if (i < ${SPOTS - 2}) { vec2 e = min(z.xy, 1. - z.xy); float k = smoothstep(0., .32, min(e.x, e.y)); s = k > 0. ? mix(.25, soft(uLive, z - vec3(0, 0, .0006), float(i + 1), .003), k) : .25; } diff += uFC[i].rgb * s * (max(dot(n, L / d), 0.) * .85 + .15) * pow(1. - d / uFP[i].w, 2.) / (d2 + .25); }
   spec = min(spec, vec3(10.)); lit = c * diff * (1. - metal * .5) + spec * mix(vec3(1), c * 6., metal);
   if (m == 20) lit += c * E * pow(1. - nv, 3.) * 1.6 + E * pow(1. - nv, 4.) * .25;
   if (m == 12) { o = vec4(lit, ink * .85); return; } lit += self;
