@@ -142,7 +142,7 @@ export function zoneAt(p) { const v = -p.z; return ZONES.find(({ rect: [a, b, c,
 /* What changes from run to run comes from `rand`; without it the whole building stands open and has all its loose cover. */
 export function factory(rand = null) {
   const solid = [], ramps = []; walls(solid); for (const [a, b, c, d, y] of ROOFS) solid.push(box('roof', a - T, b - T, c + T, d + T, y, y + .3));
-  let earth = GROUND; for (const d of DUG) earth = minus(earth, d); for (const r of earth) solid.push(box('earth', ...r, BASE - .3, 0)); let lids = []; for (const d of DUG) { let part = [d]; for (const o of OPEN) part = minus(part, o); for (const p of lids) part = minus(part, p); lids.push(...part); } for (const r of lids) solid.push(box('lid', ...r, -SLAB, 0));
+  let earth = GROUND; for (const d of DUG) earth = minus(earth, d); for (const r of earth) solid.push(box('earth', ...r, BASE - .3, 0)); let lids = [], dug = []; for (const d of DUG) { let own = [d]; for (const p of dug) own = minus(own, p); dug.push(...own); let part = [d]; for (const o of OPEN) part = minus(part, o); for (const p of lids) part = minus(part, p); lids.push(...part); } for (const r of lids) solid.push(box('lid', ...r, -SLAB, 0));
   for (const d of DECKS) for (const r of minus([d], HOLE)) solid.push(box('deck', ...r, UP - SLAB, UP)); stairs(solid, ramps, STAIRS);
   for (const [a, b, c, d, y] of RAILS) solid.push(box('rail', a === c ? a - .04 : a, b === d ? b - .04 : b, a === c ? a + .04 : c, b === d ? b + .04 : d, y, y + RAIL, { thin: true }));
   for (const t of THINGS) solid.push(thing(t)); for (const t of LOOSE) if (!rand || rand() < .5) solid.push({ ...thing(t), loose: true });
@@ -154,7 +154,7 @@ export function factory(rand = null) {
   if (rand) { const pool = [...OPTIONAL]; for (let n = 0; n < SHUT && pool.length;) { const g = gate(pool.splice(Math.floor(rand() * pool.length), 1)[0]); if (ways[g.from] <= WAYS || ways[g.to] <= WAYS) continue; ways[g.from]--; ways[g.to]--; g.open = false; g.k = 0; n++; } }
 
   const zones = ZONES.map(z => ({ ...z, y: z.y || 0, at: { x: z.at[0], y: z.y || 0, z: -z.at[1] }, spots: z.spots.map(s => spotOf(z, s)), doors: holes.filter(h => h.from === z.id || h.to === z.id).map(h => { const [axis, at] = h.wall.split(' '); return axis === 'v' ? { x: (h.a + h.b) / 2, y: h.y, z: -at } : { x: +at, y: h.y, z: -(h.a + h.b) / 2 }; }).concat((z.doors || []).map(([x, v]) => ({ x, y: z.y, z: -v }))), clear: false }));
-  const bounds = { x0: -22.4, x1: 22.4, z0: -51, z1: 4.8 }, level = { place: 'factory', base: BASE, bounds, solid, ramps, index: new Index(solid, bounds), shut: [], gates, holes, zones, loot: [], camera: { ...CAMERA, rise: true }, lamps: hang(), high: HIGH, checkpoints: CHECKPOINTS.map(([x, v, y]) => ({ x, y, z: -v })) };
+  const bounds = { x0: -22.4, x1: 22.4, z0: -51, z1: 4.8 }, level = { place: 'factory', base: BASE, bounds, solid, ramps, index: new Index(solid, bounds), shut: [], gates, holes, zones, loot: [], camera: { ...CAMERA, rise: true }, lamps: hang(), high: HIGH, dug, checkpoints: CHECKPOINTS.map(([x, v, y]) => ({ x, y, z: -v })) };
   close(level); return level;
 }
 /* takes the gates as they stand now */

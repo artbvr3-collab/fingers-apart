@@ -28,6 +28,8 @@ let scene = null; try { scene = new Scene(canvas); } catch (e) { if (e.message !
 
 const app = {
   settings: store.settings, input: new Input(), eng: null, state: 'menu', still: true, wait: 0, pace: new Pace(),
+  get scene() { return scene; },
+  get lit() { return !scene?.works || scene.works.done; },
   get sharp() { return this.state === 'play' ? this.pace.sharp : 1; },   // a menu is one still frame, it can be sharp
   changed() { store.save(); setVolume(this.settings.volume); if (this.state !== 'play') this.still = true; },
   /* place: 'factory', a building of the rooms, or 'any' for a new one of them every time; left out, the last choice stays */

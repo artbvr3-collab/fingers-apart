@@ -8,7 +8,7 @@ import { Factory } from '../js/modes/factory.js';
 import { Foe } from '../js/core/foe.js';
 import { Floors } from '../js/core/nav.js';
 import { factory, close, zoneAt, OPTIONAL, WAYS, SHELVES, START, YARD, UP, BASE, ZONES } from '../js/core/factory.js';
-import { LIGHT, ambient, bake, grid, rank } from '../js/core/factory-lamps.js';
+import { ambient, bake, grid, rank } from '../js/core/factory-lamps.js';
 import { cast, clear, setLevel, support } from '../js/core/world.js';
 import { rng } from '../js/core/util.js';
 import { Bot } from './bot.mjs';
@@ -61,10 +61,9 @@ test('after a fall clear areas stay clear, the fallen stay down in the others, a
   const e = new Engine(defaultSettings()), m = new Factory(e, { rand: rng(4), level: 3 }), dock = m.level.zones[0], hall = m.level.zones.find(z => z.id === 'hall'); m.t = 1; for (const f of e.foes) if (f.zone === dock) { f.down = 1; f.dead = .01; f.from.gone = true; } m.progress(1 / 240); assert.ok(dock.clear); assert.equal(m.cleared, 1); assert.ok(m.level.gates.filter(g => g.from === 'dock' || g.to === 'dock').every(g => g.open));
   hall.cast[0].gone = true; const far = m.level.zones.find(z => z.id === 'foundry'); far.cast[0].gone = true; e.player.p = { x: 0, y: 0, z: -16 }; m.killer = e.foes.find(f => f.zone === hall); m.again(); assert.ok(!e.foes.some(f => f.zone === dock)); assert.equal(e.foes.filter(f => f.zone === hall).length, hall.cast.length, 'the area of the fall is full again'); assert.equal(e.foes.filter(f => f.zone === far).length, far.cast.length - 1); assert.equal(e.player.hp, 100);
 });
-test('lamps hang in the open, and nobody hides in the dark', () => {
-  const l = opened(factory()), g = grid(l); setLevel(l); for (const _ of bake(l, g)); assert.ok(g.sheets.every(s => s.every(Number.isFinite))); assert.equal(LIGHT.sunny[0], 0);
-  for (const m of l.lamps) assert.ok(!inside(l, m.x, m.y - .1, m.z, .15), `a lamp in a wall ${at(m)}`);
-  for (const z of l.zones) for (const s of z.spots) { const sum = ambient(g, s.x, s.y + 1, s.z).reduce((a, b) => a + b); assert.ok(sum > .3 && sum < 9, `${z.id} ${at(s)}: ${sum}`); }
+test('the first, rough bounced light', () => {   // the rest of the light, and whether everybody can be seen in it: light.test.mjs
+  const l = opened(factory()), g = grid(l); setLevel(l); for (const _ of bake(l, g)); assert.ok(g.sheets.every(s => s.every(Number.isFinite)));
+  for (const z of l.zones) for (const s of z.spots) { const sum = ambient(g, s.x, s.y + 1, s.z).reduce((a, b) => a + b); assert.ok(sum > 0 && sum < 4, `${z.id} ${at(s)}: ${sum}`); }
   /* the ten lamps that shine from a place give nearly all the light that can be seen there */
   for (const z of l.zones) { const r = rank(l, { x: z.at.x, y: z.at.y + 1.8, z: z.at.z }, cast, clear); assert.ok(r.length, z.id); assert.ok(r.slice(0, 10).reduce((a, q) => a + q[1], 0) > .8, `${z.id}: ${r.length} lamps`); } setLevel(null);
 });

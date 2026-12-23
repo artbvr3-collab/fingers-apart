@@ -1,0 +1,109 @@
+/* The shaders of the factory. The building never changes, so its shadows are kept: every lamp has a shadow map drawn once
+   (uStill), and only what moves is drawn anew (uMove). A place asks its cell (factory-trace.js) which lamps reach it at all.
+   On walls, floors and machines the traced light of bake.js takes over (`uReady`): uTrace, the light that arrives after one or more
+   bounces, and uMask0/1, how much of each lamp is seen from there. The flashlight and the shots are always live (uLive). */
+import { HEAD, SKY, DEPTH, TOOLS, GGX, SURFACE } from './glsl.js';
+import { CELLS, NONE, MOON } from './core/factory-trace.js';
+
+export const MANY = 60, SPOTS = 4, AIRY = 6, PEOPLE = 8, LIMBS = 160;   // lamps; the flashlight and up to three shots; lamps whose light hangs in the air; people and their capsules in a reflection
+const f = v => { const s = String(v); return /[.e]/.test(s) ? s : s + '.'; }, vec = a => `vec3(${a.map(f)})`;
+/* per lamp: place, reach | size, half of the tube, brightness now (1 is full), layer of the moving shadows or −1 | light now, strength of those shadows */
+export const LAMP = `
+layout(std140) uniform Lamps { vec4 uL[${MANY * 3}]; };
+uniform highp usampler3D uCells;
+float cone(float c){ return smoothstep(.3420, .8829, c); }
+float reach(float d, float far){ float k = d / far; k *= k; k = clamp(1. - k * k, 0., 1.); return k * k / (d * d + .3); }
+/* what a lamp sees that looks down with 148°: the matrix of gl.js written out, d from the lamp */
+vec3 lens(vec3 d){ float h = max(-d.y, .01); return vec3(.5 - .143373 * d.x / h, .5 + .143373 * d.z / h, 1.004637 - .1205565 / h); }
+uvec2 lampsAt(vec3 p){ ivec3 c = ivec3(floor((p - ${vec([CELLS.x, CELLS.y, CELLS.z])}) / ${vec(CELLS.size)})); return any(lessThan(c, ivec3(0))) || any(greaterThanEqual(c, ivec3(${CELLS.n}))) ? uvec2(0xffffffffu) : texelFetch(uCells, c, 0).rg; }
+int lampOf(uvec2 q, int c){ return int((c < 4 ? q.x : q.y) >> uint((c & 3) * 8) & 255u); }`;
+const LIVE = `
+uniform highp sampler2DArrayShadow uStill, uMove, uLive; uniform highp sampler2DShadow uMoon; uniform mat4 uMoonM; uniform vec3 uSunC;
+uniform vec4 uGrid[2]; uniform sampler3D uG0, uG1, uG2;
+uniform vec3 uTP, uTD, uTC; uniform mat4 uSpotM[${SPOTS}];
+void grid(vec3 p, out vec4 r, out vec4 g, out vec4 b){ vec3 N = vec3(textureSize(uG0, 0)), q = ((p - uGrid[0].xyz) / uGrid[1].xyz * (N - 1.) + .5) / N; r = texture(uG0, q); g = texture(uG1, q); b = texture(uG2, q); }
+/* the flashlight: a hot middle, a soft edge, a little spill around it; without shadow */
+float torch(vec3 L, float d){ float c = dot(-L, uTD) / d; if (c < .72) return 0.; float r = sqrt(max(1. - c * c, 0.)) / c / .42; return (smoothstep(1., .72, r) * (.30 + .70 * exp(-r * r * 6.)) + .05 * smoothstep(2.1, .6, r)) * smoothstep(34., 12., d) / (1. + d * d * .055); }
+vec3 spotUV(int i, vec3 p){ vec4 q = uSpotM[i] * vec4(p, 1); return q.w <= 0. ? vec3(-1) : q.xyz / q.w * .5 + .5; }`;
+
+export const VERT = `${HEAD}
+layout(location=0) in vec3 aP; layout(location=1) in vec3 aN; layout(location=2) in vec3 aC; layout(location=3) in float aM;
+layout(location=4) in vec4 iA; layout(location=5) in vec4 iB; layout(location=6) in vec4 iT; layout(location=7) in vec4 iG; layout(location=8) in vec3 aU;
+uniform mat4 uVP, uM; uniform vec3 uSize, uTint; uniform vec4 uGlow; uniform float uAlpha; uniform int uKind;
+out vec3 vP, vN, vC, vU; flat out float vM; flat out vec4 vG; flat out float vA; invariant gl_Position;
+void main(){
+  vec3 p = aP, n = aN; vG = uGlow; vA = uAlpha; vC = aC * uTint; vU = aU;
+  if (uKind == 1) { p = (uM * vec4(aP, 1)).xyz; n = mat3(uM) * (aN / (uSize * uSize)); }
+  if (uKind == 2) {   // a capsule between two points
+    vec3 y = iB.xyz - iA.xyz; float L = length(y); y = L > 1e-5 ? y / L : vec3(0, 1, 0); vec3 x = normalize(cross(y, abs(y.y) > .9 ? vec3(1, 0, 0) : vec3(0, 1, 0))), z = cross(x, y);
+    n = x * aN.x + y * aN.y + z * aN.z; p = aM > .5 ? iB.xyz + n * iB.w : iA.xyz + n * iA.w; vC = iT.rgb; vA = iT.a; vG = iG;
+  }
+  vP = p; vN = n; vM = uKind == 2 ? 20. : aM; gl_Position = uVP * vec4(p, 1);
+}`;
+
+export const FRAG = `${HEAD}
+in vec3 vP, vN, vC, vU; flat in float vM; flat in vec4 vG; flat in float vA; out vec4 o;
+uniform vec3 uEye; uniform sampler2D uText; uniform float uTime, uTaps, uReady; uniform vec4 uFP[${SPOTS - 1}], uFC[${SPOTS - 1}]; uniform int uFN; uniform vec4 uBounce, uBounceC;
+uniform sampler2D uTrace, uMask0, uMask1; const bool uIn = true;
+${SKY}${LAMP}${LIVE}
+${TOOLS}${GGX}
+/* four places on the rim first: where they agree there is no edge of a shadow, and that is nearly everywhere */
+float soft(highp sampler2DArrayShadow m, vec3 q, float layer, float r){ if (q.x < 0. || q.y < 0. || q.x > 1. || q.y > 1.) return 0.; float s = 0.; for (int k = 5; k < 9; k++) s += texture(m, vec4(q.xy + DISC[k] * r, layer, q.z)); if (s < .001 || s > 3.999 || uTaps < 6.) return s * .25; for (int k = 0; k < 5; k++) s += texture(m, vec4(q.xy + DISC[k] * r, layer, q.z)); return s / 9.; }
+float moon(vec3 p){ vec3 q = (uMoonM * vec4(p, 1)).xyz * .5 + .5; float s = 0.; for (int k = 5; k < 9; k++) s += texture(uMoon, vec3(q.xy + DISC[k] * .0016, q.z - .0009)); return s * .25; }
+void main(){
+${SURFACE}
+  if (m == 17) { o = vec4(c * uL[int(vU.x) * 3 + 1].z, 1); return; }             // the glass of a lamp
+  vec3 lit; float ink = self.x, nv = max(dot(n, v), 0.); vec3 gn = normalize(vN), R = reflect(-v, n); uvec2 near4 = lampsAt(vP + gn * .05);
+  bool map = vU.z > .5 && uReady > 0., mask = vU.z > 1.5 && uReady > 0.; vec4 m0 = vec4(0), m1 = vec4(0); if (mask) { m0 = texture(uMask0, vU.xy); m1 = texture(uMask1, vU.xy); }
+  /* light that has bounced: from the points in the air, and on the building itself from the traced sheet */
+  vec4 r, g, b; grid(vP + gn * .3, r, g, b); vec4 q = vec4(1, n); vec3 E = max(vec3(dot(r, q), dot(g, q), dot(b, q)), vec3(0));
+  if (map) { vec4 t = texture(uTrace, vU.xy); int w = lampOf(near4, 7); vec3 e = t.rgb; if (w != ${NONE}) e += t.a * uL[w * 3 + 2].rgb; E = mix(E, max(e, vec3(0)), uReady); }
+  vec3 diff = E, spec = vec3(0); vec4 qr = vec4(1, R * mix(1.25, .8, rough)); float F = f0 + (1. - f0) * pow(1. - nv, 5.) * (1. - rough * .7); spec += max(vec3(dot(r, qr), dot(g, qr), dot(b, qr)), vec3(0)) * F * (1. - rough * .5);
+  for (int i = 0; i < ${MOON}; i++) {
+    int id = lampOf(near4, i); if (id == ${NONE}) continue; vec4 a0 = uL[id * 3], a1 = uL[id * 3 + 1], a2 = uL[id * 3 + 2]; vec3 L = a0.xyz - vP; float d = length(L); if (d > a0.w) continue; vec3 l = L / d; float k = cone(l.y) * reach(d, a0.w), nl = dot(gn, l); if (k * max(a2.x, a2.y) < .0015 || nl <= 0.) continue;
+    vec3 off = gn * (.025 + .045 * (1. - nl)) - L; float s = 1., wide0 = (2.2 + 9. / (d + .5)) / 1024.; vec3 z = lens(off) - vec3(0, 0, .0002);
+    if (mask) s = i < 4 ? m0[i] : m1[i - 4]; if (!mask || uReady < 1.) { float t = soft(uStill, z, float(id), wide0); s = mask ? mix(t, s, uReady) : t; }
+    if (a1.w >= 0. && s > 0.) s *= mix(1., soft(uMove, z, a1.w, wide0), a2.w); if (s <= 0.) continue; vec3 e = a2.rgb * k * s; diff += e * max(dot(n, l), 0.);
+    /* the reflection of a long lamp: the place on it nearest to the mirrored look */
+    vec3 h = vec3(a1.x, 0, a1.y), A = L - h, D = h * 2.; float rd = dot(R, D), t = clamp((dot(R, A) * rd - dot(A, D)) / max(dot(D, D) - rd * rd, 1e-4), 0., 1.); vec3 p = A + D * t, w = dot(p, R) * R - p; p += w * clamp(.09 / max(length(w), 1e-4), 0., 1.); float wide = rough * rough / min(1., rough * rough + (length(D) + .1) / (2. * d) * .5); spec += e * ggx(n, v, normalize(p), rough, wide * wide) * (f0 + (1. - f0) * pow(1. - max(dot(v, normalize(p + v)), 0.), 5.));
+  }
+  float sl = dot(gn, uSun); if (sl > 0.) { float s = 1.; if (mask) s = m1[3]; if (!mask || uReady < 1.) { float t = moon(vP + gn * .05); s = mask ? mix(t, s, uReady) : t; } if (s > 0.) { vec3 mv = spotUV(${SPOTS - 1}, vP + gn * .04); if (mv.x > 0. && mv.y > 0. && mv.x < 1. && mv.y < 1.) s *= soft(uLive, mv - vec3(0, 0, .0012), ${f(SPOTS - 1)}, .0022); diff += uSunC * max(dot(n, uSun), 0.) * s; spec += uSunC * s * ggx(n, v, uSun, max(rough, .16), 1.) * (f0 + (1. - f0) * pow(1. - max(dot(v, normalize(v + uSun)), 0.), 5.)); } }
+  { vec3 L = uTP - vP; float d = length(L), nl = dot(gn, L) / d; if (nl > 0.) { float k = torch(L, d); if (k > .0005) { vec3 z = spotUV(0, vP + gn * (.012 + .012 * d * (1. - nl))); k *= soft(uLive, z - vec3(0, 0, .00006), 0., .0016); if (k > 0.) { vec3 l = L / d; diff += uTC * k * max(dot(n, l), 0.); spec += uTC * k * ggx(n, v, l, max(rough, .12), 1.) * (f0 + (1. - f0) * pow(1. - max(dot(v, normalize(v + l)), 0.), 5.)); } } } }
+  { vec3 L = uBounce.xyz - vP; float d2 = dot(L, L), d = sqrt(d2); diff += uBounceC.rgb * (max(dot(n, L / d), 0.) * .7 + .3) * exp(-d * uBounce.w) / (d2 + 1.2); }   // what the spot of the flashlight gives back
+  for (int i = 0; i < ${SPOTS - 1}; i++) { if (i >= uFN) break; vec3 L = uFP[i].xyz - vP; float d2 = dot(L, L), d = sqrt(d2); if (d >= uFP[i].w) continue; float s = 1.; vec3 z = spotUV(i + 1, vP + gn * .03); if (i < ${SPOTS - 2}) { if (z.x > 0. && z.y > 0. && z.x < 1. && z.y < 1.) s = soft(uLive, z - vec3(0, 0, .0006), float(i + 1), .003); else s = .25; } diff += uFC[i].rgb * s * (max(dot(n, L / d), 0.) * .85 + .15) * pow(1. - d / uFP[i].w, 2.) / (d2 + .25); }
+  spec = min(spec, vec3(10.)); lit = c * diff * (1. - metal * .5) + spec * mix(vec3(1), c * 6., metal);
+  if (m == 20) lit += c * E * pow(1. - nv, 3.) * 1.6 + E * pow(1. - nv, 4.) * .25;
+  if (m == 12) { o = vec4(lit, ink * .85); return; } lit += self;
+  /* a glow with a negative share marks an enemy: a thin edge of cold light and a little of its own colour, always the same, in the dark too */
+  if (vG.a < 0.) lit += vG.rgb * (pow(1. - nv, 3.2) * mix(.45, 1., smoothstep(3., 11., dist)) + .02) + c * -vG.a; else lit = mix(lit, vG.rgb, vG.a);
+  o = vec4(lit, vA);
+}`;
+/* the night over the holes in the roof */
+export const NIGHT = `${HEAD}
+in vec2 uv; out vec4 o; uniform mat4 uInv; uniform vec3 uEye; ${SKY}
+void main(){ vec4 a = uInv * vec4(uv * 2. - 1., 1, 1); vec3 d = normalize(a.xyz / a.w - uEye); float s = max(dot(d, uSun), 0.), cloud = n2(d.xz / (d.y + .2) * 2.) * .6 + n2(d.xz / (d.y + .2) * 5.) * .4; vec3 c = mix(vec3(.035,.055,.10), vec3(.10,.15,.25), cloud) + vec3(.35,.5,.8) * (pow(s, 12.) * .5 + pow(s, 200.) * 1.5) + vec3(5., 6., 7.5) * smoothstep(.9990, .9994, s); o = vec4(c, 1); }`;
+/* light hanging in the dust, along the look: lamps, the moon, the beam of the flashlight, a shot */
+export const AIR = `${HEAD}
+in vec2 uv; out vec4 o; ${DEPTH}${SKY.replace('uniform vec3 uSun;', 'uniform vec3 uSun; ')}${LAMP}${LIVE}
+uniform mat4 uInv; uniform vec3 uEye; uniform float uFog, uSteps, uTime; uniform int uNear[${AIRY}], uNN; uniform vec4 uFP[${SPOTS - 1}], uFC[${SPOTS - 1}]; uniform int uFN;
+float dust(vec3 q){ vec2 a = q.xz * .55 + q.y * vec2(.31, -.47) + uTime * vec2(.05, .03); return .45 + 1.1 * (n2(a) * .65 + n2(a * 2.7 + q.y) * .35); }
+void main(){ vec4 a = uInv * vec4(uv * 2. - 1., 1, 1); vec3 d = a.xyz / a.w - uEye; float l = length(d); d /= l; float far0 = length(view(uv)), D = min(far0, 26.), st = D / uSteps, dith = noise(gl_FragCoord.xy), t = st * dith; vec3 s = vec3(0); float mu = dot(d, uSun), ph = .35 + .9 * pow(max(mu * .5 + .5, 0.), 5.);
+  for (float i = 0.; i < uSteps; i++) { vec3 q = uEye + d * t; t += st; vec3 e = vec3(0); { vec3 w = (uMoonM * vec4(q, 1)).xyz * .5 + .5; e += uSunC * ph * 2.4 * texture(uMoon, vec3(w.xy, w.z - .001)); }
+    for (int k = 0; k < ${AIRY}; k++) { if (k >= uNN) break; int id = uNear[k]; vec4 a0 = uL[id * 3], a2 = uL[id * 3 + 2]; vec3 L = a0.xyz - q; float r = length(L); if (r > a0.w) continue; float c = cone(L.y / r); if (c <= 0.) continue; vec3 w = lens(-L); e += a2.rgb * c * reach(r, a0.w) * .5 * texture(uStill, vec4(w.xy, float(id), w.z - .0003)); }
+    s += min(e, vec3(5.)) * dust(q) * exp(-t * uFog * .7); }
+  s *= st;
+  /* the beam is narrow: its own steps, only between the places where the look enters and leaves the cone */
+  { const float C = .9216, C2 = C * C; vec3 w = uEye - uTP; float dv = dot(d, uTD), wv = dot(w, uTD), A = dv * dv - C2, B = 2. * (dv * wv - dot(d, w) * C2), K = wv * wv - dot(w, w) * C2, det = B * B - 4. * A * K, t0 = 0., t1 = 0.;
+    if (det > 0.) { float h = sqrt(det), u0 = (-B - h) / (2. * A), u1 = (-B + h) / (2. * A); if (u0 > u1) { float x = u0; u0 = u1; u1 = x; } bool in0 = wv > 0. && K > 0.; if (A < 0.) { t0 = max(u0, 0.); t1 = u1; if (wv + dv * .5 * (max(u0, 0.) + u1) < 0.) t1 = t0; } else { if (in0) { t0 = 0.; t1 = u0 > 0. ? u0 : 1e3; } else { t0 = u1 > 0. && wv + dv * u1 > 0. ? u1 : u0 > 0. && wv + dv * u0 > 0. ? u0 : 1e3; t1 = 1e3; } } }
+    else if (A > 0. && wv > 0.) t1 = 1e3; t1 = min(t1, min(far0, 24.)); if (t1 > t0) { float n = uSteps, h = (t1 - t0) / n; vec3 e = vec3(0); for (float i = 0.; i < n; i++) { float x = t0 + h * (i + dith); vec3 q = uEye + d * x, L = uTP - q; float r = length(L), k = torch(L, r) * smoothstep(.25, 1.6, r); vec3 z = spotUV(0, q); e += uTC * k * dust(q * 1.7) * texture(uLive, vec4(z.xy, 0., z.z - .0004)); } s += e * h * .34; } }
+  for (int i = 0; i < ${SPOTS - 1}; i++) { if (i >= uFN) break; vec3 w = uFP[i].xyz - uEye; float x = clamp(dot(w, d), 0., far0), r = length(w - d * x); s += uFC[i].rgb * .35 * exp(-r * 1.6) * step(length(w) - .6, far0 + r); }
+  vec4 r, g, b; grid(uEye + d * D * .5, r, g, b); o = vec4((s + vec3(r.x, g.x, b.x) * .10 * D) * uFog, 1); }`;
+/* the last pass: deep blacks, cold shadows and warm lights, never quite black where something can be */
+export const LAST = `${HEAD}
+in vec2 uv; out vec4 o; uniform sampler2D uT, uSoft, uBloom; ${DEPTH} uniform float uFx, uGlowK, uBright, uGrain;
+vec3 film(vec3 c){ c = (c * (2.51 * c + .03)) / (c * (2.43 * c + .59) + .14); return pow(clamp(c, 0., 1.), vec3(1. / 2.2)); }
+void main(){ vec3 c = texture(uT, uv).rgb; float ao = 1.; vec3 air = vec3(0);
+  if (uFx > 0.) { float z = far(uv), w = 0.; vec4 s = vec4(0); vec2 e = .5 / vec2(textureSize(uSoft, 0)); for (int y = -1; y <= 1; y += 2) for (int x = -1; x <= 1; x += 2) { vec2 q = uv + vec2(x, y) * e; float k = 1. / (.02 + abs(far(q) - z) / z); s += textureLod(uSoft, q, 0.) * k; w += k; } s /= w; ao = s.a; air = s.rgb; }
+  float lum = max(c.r, max(c.g, c.b)); c *= mix(ao, 1., clamp(lum * .35 - .1, 0., .8)); c += air; c += texture(uBloom, uv).rgb * uGlowK; vec2 q = uv - .5; c *= 1. - dot(q, q) * .75;
+  c = film(c * .95 * uBright); float g = dot(c, vec3(.3, .59, .11)); c = mix(vec3(g), c, 1.10); c = mix(c, c * c * (3. - 2. * c), .25); c *= mix(vec3(.86, .98, 1.14), vec3(1.03, 1., .96), smoothstep(.05, .55, g));
+  o = vec4(c + (noise(gl_FragCoord.xy + uGrain) - .5) * .018, 1); }`;

@@ -1,9 +1,9 @@
 /* The shaders. One forward pass lights everything (sun and lamps with shadow maps, bounced light from a grid),
    then a few passes over the finished picture: corners get darker, light hangs in the air, bright things glow. */
-const HEAD = `#version 300 es
+export const HEAD = `#version 300 es
 precision highp float; precision highp int; precision highp sampler2DShadow; precision highp sampler2DArrayShadow; precision highp sampler3D; precision highp sampler2D;`;
 export const LAMPS = 10, FLASHES = 4;
-const SKY = `
+export const SKY = `
 uniform vec3 uSun;
 vec3 skyc(vec3 d){ float h = max(d.y, 0.); vec3 c = mix(vec3(.78,.98,1.06), vec3(.16,.46,.78), pow(h, .5)); float s = max(dot(d, uSun), 0.); return c + vec3(1., .85, .6) * (pow(s, 6.) * .12 + pow(s, 90.) * .35); }
 float h1(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
@@ -32,21 +32,13 @@ void main(){
   vP = p; vN = n; vM = uKind == 2 ? 20. : aM; gl_Position = uVP * vec4(p, 1);
 }`;
 
-export const FRAG = `${HEAD}
-in vec3 vP, vN, vC; flat in float vM; flat in vec4 vG; flat in float vA; out vec4 o;
-uniform vec3 uEye; uniform sampler2D uText; uniform float uTime; uniform vec4 uFP[${FLASHES}]; uniform vec4 uFC[${FLASHES}]; uniform int uFN; uniform float uTaps;
-${SKY}${LAMP}
-float line(float x, float every, float w){ float d = abs(fract(x / every + .5) - .5) * every, a = fwidth(x) * .75 + 1e-5; return (1. - smoothstep(w - a, w + a, d)) * min(1., w / a); }
+/* drawing on a surface, a gleam, and what every material looks like: shared with the shaders of the factory */
+export const TOOLS = `float line(float x, float every, float w){ float d = abs(fract(x / every + .5) - .5) * every, a = fwidth(x) * .75 + 1e-5; return (1. - smoothstep(w - a, w + a, d)) * min(1., w / a); }
 float band(float x, float at, float w){ float a = fwidth(x) + 1e-5; return 1. - smoothstep(w - a, w + a, abs(x - at)); }
 float fbm(vec2 p){ return n2(p) * .5 + n2(p * 2.1 + 7.) * .3 + n2(p * 4.7 + 3.) * .2; }
 const vec2 DISC[9] = vec2[9](vec2(0), vec2(.53,.14), vec2(-.41,.38), vec2(.07,-.58), vec2(-.62,-.34), vec2(.34,.79), vec2(.86,-.33), vec2(-.89,.29), vec2(-.21,-.93));
-/* four places on the rim first: where they agree there is no edge of a shadow, and that is nearly everywhere */
-float sun(vec3 n){ vec3 q = (uSM * vec4(vP + n * .04, 1)).xyz * .5 + .5; if (any(lessThan(q, vec3(0))) || any(greaterThan(q, vec3(1)))) return 1.; float s = 0., r = 2.1 / float(textureSize(uSh, 0).x); q.z -= .0007; for (int i = 5; i < 9; i++) s += textureLod(uSh, vec3(q.xy + DISC[i] * r, q.z), 0.); if (s < .001 || s > 3.999) return s * .25; for (int i = 0; i < 5; i++) s += textureLod(uSh, vec3(q.xy + DISC[i] * r, q.z), 0.); return s / 9.; }
-/* the edge of a shadow is softer far from the lamp */
-float shade(int i, vec3 p, float d){ vec3 q = lampUV(i, p); if (q.x < 0. || q.y < 0. || q.x > 1. || q.y > 1.) return 0.; float s = 0., r = (2.2 + 9. / (d + .5)) / 1024., z = q.z - .00016; for (int k = 5; k < 9; k++) s += texture(uLS, vec4(q.xy + DISC[k] * r, float(i), z)); if (s < .001 || s > 3.999 || uTaps < 6.) return s * .25; for (int k = 0; k < 5; k++) s += texture(uLS, vec4(q.xy + DISC[k] * r, float(i), z)); return s / 9.; }
-float ggx(vec3 n, vec3 v, vec3 l, float rough, float wide){ vec3 h = normalize(l + v); float a = rough * rough, a2 = a * a, nh = max(dot(n, h), 0.), q = nh * nh * (a2 - 1.) + 1., k = a / 2. + .001, nv = max(dot(n, v), .02), nl = max(dot(n, l), .02); return a2 / (q * q) / (4. * (nv * (1. - k) + k) * (nl * (1. - k) + k)) * nl * wide; }
-void main(){
-  int m = int(vM + .5); vec3 n = normalize(vN), c = vC, V = uEye - vP; float dist = length(V); vec3 v = V / dist, an = abs(n); float rough = .55, f0 = .04, metal = 0., near = smoothstep(26., 6., dist); vec3 self = vec3(0); float foot = vP.y < 0. && uIn ? vP.y + 3.4 : vP.y;   // height over the floor; the factory has tunnels
+`, GGX = `float ggx(vec3 n, vec3 v, vec3 l, float rough, float wide){ vec3 h = normalize(l + v); float a = rough * rough, a2 = a * a, nh = max(dot(n, h), 0.), q = nh * nh * (a2 - 1.) + 1., k = a / 2. + .001, nv = max(dot(n, v), .02), nl = max(dot(n, l), .02); return a2 / (q * q) / (4. * (nv * (1. - k) + k) * (nl * (1. - k) + k)) * nl * wide; }
+`, SURFACE = `  int m = int(vM + .5); vec3 n = normalize(vN), c = vC, V = uEye - vP; float dist = length(V); vec3 v = V / dist, an = abs(n); float rough = .55, f0 = .04, metal = 0., near = smoothstep(26., 6., dist); vec3 self = vec3(0); float foot = vP.y < 0. && uIn ? vP.y + 3.4 : vP.y;   // height over the floor; the factory has tunnels
   vec2 u = an.y > .6 ? vP.xz : an.x > an.z ? vP.zy : vP.xy; bool flatUp = an.y > .6;
   if (m == 2) { o = vec4(c, vA); return; }                                       // a light source
   if (m == 12) { float t = texture(uText, vC.xy).r; o = vec4(vec3(0), 0); c = mix(vec3(.02,.03,.04), vec3(.75,.2,.04), vC.z); if (t < .03) discard; self = vec3(t); }   // letters on a wall
@@ -85,7 +77,17 @@ void main(){
   if (m == 15) { float g = n2(vec2(u.x * 2.2, u.y * 34.)); c *= .72 + g * .4; c *= 1. - .7 * line(u.y, .3, .008); rough = .75; }   // boards
   if (m == 20) rough = .62;
 
-  vec3 lit; float ink = self.x;
+`;
+export const FRAG = `${HEAD}
+in vec3 vP, vN, vC; flat in float vM; flat in vec4 vG; flat in float vA; out vec4 o;
+uniform vec3 uEye; uniform sampler2D uText; uniform float uTime; uniform vec4 uFP[${FLASHES}]; uniform vec4 uFC[${FLASHES}]; uniform int uFN; uniform float uTaps;
+${SKY}${LAMP}
+${TOOLS}/* four places on the rim first: where they agree there is no edge of a shadow, and that is nearly everywhere */
+float sun(vec3 n){ vec3 q = (uSM * vec4(vP + n * .04, 1)).xyz * .5 + .5; if (any(lessThan(q, vec3(0))) || any(greaterThan(q, vec3(1)))) return 1.; float s = 0., r = 2.1 / float(textureSize(uSh, 0).x); q.z -= .0007; for (int i = 5; i < 9; i++) s += textureLod(uSh, vec3(q.xy + DISC[i] * r, q.z), 0.); if (s < .001 || s > 3.999) return s * .25; for (int i = 0; i < 5; i++) s += textureLod(uSh, vec3(q.xy + DISC[i] * r, q.z), 0.); return s / 9.; }
+/* the edge of a shadow is softer far from the lamp */
+float shade(int i, vec3 p, float d){ vec3 q = lampUV(i, p); if (q.x < 0. || q.y < 0. || q.x > 1. || q.y > 1.) return 0.; float s = 0., r = (2.2 + 9. / (d + .5)) / 1024., z = q.z - .00016; for (int k = 5; k < 9; k++) s += texture(uLS, vec4(q.xy + DISC[k] * r, float(i), z)); if (s < .001 || s > 3.999 || uTaps < 6.) return s * .25; for (int k = 0; k < 5; k++) s += texture(uLS, vec4(q.xy + DISC[k] * r, float(i), z)); return s / 9.; }
+${GGX}void main(){
+${SURFACE}  vec3 lit; float ink = self.x;
   if (!uIn) {                                                                    // the pool, in the open
     float l = max(dot(n, uSun), 0.) * sun(n), up = n.y * .5 + .5; lit = c * (uSunC * l + mix(vec3(.26, .40, .42), vec3(.36, .54, .70), up) * .66);
     float gloss = m == 1 || m == 3 || m == 4 ? .5 : .15, f = pow(1. - max(dot(n, v), 0.), 4.); lit += skyc(reflect(-v, n)) * (f * .5 + .03) * gloss; lit += vec3(1.4, 1.2, .9) * pow(max(dot(n, normalize(uSun + v)), 0.), 60.) * gloss * l;
@@ -116,7 +118,7 @@ export const SKYF = `${HEAD}
 in vec2 uv; out vec4 o; uniform mat4 uInv; uniform vec3 uEye; ${SKY}
 void main(){ vec4 a = uInv * vec4(uv * 2. - 1., 1, 1); vec3 d = normalize(a.xyz / a.w - uEye), c = skyc(d); if (d.y > .02) { vec2 p = d.xz / (d.y + .16) * vec2(1.1, 2.6); float n = n2(p) * .55 + n2(p * 2.3 + 4.) * .3 + n2(p * 5.1) * .15; c = mix(c, vec3(1.35, 1.36, 1.36), smoothstep(.52, .85, n) * smoothstep(.02, .2, d.y) * .7); } o = vec4(c, 1); }`;
 
-const DEPTH = `uniform sampler2D uD; uniform vec4 uProj;   // half width and height of the view at 1 m, then the two numbers of the depth
+export const DEPTH = `uniform sampler2D uD; uniform vec4 uProj;   // half width and height of the view at 1 m, then the two numbers of the depth
 float far(vec2 q){ return uProj.w / (textureLod(uD, q, 0.).r * 2. - 1. + uProj.z); }
 vec3 view(vec2 q){ float z = far(q); return vec3((q * 2. - 1.) * uProj.xy * z, -z); }
 float noise(vec2 p){ return fract(52.9829189 * fract(dot(p, vec2(.06711056, .00583715)))); }`;
