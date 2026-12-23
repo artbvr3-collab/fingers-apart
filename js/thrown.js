@@ -7,7 +7,7 @@ import { clamp, lerp, smooth } from './core/util.js';
 
 const OLIVE = hex('#59683a'), DARK = hex('#2c3322'), BAND = hex('#f2b820'), CAN = hex('#a9b4b8'), STEEL = hex('#8f999e'), IRON = hex('#33383c');
 const LINE = { [FRAG]: [1.9, 1.05, .22], [SMOKE]: [.55, 1.35, 1.55] };   // the arc, by the kind of grenade
-const EMBERS = 54, LIT = .55, BIG = 1.2;   // glowing splinters of a blast; seconds its light lasts; how much bigger than life a grenade is in the air, or nobody would find it
+const EMBERS = 70, LIT = .55, LAST = 1.4, BIG = 1.2;   // glowing splinters of a blast; seconds its light and its smoke last; how much bigger than life a grenade is in the air, or nobody would find it
 
 /* both stand upright around 0, about 12 cm high: a body with a band in the colour of its kind, a fuse, a lever down the side and a ring */
 function fuse(o, y, r) { box(o, -.012, y, -.012, .012, y + .022, .012, STEEL); box(o, -.017, y + .018, -.012, r + .010, y + .027, .012, STEEL); box(o, r + .003, y - .062, -.009, r + .011, y + .022, .009, STEEL); for (let i = 0; i < 8; i++) { const a = i / 8 * 6.2832, b = (i + 1) / 8 * 6.2832, q = [Math.cos(a), Math.sin(a), Math.cos(b), Math.sin(b)].map(v => v * .016); box(o, -.030 + Math.min(q[0], q[2]) - .002, y + .012 + Math.min(q[1], q[3]) - .002, -.004, -.030 + Math.max(q[0], q[2]) + .002, y + .012 + Math.max(q[1], q[3]) + .002, 0, BAND); } }
@@ -20,7 +20,13 @@ const stand = (at, up, s) => { const y = unit(up), x = unit(cross(Math.abs(y[1])
 
 export class Thrown {
   constructor(r, cap) { this.cap = cap; this.body = { [FRAG]: r.mesh(frag()), [SMOKE]: r.mesh(can()) }; this.ring = r.mesh(hoop()); this.reset(); }
-  reset() { this.blasts = []; this.embers = []; this.puffs = []; this.from = null; this.shown = 0; }
+  /* smoke and the fire of a blast, for gl-site.js; null: there is none. The first pictures of a run draw one that nobody can see: a program
+     that is used for the first time stops the game for a moment */
+  haze(nades, p) {
+    if (!nades) return null; const me = [p.x, p.y + 1.1, p.z], puffs = this.blasts.map(b => { const k = b.t / LAST; return { at: [b.at[0], b.at[1] + .25 + b.t * .55, b.at[2]], r: .9 + 2.1 * (1 - Math.exp(-b.t * 11)) + b.t * .5, thick: 1.5 * (1 - smooth(.1, .85, k)), hot: 2.1 * Math.exp(-b.t * 6.5) }; });
+    if (this.warm > 0 && !puffs.length) { this.warm--; puffs.push({ at: me, r: 3, thick: .02, hot: 0 }); } return nades.clouds.length || puffs.length ? { clouds: nades.clouds, puffs, me } : null;
+  }
+  reset() { this.warm = 3; this.blasts = []; this.embers = []; this.puffs = []; this.from = null; this.shown = 0; }
   put(items, i, at, up, s, alpha = 1) { items.push({ mesh: this.body[i], m: stand(at, up, s), size: [s, s, s], ...(alpha < .98 ? { alpha } : {}) }); }
   /* the small lamp on the head: a frag blinks faster and faster, a can only glows */
   lamp(items, i, at, up, s, t) { const p = unit(up), q = at.map((v, k) => v + p[k] * .076 * s), left = Math.max(0, FUSE - t), beat = lerp(.09, .42, left / FUSE), on = i === FRAG ? t === 0 ? .55 : (left / beat) % 1 > .5 ? 1 : .12 : .6, c = i === FRAG ? [4.5, .35, .12] : [.3, 2.4, 2.9]; items.push({ mesh: this.cap, a: q, b: q, r: [.011 * s, .011 * s], glow: [...c.map(v => v * on), 1], noShadow: true }); return on; }
@@ -48,10 +54,10 @@ export class Thrown {
 
   boom({ x, y, z }) {
     const top = cast(x, y, z, 0, 1, 0, 1.2) - .15, low = y - cast(x, y, z, 0, -1, 0, 6); this.blasts.push({ at: [x, y, z], lamp: [x, y + Math.max(.1, top), z], t: 0 });
-    for (let i = 0; i < EMBERS; i++) { const a = dice(0, 6.283), up = dice(.05, 1), v = dice(5, 17), flat = Math.sqrt(1 - up * up * .8); this.embers.push({ p: [x, y + .1, z], v: [Math.cos(a) * flat * v, up * v * .75, Math.sin(a) * flat * v], t: 0, life: dice(.35, 1.1), low, r: dice(.007, .017) }); }
+    for (let i = 0; i < EMBERS; i++) { const a = dice(0, 6.283), up = dice(.05, 1), v = dice(5, 17), flat = Math.sqrt(1 - up * up * .8); this.embers.push({ p: [x, y + .1, z], v: [Math.cos(a) * flat * v, up * v * .75, Math.sin(a) * flat * v], t: 0, life: dice(.35, 1.1), low, r: dice(.010, .024) }); }
   }
   fire(items, flashes, dt) {
-    this.blasts = this.blasts.filter(b => { b.t += dt; if (b.t > LIT) return false; const k = b.t < .05 ? 1 : Math.exp(-(b.t - .05) * 9), hot = Math.exp(-b.t * 12); flashes.unshift({ at: b.lamp, dir: [0, -1, 0], reach: 19, colour: [150, 78 + 30 * hot, 26 + 40 * hot].map(v => v * k), big: true }); return true; });
+    this.blasts = this.blasts.filter(b => { b.t += dt; if (b.t > LAST) return false; if (b.t > LIT) return true; const k = b.t < .05 ? 1 : Math.exp(-(b.t - .05) * 9), hot = Math.exp(-b.t * 12); flashes.unshift({ at: b.lamp, dir: [0, -1, 0], reach: 19, colour: [150, 78 + 30 * hot, 26 + 40 * hot].map(v => v * k), big: true }); return true; });
     this.embers = this.embers.filter(e => { e.t += dt; if (e.t > e.life) return false; e.v[1] -= 13 * dt; const drag = Math.exp(-1.6 * dt); for (let i = 0; i < 3; i++) { e.v[i] *= drag; e.p[i] += e.v[i] * dt; } if (e.p[1] < e.low + .03) { e.p[1] = e.low + .03; e.v[1] *= -.35; e.v[0] *= .6; e.v[2] *= .6; } const k = 1 - e.t / e.life; items.push({ mesh: this.cap, a: e.p, b: e.p.map((v, i) => v - e.v[i] * .022), r: [e.r * (.4 + .6 * k), e.r * .25], glow: [5 * k + .6, 2.3 * k * k + .12, .7 * k * k * k, 1], noShadow: true }); return true; });
   }
 }

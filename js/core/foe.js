@@ -68,7 +68,7 @@ export class Foe {
     else if (this.guess && !this.see && this.hid && Math.abs(off) < .2 && this.wait <= 0 && !this.reload && !this.cool && !this.refuge && w.token(this)) { this.guess = false; this.wild = true; this.burst = gun.auto ? Math.ceil(k.burst / 2) : 1; }
   }
   /* the chest of the player, and the head only when nothing else is to be seen; a little more than the wall itself counts as cover */
-  look(P, w) {
+  look(P, w = {}) {
     this.blind = 0; if (!this.alert && Math.abs(wrap(this.to(P.p) - this.yaw)) > SIGHT) return false; const from = { x: this.p.x, y: this.p.y + this.height, z: this.p.z };
     for (const y of AIM.map(k => k * P.tall)) if (clear(from, { x: P.p.x, y: P.p.y + y, z: P.p.z }, .08)) { if (veiled(w.clouds, from, { x: P.p.x, y: P.p.y + y, z: P.p.z })) { this.blind = 1; this.aim ??= y; continue; } this.aim = y; this.blind = 0; return true; } return false;
   }

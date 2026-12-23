@@ -4,6 +4,7 @@
 import { VERT, FRAG, frag, SHADOW, FULL, SKYF, THIN, OPEN, AIR, SOFT, DOWN, UP, LAST, LAMPS, FLASHES } from './glsl.js';
 import * as folk from './glsl-people.js';
 import { People } from './people.js';
+import { SIZE } from './core/smoke.js';
 export { LAMPS, FLASHES };
 
 export const STRIDE = 10;
@@ -24,6 +25,15 @@ export const lampView = p => mul(LENS, lookAlong(p, [0, -1, 0], [0, 0, 1]));
 /* a part { x0, x1, y0, y1, z0, z1 } (only z in the rooms) and a lamp; a part and the view: is any of its corners on the right side of every edge? */
 const lit = (q, { at: [x, y, z], reach: r }) => q.z0 < z + r && q.z1 > z - r && (q.x0 === undefined || q.x0 < x + r && q.x1 > x - r && q.y0 < y);
 function ahead(q, M) { let out = 31; for (let i = 0; i < 8; i++) { const x = i & 1 ? q.x1 : q.x0, y = i & 2 ? q.y1 : q.y0, z = i & 4 ? q.z1 : q.z0, a = M[0] * x + M[4] * y + M[8] * z + M[12], b = M[1] * x + M[5] * y + M[9] * z + M[13], w = M[3] * x + M[7] * y + M[11] * z + M[15]; out &= (a < -w) | (a > w) << 1 | (b < -w) << 2 | (b > w) << 3 | (w < 0) << 4; if (!out) return true; } return false; }
+
+/* the rectangle of the picture in which smoke and blasts lie, 0 to 1, or null: none of them is before the camera */
+function spread({ clouds, puffs }, M, eye) {
+  let x0 = 1, y0 = 1, x1 = -1, y1 = -1; for (const [lo, hi] of [...clouds.map(c => [c.from, c.from.map((v, i) => v + SIZE[i])]), ...puffs.map(q => [q.at.map(v => v - q.r), q.at.map(v => v + q.r)])]) {
+    if (lo.every((v, i) => eye[i] > v - .2 && eye[i] < hi[i] + .2)) return [0, 0, 1, 1]; let behind = 0, a = [1, 1, -1, -1]; for (let i = 0; i < 8; i++) { const p = [i & 1 ? hi[0] : lo[0], i & 2 ? hi[1] : lo[1], i & 4 ? hi[2] : lo[2]], w = M[3] * p[0] + M[7] * p[1] + M[11] * p[2] + M[15]; if (w < .1) { behind++; continue; } const x = (M[0] * p[0] + M[4] * p[1] + M[8] * p[2] + M[12]) / w, y = (M[1] * p[0] + M[5] * p[1] + M[9] * p[2] + M[13]) / w; a = [Math.min(a[0], x), Math.min(a[1], y), Math.max(a[2], x), Math.max(a[3], y)]; }
+    if (behind === 8) continue; if (behind) a = [-1, -1, 1, 1]; x0 = Math.min(x0, a[0]); y0 = Math.min(y0, a[1]); x1 = Math.max(x1, a[2]); y1 = Math.max(y1, a[3]);
+  }
+  const q = [x0, y0, x1, y1].map(v => Math.max(0, Math.min(1, v * .5 + .5))); return q[2] - q[0] > .001 && q[3] - q[1] > .001 ? q : null;
+}
 
 export class Renderer {
   constructor(canvas, text) {
@@ -71,7 +81,7 @@ export class Renderer {
   room(w, h) {
     if (this.wh === `${w}x${h}`) return; this.wh = `${w}x${h}`; const gl = this.gl; for (const t of this.targets) { gl.deleteFramebuffer(t.fb); if (t.tex) gl.deleteTexture(t.tex); if (t.depth) gl.deleteTexture(t.depth); for (const b of t.bufs || []) gl.deleteRenderbuffer(b); } this.targets = [];
     const flat = this.flat = (w, h, [f, a, b], filter, depth) => { const tex = gl.createTexture(), fb = gl.createFramebuffer(), t = { tex, fb, w, h }; const set = q => { gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, q); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, q); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE); }; gl.bindTexture(gl.TEXTURE_2D, tex); gl.texImage2D(gl.TEXTURE_2D, 0, f, w, h, 0, a, b, null); set(filter); gl.bindFramebuffer(gl.FRAMEBUFFER, fb); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0); if (depth) { t.depth = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t.depth); gl.texImage2D(gl.TEXTURE_2D, 0, gl.DEPTH_COMPONENT24, w, h, 0, gl.DEPTH_COMPONENT, gl.UNSIGNED_INT, null); set(gl.NEAREST); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, t.depth, 0); } this.targets.push(t); return t; }, part = k => [Math.max(1, Math.ceil(w / k)), Math.max(1, Math.ceil(h / k))];
-    this.done = flat(w, h, this.hdr, gl.LINEAR, true); if (this.samples) { const fb = gl.createFramebuffer(), bufs = [gl.createRenderbuffer(), gl.createRenderbuffer()]; gl.bindFramebuffer(gl.FRAMEBUFFER, fb); [[gl.COLOR_ATTACHMENT0, this.hdr[0]], [gl.DEPTH_ATTACHMENT, gl.DEPTH_COMPONENT24]].forEach(([at, f], i) => { gl.bindRenderbuffer(gl.RENDERBUFFER, bufs[i]); gl.renderbufferStorageMultisample(gl.RENDERBUFFER, this.samples, f, w, h); gl.framebufferRenderbuffer(gl.FRAMEBUFFER, at, gl.RENDERBUFFER, bufs[i]); }); this.raw = { fb, bufs, w, h }; this.targets.push(this.raw); } else this.raw = this.done; this.half2 = this.fog2 = null;
+    this.done = flat(w, h, this.hdr, gl.LINEAR, true); if (this.samples) { const fb = gl.createFramebuffer(), bufs = [gl.createRenderbuffer(), gl.createRenderbuffer()]; gl.bindFramebuffer(gl.FRAMEBUFFER, fb); [[gl.COLOR_ATTACHMENT0, this.hdr[0]], [gl.DEPTH_ATTACHMENT, gl.DEPTH_COMPONENT24]].forEach(([at, f], i) => { gl.bindRenderbuffer(gl.RENDERBUFFER, bufs[i]); gl.renderbufferStorageMultisample(gl.RENDERBUFFER, this.samples, f, w, h); gl.framebufferRenderbuffer(gl.FRAMEBUFFER, at, gl.RENDERBUFFER, bufs[i]); }); this.raw = { fb, bufs, w, h }; this.targets.push(this.raw); } else this.raw = this.done; this.half2 = this.fog2 = this.bare = this.puff = null;
     this.deep = this.samples ? flat(...part(2), [gl.R32F, gl.RED, gl.FLOAT], gl.NEAREST) : null; this.half = flat(...part(2), [gl.R8, gl.RED, gl.UNSIGNED_BYTE], gl.LINEAR); this.calm = flat(...part(2), this.samples ? [gl.RGBA16F, gl.RGBA, gl.HALF_FLOAT] : [gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE], gl.LINEAR); this.fog = flat(...part(4), this.hdr, gl.LINEAR); this.glow = Array.from({ length: MIPS }, (_, i) => flat(...part(2 ** (i + 1)), this.hdr, gl.LINEAR));
   }
   bind(unit, kind, tex, loc) { const gl = this.gl; gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(kind, tex); if (loc) gl.uniform1i(loc, unit); }
@@ -80,8 +90,9 @@ export class Renderer {
 
   /* items: {mesh, m, size} solid | {a, b, r} capsule | {mesh, parts} static; plus tint, glow [r,g,b,k], alpha, noShadow.
      people: everybody in the picture (people.js); rough: the same as capsules { a, b, r, tint, glow, who }, for the mirrors.
+     haze: smoke and blasts (gl-site.js).
      light: { sun, sunny, lamps: [{ at, half, colour, reach }], fog, grid } indoors, DAY outside; flashes: [{ at, reach, colour }]; detail 0…2; bright: 1 is normal */
-  frame({ eye, f, up, fovY, focus, items, people = [], rough = [], light = DAY, flashes = [], detail = 2, bright = 1, time = 0 }) {
+  frame({ eye, f, up, fovY, focus, items, people = [], rough = [], light = DAY, flashes = [], haze = null, detail = 2, bright = 1, time = 0 }) {
     const gl = this.gl, [width, height] = this.inner || [this.canvas.width, this.canvas.height], inside = !!light.lamps, W = light.works, lamps = W ? [] : (light.lamps || []).slice(0, LAMPS), [near, end] = [.06, inside ? 120 : 260], P = perspective(fovY, width / height, near, end), VP = mul(P, lookAlong(eye, f, up)), inv = invert(VP); this.room(width, height);
     /* the shadow map follows the player in whole texels, or the edges would crawl */
     const L = lookAlong([0, 0, 0], light.sun.map(k => -k)), tx = 2 * HALF / MAP, c = [0, 1, 2].map(r => L[r] * focus[0] + L[4 + r] * focus[1] + L[8 + r] * focus[2]), lx = Math.round(c[0] / tx) * tx, ly = Math.round(c[1] / tx) * tx;
@@ -115,10 +126,12 @@ export class Renderer {
     const tan = Math.tan(fovY / 2), proj = [tan * width / height, tan, (end + near) / (near - end), 2 * end * near / (near - end)], deep = (w, small = false) => { this.bind(6, gl.TEXTURE_2D, small && this.deep ? this.deep.tex : this.done.depth, w.uD); gl.uniform4fv(w.uProj, proj); };
     if (detail > 0) { if (this.deep) this.pass(this.thin, this.deep, w => this.bind(6, gl.TEXTURE_2D, this.done.depth, w.uD)); this.pass(this.open, this.half, w => deep(w, true)); if (inside) this.pass(W ? W.air : this.air, this.fog, w => { if (W) gl.uniform1f(w.uOut, W.outside); if (W) gl.uniform1f(w.uTime, time); lights(w); deep(w, true); gl.uniformMatrix4fv(w.uInv, false, inv); gl.uniform3fv(w.uEye, eye); gl.uniform1f(w.uFog, light.fog); gl.uniform1f(w.uSteps, detail > 1 ? 11 : 8); }); if (W) { this.fog2 ??= this.flat(this.fog.w, this.fog.h, this.hdr, gl.LINEAR); this.pass(this.up, this.fog2, w => this.bind(7, gl.TEXTURE_2D, this.fog.tex, w.uT)); }   // the narrow beams of the factory show their grain
       this.pass(this.soft, this.calm, w => { this.bind(8, gl.TEXTURE_2D, this.half.tex, w.uAO); this.bind(9, gl.TEXTURE_2D, W ? this.fog2.tex : this.fog.tex, w.uAir); deep(w, true); gl.uniform1i(w.uIn, +inside); }); }
+    const bare = () => { if (this.bare) return this.bare; const fb = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, fb); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, this.done.tex, 0); this.targets.push(this.bare = { fb, w: width, h: height }); return this.bare; };   // the picture without its depth, which the passes over it read
     if (W && light.mirrors) {
-      if (!this.half2) { this.half2 = this.flat(...[width, height].map(v => Math.max(1, Math.ceil(v / 2))), [gl.RGBA16F, gl.RGBA, gl.HALF_FLOAT], gl.NEAREST); const fb = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, fb); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, this.done.tex, 0); this.bare = { fb, w: width, h: height }; this.targets.push(this.bare); }   // the picture without its depth, which the pass reads
-      this.fill(this.lots[3], rough); W.mirror(this.half2, this.bare, rough, this.lots[3], light, eye, (w, small) => { deep(w, small); if (w.uInv) { gl.uniformMatrix4fv(w.uInv, false, inv); gl.uniform3fv(w.uEye, eye); } });
+      if (!this.half2) { this.half2 = this.flat(...[width, height].map(v => Math.max(1, Math.ceil(v / 2))), [gl.RGBA16F, gl.RGBA, gl.HALF_FLOAT], gl.NEAREST); }
+      this.fill(this.lots[3], rough); W.mirror(this.half2, bare(), rough, this.lots[3], light, eye, (w, small) => { deep(w, small); if (w.uInv) { gl.uniformMatrix4fv(w.uInv, false, inv); gl.uniform3fv(w.uEye, eye); } });
     }
+    const part = W && haze && this.samples && spread(haze, VP, eye); if (part) { this.puff ??= this.flat(Math.max(1, Math.ceil(width / 4)), Math.max(1, Math.ceil(height / 4)), [gl.RGBA16F, gl.RGBA, gl.HALF_FLOAT], gl.NEAREST); W.smoke(haze, this.puff, bare(), detail > 0 ? this.calm : null, part, light, time, (w, small) => { deep(w, small && detail > 0); if (w.uInv) { gl.uniformMatrix4fv(w.uInv, false, inv); gl.uniform3fv(w.uEye, eye); } }); }
     let from = this.done; this.glow.forEach((t, i) => { this.pass(this.down, t, w => { this.bind(7, gl.TEXTURE_2D, from.tex, w.uT); gl.uniform1f(w.uCut, i ? 0 : inside ? W ? .8 : 1.1 : 1.7); }); from = t; });
     gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE); for (let i = MIPS - 1; i > 0; i--) this.pass(this.up, this.glow[i - 1], w => this.bind(7, gl.TEXTURE_2D, this.glow[i].tex, w.uT), true); gl.disable(gl.BLEND);
     this.pass(W ? W.last : this.last, null, w => { this.bind(7, gl.TEXTURE_2D, this.done.tex, w.uT); this.bind(8, gl.TEXTURE_2D, this.calm.tex, w.uSoft); this.bind(10, gl.TEXTURE_2D, this.glow[0].tex, w.uBloom); deep(w); gl.uniform1f(w.uFx, detail > 0 ? 1 : 0); gl.uniform1i(w.uIn, +inside); gl.uniform1f(w.uGlowK, inside ? W ? .10 : .085 : .04); gl.uniform1f(w.uBright, bright); gl.uniform1f(w.uGrain, (time * 60 % 64) * 5.588); if (W) W.tones(w); });

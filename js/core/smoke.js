@@ -1,6 +1,6 @@
 /* Smoke: one grid for the rules and for the picture, so nobody is hidden where no smoke is seen. It spreads from the grenade by the way
    through free cells: out of a door and down a stair, never through a wall, a floor, glass or a shut gate. */
-import { meet } from './world.js';
+import { buried, meet } from './world.js';
 import { clamp, smooth } from './util.js';
 
 export const CELL = .6, W = 16, H = 10, SIZE = [W * CELL, H * CELL, W * CELL];   // metres; cells along x and z, and up
@@ -31,11 +31,16 @@ export class Cloud {
     }
     if (front !== was) { this.version++; for (let c = 0; c < N; c++) this.full[c] = done[c] ? smooth(front, front * EDGE, way[c]) : 0; }
   }
+  /* for the picture: two bytes per cell, how full it is and whether it is free at all, so that smoke lies close to walls and floors */
+  bytes(out) {
+    if (!this.free) { this.free = new Uint8Array(N); for (let j = 0, c = 0; j < H; j++) for (let k = 0; k < W; k++) for (let i = 0; i < W; i++, c++) this.free[c] = +(this.way[c] < Infinity || !buried(this.mid(i, j, k))); }
+    for (let c = 0; c < N; c++) { const v = this.done[c] || this.free[c]; out[2 * c] = this.full[c] * 255; out[2 * c + 1] = v ? 255 : 0; } return out;
+  }
   /* metres of full smoke between two points, the same in both directions */
   along(a, b) {
     const f = this.from; let t0 = 0, t1 = 1; const o = [a.x - f[0], a.y - f[1], a.z - f[2]], d = [b.x - a.x, b.y - a.y, b.z - a.z];
     for (let c = 0; c < 3; c++) { if (Math.abs(d[c]) < 1e-9) { if (o[c] < 0 || o[c] >= SIZE[c]) return 0; continue; } const p = -o[c] / d[c], q = (SIZE[c] - o[c]) / d[c]; t0 = Math.max(t0, Math.min(p, q)); t1 = Math.min(t1, Math.max(p, q)); if (t0 >= t1) return 0; }
-    const l = Math.hypot(...d) * (t1 - t0), n = Math.ceil(l / .2); let sum = 0; for (let s = 0; s < n; s++) { const t = t0 + (t1 - t0) * (s + .5) / n, i = Math.floor((o[0] + d[0] * t) / CELL), j = Math.floor((o[1] + d[1] * t) / CELL), k = Math.floor((o[2] + d[2] * t) / CELL); if (i >= 0 && j >= 0 && k >= 0 && i < W && j < H && k < W) sum += this.full[j * W * W + k * W + i]; }
+    const l = Math.hypot(...d) * (t1 - t0), n = Math.ceil(l / .2); let sum = 0; for (let s = 0; s < n; s++) { const t = t0 + (t1 - t0) * (s + .5) / n, i = Math.floor((o[0] + d[0] * t) / CELL), j = Math.floor((o[1] + d[1] * t) / CELL), k = Math.floor((o[2] + d[2] * t) / CELL); if (i >= 0 && j >= 0 && k >= 0 && i < W && j < H && k < W) { const v = this.full[j * W * W + k * W + i]; sum += v * v; } }   // the edge is torn in the picture: it counts less
     return sum * l / (n || 1) * this.strength;
   }
 }

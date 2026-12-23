@@ -116,5 +116,7 @@ export function meet(p, d, r) {
   return axis ? { k: best, axis, sign } : null;
 }
 const AXES = ['x', 'y', 'z'];
+/* is this point inside something solid? */
+export function buried(p) { const holds = b => p.x > b.x0 && p.x < b.x1 && p.y > b.y0 && p.y < b.y1 && p.z > b.z0 && p.z < b.z1 && !b.thin; return p.y < floor(p.x, p.z) || around(p.x, p.z).some(holds); }
 /* Is there nothing solid between two points? */
 export const clear = (o, q, pad = 0) => { const x = q.x - o.x, y = q.y - o.y, z = q.z - o.z, l = Math.hypot(x, y, z) || 1; return cast(o.x, o.y, o.z, x / l, y / l, z / l, l, pad, false) > l - .01; };

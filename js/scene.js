@@ -140,7 +140,7 @@ export class Scene {
     const { fx } = this, power = eng.s.shake * (calm.matches ? .25 : 1); fx.t += dt; fx.zoom = clamp(ease(fx.zoom, 0, 13, dt), -.08, .08); fx.roll = clamp(ease(fx.roll, 0, 12, dt), -.06, .06); fx.shake = Math.min(1.2, ease(fx.shake, 0, 6, dt));
     const q = fx.shake * fx.shake * .06 * power, sx = Math.sin(fx.t * 71) * q, sy = Math.sin(fx.t * 97 + 1) * q, flat = Math.hypot(cam.f.x, cam.f.z) || 1, rx = -cam.f.z / flat, rz = cam.f.x / flat, tilt = (fx.roll + Math.sin(fx.t * 53) * q * .5) * power;
     const wide = 1 + .07 * smooth(0, 1, P.rush) * (power ? 1 : 0) - fx.zoom * power, fovY = 2 * Math.atan(Math.tan(verticalFov(eng.s.fov, P.ads) / 2) * wide);
-    this.r.frame({ eye: [cam.x + rx * sx, cam.y + sy, cam.z + rz * sx], f: [cam.f.x, cam.f.y, cam.f.z], up: [rx * tilt, 1, rz * tilt], fovY, focus: [p.x + cam.f.x * 8, p.y, p.z + cam.f.z * 8], items, people: this.people, rough: this.rough, light, flashes, detail: eng.s.detail ?? 2, bright: eng.s.bright ?? 1, time: this.clock });
+    this.r.frame({ eye: [cam.x + rx * sx, cam.y + sy, cam.z + rz * sx], f: [cam.f.x, cam.f.y, cam.f.z], up: [rx * tilt, 1, rz * tilt], fovY, focus: [p.x + cam.f.x * 8, p.y, p.z + cam.f.z * 8], items, people: this.people, rough: this.rough, light, flashes, haze: this.thrown.haze(m?.nades, p), detail: eng.s.detail ?? 2, bright: eng.s.bright ?? 1, time: this.clock });
   }
   indoors(items, eng, p, cam, foes, dt, flashes) {
     const P = eng.player, night = !!eng.level.zones, close = Math.hypot(cam.x - p.x, cam.z - p.z, Math.max(0, cam.y - p.y - 1.75)), k = P.down > 0 ? 1 : smooth(...NEAR, close), torch = night && P.down <= 0; this.own = k; figure(P, p, dt, this.pose);

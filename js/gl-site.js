@@ -4,6 +4,8 @@
 import { VERT, FRAG, frag, NIGHT, AIR, LAST, MANY, SPOTS, AIRY, PEOPLE, LIMBS, SOLIDS, SHINES } from './glsl-site.js';
 import { MIRROR, LAY } from './glsl-mirror.js';
 import { FULL } from './glsl.js';
+import { HAZE, OVER, PUFFS, GRAIN, grain } from './glsl-smoke.js';
+import { SIZE, W, H, CLOUD } from './core/smoke.js';
 import * as folk from './glsl-people.js';
 import { lookAlong, perspective, mul, lampView, LENS } from './gl.js';
 import { CELLS } from './core/site-trace.js';
@@ -11,17 +13,28 @@ import { AIRY as POINTS } from './bake.js';
 
 const STILL = 768, MOVE = 512, LIVE = 1024, MOONLIT = 2048, TORCH = perspective(80 * Math.PI / 180, 1, .1, 40), AROUND = 9;   // sizes of the shadow maps; what the flashlight sees; metres around the player in which people throw a shadow in the moonlight
 const AT = [...POINTS.zero, 0, ...POINTS.n.map((n, i) => (n - 1) * POINTS.step[i]), 0];   // where the traced points in the air lie
-const SHARED = ['main', 'folk', 'night', 'air', 'last', 'glass', 'lay', 'table', 'ubo', 'limbs', 'move', 'live', 'blank'];
+const SHARED = ['main', 'folk', 'night', 'air', 'last', 'glass', 'lay', 'table', 'ubo', 'limbs', 'move', 'live', 'blank', 'haze', 'over', 'full', 'grain', 'slots'];
+const BYTES = new Uint8Array(W * W * H * 2);
 export class Works {
   /* `other`: a site that is there already */
   constructor(r, other = null) {
     const gl = this.gl = r.gl; this.r = r; this.ready = 0; this.trace = this.field = null;   // the traced light: how much of it is shown, its sheet, its points in the air
     if (other) { for (const k of SHARED) this[k] = other[k]; return; }
-    this.main = r.program(VERT, FRAG); this.folk = r.program(folk.VERT, frag(folk.BODY, folk.NOISE)); for (const [k, s] of Object.entries({ night: NIGHT, air: AIR, last: LAST, glass: MIRROR, lay: LAY })) this[k] = r.program(FULL, s);
-    this.table = new Float32Array(MANY * 12); this.ubo = gl.createBuffer(); gl.bindBuffer(gl.UNIFORM_BUFFER, this.ubo); gl.bufferData(gl.UNIFORM_BUFFER, this.table.byteLength, gl.DYNAMIC_DRAW); for (const p of [this.main, this.folk, this.air, this.glass]) this.block(p);
+    this.main = r.program(VERT, FRAG); this.folk = r.program(folk.VERT, frag(folk.BODY, folk.NOISE)); for (const [k, s] of Object.entries({ night: NIGHT, air: AIR, last: LAST, glass: MIRROR, lay: LAY, haze: HAZE, over: OVER })) this[k] = r.program(FULL, s);
+    this.table = new Float32Array(MANY * 12); this.ubo = gl.createBuffer(); gl.bindBuffer(gl.UNIFORM_BUFFER, this.ubo); gl.bufferData(gl.UNIFORM_BUFFER, this.table.byteLength, gl.DYNAMIC_DRAW); for (const p of [this.main, this.folk, this.air, this.glass, this.haze]) this.block(p);
     this.limbs = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, this.limbs); gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA32F, 4, LIMBS); for (const k of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D, k, gl.NEAREST);   // the people in a reflection
     this.move = r.depths(MOVE, r.lampFb.length, gl.DEPTH_COMPONENT16); this.live = r.depths(LIVE, SPOTS, gl.DEPTH_COMPONENT24);
+    const cube = (kind, w, h, d, a, data, wrap) => { const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_3D, t); gl.texStorage3D(gl.TEXTURE_3D, 1, kind, w, h, d); if (data) gl.texSubImage3D(gl.TEXTURE_3D, 0, 0, 0, 0, w, h, d, a, gl.UNSIGNED_BYTE, data); for (const k of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_3D, k, gl.LINEAR); for (const k of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T, gl.TEXTURE_WRAP_R]) gl.texParameteri(gl.TEXTURE_3D, k, wrap); return t; }; this.full = cube(gl.RG8, W, W, H * CLOUD.most, gl.RG, null, gl.CLAMP_TO_EDGE); this.grain = cube(gl.RGBA8, GRAIN, GRAIN, GRAIN, gl.RGBA, grain(), gl.REPEAT); this.slots = [];
     this.blank = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, this.blank); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4)); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+  }
+  /* the picture of smoke and blasts: haze: { clouds: [Cloud], puffs: [{ at, r, thick, hot }], me }. `set` as in mirror(); part: the
+     smallest rectangle of the picture they lie in, [x0, y0, x1, y1] from 0 to 1 */
+  smoke({ clouds, puffs, me }, small, over, calm, part, light, time, set) {
+    const { gl, r } = this; this.slots ??= []; for (let i = 0; i < CLOUD.most; i++) if (!clouds.includes(this.slots[i]?.cloud)) this.slots[i] = null; for (const c of clouds) { let i = this.slots.findIndex(s => s?.cloud === c); if (i < 0) { i = this.slots.findIndex(s => !s); this.slots[i] = { cloud: c, version: -1 }; } const s = this.slots[i]; if (s.version !== c.version) { s.version = c.version; gl.activeTexture(gl.TEXTURE7); gl.bindTexture(gl.TEXTURE_3D, this.full); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1); gl.texSubImage3D(gl.TEXTURE_3D, 0, 0, 0, i * H, W, W, H, gl.RG, gl.UNSIGNED_BYTE, c.bytes(BYTES)); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4); } }
+    const n = clouds.length, S = clouds.flatMap(c => [...c.from, c.strength]), cut = (t, more) => { const a = [Math.floor(part[0] * t.w) - more, Math.floor(part[1] * t.h) - more], b = [Math.ceil(part[2] * t.w) + more, Math.ceil(part[3] * t.h) + more]; gl.scissor(Math.max(0, a[0]), Math.max(0, a[1]), Math.max(0, b[0] - Math.max(0, a[0])), Math.max(0, b[1] - Math.max(0, a[1]))); }, where = u => { gl.uniform1i(u.uSN, n); if (n) gl.uniform4fv(u.uS, S); };
+    gl.enable(gl.SCISSOR_TEST); cut(small, 3);
+    r.pass(this.haze, small, u => { this.lights(u, light); set(u, true); where(u); if (n) gl.uniform1fv(u.uSlot, clouds.map(c => this.slots.findIndex(s => s?.cloud === c))); const b = puffs.slice(-PUFFS); gl.uniform1i(u.uBN, b.length); if (b.length) { gl.uniform4fv(u.uB, b.flatMap(q => [...q.at, q.r])); gl.uniform4fv(u.uBK, b.flatMap(q => [q.thick, q.hot, 0, 0])); } gl.uniform3fv(u.uMe, me); gl.uniform1f(u.uTime, time); r.bind(7, gl.TEXTURE_3D, this.full, u.uFull); r.bind(8, gl.TEXTURE_3D, this.grain, u.uGrain); });
+    const lay = (to, k) => r.pass(this.over, to, u => { set(u); where(u); r.bind(9, gl.TEXTURE_2D, small.tex, u.uT); gl.uniform1f(u.uCut, k); }, true); gl.enable(gl.BLEND); cut(over, 0); gl.blendFunc(gl.ONE, gl.SRC_ALPHA); lay(over, 0); if (calm) { cut(calm, 0); gl.blendFuncSeparate(gl.ZERO, gl.SRC_COLOR, gl.ONE, gl.ONE_MINUS_SRC_ALPHA); lay(calm, 1); } gl.disable(gl.BLEND); gl.disable(gl.SCISSOR_TEST);
   }
   block({ p }) { const { gl } = this, i = gl.getUniformBlockIndex(p, 'Lamps'); if (i !== gl.INVALID_INDEX) gl.uniformBlockBinding(p, i, 1); }
   /* the building: its mesh, its lamps and what site-trace.js found out about it. Draws the shadows that never change, a lamp at a time.
