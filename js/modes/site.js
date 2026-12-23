@@ -104,7 +104,7 @@ export class Site extends Fight {
     for (const c of level.checkpoints) { const far = this.walk(from, c); if (far === Infinity) continue; const near = Math.min(...eyes.map(e => Math.hypot(e.x - c.x, (e.y - c.y) * 2, e.z - c.z))), seen = eyes.some(e => clear({ x: e.x, y: e.y + 1.5, z: e.z }, { x: c.x, y: c.y + 1.1, z: c.z }) || clear({ x: e.x, y: e.y + 1.5, z: e.z }, { x: c.x, y: c.y + 1.6, z: c.z })), s = far + (seen ? 1000 : 0) + (near < APART ? 500 : 0) + (this.final && this.at(c) === this.plan.crew.zone ? 300 : 0); if (s < score) { score = s; best = c; } }
     return best;
   }
-  fell(e) { super.fell(e); if (e.from) e.from.gone = true; }
+  fell(e, head) { super.fell(e, head); if (e.from) e.from.gone = true; }
   /* A frag has gone off. Returns how many enemies it hit. Walls, floors and crates protect, glass does not, as with bullets. It is not a shot: hits and misses stay what they were. */
   blast(at) {
     const { eng } = this, P = eng.player; if (this.t < 0 || this.over) return; const from = { ...at, y: at.y + Math.min(.15, cast(at.x, at.y, at.z, 0, 1, 0, .2) * .7) };

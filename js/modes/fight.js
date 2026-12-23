@@ -65,11 +65,11 @@ export class Fight extends Mode {
   stand(at, yaw) { const { eng } = this, P = eng.player; P.p = at; P.v = { x: 0, y: 0, z: 0 }; P.hp = HEALTH; P.shield = SHIELD; P.hurt = 9; P.ammo = GUNS.map(w => w.mag); P.reload = P.swap = P.low = P.want = P.goal = P.spring = 0; P.grounded = true; P.go('run'); P.punch = { x: 0, y: 0 }; P.reach = null; P.heat = 0; this.heal.restore(this.saved); eng.face(yaw); eng.snap(); }
   alarm() { const P = this.eng.player; for (const f of this.eng.foes) if (f.dead <= 0) f.hear(P.p, false, true); }
   hitEnemy(damage, weapon, far, head) {
-    const { eng } = this, e = eng.enemy; if (this.t < 0 || this.over || e.dead > 0) return; this.fired++; this.landed++; this.alarm(); if (head) this.heads++; if (wound(e, damageOf(weapon, head)).broke) eng.emit('crack', { at: { ...e.p } }); if (e.hp <= 0) this.fell(e);
+    const { eng } = this, e = eng.enemy; if (this.t < 0 || this.over || e.dead > 0) return; this.fired++; this.landed++; this.alarm(); if (head) this.heads++; if (wound(e, damageOf(weapon, head)).broke) eng.emit('crack', { at: { ...e.p } }); if (e.hp <= 0) this.fell(e, head);
   }
   /* an enemy is down, by whatever */
-  fell(e) {
-    const { eng } = this; e.dead = .7; e.down = 1; e.burst = 0; this.kills++; this.time += this.t - (e.met ?? this.t); this.diff.hit(1.6); eng.emit('kill', { at: { ...e.p } });
+  fell(e, head = false) {
+    const { eng } = this; e.dead = .7; e.down = 1; e.burst = 0; this.kills++; this.time += this.t - (e.met ?? this.t); this.diff.hit(1.6); eng.emit('kill', { at: { ...e.p }, head });
   }
   missed() { if (this.t < 0 || this.over) return; this.fired++; this.alarm(); }
   get clock() { return Math.max(0, this.t); }

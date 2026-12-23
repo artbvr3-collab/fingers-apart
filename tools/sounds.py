@@ -131,6 +131,7 @@ def cut(x, r):
     else:
         if "layers" not in r:
             x = x.mean(0)
+            x = x - below(x, r["above"]) if "above" in r else x         # a rustle without the rumble under it
             x = x[onset(x):][:int(r["length"] * RATE)].copy()
         n = min(x.shape[-1], int(r.get("fade", .25) * RATE))
         x[..., -n:] *= np.linspace(1, 0, n) ** 2
