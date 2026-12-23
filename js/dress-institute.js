@@ -1,6 +1,6 @@
 /* How the Skarn Institute looks: white panels and concrete with one stripe of colour per area, glass, cold machines, snow where the
    roof is broken. plant.js draws with it. Cover is drawn exactly as high as it is solid. */
-import { box, quad, hex, C } from './shapes.js';
+import { box, quad, hex, C, LID } from './shapes.js';
 import { pipe, disc, belt, luck } from './house.js';
 import { MADE, HANG, BODY, METAL, drum, stripes } from './gear.js';
 
@@ -18,7 +18,6 @@ const LOOK = {
 const lights = (o, x0, y, z0, x1, z1, n, k, h = .05) => { const long = x1 - x0 > z1 - z0; for (let i = 0; i < n; i++) { const s = (i + .2) / n, e = (i + .8) / n; long ? box(o, x0 + (x1 - x0) * s, y, z0, x0 + (x1 - x0) * e, y + h, z1, k, 2) : box(o, x0, y, z0 + (z1 - z0) * s, x1, y + h, z0 + (z1 - z0) * e, k, 2); } };
 /* legs or a plinth, a body, a top: what most furniture is */
 const body = (o, b, col, top = dark, m = E) => { box(o, b.x0 + .06, 0, b.z0 + .06, b.x1 - .06, .1, b.z1 - .06, dark, E); box(o, b.x0 + .02, .1, b.z0 + .02, b.x1 - .02, b.y1 - .05, b.z1 - .02, col, m); box(o, b.x0, b.y1 - .05, b.z0, b.x1, b.y1, b.z1, top, E); };
-const LID = .004;   // how far the body of a thing ends under its lid or rim: two faces in one plane fight for every pixel (tests/faces.test.mjs)
 const cells = (b, size) => { const long = b.x1 - b.x0 > b.z1 - b.z0, l = long ? b.x1 - b.x0 : b.z1 - b.z0, n = Math.max(1, Math.round(l / size)); return Array.from({ length: n }, (_, i) => long ? { ...b, x0: b.x0 + l * i / n, x1: b.x0 + l * (i + 1) / n, i, long } : { ...b, z0: b.z0 + l * i / n, z1: b.z0 + l * (i + 1) / n, i, long }); };
 /* a plate on both long sides: from the left and the right share, bottom and top, how far it stands out */
 const faces = (o, c, a, e, y0, y1, out, col, m) => { if (c.long) { const w = c.x1 - c.x0; for (const [p, q] of [[c.z0 - out, c.z0 + .03], [c.z1 - .03, c.z1 + out]]) box(o, c.x0 + w * a, y0, p, c.x0 + w * e, y1, q, col, m); } else { const w = c.z1 - c.z0; for (const [p, q] of [[c.x0 - out, c.x0 + .03], [c.x1 - .03, c.x1 + out]]) box(o, p, y0, c.z0 + w * a, q, y1, c.z0 + w * e, col, m); } };

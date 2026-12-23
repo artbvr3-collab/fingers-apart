@@ -6,7 +6,7 @@
 import { UP, BASE, zoneAt } from './core/site.js';
 import { SIZE } from './core/rooms.js';
 import { spot, holes as openings } from './core/site-trace.js';
-import { box, quad, hex, C, SHEET } from './shapes.js';
+import { box, quad, hex, C, SHEET, LID } from './shapes.js';
 import { DRAW, pipe, disc } from './house.js';
 import { factoryDress } from './dress-factory.js';
 import { instituteDress } from './dress-institute.js';
@@ -55,8 +55,8 @@ export function* planting(level, survey) {
 
   let count = 0;   for (const b of level.solid) {
     if (b.kind === 'roof' || b.loose) continue; if (++count % 24 === 0) yield; const o = at(b), { kind, x0, x1, y0, y1, z0, z1 } = b;
-    /* under a door on an upper level the floors of both sides meet on the wall: its own top stays just below them */
-    if (kind === 'wall' || kind === 'sill') { side('x', x0, -1, z0, z1, y0, y1); side('x', x1, 1, z0, z1, y0, y1); side('z', z0, -1, x0, x1, y0, y1); side('z', z1, 1, x0, x1, y0, y1); plane(o, x0, x1, floors.some(f => Math.abs(f.y1 - y1) < .001 && f.x0 < x1 && f.x1 > x0 && f.z0 < z1 && f.z1 > z0) ? y1 - .004 : y1, z0, z1, true, [kind === 'sill' ? paint.sill : paint.top, M]); plane(o, x0, x1, y0, z0, z1, false, PLAIN.wall); }
+    /* where a wall ends in the plane of a floor or of its underside, as at every door of an upper level, the floor is seen: the wall ends a hair before it */
+    if (kind === 'wall' || kind === 'sill') { const meets = (side, y) => floors.some(f => Math.abs(f[side] - y) < .001 && f.x0 < x1 && f.x1 > x0 && f.z0 < z1 && f.z1 > z0) ? LID : 0; side('x', x0, -1, z0, z1, y0, y1); side('x', x1, 1, z0, z1, y0, y1); side('z', z0, -1, x0, x1, y0, y1); side('z', z1, 1, x0, x1, y0, y1); plane(o, x0, x1, y1 - meets('y1', y1), z0, z1, true, [kind === 'sill' ? paint.sill : paint.top, M]); plane(o, x0, x1, y0 + meets('y0', y0), z0, z1, false, PLAIN.wall); }
     else if (kind === 'under') { box(o, x0 - .03, y0, z0 - .03, x1 + .03, y0 + .14, z1 + .03, paint.low, M); for (let y = y0 + .14, i = 0; y < y1 - .01; y += .12, i++) { const s = (i % 2) * .03; box(o, x0 + (z1 - z0 > x1 - x0 ? s : 0), y, z0 + (z1 - z0 > x1 - x0 ? 0 : s), x1 - (z1 - z0 > x1 - x0 ? s : 0), Math.min(y1, y + .12), z1 - (z1 - z0 > x1 - x0 ? 0 : s), paint.slats[1 - i % 2], M); } }
     else if (kind === 'earth') { for (const q of chunks(b)) tread(q); for (const [a, c, s, p, q] of [['x', x0, -1, z0, z1], ['x', x1, 1, z0, z1], ['z', z0, -1, x0, x1], ['z', z1, 1, x0, x1]]) side(a, c, s, p, q, BASE, y1); }
     else if (kind === 'deck' || kind === 'lid') { for (const q of chunks(b)) { tread(q); plane(at(q), q.x0, q.x1, y0, q.z0, q.z1, false, kind === 'lid' ? paint.lidUnder : paint.deckUnder); } for (const [a, c, s, p, q] of [['x', x0, -1, z0, z1], ['x', x1, 1, z0, z1], ['z', z0, -1, x0, x1], ['z', z1, 1, x0, x1]]) upright(o, a, c, s, p, q, y0, y1, [kind === 'lid' ? paint.lidEdge : paint.deckEdge, M]); }

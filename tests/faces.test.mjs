@@ -9,8 +9,6 @@ import { survey } from '../js/core/site-trace.js';
 import { plant, loosePicture } from '../js/plant.js';
 
 const SAME = .0008, NARROW = .035, NEAR = .012;   // metres: apart and still one plane; an overlap nobody notices; how far before a face its onlooker is
-/* the factory is older than this test: machines of gear.js and house.js whose lid lies in the plane of the body. No new kinds here. */
-const KNOWN = { factory: ['crate', 'truck', 'stack', 'conveyor', 'plate', 'partition', 'barrier', 'step', 'rail', ''], institute: [] };
 
 function fights(plan) {
   const level = site(plan, () => .4), low = Math.min(...(plan.floors || [-3.4])), roofs = level.solid.filter(b => b.kind === 'roof'), sides = new Map(), found = [];
@@ -25,10 +23,10 @@ function fights(plan) {
     for (let i = 0; i < list.length; i++) for (let j = i + 1; j < list.length && list[j].at - list[i].at < SAME; j++) {
       const p = list[i], q = list[j], [u0, u1, v0, v1] = [Math.max(p.lo[u], q.lo[u]), Math.min(p.hi[u], q.hi[u]), Math.max(p.lo[v], q.lo[v]), Math.min(p.hi[v], q.hi[v])]; if (u1 - u0 < NARROW || v1 - v0 < NARROW || p.look.every((c, k) => Math.abs(c - q.look[k]) < .02)) continue;
       const point = (f, h) => { const o = [0, 0, 0]; o[a] = p.at + s * NEAR; o[u] = u0 + (u1 - u0) * f; o[v] = v0 + (v1 - v0) * h; return o; }; if ([.07, .5, .93].every(f => [.07, .5, .93].every(h => hidden(...point(f, h))))) continue;
-      const m = point(.5, .5), kind = level.solid.find(b => !['wall', 'sill', 'deck', 'lid', 'earth', 'roof'].includes(b.kind) && [0, 1, 2].every(k => m[k] > b['xyz'[k] + 0] - .15 && m[k] < b['xyz'[k] + 1] + .15))?.kind || ''; found.push({ kind, text: `${kind || 'building'} ${'xyz'[a]}${s > 0 ? '+' : '-'} at ${m.map(c => c.toFixed(2))}, ${(u1 - u0).toFixed(2)} x ${(v1 - v0).toFixed(2)} m` });
+      const m = point(.5, .5), kind = level.solid.find(b => !['wall', 'sill', 'deck', 'lid', 'earth', 'roof'].includes(b.kind) && [0, 1, 2].every(k => m[k] > b['xyz'[k] + 0] - .15 && m[k] < b['xyz'[k] + 1] + .15))?.kind || ''; found.push(`${kind || 'building'} ${'xyz'[a]}${s > 0 ? '+' : '-'} at ${m.map(c => c.toFixed(2))}, ${(u1 - u0).toFixed(2)} x ${(v1 - v0).toFixed(2)} m`);
     } }
   return found;
 }
 for (const plan of SITES) test(`${plan.id}: no two faces of different looks lie in one plane`, () => {
-  const all = fights(plan).filter(f => !KNOWN[plan.id]?.includes(f.kind)); assert.equal(all.length, 0, `${all.length} pairs, among them\n${all.slice(0, 8).map(f => f.text).join('\n')}`);
+  const all = fights(plan); assert.equal(all.length, 0, `${all.length} pairs, among them\n${all.slice(0, 8).join('\n')}`);
 });

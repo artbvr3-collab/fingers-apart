@@ -28,8 +28,8 @@ The dust in front of an open window is damped (`uOut` in `glsl-site.js`), else t
 Two faces of different looks in one plane fight for every pixel: the picture shows torn strips that jump with the camera.
 A trim stands at least 4 mm out from what it lies on (12 mm on the long edges of the shaft, which are seen from afar), and a
 body ends 4 mm under its lid. Back faces are drawn too, so a box without thickness fights with itself. This is picture only:
-the solid boxes stay as they are. `tests/faces.test.mjs` finds such pairs and names the place; the machines of the factory
-that are older than the rule are listed there as known.
+the solid boxes stay as they are. `tests/faces.test.mjs` finds such pairs in both sites and names the place. The 4 mm
+are `LID` in `js/shapes.js`.
 
 ## To add a site
 1. A plan like `js/core/institute.js`; the head of `js/core/site.js` lists the fields. Put it into `js/core/sites.js`.

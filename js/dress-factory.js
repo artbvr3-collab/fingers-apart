@@ -1,5 +1,5 @@
 /* How the factory looks: what its areas are made of, and what hangs out of reach there and stops nobody. plant.js draws with it. */
-import { box, hex, C } from './shapes.js';
+import { box, hex, C, LID } from './shapes.js';
 import { pipe } from './house.js';
 import { MADE, HANG, BODY, METAL } from './gear.js';
 
@@ -16,7 +16,7 @@ const LOOK = {
 /* { at(x, z): the list of corners of that square, upright: a standing rectangle } */
 function extras({ at, upright }) {
   /* high windows with the evening behind them */
-  const pane = (axis, c, s, from, to, y0, y1) => { for (let q = from; q < to - 1.8; q += 2.2) { const a = q + .2, b = q + 2, o = axis === 'x' ? at(c, (a + b) / 2) : at((a + b) / 2, c); upright(o, axis, c + s * .012, s, a, b, y0, y1, [[.030, .052, .095], 2]); for (const [p, r, u, v] of [[a, b, y0 - .06, y0], [a, b, y1, y1 + .06], [a - .05, a, y0, y1], [b, b + .05, y0, y1], [(a + b) / 2 - .02, (a + b) / 2 + .02, y0, y1], [a, b, (y0 + y1) / 2 - .02, (y0 + y1) / 2 + .02]]) axis === 'x' ? box(o, Math.min(c, c + s * .05), u, p, Math.max(c, c + s * .05), v, r, dark, 8) : box(o, p, u, Math.min(c, c + s * .05), r, v, Math.max(c, c + s * .05), dark, 8); } };
+  const pane = (axis, c, s, from, to, y0, y1) => { for (let q = from; q < to - 1.8; q += 2.2) { const a = q + .2, b = q + 2, o = axis === 'x' ? at(c, (a + b) / 2) : at((a + b) / 2, c); upright(o, axis, c + s * (.012 + LID), s, a, b, y0, y1, [[.030, .052, .095], 2]); for (const [p, r, u, v] of [[a, b, y0 - .06, y0], [a, b, y1, y1 + .06], [a - .05, a, y0, y1], [b, b + .05, y0, y1], [(a + b) / 2 - .02, (a + b) / 2 + .02, y0, y1], [a, b, (y0 + y1) / 2 - .02, (y0 + y1) / 2 + .02]]) axis === 'x' ? box(o, Math.min(c, c + s * .05), u, p, Math.max(c, c + s * .05), v, r, dark, 8) : box(o, p, u, Math.min(c, c + s * .05), r, v, Math.max(c, c + s * .05), dark, 8); } };
   pane('x', 21.85, -1, -33, -1, 4.6, 6); pane('x', -21.85, 1, -33, -21.5, 4.6, 6); pane('z', -.15, -1, -10, -2, 4.6, 6); pane('z', -.15, -1, 2.2, 10.5, 4.6, 6); pane('z', -46.05, 1, -13.5, 13.5, 5.4, 7.2); pane('x', -14.15, 1, -45.5, -35, 5.4, 7.2); pane('x', 14.15, -1, -45.5, -35, 5.4, 7.2); pane('x', -10.85, 1, -33.5, -13, 7.3, 8.6); pane('x', 10.85, -1, -33.5, -13, 7.3, 8.6);
   /* what carries the roofs, and the pipes under them */
   const truss = (x0, x1, v, y) => { const o = at((x0 + x1) / 2, -v), h = .75; for (const q of [y - .09, y - h]) box(o, x0, q, -v - .08, x1, q + .09, -v + .08, iron, 8); const n = Math.round((x1 - x0) / 1.4), w = (x1 - x0) / n; for (let i = 0; i < n; i++) pipe(o, [x0 + i * w, i % 2 ? y - .05 : y - h, -v], [x0 + (i + 1) * w, i % 2 ? y - h : y - .05, -v], .035, iron, 8, 5); };

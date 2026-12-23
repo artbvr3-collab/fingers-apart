@@ -6,6 +6,8 @@ export const C = { tile: hex('#d3e9e6'), aqua: hex('#3f98a3'), navy: hex('#12345
 
 const tri = (o, a, b, c, n, col, m) => { for (const p of [a, b, c]) o.push(...p, ...n, ...col, m); };
 export const quad = (o, a, b, c, d, n, col, m = 0) => { tri(o, a, b, c, n, col, m); tri(o, a, c, d, n, col, m); };
+/* how far the body of a thing ends under its lid, or a trim stands out: two faces in one plane fight for every pixel (tests/faces.test.mjs) */
+export const LID = .004;
 export function box(o, x0, y0, z0, x1, y1, z1, col, m = 0, top = col) {
   quad(o, [x0, y1, z0], [x0, y1, z1], [x1, y1, z1], [x1, y1, z0], [0, 1, 0], top, m); quad(o, [x0, y0, z0], [x1, y0, z0], [x1, y0, z1], [x0, y0, z1], [0, -1, 0], col, m);
   quad(o, [x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1], [0, 0, 1], col, m); quad(o, [x1, y0, z0], [x0, y0, z0], [x0, y1, z0], [x1, y1, z0], [0, 0, -1], col, m);
