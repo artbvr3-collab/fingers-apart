@@ -11,7 +11,7 @@ import { Rooms } from '../js/modes/rooms.js';
 import { building, use, Nav, SIZE, CAMERA } from '../js/core/rooms.js';
 import { ITEMS } from '../js/core/heal.js';
 import { GUNS, STITCHER, ANVIL, HEALTH, SHIELD, damageOf, wound } from '../js/core/combat.js';
-import { spreadOf, joltOf, cameraOf } from '../js/core/player.js';
+import { spreadOf, joltOf, loadOf, READY, cameraOf } from '../js/core/player.js';
 import { Foe, foeTune } from '../js/core/foe.js';
 import { Free } from '../js/modes/free.js';
 import { FEEL, SWAP, QUICK, HIP } from '../js/core/player.js';
@@ -61,6 +61,29 @@ test('recoil lifts the aim and gives it back', () => { const e = fresh(), P = e.
 test('a pistol shot throws the reticle, and it is back when the next shot is ready', () => {
   const e = fresh(Balls), P = e.player; go(e, 3.2); assert.equal(joltOf(P), 0); go(e, .05, { pressed: ['fire'] }); assert.ok(joltOf(P) > .5, `${joltOf(P)}`); go(e, KIT[PISTOL].every); assert.equal(P.cool, 0); assert.equal(joltOf(P), 0);
   go(e, .05, { pressed: ['fire'] }); P.weapon = SMG; assert.equal(joltOf(P), 0, 'the SMG has none');
+});
+/* reloads and holds the trigger all the time; `also` does something on the way. The part of the arc in every step, and the step of the shot */
+const loading = (M, gun, ammo, also = () => ({})) => {
+  const e = fresh(M), P = e.player; go(e, 3.2); P.weapon = gun; P.ammo[gun] = ammo; P.shield = 70; e.frame(1 / 240, { ...idle, pressed: ['reload'] }); const n = P.shots, parts = []; let t = 0;
+  for (; P.shots === n && t < 6; t += 1 / 240) { const i = also(t, P) || {}; e.frame(1 / 240, { ...idle, ...i, held: { fire: true, ...i.held }, pressed: ['fire', ...(i.pressed || [])] }); parts.push(loadOf(P)?.part ?? null); } return { parts, t, P, e };
+};
+test('the arc of a reload is full in the very step in which the first shot leaves, with every gun', () => {
+  for (const [M, guns] of [[Balls, KIT], [Rooms, GUNS]]) for (const gun of [0, 1]) for (const ammo of [0, 1]) {
+    const { parts, t } = loading(M, gun, ammo), full = guns[gun].reload * (ammo ? QUICK : 1); assert.ok(Math.abs(t - full) < .01, `${guns[gun].name} ${t}`); assert.equal(parts.at(-1), 1); assert.ok(parts.at(-2) < 1); parts.slice(0, -1).forEach((v, i) => assert.ok(Math.abs(v - i / parts.length) < .01, `even: ${v} at ${i} of ${parts.length}`));
+  }
+});
+test('what holds the shot longer than the magazine holds the arc as well: a roll, a landing gun; it never goes back', () => {
+  for (const at of [.2, 1.9, 2.3, 2.45]) { const { parts, t } = loading(Rooms, ANVIL, 0, T => Math.abs(T - at) < 1 / 480 ? { lx: 1, pressed: ['roll'] } : {}); assert.ok(at < 1 || t > GUNS[ANVIL].reload + .1, `${t}`); parts.slice(0, -1).forEach((v, i) => assert.ok(v < 1 && (!i || v >= parts[i - 1]), `roll at ${at}: ${v}`)); assert.equal(parts.at(-1), 1); }
+  /* a sprint into the last moment: the trigger ends it, the gun has to come up */
+  const { parts } = loading(Rooms, ANVIL, 0, T => T < 2.42 ? { ly: -1, held: { fire: false }, pressed: T < .01 ? ['sprint'] : [] } : { ly: -1 }); assert.equal(parts.at(-1), 1); assert.ok(parts.at(-2) < 1);
+});
+test('a reload broken off takes the arc away at once, and the sign at the end is short', () => {
+  const run = pressed => { const e = fresh(Rooms), P = e.player; go(e, 3.2); P.ammo[0] = 0; go(e, 1, { pressed: ['reload'] }); assert.ok(loadOf(P).part > .3); e.frame(1 / 240, { ...idle, pressed }); return { e, P }; };
+  { const { P } = run(['swap']); assert.equal(P.reload, 0); assert.equal(loadOf(P), null); }
+  { const { e, P } = run([]); P.hp = 40; let i = 0; for (; !P.healing && i < 60; i++) e.frame(1 / 240, { ...idle, held: { heal: i < 5 }, pressed: i ? [] : ['heal'] }); assert.ok(P.healing); assert.equal(loadOf(P), null, 'in the same frame'); go(e, .2); assert.equal(P.load, null); }
+  { const { e, P } = run([]); e.mode.stand({ x: P.p.x, y: P.p.y, z: P.p.z }, 0); assert.equal(loadOf(P), null, 'a new start of the room'); }
+  { const { e, P } = run([]); go(e, 2.05); assert.equal(loadOf(P).part, 1); go(e, READY); assert.equal(loadOf(P), null); assert.ok(READY < .5); }
+  const e = fresh(Rooms); go(e, 3.2); assert.equal(loadOf(e.player), null); go(e, .2, { pressed: ['reload'] }); assert.equal(loadOf(e.player), null, 'a full magazine is left alone');
 });
 test('reload and weapon swap do not stop the legs', () => { for (const a of ['reload', 'swap', 'fire']) { const e = fresh(); go(e, .5, { lx: 1 }); go(e, .1, { lx: 1, pressed: [a] }); assert.ok(e.player.speed > FEEL.jog - .1); } });
 test('nobody gets into a wall or a block, and the camera stays inside', () => {

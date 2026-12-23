@@ -36,6 +36,10 @@ export const spreadOf = P => { const w = P.arms[P.weapon]; if (!w.hip) return 0;
 /* How far a pistol's reticle is thrown by the last shot: up at once, back exactly when the next one is ready.
    Only the picture: nothing can be fired while it is away, so the bullet still goes to the middle. */
 export const joltOf = P => { const w = P.arms[P.weapon]; if (!w.jolt || !P.cool) return 0; const gone = w.every - P.cool; return Math.min(1, gone / .04) * (1 - smooth(0, 1, gone / w.every)); };
+/* The reload as the reticle shows it: `part` 0…1 is full in the very step in which a shot is possible again, then `since` counts
+   the seconds of the sign that says so. Null as soon as something breaks the reload off (a swap, an item, a new start). */
+export const READY = .3;
+export const loadOf = P => P.load && !P.swap && !P.healing && (P.load.full || P.reload) ? P.load : null;
 export const SWAP = .55, HANDS = .3;          // the old weapon goes down, at HANDS seconds left the new one comes up
 
 export class Player {
@@ -49,7 +53,7 @@ export class Player {
     this.arms = WEAPONS; this.strict = false;                     // strict: nothing reloads by itself, and a full magazine is left alone
     this.dry = this.reloads = this.quicks = 0; this.heat = 0; this.mend = 15;   // mend: health that comes back by itself, per second
     this.healing = null; this.lock = false;                       // an item being used; the wheel of items is open, so no shooting
-    this.weapon = 0; this.ammo = WEAPONS.map(w => w.mag); this.reload = 0; this.swap = 0; this.cool = 0; this.kick = 0; this.shots = 0;
+    this.weapon = 0; this.ammo = WEAPONS.map(w => w.mag); this.reload = 0; this.swap = 0; this.cool = 0; this.kick = 0; this.shots = 0; this.load = null;
     this.buf = { jump: 0, roll: 0, slide: 0, fire: 0, swap: 0, reload: 0 }; this.airTime = 0; this.hp = 100; this.shield = 0; this.hurt = 9; this.down = 0;
   }
   get tall() { const F = FEEL; return this.state === 'roll' ? F.low : this.state === 'slide' ? lerp(F.tall, F.low, Math.min(1, this.time / F.slideIn)) : lerp(F.tall, F.squat, smooth(0, 1, this.low)); }
@@ -125,7 +129,7 @@ export class Player {
     if (this.grounded) { if (p.y - ground > .32) { this.grounded = false; this.airTime = 0; v.y = 0; } else p.y = ground; }
     else if (v.y <= 0 && p.y <= ground) { this.dip = Math.min(.2, -v.y * .024); if (v.y < -4) this.heavy = F.landing; p.y = ground; v.y = 0; this.grounded = true; this.airTime = 0; emit('land'); }
 
-    const shot = this.hands(h, held, pressed, emit);
+    const shot = this.hands(h, held, pressed, emit); this.progress(h, shot);
 
     /* what the camera and the figure follow */
     this.ads = ease(this.ads, aiming ? 1 : 0, F.aimIn, h);
@@ -144,7 +148,7 @@ export class Player {
     this.heat = Math.max(0, this.heat - (this.arms[this.weapon].calm || LOOSE.cool) * h); this.unready = this.running || this.healing || this.state === 'roll' ? F.raise : Math.max(0, this.unready - h);
     const gun = this.arms[this.weapon], back = gun.jolt ? Math.max(9, 4 / gun.every) : 9;   // a fast pistol is down again by the next shot
     this.punch.x = ease(this.punch.x, 0, back, h); this.punch.y = ease(this.punch.y, 0, back, h);
-    if (this.reload > 0 && (this.reload -= h) <= 0) { this.reload = 0; this.ammo[this.weapon] = this.arms[this.weapon].mag; this.reloads++; if (this.fast) this.quicks++; emit('loaded', { quick: this.fast }); }
+    if (this.reload > 0 && (this.reload -= h) <= 0) { this.reload = 0; if (this.load) this.load.full = true; this.ammo[this.weapon] = this.arms[this.weapon].mag; this.reloads++; if (this.fast) this.quicks++; emit('loaded', { quick: this.fast }); }
     if (this.swap > 0) { const was = this.swap; this.swap = Math.max(0, was - h); if (was > HANDS && this.swap <= HANDS) this.weapon = 1 - this.weapon; }
     if (buf.swap && !this.swap) { this.swap = SWAP; this.reload = 0; buf.swap = 0; emit('swap'); }
     if (buf.reload && !this.reload && !this.swap && !this.healing) { buf.reload = 0; this.startReload(emit); }
@@ -154,9 +158,15 @@ export class Player {
     this.ammo[this.weapon]--; this.cool = w.every; this.kick = 1; this.shots++;
     return true;
   }
+  /* The magazine is not all: a roll, a knockdown or the gun coming up may hold the first shot longer. They have an end, so the arc
+     slows down and still arrives with the shot; it never goes back. A sprint has none: there it ends with the magazine */
+  progress(h, shot) {
+    const F = FEEL, L = this.load = loadOf(this); if (!L) return; if (L.part >= 1) { if ((L.since += h) > READY) this.load = null; return; }
+    const left = shot ? 0 : Math.max(this.reload, this.cool, this.down, this.state === 'roll' ? F.roll - this.time + F.raise : this.running ? 0 : this.unready); L.part = left > 0 ? Math.min(.9999, L.part + (1 - L.part) * h / (left + h)) : 1;
+  }
   /* after the bullet has left: it goes where the reticle was */
   recoil() { const w = this.arms[this.weapon], k = this.crouched ? .7 : 1; this.punch.y += w.kick * k; this.punch.x += w.side * k * Math.sin(this.shots * 2.4); this.heat = Math.min(1, this.heat + (w.heat || 0)); }
-  startReload(emit) { const w = this.arms[this.weapon], left = this.ammo[this.weapon]; if (this.strict && left >= w.mag) return; this.fast = left > 0; this.reload = w.reload * (this.fast ? QUICK : 1); emit('reload', { time: this.reload }); }
+  startReload(emit) { const w = this.arms[this.weapon], left = this.ammo[this.weapon]; if (this.strict && left >= w.mag) return; this.fast = left > 0; this.reload = w.reload * (this.fast ? QUICK : 1); this.load = { part: 0, since: 0, full: false }; emit('reload', { time: this.reload }); }
 }
 
 /* Over the shoulder (`side` 1 is the right one, −1 the left); closer when aiming. Never goes through a wall.

@@ -2,7 +2,7 @@
 import { CALL_NAME, bindingName } from './core/bindings.js';
 import { ITEMS } from './core/heal.js';
 import { SHIELD } from './core/combat.js';
-import { spreadOf, joltOf } from './core/player.js';
+import { spreadOf, joltOf, loadOf } from './core/player.js';
 import { makeReticle, drawReticle, conePixels } from './reticle.js';
 import { MAX } from './core/difficulty.js';
 import { dec } from './ui.js';
@@ -35,7 +35,7 @@ export class Hud {
   draw(eng, dt, input, wait) {
     const m = eng.mode, P = eng.player, free = m.id === 'free', left = m.clock ?? m.length - Math.max(0, m.t), count = m.t < 0 && !free ? Math.ceil(-m.t) : wait > 0 ? Math.ceil(wait) : 0;
     this.set('#clock b', 'text', free ? 'Warm-up' : `${Math.floor(Math.ceil(left) / 60)}:${String(Math.ceil(left) % 60).padStart(2, '0')}`); this.set('#clock span', 'text', free ? 'Settings are in the pause menu' : m.score);
-    this.set('#level', 'hidden', free); this.set('#level b', 'text', dec(m.diff.level)); this.set('#level u', 'scale', (m.diff.level / MAX).toFixed(3)); drawReticle(this.dot, eng.s, { radius: conePixels(spreadOf(P), eng.s, P.ads, innerHeight), on: eng.on && m.id !== 'precise', jolt: joltOf(P), height: innerHeight, turn: .35 * Math.sin(P.shots * 2.4) }); this.set('#reticle', 'opacity', m.heal?.open ? 0 : P.healing ? .25 : 1); this.set('#reticle g', 'grow', (1 + P.kick * (P.weapon ? .9 : .55)).toFixed(2));
+    this.set('#level', 'hidden', free); this.set('#level b', 'text', dec(m.diff.level)); this.set('#level u', 'scale', (m.diff.level / MAX).toFixed(3)); drawReticle(this.dot, eng.s, { radius: conePixels(spreadOf(P), eng.s, P.ads, innerHeight), on: eng.on && m.id !== 'precise', jolt: joltOf(P), height: innerHeight, turn: .35 * Math.sin(P.shots * 2.4), load: loadOf(P) }); this.set('#reticle', 'opacity', m.heal?.open ? 0 : P.healing ? .25 : 1); this.set('#reticle g', 'grow', (1 + P.kick * (P.weapon ? .9 : .55)).toFixed(2));
     this.mark = Math.max(0, this.mark - dt * 6); this.set('#mark', 'opacity', Math.min(1, this.mark * 1.5).toFixed(2)); this.set('#mark', 'grow', (.8 + .35 * Math.min(1, this.mark) + .25 * this.big).toFixed(2)); this.set('#mark', 'kill', !!this.big); this.set('#mark', 'head', !!this.skull);
     const c = m.t >= 0 ? m.command : null; this.set('#call', 'hidden', !c || c.left === null); if (c && c.left !== null) { this.note = 0; this.set('#call b', 'text', CALL_NAME[c.action]); this.set('#call kbd', 'hidden', m.diff.level >= 3); this.set('#call kbd', 'text', bindingName(input.profile?.actions[c.action], input.standard)); this.set('#call u', 'scale', Math.max(0, c.left).toFixed(3)); }
     this.note -= dt; if (this.note <= 0) $('#note').className = '';
