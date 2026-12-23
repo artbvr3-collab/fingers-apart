@@ -3,7 +3,7 @@
    Rule of the feel: the look and the trigger answer at once, the body has weight. A stance change,
    once begun, is finished before the next one starts; a press made meanwhile waits for its turn. */
 import { ease, lerp, smooth, wrap, clamp } from './util.js';
-import { slope, support, resolve, floor, headroom } from './world.js';
+import { slope, support, resolve, floor, headroom, RISE } from './world.js';
 
 export const FEEL = {
   radius: .35, tall: 1.8, low: .9, squat: 1.1,
@@ -174,21 +174,23 @@ export function cameraOf(p, cast, room = null) {
   for (let i = 1; i <= 6; i++) { const t = far * i / 6, o = over(t); if (o < 0) { const q = over(clear); far = q > 0 ? clear + (t - clear) * q / (q - o) : clear; break; } clear = t; }
   return { x: x - f.x * far, y: y - f.y * far, z: z - f.z * far, f, far };
 }
-/* Between walls: a flat floor, a height the camera never passes, and a sideways distance that gives way
+/* Between walls: a height the camera never passes (over the feet where there are several floors: `rise`), and a sideways distance that gives way
    where it would leave no room behind (a door frame). Pulls in at once; follow() lets it out again. */
 function indoors(p, cast, room, o, f, r, side, back) {
-  const reach = p.reach || { side: 1, far: back, lift: 0 }, { pad, gap } = room, y = Math.min(o.y + reach.lift * room.lift, room.top - .05, p.p.y + headroom(p.p.x, p.p.z, p.p.y, FEEL.radius) - pad - .02);   // under a shutter: below it
+  const reach = p.reach || { side: 1, far: back, lift: 0 }, { pad, gap } = room, ground = floor(o.x, o.z), top = room.top + (room.rise ? p.p.y : 0), y = Math.min(o.y + reach.lift * room.lift, top - .05, p.p.y + headroom(p.p.x, p.p.z, p.p.y, FEEL.radius) - pad - .02);   // under a shutter: below it
   const wide = Math.max(0, Math.min(side, cast(o.x, y, o.z, r.x, 0, r.z, side + gap, pad) - gap));
-  const behind = (out, dx = 0, dz = 0) => { const x = o.x + dx + r.x * out, z = o.z + dz + r.z * out; let far = Math.min(back, cast(x, y, z, -f.x, -f.y, -f.z, back + gap, pad) - gap); if (f.y < 0) far = Math.min(far, (room.top - y) / -f.y); else if (f.y > 0) far = Math.min(far, (y - .22) / f.y); return Math.max(.04, far); };
+  const behind = (out, dx = 0, dz = 0, dy = 0) => { const x = o.x + dx + r.x * out, z = o.z + dz + r.z * out; let far = Math.min(back, cast(x, y + dy, z, -f.x, -f.y, -f.z, back + gap, pad) - gap); if (f.y < 0) far = Math.min(far, (top - y) / -f.y); else if (f.y > 0) far = Math.min(far, (y - ground - .22) / f.y); return Math.max(.04, far); };
   const out = Math.min(wide, side * reach.side), full = behind(out), far = Math.min(full, reach.far);
   return { x: o.x + r.x * out - f.x * far, y: y - f.y * far, z: o.z + r.z * out - f.z * far, f, far, out, full, wide, side, behind };
 }
+/* how much higher the feet will be in t seconds: on stairs what is behind the camera comes nearer from above */
+const climb = ({ p, v, grounded }, t) => { const y = grounded ? support(p.x + v.x * t, p.z + v.z * t, p.y + RISE, 0) - p.y : 0; return Math.abs(y) < 1.2 ? y + Math.sign(y) * .06 : 0; };
 /* once a step, before cameraOf(): where the camera wants to be, approached smoothly */
 export function follow(p, cast, room, h) {
   const reach = p.reach ||= { side: 1, far: room.back, lift: 0 }, c = cameraOf(p, cast, room); let want = 1;
   if (c.side > .05) { const top = c.wide / c.side, tries = [1, .8, .6, .4, .2, 0].map(k => { const at = Math.min(top, k); return [at, c.behind(at * c.side)]; }), most = Math.max(...tries.map(t => t[1])); want = tries.find(t => t[1] >= most * .7)[0]; }
   reach.side = ease(reach.side, want, room.sideways, h); reach.lift = ease(reach.lift, 1 - want, room.sideways, h);
   /* a frame the body walks past would cut the view in one picture: look where the body will be and start earlier */
-  let goal = c.full; const pace = p.speed; if (pace > .5) { const run = cast(p.p.x, p.p.y + 1, p.p.z, p.v.x / pace, 0, p.v.z / pace, pace * .3); for (const t of [.06, .12, .2, .3]) if (pace * t < run - .05) goal = Math.min(goal, c.behind(c.out, p.v.x * t, p.v.z * t) + room.early * t); }
+  let goal = c.full; const pace = p.speed; if (pace > .5) { const run = cast(p.p.x, p.p.y + 1, p.p.z, p.v.x / pace, 0, p.v.z / pace, pace * .3); for (const t of room.rise ? [.02, .04, .06, .12, .2, .3] : [.06, .12, .2, .3]) if (pace * t < run - .05) goal = Math.min(goal, c.behind(c.out, p.v.x * t, p.v.z * t, room.rise ? climb(p, t) : 0) + room.early * t); }
   reach.far = Math.min(c.full, goal < reach.far ? Math.max(goal, reach.far - room.early * h) : ease(reach.far, goal, room.out, h));
 }
