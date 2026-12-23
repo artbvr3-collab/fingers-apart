@@ -91,6 +91,7 @@ export function* bake(level, g, i) {
         s[0] += c0; s[1] += c0 * dx; s[2] += c0 * dy; s[3] += c0 * dz; s[4] += c1; s[5] += c1 * dx; s[6] += c1 * dy; s[7] += c1 * dz; s[8] += c2; s[9] += c2 * dx; s[10] += c2 * dy; s[11] += c2 * dz;
       }
       const f = AGAIN / RAYS.length; for (let j = 0; j < 4; j++) { const h = j ? 2 * f : f; R[o + j] = s[j] * h; G[o + j] = s[4 + j] * h; Bl[o + j] = s[8 + j] * h; } for (const q of [R, G, Bl]) { const l = Math.hypot(q[o + 1], q[o + 2], q[o + 3]), most = .8 * q[o]; if (l > most) for (let j = 1; j < 4; j++) q[o + j] *= most / l; } R[o] += L.fill[0]; G[o] += L.fill[1]; Bl[o] += L.fill[2]; g.done ??= new Uint8Array(nx * ny * nz); g.done[o / 4] = 1;
+      if (b === ny - 1) yield;   // a whole sheet at once took up to 15 ms of a frame
     }
     yield;
   }

@@ -116,10 +116,13 @@ const DEPTH = `uniform sampler2D uD; uniform vec4 uProj;   // half width and hei
 float far(vec2 q){ return uProj.w / (textureLod(uD, q, 0.).r * 2. - 1. + uProj.z); }
 vec3 view(vec2 q){ float z = far(q); return vec3((q * 2. - 1.) * uProj.xy * z, -z); }
 float noise(vec2 p){ return fract(52.9829189 * fract(dot(p, vec2(.06711056, .00583715)))); }`;
+/* the depth at half the size: the passes of that size look around a lot, and in the small picture that is much cheaper */
+export const THIN = `${HEAD}
+out float o; uniform sampler2D uD; void main(){ o = texelFetch(uD, min(ivec2(gl_FragCoord.xy) * 2, textureSize(uD, 0) - 1), 0).r; }`;
 /* how open a place is: corners, the feet of people and crates get less of the light around */
 export const OPEN = `${HEAD}
 in vec2 uv; out vec4 o; ${DEPTH}
-void main(){ vec3 p = view(uv); if (-p.z > 60.) { o = vec4(1); return; } vec2 e = 1. / vec2(textureSize(uD, 0)) * 1.5; vec3 a = view(uv + vec2(e.x, 0)) - p, b = p - view(uv - vec2(e.x, 0)), c = view(uv + vec2(0, e.y)) - p, d = p - view(uv - vec2(0, e.y)), n = normalize(cross(abs(a.z) < abs(b.z) ? a : b, abs(c.z) < abs(d.z) ? c : d));
+void main(){ vec3 p = view(uv); if (-p.z > 60.) { o = vec4(1); return; } vec2 e = 1. / vec2(textureSize(uD, 0)); vec3 a = view(uv + vec2(e.x, 0)) - p, b = p - view(uv - vec2(e.x, 0)), c = view(uv + vec2(0, e.y)) - p, d = p - view(uv - vec2(0, e.y)), n = normalize(cross(abs(a.z) < abs(b.z) ? a : b, abs(c.z) < abs(d.z) ? c : d));
   float s = 0., t = noise(gl_FragCoord.xy) * 6.283, R = .7; vec2 k = R / -p.z / uProj.xy * .5; k = min(k, vec2(.18)); for (int i = 0; i < 8; i++) { float r = sqrt((float(i) + .5) / 8.), w = t + float(i) * 2.4; vec3 q = view(uv + vec2(cos(w), sin(w)) * k * r) - p; float l = length(q); s += max(0., dot(q, n) / (l + 1e-4) - .12) * smoothstep(R * 1.6, 0., l); } o = vec4(clamp(1. - s / 8. * 2.1, 0., 1.)); }`;
 /* light hanging in the air: along the look, what the sun and every lamp give to the dust there */
 export const AIR = `${HEAD}

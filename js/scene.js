@@ -10,7 +10,7 @@ import { WAVE, BLAST } from './modes/duel.js';
 import { clamp, ease, smooth } from './core/util.js';
 import { verticalFov } from './core/settings.js';
 
-const WARN = { burst: hex('#ff4a22'), low: hex('#ffb400'), high: hex('#0d3fd0'), bomb: hex('#e0208a') }, RING = 72, MANY = 130, SLICE = 3, IRON = hex('#2b2f33');   // SLICE: milliseconds of a frame for the bounced light
+const WARN = { burst: hex('#ff4a22'), low: hex('#ffb400'), high: hex('#0d3fd0'), bomb: hex('#e0208a') }, RING = 72, MANY = 130, SLICE = 2, IRON = hex('#2b2f33');   // SLICE: milliseconds of a frame for the bounced light
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
 
 const FOE = { suit: hex('#c22a17'), cap: C.white, pack: C.navy, eyes: C.navy, shoes: C.navy }, NEAR = [.6, 1.15];   // metres from the camera at which the figure is gone and fully there, indoors
