@@ -159,6 +159,13 @@ test('an enemy that loses the player in smoke fires one burst at the old place, 
   f.wait = 0; m.alarm(); assert.ok(f.guess); go(e, 2); const second = count(); assert.ok(second >= 1 && second <= Math.ceil(m.foe.burst / 2), `${second}`);
   f.kind = 'pusher'; f.at = { x: f.p.x + 1.2, y: 0, z: f.p.z }; const goal = { ...f.at }; go(e, 1.5); assert.ok(f.hid || f.see); if (!f.see) assert.ok(Math.hypot(f.p.x - goal.x, f.p.z - goal.z) < .8, 'at the last known place');
 });
+test('grenades lie on free shelves, one for every quiet area; they can be picked up, two of a kind at most, and the things a seed gave before stay the same', () => {
+  for (const place of ['factory', 'institute']) for (let s = 1; s <= 40; s++) {
+    const m = new Site(new Engine(defaultSettings()), { rand: rng(s), level: 3, place }), { loot, zones } = m.level, id = `${place} ${s}`, there = loot.filter(l => l.item > 3); assert.equal(new Set(loot.map(l => `${l.x} ${l.y} ${l.z}`)).size, loot.length, `${id}: two things in one place`); assert.ok(loot.slice(loot.length - there.length).every(l => l.item > 3), `${id}: after the others`);
+    assert.ok(there.length >= zones.filter(z => z.quiet).length, `${id}: ${there.length}`);
+  }
+  const e = site('factory'), { heal: H, level } = e.mode, P = e.player, lay = () => { level.loot.push({ x: P.p.x, y: P.p.y + .8, z: P.p.z, item: FRAG, taken: false }); go(e, .1); return level.loot.at(-1).taken; }; H.stock[FRAG] = 1; assert.ok(lay()); assert.equal(H.stock[FRAG], 2); assert.ok(!lay()); assert.equal(H.stock[FRAG], 2);
+});
 test('at most three clouds, none after a knockdown, and the work of one step stays small', () => {
   const e = site('institute'), N = e.mode.nades, { x, y, z } = e.player.p; for (let i = 0; i < 4; i++) { N.burst({ i: SMOKE, x, y: y + .06, z }, 0); go(e, .1); } assert.equal(N.clouds.length, CLOUD.most); assert.equal(e.level.clouds, N.clouds); let most = 0; for (let i = 0; i < 60; i++) { const t = performance.now(); go(e, 1 / 60); most = Math.max(most, performance.now() - t); } assert.ok(most < 12, `${most} ms`); N.clear(); assert.equal(e.level.clouds.length, 0);
 });

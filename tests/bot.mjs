@@ -3,7 +3,7 @@ import { wrap, clamp } from '../js/core/util.js';
 import { clear, headroom } from '../js/core/world.js';
 
 export class Bot {
-  constructor({ skill = 1, obey = true, move = true, dodge = true, shoot = true, buttons = true, slip = {} } = {}) { Object.assign(this, { skill, obey, move, dodge, shoot, buttons, slip }); this.t = 0; this.held = {}; this.side = 1; this.slipUntil = -1; this.plan = null; }
+  constructor({ skill = 1, obey = true, move = true, dodge = true, shoot = true, buttons = true, nades = false, slip = {} } = {}) { Object.assign(this, { skill, obey, move, dodge, shoot, buttons, nades, slip }); this.t = 0; this.held = {}; this.side = 1; this.slipUntil = -1; this.plan = null; }
   input(eng, dt) {
     this.t += dt; const P = eng.player, e = eng.enemy, c = eng.cam, m = eng.mode, s = eng.s, pressed = [], press = a => { pressed.push(a); if (this.slip[a]) this.slipUntil = this.t + this.slip[a]; };
     let rx = 0, ry = 0, lx = 0, ly = 0;
@@ -24,9 +24,21 @@ export class Bot {
     if (m.id === 'rooms' && m.nav) ({ lx, ly, rx, ry } = this.explore(eng, dt, press, { lx, ly, rx, ry }));
     this.held.aim = (m.id === 'balls' && !e.gone) || (m.id === 'rooms' && eng.valid && !P.healing); const zoomed = !P.arms[0].hip || P.ads > .85;
     this.held.fire = this.shoot && zoomed && !P.healing && (!!m.waves || m.id === 'rooms' || m.id === 'precise' || (m.id === 'balls' && P.weapon === e.gun)) && eng.on && ((m.id === 'rooms' && P.arms[P.weapon].auto) || Math.floor(this.t * 6) % 2 === 0); if (this.held.fire && !this.was) press('fire'); this.was = this.held.fire;
-    return { lx, ly, rx, ry, held: { ...this.held }, pressed };
+    if (this.nades && m.nades) ({ rx, ry } = this.lob(eng, dt, press, { rx, ry })); return { lx, ly, rx, ry, held: { ...this.held }, pressed };
   }
 }
+/* grenades: a frag at somebody who was there a moment ago and has hidden, smoke between itself and an enemy when it is badly hurt */
+const LOOKS = Array.from({ length: 16 }, (_, i) => (i * 5 - 50) * Math.PI / 180);
+/* what a player reads off the arc that is shown: the look that brings it nearest to the place, and how near */
+const read = (eng, a, yaw) => LOOKS.map(up => { const cam = { ...eng.cam, f: { x: Math.sin(yaw) * Math.cos(up), y: Math.sin(up), z: -Math.cos(yaw) * Math.cos(up) } }, [x, y, z] = Object.create(eng.mode.nades, { eng: { value: { cam, level: eng.level } } }).arc(a.i).end; return [Math.hypot(x - a.x, y - a.y, z - a.z), up]; }).reduce((p, q) => q[0] < p[0] ? q : p);
+Bot.prototype.lob = function (eng, dt, press, s) {
+  const P = eng.player, m = eng.mode, H = m.heal, e = eng.enemy; if (eng.valid) this.seen = { x: e.p.x, y: e.p.y, z: e.p.z, t: this.t }; if (P.down > 0) this.aim = null; const q = this.seen, d = q ? Math.hypot(q.x - P.p.x, q.z - P.p.z) : 0;
+  if (!this.aim && q && !P.nade && !P.healing && !P.reload && this.t > (this.next || 0)) { const ago = this.t - q.t; let i = -1; if (H.stock[4] && !eng.valid && ago > .35 && ago < 2.5 && d > 6 && d < 14 && Math.abs(q.y - P.p.y) < 1) i = 4; if (H.stock[5] && P.hp < 55 && P.shield < 20 && ago < 1 && d > 5) i = 5; if (i > 0) { this.next = this.t + 5; H.nade = i; press('grenade'); const k = i === 5 ? Math.min(1, 3.7 / d) : 1; this.aim = { i, x: P.p.x + (q.x - P.p.x) * k, y: q.y, z: P.p.z + (q.z - P.p.z) * k, t: 0, up: 0 }; } }
+  const a = this.aim; if (!a) return s; a.t += dt; this.held.fire = false; if (a.t > 2.5 || !P.nade && a.t > .1) { if (P.nade) press('grenade'); this.aim = null; return s; }
+  const way = Math.atan2(a.x - P.p.x, P.p.z - a.z), yaw = wrap(way - P.yaw); if (P.nade && !P.nade.armed && a.t > (a.read || 0)) { a.read = a.t + .15; [a.off, a.up] = read(eng, a, way); if (a.t > .3 && a.off > 3) { press('grenade'); this.aim = null; return s; } }
+  const rise = a.up - P.pitch; if (P.nade?.t > .35 && Math.abs(yaw) < .06 && Math.abs(rise) < .08 && !P.nade.armed) { press('fire'); this.held.fire = true; } this.was = false;
+  const turn = v => { const c = clamp(v * 3, -1, 1); return Math.abs(c) < .02 ? 0 : Math.sign(c) * (.12 + Math.abs(c) * .8); }; return { rx: turn(yaw), ry: -turn(rise) };
+};
 /* rooms: looks into the hiding places one after another, then out through the exit */
 Bot.prototype.explore = function (eng, dt, press, s) {
   const P = eng.player, m = eng.mode, e = eng.enemy; if (!P.reload && !P.swap && (P.ammo[P.weapon] <= 1 || (!e && P.ammo[P.weapon] < P.arms[P.weapon].mag * .6)) && this.t > (this.free || 0)) { press('reload'); this.free = this.t + .3; }

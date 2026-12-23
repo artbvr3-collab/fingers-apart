@@ -10,13 +10,13 @@ import { Foe, TALL } from '../core/foe.js';
 import { Floors, CELL } from '../core/nav.js';
 import { site, close, zoneAt } from '../core/site.js';
 import { siteOf } from '../core/sites.js';
-import { ITEMS, FRAG } from '../core/heal.js';
-import { lerp } from '../core/util.js';
+import { ITEMS, FRAG, SMOKE } from '../core/heal.js';
+import { lerp, rng } from '../core/util.js';
 import { Nades } from '../core/nades.js';
 import { cast, clear } from '../core/world.js';
 
 const OPEN = .45, HEARD = [16, 9], SEARCHED = .6, LOST = 7, COME = 20, SPARE = 8, PUSH = 6;   // seconds a gate takes; metres a shot is heard in the same area and in another one; share of the hiding places of a quiet area; seconds without a contact until `way` shows the last ones, until they come; metres another area must be nearer to become the next; seconds in an area before a pusher comes by itself
-const QUIET = [1, 2], LOOT = { quiet: [2, 3], other: .75 }, APART = 7;   // quiet areas in a run; things in them, chance of one elsewhere; metres from a checkpoint to the nearest enemy
+const QUIET = [1, 2], LOOT = { quiet: [2, 3], other: .75, nade: .25 }, APART = 7;   // quiet areas in a run; things in them, chance of one elsewhere, the same for a grenade; metres from a checkpoint to the nearest enemy
 
 export class Site extends Fight {
   constructor(eng, o) {
@@ -34,6 +34,9 @@ export class Site extends Fight {
       z.quiet = quiet.has(z); const many = z.quiet ? 0 : Math.max(z.few || 1, 1 + (r() < this.foe.more) + (r() < this.foe.third) + (r() < z.crowd)), spots = [...z.spots]; z.cast = Array.from({ length: many }, () => ({ zone: z, spot: spots.splice(Math.floor(r() * spots.length), 1)[0], watch: any(z.doors), ...this.pick() }));
       const at = plan.shelves.map(([x, v, y]) => ({ x, y, z: -v })).filter(p => this.at(p) === z.id), things = z.quiet ? LOOT.quiet[0] + Math.floor(r() * (LOOT.quiet[1] - LOOT.quiet[0] + 1)) : +(r() < LOOT.other); for (let i = 0; i < things && at.length; i++) level.loot.push({ ...at.splice(Math.floor(r() * at.length), 1)[0], item: this.thing(), taken: false });
     }
+    /* grenades have their own dice, so that the rest of a run stays what its seed makes of it: one in every quiet area (somewhere else when its shelves are full), elsewhere now and then */
+    const own = rng(1 + level.loot.reduce((n, l) => n * 7 + l.item + Math.round(Math.abs(l.x * 31 + l.z * 17)), level.zones.reduce((n, z) => n * 5 + z.cast.length, 1)) % 1e6);
+    for (const z of level.zones) if (z.quiet || own() < LOOT.nade) { const free = plan.shelves.map(([x, v, y]) => ({ x, y, z: -v })).filter(p => !level.loot.some(l => l.x === p.x && l.z === p.z && l.y === p.y)), here = free.filter(p => this.at(p) === z.id), at = here.length || !z.quiet ? here : free; if (at.length) level.loot.push({ ...at[Math.floor(own() * at.length)], item: own() < .55 ? FRAG : SMOKE, taken: false }); }
   }
   people(dying = this.eng.foes) {
     const { eng, level } = this, cast = (this.final || level.zones.filter(z => !z.clear).flatMap(z => z.cast)).filter(c => !c.gone);
@@ -95,13 +98,13 @@ export class Site extends Fight {
     return best;
   }
   fell(e) { super.fell(e); if (e.from) e.from.gone = true; }
-  /* A frag has gone off. Walls, floors and crates protect, glass does not, as with bullets. It is not a shot: hits and misses stay what they were. */
+  /* A frag has gone off. Returns how many enemies it hit. Walls, floors and crates protect, glass does not, as with bullets. It is not a shot: hits and misses stay what they were. */
   blast(at) {
     const { eng } = this, P = eng.player; if (this.t < 0 || this.over) return; const from = { ...at, y: at.y + Math.min(.15, cast(at.x, at.y, at.z, 0, 1, 0, .2) * .7) };
     const far = (p, tall) => { let best = Infinity; for (const k of [.06, .6, .92]) { const q = { x: p.x, y: p.y + tall * k, z: p.z }, d = Math.hypot(q.x - from.x, q.y - from.y, q.z - from.z); if (d < best && clear(from, q)) best = d; } return best; };
-    for (const e of eng.foes) if (e.dead <= 0) { const n = blastAt(far(e.p, lerp(TALL, 1.1, e.low))); if (!n) continue; e.hit(); if (wound(e, n).broke) eng.emit('crack', { at: { ...e.p } }); this.blasted++; if (e.hp <= 0) this.fell(e); }
+    let hits = 0; for (const e of eng.foes) if (e.dead <= 0) { const n = blastAt(far(e.p, lerp(TALL, 1.1, e.low))); if (!n) continue; e.hit(); if (wound(e, n).broke) eng.emit('crack', { at: { ...e.p } }); hits++; if (e.hp <= 0) this.fell(e); }
     if (P.down <= 0) { const n = spare(P, blastAt(far(P.p, P.tall)) * BLAST.own); if (n > 0) this.wound(n, { x: at.x, z: at.z, vx: 0, vz: 0, by: null }); }
-    this.alarm(at);
+    this.alarm(at); this.blasted += hits; return hits;
   }
   /* a shot is heard near by, not in the whole building */
   alarm(p = this.eng.player.p) { const here = this.at(p); for (const f of this.eng.foes) if (f.dead <= 0 && Math.hypot(f.p.x - p.x, (f.p.y - p.y) * 1.5, f.p.z - p.z) < HEARD[+(f.zone.id !== here)]) f.hear(p, false, true); }
