@@ -45,7 +45,8 @@ const NAMES = [['stitcher-out', 'stitcher-in', 'stitcher-bolt'], ['anvil-open', 
 const REAL = {
   /* the quick pistol of the other modes is the same gun with a lighter round */
   shot: e => { if (!files.hit(e.weapon ? 'anvil' : 'stitcher', e.weapon && e.every < .6 ? { rate: 1.3, gain: .55, line: 'own' } : { line: 'own' })) return false; if (e.weapon) hiss(5200, .7, .025, .5); knock(e); return true; },
-  foeShot: e => { const g = Math.max(.2, 1 - e.far / 18); return files.hit(e.weapon ? 'anvil' : 'stitcher', { line: 'foe' + e.weapon, gain: g * .45, low: 1400 + 9000 * g * g }); },
+  /* a shot fills a hall: from the other end of a room it is hardly quieter, only duller; it gets quiet beyond that */
+  foeShot: e => files.hit(e.weapon ? 'anvil' : 'stitcher', { line: 'foe' + e.weapon, gain: .85 / (1 + (e.far / 22) ** 1.5), low: 16000 / (1 + e.far / 14) }),
   reload: e => { const n = NAMES[e.weapon]; files.cut(); return files.hit(n[0], { hold: true }) && files.hit(n[1], { delay: e.time * INSERT, hold: true }); },
   loaded: e => files.hit(NAMES[e.weapon][2]),
   blast: e => { const g = Math.max(.3, 1.15 - e.far / 26); if (!files.hit('blast', { gain: g, low: 18000 / (1 + e.far / 12), vary: .06 })) return false; hiss(4200, .4, .05, 1.2 * g); return true; },
