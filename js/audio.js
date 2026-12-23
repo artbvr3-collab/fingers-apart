@@ -2,13 +2,19 @@
    files (samples.js), which the setting “Sampled guns” turns on. Browsers allow sound only after a click or a key,
    so the context is made at the first of them; a pad alone may leave the game silent. */
 import { Samples } from './samples.js';
-let ctx = null, out = null, noise = null, volume = .5, files = null, real = null, place = null;
-export const setVolume = v => { volume = v; if (out) out.gain.value = v * v; };
+let ctx = null, out = null, loud = null, noise = null, volume = .5, files = null, real = null, place = null;
+export const setVolume = v => { volume = v; if (out) { out.gain.value = v * v; loud.gain.value = v * v * BOOST; } };
+/* shots and blasts from files have a way of their own: louder than everything else, and the limiter lets the first milliseconds through, which make a shot feel loud */
+const BOOST = 1.7;
+/* the last thing on the way: up to .7 nothing changes, louder is bent softly under 1 instead of crackling */
+const ROOF = Float32Array.from({ length: 4097 }, (_, i) => { const x = (i / 2048 - 1) * 4, a = Math.abs(x); return a < .7 ? x : Math.sign(x) * (.7 + .29 * Math.tanh((a - .7) / .29)); });
 function wake() {
   if (ctx) { if (ctx.state === 'suspended') ctx.resume().catch(() => {}); return; }
   try { ctx = new AudioContext({ latencyHint: 'interactive' }); } catch { return; }
-  out = ctx.createGain(); const press = ctx.createDynamicsCompressor(); press.threshold.value = -14; press.ratio.value = 5; press.attack.value = .002; press.release.value = .09; out.connect(press).connect(ctx.destination); setVolume(volume); noise = ctx.createBuffer(1, ctx.sampleRate / 2, ctx.sampleRate); const d = noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
-  files = new Samples(ctx, out); files.ready.then(surround);
+  const roof = ctx.createGain(), soft = ctx.createWaveShaper(); roof.gain.value = .25; soft.curve = ROOF; roof.connect(soft).connect(ctx.destination);
+  out = ctx.createGain(); const press = ctx.createDynamicsCompressor(); press.threshold.value = -14; press.ratio.value = 5; press.attack.value = .002; press.release.value = .09; out.connect(press).connect(roof);
+  loud = ctx.createGain(); const top = ctx.createDynamicsCompressor(); top.threshold.value = -6; top.knee.value = 6; top.ratio.value = 8; top.attack.value = .006; top.release.value = .16; loud.connect(top).connect(roof); setVolume(volume); noise = ctx.createBuffer(1, ctx.sampleRate / 2, ctx.sampleRate); const d = noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+  files = new Samples(ctx, out, loud); files.ready.then(surround);
 }
 for (const e of ['pointerdown', 'keydown']) addEventListener(e, wake, { passive: true });
 export const audible = () => ctx?.state === 'running' && volume > 0;
@@ -38,8 +44,8 @@ const SOUND = {
 const NAMES = [['stitcher-out', 'stitcher-in', 'stitcher-bolt'], ['anvil-open', 'anvil-in', 'anvil-shut']], INSERT = .52;
 const REAL = {
   /* the quick pistol of the other modes is the same gun with a lighter round */
-  shot: e => { if (!files.hit(e.weapon ? 'anvil' : 'stitcher', e.weapon && e.every < .6 ? { rate: 1.3, gain: .55 } : {})) return false; if (e.weapon) hiss(5200, .7, .025, .5); knock(e); return true; },
-  foeShot: e => { const g = Math.max(.2, 1 - e.far / 18); return files.hit(e.weapon ? 'anvil' : 'stitcher', { gain: g * .45, low: 1400 + 9000 * g * g }); },
+  shot: e => { if (!files.hit(e.weapon ? 'anvil' : 'stitcher', e.weapon && e.every < .6 ? { rate: 1.3, gain: .55, line: 'own' } : { line: 'own' })) return false; if (e.weapon) hiss(5200, .7, .025, .5); knock(e); return true; },
+  foeShot: e => { const g = Math.max(.2, 1 - e.far / 18); return files.hit(e.weapon ? 'anvil' : 'stitcher', { line: 'foe' + e.weapon, gain: g * .45, low: 1400 + 9000 * g * g }); },
   reload: e => { const n = NAMES[e.weapon]; files.cut(); return files.hit(n[0], { hold: true }) && files.hit(n[1], { delay: e.time * INSERT, hold: true }); },
   loaded: e => files.hit(NAMES[e.weapon][2]),
   blast: e => { const g = Math.max(.3, 1.15 - e.far / 26); if (!files.hit('blast', { gain: g, low: 18000 / (1 + e.far / 12), vary: .06 })) return false; hiss(4200, .4, .05, 1.2 * g); return true; },

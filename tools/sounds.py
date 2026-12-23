@@ -7,7 +7,9 @@ optimized/mlx, the weights in weights/). Run this with its Python:
     $PY tools/sounds.py takes DIR [name ...]    several takes of every sound as WAV, with measurements
     $PY tools/sounds.py make  [name ...]        the chosen takes, cut and levelled, into ../sounds
 
-RECIPES says everything: what is asked for, which seeds were chosen, how they are cut. The same seed gives the same take.
+sounds.json says everything: what is asked for, which seeds were chosen, how they are cut. The same seed gives the same take.
+A gunshot is layered (`layers`): a dry hit near by, the echo of a hall, a thump of lows; they start together, in stereo.
+A pick is then one seed per layer.
 """
 import json
 import math
@@ -92,10 +94,33 @@ def save(path, x):
     soundfile.write(str(path), x.T if x.ndim > 1 else x, RATE, subtype="PCM_16")
 
 
-def cut(x, r, start=None):
-    """Mono, from the hit on, faded out and brought to the level the recipe asks for (loudness of its strongest 50 ms)."""
-    x = x.mean(0) if x.ndim > 1 else x
+def loudness(x):
+    """Of its strongest 50 ms; both channels together."""
+    x = np.sqrt((np.atleast_2d(x) ** 2).mean(0))
+    return envelope(x, 50).max() if len(x) > RATE // 10 else envelope(x, 10).max()
+
+
+def below(x, top):
+    """Only what is lower than `top` Hz."""
+    f = np.fft.rfftfreq(x.shape[-1], 1 / RATE)
+    return np.fft.irfft(np.fft.rfft(x) / (1 + (f / top) ** 4), x.shape[-1])
+
+
+def stack(takes, r):
+    """The layers of one shot on top of each other, each from its own hit on."""
+    n = int(r["length"] * RATE)
+    out = np.zeros((2, n))
+    for x, layer in zip(takes, r["layers"]):
+        x = x[:, onset(x.mean(0)):][:, :n]
+        x = below(x, layer["below"]) if "below" in layer else x
+        out[:, :x.shape[1]] += x * layer["gain"] / loudness(x)
+    return out
+
+
+def cut(x, r):
+    """From the hit on, faded out and brought to the level the recipe asks for. Layers stay stereo, the rest is mono."""
     if r.get("loop"):
+        x = x.mean(0)
         over, n = int(1.5 * RATE), int(r["loop"] * RATE)
         s = int(r.get("from", .5) * RATE)
         x = x[s:s + n + over].copy()
@@ -104,13 +129,13 @@ def cut(x, r, start=None):
         x = x[:n]
         x = np.concatenate([x[-RATE // 5:], x, x[:RATE // 5]])        # .2 s more on both sides: the player loops inside
     else:
-        s = int(start * RATE) if start is not None else onset(x)
-        x = x[s:s + int(r["length"] * RATE)].copy()
-        n = min(len(x), int(r.get("fade", .25) * RATE))
-        x[-n:] *= np.linspace(1, 0, n) ** 2
-        x[:16] *= np.linspace(0, 1, 16)
-    loud = envelope(x, 50).max() if len(x) > RATE // 10 else envelope(x, 10).max()
-    x = x * r.get("level", .2) / loud
+        if "layers" not in r:
+            x = x.mean(0)
+            x = x[onset(x):][:int(r["length"] * RATE)].copy()
+        n = min(x.shape[-1], int(r.get("fade", .25) * RATE))
+        x[..., -n:] *= np.linspace(1, 0, n) ** 2
+        x[..., :16] *= np.linspace(0, 1, 16)
+    x = x * r.get("level", .2) / loudness(x)
     top = np.abs(x).max()
     if top > .98:                                                       # rounds the peaks off instead of cutting them
         x = np.tanh(x * 1.2) / np.tanh(max(1.2, top * 1.2)) * .98
@@ -124,19 +149,23 @@ def main():
         out, names = Path(args[0]), args[1:] or list(RECIPES)
         for name in names:
             r = RECIPES[name]
-            for seed in range(1, r.get("takes", 10) + 1):
-                x = model.take(r["prompt"], r["seconds"], seed)
-                save(out / f"{name}-{seed}.wav", x)
-                print(name, seed, json.dumps(measure(x.mean(0))), flush=True)
+            for i, layer in enumerate(r.get("layers", [r]), 1):
+                for seed in range(1, r.get("takes", 10) + 1):
+                    x = model.take(layer["prompt"], layer["seconds"], seed)
+                    title = f"{name}-layer{i}-{seed}" if "layers" in r else f"{name}-{seed}"
+                    save(out / f"{title}.wav", x)
+                    print(title, json.dumps(measure(x.mean(0))), flush=True)
     elif what == "make":
         for name in args or list(RECIPES):
             r = RECIPES[name]
             for i, pick in enumerate(r["picks"], 1):
-                seed, start = pick if isinstance(pick, list) else (pick, None)
-                x = cut(model.take(r["prompt"], r["seconds"], seed), r, start)
+                if "layers" in r:
+                    x = cut(stack([model.take(q["prompt"], q["seconds"], seed) for q, seed in zip(r["layers"], pick)], r), r)
+                else:
+                    x = cut(model.take(r["prompt"], r["seconds"], pick), r)
                 path = OUT / f"{name}-{i}.flac"
                 save(path, x)
-                print(path.name, round(len(x) / RATE, 2), "s", path.stat().st_size // 1024, "KB", flush=True)
+                print(path.name, round(x.shape[-1] / RATE, 2), "s", path.stat().st_size // 1024, "KB", flush=True)
 
 
 if __name__ == "__main__":
