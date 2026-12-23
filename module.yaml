@@ -1,0 +1,16 @@
+# Manifest of this module: the one place that describes how it is wired into the portfolio.
+# Spec: portfolio-map/RUN.md §1; check: ~/ai-kit/bin/kit module validate.
+# Protected file: commit changes with `ADR: <why>` in the message.
+schema: module@1
+id: fingers-apart
+layer: surface
+lifecycle: active
+summary: Fingers apart, a browser game that trains finger independence on a gamepad
+autonomy: observe
+check: node --test tests/*.test.mjs
+services:
+  - {name: fingers-apart, kind: launchd, label: com.pr1ce.fingers-apart,
+     run: [python3, serve.py, --launchd, --idle-exit, "900"], keepalive: false,
+     port: 8819, bind: localhost, health: {http: /healthz}, log: ~/Projects/fingers-apart/fingers-apart.log,
+     notes: "on demand: launchd owns port 8819 and starts the server on the first connection;
+       it exits after 15 idle minutes (a health probe alone keeps it up for one minute)"}
