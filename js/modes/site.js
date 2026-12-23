@@ -5,14 +5,15 @@
    in the others whoever is down stays down, and the player gets up at the nearest checkpoint nobody can see. `way` leads: to the nearest area that is not clear, inside one of them
    only after a while without anybody in sight. `place`: which site, one of core/sites.js. */
 import { Fight, MERCY } from './fight.js';
-import { GUNS } from '../core/combat.js';
-import { Foe } from '../core/foe.js';
+import { GUNS, BLAST, blastAt, spare, wound } from '../core/combat.js';
+import { Foe, TALL } from '../core/foe.js';
 import { Floors, CELL } from '../core/nav.js';
 import { site, close, zoneAt } from '../core/site.js';
 import { siteOf } from '../core/sites.js';
-import { ITEMS } from '../core/heal.js';
+import { ITEMS, FRAG } from '../core/heal.js';
+import { lerp } from '../core/util.js';
 import { Nades } from '../core/nades.js';
-import { clear } from '../core/world.js';
+import { cast, clear } from '../core/world.js';
 
 const OPEN = .45, HEARD = [16, 9], SEARCHED = .6, LOST = 7, COME = 20, SPARE = 8, PUSH = 6;   // seconds a gate takes; metres a shot is heard in the same area and in another one; share of the hiding places of a quiet area; seconds without a contact until `way` shows the last ones, until they come; metres another area must be nearer to become the next; seconds in an area before a pusher comes by itself
 const QUIET = [1, 2], LOOT = { quiet: [2, 3], other: .75 }, APART = 7;   // quiet areas in a run; things in them, chance of one elsewhere; metres from a checkpoint to the nearest enemy
@@ -20,7 +21,7 @@ const QUIET = [1, 2], LOOT = { quiet: [2, 3], other: .75 }, APART = 7;   // quie
 export class Site extends Fight {
   constructor(eng, o) {
     super(eng, o); const plan = this.plan = siteOf(o?.place) || siteOf('factory'), level = this.level = site(plan, this.rand); eng.player.p = { ...plan.start }; eng.enter(level);
-    Object.assign(this, { nav: new Floors(level), cleared: 0, final: null, way: null, look: 0, idle: 0, inside: 0, next: null, nades: new Nades(eng, this.heal) }); this.fill(); this.people([]); this.save();
+    Object.assign(this, { nav: new Floors(level), cleared: 0, final: null, way: null, look: 0, idle: 0, inside: 0, next: null, nades: new Nades(eng, this.heal), blasted: 0 }); this.nades.blast = at => this.blast(at); this.fill(); this.people([]); this.save();
   }
   get items() { return ITEMS.length; }
   get loot() { return this.level.loot; }
@@ -47,7 +48,7 @@ export class Site extends Fight {
     if (this.t < 0) { P.ammo = GUNS.map(w => w.mag); P.reloads = P.quicks = 0; if ((this.look -= h) < 0) { this.look = .2; this.lead(); } return; }
     if (!live) return; level.gates.find(g => g.id === 'start').open = true; this.heal.step(h, pressed, eng.input); this.nades.step(h, pressed, eng.input); if (P.down <= 0) this.collect();
     this.fly(h); if (this.fallen && P.down <= 0) this.again();
-    this.act(h, { nav: this.nav, spots: [] }); this.progress(h);
+    this.act(h, { nav: this.nav, spots: [], frags: this.nades.live.filter(n => n.i === FRAG) }); this.progress(h);
   }
   progress(h) {
     const { eng, level, plan } = this, P = eng.player, c = eng.cam; if (P.down > 0) return; const alive = eng.foes.filter(f => !f.down);
@@ -93,9 +94,17 @@ export class Site extends Fight {
     for (const c of level.checkpoints) { const far = this.walk(from, c); if (far === Infinity) continue; const near = Math.min(...eyes.map(e => Math.hypot(e.x - c.x, (e.y - c.y) * 2, e.z - c.z))), seen = eyes.some(e => clear({ x: e.x, y: e.y + 1.5, z: e.z }, { x: c.x, y: c.y + 1.1, z: c.z }) || clear({ x: e.x, y: e.y + 1.5, z: e.z }, { x: c.x, y: c.y + 1.6, z: c.z })), s = far + (seen ? 1000 : 0) + (near < APART ? 500 : 0) + (this.final && this.at(c) === this.plan.crew.zone ? 300 : 0); if (s < score) { score = s; best = c; } }
     return best;
   }
-  hitEnemy(...a) { const e = this.eng.enemy; super.hitEnemy(...a); if (e.down && e.from) e.from.gone = true; }
+  fell(e) { super.fell(e); if (e.from) e.from.gone = true; }
+  /* A frag has gone off. Walls, floors and crates protect, glass does not, as with bullets. It is not a shot: hits and misses stay what they were. */
+  blast(at) {
+    const { eng } = this, P = eng.player; if (this.t < 0 || this.over) return; const from = { ...at, y: at.y + Math.min(.15, cast(at.x, at.y, at.z, 0, 1, 0, .2) * .7) };
+    const far = (p, tall) => { let best = Infinity; for (const k of [.06, .6, .92]) { const q = { x: p.x, y: p.y + tall * k, z: p.z }, d = Math.hypot(q.x - from.x, q.y - from.y, q.z - from.z); if (d < best && clear(from, q)) best = d; } return best; };
+    for (const e of eng.foes) if (e.dead <= 0) { const n = blastAt(far(e.p, lerp(TALL, 1.1, e.low))); if (!n) continue; e.hit(); if (wound(e, n).broke) eng.emit('crack', { at: { ...e.p } }); this.blasted++; if (e.hp <= 0) this.fell(e); }
+    if (P.down <= 0) { const n = spare(P, blastAt(far(P.p, P.tall)) * BLAST.own); if (n > 0) this.wound(n, { x: at.x, z: at.z, vx: 0, vz: 0, by: null }); }
+    this.alarm(at);
+  }
   /* a shot is heard near by, not in the whole building */
-  alarm() { const { p } = this.eng.player, here = this.at(p); for (const f of this.eng.foes) if (f.dead <= 0 && Math.hypot(f.p.x - p.x, (f.p.y - p.y) * 1.5, f.p.z - p.z) < HEARD[+(f.zone.id !== here)]) f.hear(p); }
+  alarm(p = this.eng.player.p) { const here = this.at(p); for (const f of this.eng.foes) if (f.dead <= 0 && Math.hypot(f.p.x - p.x, (f.p.y - p.y) * 1.5, f.p.z - p.z) < HEARD[+(f.zone.id !== here)]) f.hear(p, false, true); }
   get score() { return this.final ? 'All clear, get out' : `${this.cleared} of ${this.level.zones.length} areas clear`; }
-  result() { return { ...super.result(), place: this.plan.id, rooms: this.cleared, of: this.level.zones.length }; }
+  result() { return { ...super.result(), place: this.plan.id, thrown: this.nades.thrown, blasted: this.blasted, rooms: this.cleared, of: this.level.zones.length }; }
 }

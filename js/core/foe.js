@@ -7,7 +7,7 @@
 import { clamp, ease, lerp, smooth, wrap } from './util.js';
 import { clear, headroom, resolve, support } from './world.js';
 import { MAX } from './difficulty.js';
-import { GUNS, HEALTH, SHIELD, STITCHER } from './combat.js';
+import { GUNS, HEALTH, SHIELD, STITCHER, BLAST } from './combat.js';
 import { QUICK } from './player.js';
 
 /* All numbers that decide how hard a fight is, from level 0 to level 10. Damage and health are not among them. */
@@ -17,13 +17,15 @@ export const foeTune = level => {
     react: at(.55, .28), error: at(.066, .038),   // seconds; radians
     lead: at(.3, .85), rest: at(1.4, .8),        // how well it leads a runner; seconds between bursts
     burst: Math.round(at(4, 7)), speed: at(2, 3.7), turn: at(4.5, 9),
+    flee: at(.45, .9),                           // how often it runs from a frag
     more: at(.2, .8), third: at(-.25, .4),     // chances of a second and a third enemy in a room
   };
 };
-export const RADIUS = .32, TALL = 1.7, SIGHT = 80 * Math.PI / 180, HEAR = { reload: 9, run: 5 }, BULLET = 38;
+export const RADIUS = .32, TALL = 1.7, SIGHT = 80 * Math.PI / 180, HEAR = { reload: 9, run: 5, clink: 5 }, BULLET = 38;
 /* the head reaches this share of the height down from the top */
 export const HEAD = .16;
 const AIM = [.6, .75, 1 - HEAD / 2], CALM = 2;   // chest, shoulders, head: shares of the height; seconds without the player in sight before a half-empty magazine is changed
+const DREAD = BLAST.far + .8;   // metres to a frag that nobody likes
 const STAY = [1.3, 2.6], HIDE = [.7, 1.5];
 
 export class Foe {
@@ -51,24 +53,32 @@ export class Foe {
     if ((this.tick -= h) <= 0) { this.tick += 1 / 30; this.see = up && this.look(P); }
     if (this.see) { this.delay ??= k.react * (.8 + .5 * this.rand()); this.eye += h; this.lost = 0; this.alert = true; this.at = { x: P.p.x, z: P.p.z }; }
     else { this.lost += h; if (this.lost > .3 && this.eye) { this.eye = 0; this.delay = k.react * (.5 + .3 * this.rand()); } if (this.lost > 4) this.delay = undefined; }
-    this.rush = Math.max(0, this.rush - h); this.move(h, k, w, d);
+    this.rush = Math.max(0, this.rush - h); this.dread(h, k, w); this.move(h, k, w, d);
 
     const watch = this.see ? this.to(P.p) : this.alert && this.at && this.speed < 1.2 ? this.to(this.at) : this.speed > .5 ? Math.atan2(this.v.x, -this.v.z) : this.alert && this.at ? this.to(this.at) : this.to(this.watch), off = wrap(watch - this.yaw);
     this.yaw = wrap(this.yaw + clamp(off, -k.turn * h, k.turn * h)); this.body = this.yaw; this.pitch = this.see ? ease(this.pitch, Math.atan2(P.p.y + P.tall * .6 - this.p.y - this.height, d), 10, h) : ease(this.pitch, 0, 5, h);
 
     const gun = GUNS[this.weapon]; if (this.reload > 0 && (this.reload -= h) <= 0) { this.reload = 0; this.ammo = gun.mag; }
     if (!this.reload && !this.burst && (!this.ammo || this.lost > CALM && this.ammo <= gun.mag / 2)) { this.reload = gun.reload * (this.ammo ? QUICK : 1); w.reload?.(d); }
-    this.wait -= h; if (this.burst > 0) { if (this.lost > .2 || !up || !this.ammo) this.burst = 0; else if (!this.cool) { this.cool = gun.every; this.ammo--; this.burst--; this.kick = 1; w.shoot(this, this.aim); } if (!this.burst) this.wait = k.rest * (.7 + .6 * this.rand()); }
-    else if (this.see && this.eye > this.delay && Math.abs(off) < .2 && this.wait <= 0 && !this.reload && !this.cool && w.token(this)) this.burst = gun.auto ? k.burst : 1;
+    this.wait -= h; if (this.burst > 0) { if (this.lost > .2 || !up || !this.ammo || this.refuge) this.burst = 0; else if (!this.cool) { this.cool = gun.every; this.ammo--; this.burst--; this.kick = 1; w.shoot(this, this.aim); } if (!this.burst) this.wait = k.rest * (.7 + .6 * this.rand()); }
+    else if (this.see && this.eye > this.delay && Math.abs(off) < .2 && this.wait <= 0 && !this.reload && !this.cool && !this.refuge && w.token(this)) this.burst = gun.auto ? k.burst : 1;
   }
   /* the chest of the player, and the head only when nothing else is to be seen; a little more than the wall itself counts as cover */
   look(P) {
     if (!this.alert && Math.abs(wrap(this.to(P.p) - this.yaw)) > SIGHT) return false; const from = { x: this.p.x, y: this.p.y + this.height, z: this.p.z };
     for (const y of AIM.map(k => k * P.tall)) if (clear(from, { x: P.p.x, y: P.p.y + y, z: P.p.z }, .08)) { this.aim = y; return true; } return false;
   }
+  /* A frag: whoever sees it, or hears it land close by, may run from it after the usual moment, to the nearest hiding place it does not reach. */
+  dread(h, k, w) {
+    const n = w.frags?.find(n => n.id === this.fear?.id) || w.frags?.find(n => Math.hypot(n.x - this.p.x, n.y - this.p.y, n.z - this.p.z) < DREAD && (n.met !== undefined && Math.hypot(n.x - this.p.x, n.y - this.p.y, n.z - this.p.z) < HEAR.clink || Math.abs(wrap(this.to(n) - this.yaw)) < SIGHT && clear({ x: this.p.x, y: this.p.y + this.height, z: this.p.z }, n)));
+    if (!n) { this.refuge = this.fear = null; return; } if (this.fear?.id !== n.id) this.fear = { id: n.id, t: k.react * (.8 + .5 * this.rand()), run: this.rand() < k.flee }; const f = this.fear; if (!f.run || (f.t -= h) > 0) return; f.t = .3;
+    const at = { x: n.x, y: n.y + .15, z: n.z }, safe = s => Math.hypot(s.x - n.x, s.y - n.y, s.z - n.z) > BLAST.far || [.1, 1, 1.5].every(y => !clear(at, { x: s.x, y: s.y + y, z: s.z })); if (this.refuge && safe(this.refuge)) return;
+    let best = null, score = Infinity; for (const q of this.spots || w.spots) for (const s of [q, q.out]) { if (Math.abs((s.y || 0) - this.p.y) > .6 || !safe(s)) continue; const away = Math.hypot(s.x - this.p.x, s.z - this.p.z), past = Math.hypot((s.x + this.p.x) / 2 - n.x, (s.z + this.p.z) / 2 - n.z), l = away + Math.max(0, 3 - past) * 2; if (l < score) { score = l; best = s; } }
+    if (!best) { const x = this.p.x - n.x, z = this.p.z - n.z, l = Math.hypot(x, z) || 1; best = { x: this.p.x + x / l * 4, y: this.p.y, z: this.p.z + z / l * 4, wild: true }; } this.refuge = best;
+  }
   move(h, k, w, d) {
     const { p, v } = this, { nav } = w; this.timer -= h; let goal = null, fast = k.speed, low = 0;
-    if (this.kind === 'camper') {
+    if (this.refuge) { goal = this.refuge; fast *= 1.35; low = +(Math.hypot(goal.x - p.x, goal.z - p.z) < .5); } else if (this.kind === 'camper') {
       if (this.reload && this.up) { this.up = false; this.timer = this.reload; }   // changes the magazine out of sight
       if (this.timer <= 0 && !this.burst && (this.alert || this.spot.low)) { this.up = !this.up; this.timer = this.between(this.up ? STAY : HIDE); }
       goal = this.up ? this.spot.out : this.spot; low = this.spot.low && !this.up ? 1 : 0;

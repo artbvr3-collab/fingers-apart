@@ -57,7 +57,7 @@ export class Nades {
     n.was = { x: n.x, y: n.y, z: n.z }; const hit = fly(n), { p } = this.P, far = Math.hypot(n.x - p.x, n.y - p.y, n.z - p.z); if (n.y < this.floor) return false; if (hit && hit.v > .5) this.eng.emit('clink', { far, v: hit.v, item: n.i }); if (!due(n)) return true;
     this.burst(n, far); return false;
   }
-  burst(n, far) { this.eng.emit(n.i === SMOKE ? 'hiss' : 'blast', { at: { x: n.x, y: n.y, z: n.z }, far }); }
+  burst(n, far) { const at = { x: n.x, y: n.y, z: n.z }; this.eng.emit(n.i === SMOKE ? 'hiss' : 'blast', { at, far }); if (n.i === FRAG) this.blast?.(at); }
   /* between two steps, for the picture */
   at(n) { const k = clamp((this.late + this.eng.left) / FLY.step, 0, 1), w = n.was || n; return [w.x + (n.x - w.x) * k, w.y + (n.y - w.y) * k, w.z + (n.z - w.z) * k]; }
 

@@ -13,7 +13,9 @@ import { VIEWS } from '../tools/look.mjs';
 import { loadOf, SWAP } from '../js/core/player.js';
 import { recoilOf } from '../js/core/recoil.js';
 import { defaults } from '../js/core/bindings.js';
-import { close } from '../js/core/site.js';
+import { close, zoneAt } from '../js/core/site.js';
+import { blastAt, spare, wound, HEALTH, SHIELD } from '../js/core/combat.js';
+import { Foe } from '../js/core/foe.js';
 import { rng } from '../js/core/util.js';
 
 const [MED, STIM, BAND, CELL] = [0, 1, 2, 3], idle = { lx: 0, ly: 0, rx: 0, ry: 0, held: {}, pressed: [] }, FIRE = { held: { fire: true } }, HOLD = { held: { heal: true } };
@@ -98,4 +100,26 @@ test('glass and shut gates throw it back, a railing lets it through, and it can 
 test('the arm: out of the belt, back behind the head, and the hand is where the grenade leaves', () => {
   for (const side of [1, -1]) { const e = site('factory', [0, 14, 0]), P = e.player, pose = {}, look = (sec, more) => { const n = Math.round(sec * 120); let at; for (let i = 0; i < n; i++) { e.frame(1 / 120, { ...idle, ...more, pressed: i ? [] : more?.pressed || [] }); figure(P, P.p, 1 / 120, pose); at = pose.palm?.at || at; } return at; };
     look(.1); if (side < 0) { look(.02, { pressed: ['shoulder'] }); look(.6); } look(.01, { pressed: ['grenade'] }); const belt = look(.05), ready = look(.6), back = look(.5, { ...FIRE, pressed: ['fire'] }), last = look(BACK), start = e.mode.nades.live[0]; assert.ok(start); assert.ok(ready[1] > belt[1] + .2, 'comes up'); assert.ok(back[2] > ready[2] + .3, 'goes back'); assert.ok(back[1] > ready[1] + .1); assert.ok(back[0] * side > .2, 'on the side of the camera'); assert.ok(last[2] < back[2] - .4, 'swings over'); assert.equal(pose.palm, null); assert.ok(last.every(Number.isFinite)); assert.ok(last[1] > P.p.y + 1.4 && Math.abs(last[0] - P.p.x) < .7); }
+});
+
+/* the blast */
+const enemy = (e, [x, v, y = 0], kind = 'camper', watch) => { const p = { x, y, z: -v }, z = e.level.zones.find(q => q.id === zoneAt(e.level.zones, p)) || e.level.zones[0], f = new Foe(kind, { ...p, out: p }, rng(5), watch || { x, y, z: -v - 5 }); f.zone = z; f.spots = z.spots; f.from = { gone: false }; f.p = { ...p }; e.foes.push(f); return f; };
+test('80 damage near by, less with every metre, none from 7.5 m on; nobody who is unhurt dies of it', () => {
+  assert.deepEqual([0, 2, 4.75, 7.5, 9].map(blastAt), [80, 80, 40, 0, 0]); const full = { hp: HEALTH, shield: SHIELD }, bare = { hp: HEALTH, shield: 0 }; wound(full, blastAt(1)); wound(bare, blastAt(1)); assert.ok(Math.abs(full.hp - 49.75) < .01, `${full.hp}`); assert.equal(full.shield, 0); assert.equal(bare.hp, 20);
+  for (const hp of [100, 40, 12, 1.5]) for (const shield of [0, 20, 70]) { const b = { hp, shield }, n = spare(b, 80); assert.ok(n >= 0 && n <= 80); wound(b, n); assert.ok(b.hp >= 1 - 1e-9, `${hp} ${shield}: ${b.hp}`); if (n < 80) assert.ok(Math.abs(b.hp - 1) < 1e-9); }
+});
+test('it goes to everybody in the open, half of it to the thrower; not through a crate, a wall or a floor', () => {
+  const e = site('factory'), m = e.mode, P = e.player; go(e, .05); const { x, z } = P.p, a = enemy(e, [x + 1.5, -z]), b = enemy(e, [x - 4, -z]); setLevel(e.level); const free = clear({ x, y: .2, z: z - 1 }, { x: b.p.x, y: 1, z: b.p.z }); m.blast({ x, y: .06, z: z - 1 }); assert.ok(a.hp < 60, `${a.hp}`); if (free) assert.ok(b.hp < 100 && b.hp > a.hp); assert.ok(P.hp < 100 && P.hp > 70, `${P.hp}`); assert.equal(m.blasted, free ? 2 : 1); assert.equal(m.fired, 0); assert.equal(m.landed, 0);
+  P.hp = 3; P.shield = 0; m.blast({ x, y: .06, z }); assert.ok(Math.abs(P.hp - 1) < 1e-9); assert.equal(P.down, 0); m.blast({ x, y: .06, z }); assert.equal(P.down, 0); assert.equal(m.deaths, 0);
+  const wall = { x0: -.2, x1: .2, y0: 0, y1: 2, z0: -3, z1: 3 }, k = site('factory'), n = k.mode; k.foes = []; const f = enemy(k, [1.2, 0]), g = enemy(k, [-1.2, 0]); k.player.p = { x: 50, y: 0, z: 0 }; const l = k.level; k.level = { ...l, solid: [wall], index: null, shut: [], ramps: [] }; setLevel(k.level); n.blast({ x: -2, y: .06, z: 0 }); assert.ok(g.hp < 100); assert.equal(f.hp, 100, 'behind the wall');
+});
+test('whoever dies of it stays dead, counts as knocked out and does not spoil the accuracy', () => {
+  const e = site('factory', [0, 14, 0]), m = e.mode; go(e, .05); const f = enemy(e, [1, 14]); f.shield = 0; f.hp = 30; m.blast({ x: 1.5, y: .06, z: -14 }); assert.ok(f.down && f.from.gone); assert.equal(m.kills, 1); assert.equal(m.fired, 0); assert.ok(names(e).includes('kill')); assert.equal(m.result().blasted, 1);
+});
+test('an enemy runs from a frag at its feet, out of its reach or behind something, and does not shoot meanwhile', () => {
+  for (const place of ['factory', 'institute']) {
+    let ran = 0, hurt = 0, stay = 0; for (let k = 0; k < 24; k++) { const e = site(place, null, 3 + k), m = e.mode; m.retune = () => {}; m.foe = { ...m.foe, flee: 1 }; const z = e.level.zones[k % e.level.zones.length], s = z.spots[k % z.spots.length]; e.player.p = { x: 200, y: 0, z: 200 }; const f = enemy(e, [s.x, -s.z, s.y]); f.alert = true; f.yaw = 0; const n = { i: FRAG, id: 1, x: s.x, y: (s.y || 0) + .06, z: s.z - 1, v: { x: 0, y: 0, z: 0 }, t: 1, met: .9, rest: true }; m.nades.live.push(n); let at; for (let i = 0; i < 600 && m.nades.live.length; i++) e.frame(1 / 120, idle); ran += Math.hypot(f.p.x - s.x, f.p.z - s.z) > 1.5; hurt += f.hp < 70; assert.ok(!e.events.some(q => q.name === 'foeShot')); assert.equal(f.refuge && m.nades.live.length, null); }
+    assert.ok(ran >= 16 && hurt <= 6, `${place}: ${ran} of 24 went elsewhere, ${hurt} were hit`);   // who stays has something between them
+    for (let k = 0; k < 8; k++) { const e = site(place, null, 3 + k), m = e.mode; m.retune = () => {}; m.foe = { ...m.foe, flee: 0 }; const s = e.level.zones[k].spots[0]; e.player.p = { x: 200, y: 0, z: 200 }; const f = enemy(e, [s.x, -s.z, s.y]); m.nades.live.push({ i: FRAG, id: 1, x: s.x, y: (s.y || 0) + .06, z: s.z - 1, v: { x: 0, y: 0, z: 0 }, t: 1.5, met: 1, rest: true }); go(e, 1); stay += Math.hypot(f.p.x - s.x, f.p.z - s.z) < 1; } assert.equal(stay, 8);
+  }
 });
