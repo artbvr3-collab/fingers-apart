@@ -1,4 +1,4 @@
-/* node --test items/gamepad-trainer/tests/nades.test.mjs   the wheel of six, a grenade in the hand, its flight, the blast and the smoke. */
+/* node --test tests/nades.test.mjs   the wheel of six, a grenade in the hand, its flight, the blast and the smoke. */
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Engine } from '../js/core/engine.js';

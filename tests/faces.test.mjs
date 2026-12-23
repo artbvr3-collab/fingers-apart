@@ -1,4 +1,4 @@
-/* node --test items/gamepad-trainer/tests/faces.test.mjs   two faces of different looks in one plane fight for every pixel:
+/* node --test tests/faces.test.mjs   two faces of different looks in one plane fight for every pixel:
    the picture shows torn strips that jump when the camera moves. Here every pair of upright rectangles of a site that look
    the same way, lie in one plane and overlap where somebody could see them is an error. Under a second a site. */
 import test from 'node:test';

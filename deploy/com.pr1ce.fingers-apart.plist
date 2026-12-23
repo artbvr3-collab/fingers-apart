@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>Label</key>
+    <string>com.pr1ce.fingers-apart</string>
+    <key>ProgramArguments</key>
+    <array>
+        <string>/opt/homebrew/bin/python3</string>
+        <string>/Users/pr1ce/Projects/fingers-apart/serve.py</string>
+        <string>--launchd</string>
+        <string>--idle-exit</string>
+        <string>900</string>
+    </array>
+    <key>WorkingDirectory</key>
+    <string>/Users/pr1ce/Projects/fingers-apart</string>
+    <!-- On demand: launchd owns the port and starts the server on the first connection;
+         the server exits after 15 idle minutes and launchd keeps listening. -->
+    <key>Sockets</key>
+    <dict>
+        <key>Listeners</key>
+        <dict>
+            <key>SockNodeName</key>
+            <string>127.0.0.1</string>
+            <key>SockServiceName</key>
+            <string>8819</string>
+            <key>SockFamily</key>
+            <string>IPv4</string>
+        </dict>
+    </dict>
+    <key>StandardOutPath</key>
+    <string>/Users/pr1ce/Projects/fingers-apart/fingers-apart.log</string>
+    <key>StandardErrorPath</key>
+    <string>/Users/pr1ce/Projects/fingers-apart/fingers-apart.log</string>
+    <key>EnvironmentVariables</key>
+    <dict>
+        <key>PATH</key>
+        <string>/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin</string>
+        <key>HOME</key>
+        <string>/Users/pr1ce</string>
+    </dict>
+</dict>
+</plist>

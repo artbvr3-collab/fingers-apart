@@ -1,4 +1,4 @@
-/* node --test items/gamepad-trainer/tests/recoil.test.mjs   the picture of a shot: gun, hands, body, reticle */
+/* node --test tests/recoil.test.mjs   the picture of a shot: gun, hands, body, reticle */
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Engine } from '../js/core/engine.js';

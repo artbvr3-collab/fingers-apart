@@ -1,5 +1,5 @@
 /* How the enemies of the sites behave, in numbers: a pretend player plays whole runs, nobody has to look.
-     node items/gamepad-trainer/tools/foes.mjs [factory|institute|all] [runs] [level …]
+     node tools/foes.mjs [factory|institute|all] [runs] [level …]
    out: share of the fight time with somebody away from their area (4 m past its edge), most: the most of them at once;
    wide: share of the time with two or more in sight of the player who stand 55° or more apart; think: the longest step in ms. */
 import { Engine } from '../js/core/engine.js';

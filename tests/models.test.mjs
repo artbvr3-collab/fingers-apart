@@ -1,4 +1,4 @@
-/* node --test items/gamepad-trainer/tests/models.test.mjs   the people: sound meshes, and what is drawn is what can be hit */
+/* node --test tests/models.test.mjs   the people: sound meshes, and what is drawn is what can be hit */
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { ALL, LOOKS, guns, model } from '../js/models.js';

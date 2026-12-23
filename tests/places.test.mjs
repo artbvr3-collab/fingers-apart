@@ -1,4 +1,4 @@
-/* node --test items/gamepad-trainer/tests/places.test.mjs   every building: its rooms, its light, and whole runs of the bot */
+/* node --test tests/places.test.mjs   every building: its rooms, its light, and whole runs of the bot */
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Engine } from '../js/core/engine.js';

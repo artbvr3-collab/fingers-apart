@@ -1,4 +1,4 @@
-/* node --test items/gamepad-trainer/tests/page.test.mjs   the page in a headless Chrome with a pretend pad. About 45 s. */
+/* node --test tests/page.test.mjs   the page in a headless Chrome with a pretend pad. About 45 s. */
 import test, { before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { open, chrome, sleep, until } from '../tools/chrome.mjs';
@@ -84,7 +84,7 @@ test('a grenade: D-pad up takes it, RT held shows the arc, a pause in between th
   assert.ok(await p.eval('trainer.eng.mode.nades.clouds[0].front > 3')); assert.equal(await p.eval('trainer.state'), 'play'); await tap(9); await sleep(150);
 });
 test('sound files: all of them load, the hall hums only in a run of the factory, a swap breaks a reload off, the setting brings the old sounds back', opt, async () => {
-  await fresh(); await p.eval(`dispatchEvent(new Event('pointerdown')); import('/items/gamepad-trainer/js/audio.js').then(m => { window.__audio = m; return m.samples().ready; }).then(() => 0)`); const files = 'window.__audio.samples()';
+  await fresh(); await p.eval(`dispatchEvent(new Event('pointerdown')); import('/js/audio.js').then(m => { window.__audio = m; return m.samples().ready; }).then(() => 0)`); const files = 'window.__audio.samples()';
   assert.deepEqual(await p.eval(`${files}.missing`), []); assert.ok(await p.eval(`Object.values(${files}.bank).flat().every(b => b.duration > .1 && b.getChannelData(0).some(v => Math.abs(v) > .03))`));
   await p.eval(`window.__hits = []; { const f = ${files}, hit = f.hit; f.hit = function (n, o) { __hits.push(n); return hit.call(this, n, o); }; } 0`); const hits = () => p.eval('__hits.splice(0)'), loop = () => p.eval(`${files}.loop?.name || null`); assert.equal(await loop(), null);
   await p.eval('trainer.start("rooms", "factory"); trainer.eng.mode.t = 1; trainer.eng.mode.step = () => {}; trainer.eng.foes = []; trainer.eng.player.weapon = 1; 0'); await sleep(300); assert.equal(await loop(), 'hall');

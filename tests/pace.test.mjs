@@ -1,4 +1,4 @@
-/* node --test items/gamepad-trainer/tests/pace.test.mjs */
+/* node --test tests/pace.test.mjs */
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Pace } from '../js/core/pace.js';

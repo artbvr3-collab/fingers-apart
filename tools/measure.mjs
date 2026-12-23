@@ -1,4 +1,4 @@
-/* node items/gamepad-trainer/tools/measure.mjs [track|duel|rooms/factory|rooms/depot…] [seconds] [WxH] [dpr] [shot.png|''] [free]
+/* node tools/measure.mjs [track|duel|rooms/factory|rooms/depot…] [seconds] [WxH] [dpr] [shot.png|''] [free]
    free: without waiting for the screen, to see how much time a frame really needs
    Plays a run with the bot and prints frame times. No seconds: the whole run, up to the results. */
 import { open, sleep, until } from './chrome.mjs';

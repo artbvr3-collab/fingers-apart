@@ -1,4 +1,4 @@
-/* node --test items/gamepad-trainer/tests/site.test.mjs   the sites: can everything be reached and left, who climbs
+/* node --test tests/site.test.mjs   the sites: can everything be reached and left, who climbs
    where, what the camera does, the light, whole runs. Every name begins with the site, so that they can run at the same time:
    --test-name-pattern='^factory', '^institute' */
 import test from 'node:test';

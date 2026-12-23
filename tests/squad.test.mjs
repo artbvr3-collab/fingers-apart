@@ -1,4 +1,4 @@
-/* node --test items/gamepad-trainer/tests/squad.test.mjs   what the enemies of a site do together (js/core/squad.js) */
+/* node --test tests/squad.test.mjs   what the enemies of a site do together (js/core/squad.js) */
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Engine } from '../js/core/engine.js';

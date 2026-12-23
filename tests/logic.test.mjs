@@ -1,4 +1,4 @@
-/* node --test items/gamepad-trainer/tests/*.test.mjs */
+/* node --test tests/*.test.mjs */
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { deadzone, curve, lookRate } from '../js/core/stick.js';

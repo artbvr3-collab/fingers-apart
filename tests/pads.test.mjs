@@ -1,4 +1,4 @@
-/* node --test items/gamepad-trainer/tests/pads.test.mjs */
+/* node --test tests/pads.test.mjs */
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { standardPad } from '../js/core/pads.js';
