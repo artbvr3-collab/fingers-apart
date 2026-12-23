@@ -22,15 +22,30 @@ throws a foot 39 cm in one step of 1/240 s: the phase is `stride * (running ? 1.
   there). The owner allowed an open rig. Only the curves of walk, jog and sprint go into the game, baked into a small module: no loader.
 
 ## Buttons (`js/core/bindings.js`, `js/store.js`)
-- Shoulder: D-pad right (15) instead of R3 (11). Flashlight, new action: D-pad left (14), as right is taken (ARC Raiders has it on right).
-- Saved layouts keep the old button: move the shoulder once where it is still on R3 and 15 is free.
-- Roll is on RB (5) already. The owner's words can mean “take it off RB” or “put it on RB”: ask, until then leave it.
+As the owner has them in ARC Raiders (their words, 2026-12-24: “the flashlight is on the right one”, read as the right stick, since the
+shoulder is on the right arrow; the defaults there are the other way round):
+- Shoulder: D-pad right (15) instead of R3 (11). Flashlight, new action: R3 (11).
+- Roll: off RB (5), RB stays free. It becomes a double press of crouch, see below; a button of its own can still be given in the settings.
+- Saved layouts keep the old buttons: change them once, only where shoulder is still on 11 and roll on 5, and only onto free buttons.
 - Flashlight off: `torch` null in `scene.js`, the renderer copes with that. A click sound, the glass on the strap goes dark, kept through a restart.
+
+## Roll as in ARC Raiders (`js/core/player.js`)
+Known (arcraiders.wiki, allthings.how, other guides): on a pad it is a quick double press of crouch (B), not of jump, as the owner half remembered;
+direction from the left stick; the speed comes from the speed before it, a roll out of a sprint is faster and longer; forwards goes farthest,
+backwards least; it costs stamina. Disputed: invulnerable for 0.3 s or not at all. Nobody gives metres or seconds: take them from the owner's video.
+Now: 0.62 s, 9.6 → 4.2 m/s from any start, the same in every direction, no hits from 0.04 to 0.44 s.
+- The first press crouches (or slides out of a sprint) at once, as now; a second one within about 0.3 s rolls. After that it stands up as before.
+  So standing up again straight after crouching is no longer possible within these 0.3 s; the test of a quick second press changes.
+- Length and speed by the speed at the start and by direction; the body turns over in the direction of the roll; crouch held at the end stays down.
+- There is no stamina here: a short pause between two rolls instead, or rolling beats running.
+- Commands (`track`, `judge.js`, `hud.js`): “Roll” must show “B twice”, and its first press must not count as the wrong button. `bot.mjs` presses
+  the button of `roll`, it has none now.
 
 ## Look as in ARC Raiders
 Its pad settings (arcraiders.wiki): horizontal 10–400 (80), vertical 10–400 (60), zoom multiplier 1–200 % (25), curve exponential, linear or
 sinusoidal, inner dead zone 0–90 (5), look boost 55 / 15 with ramp-up 1.6, zoomed boost 55 / 39 with ramp-up 1.2, FOV 60–80 (70).
 Nobody publishes degrees per second, the boost formula, the FOV while aiming or the place of the camera; mouse converters do not help.
-- Needed from the owner: a photo of the settings and one video: stick fully right for three turns, the same while aiming, up and down, standing by a wall.
-  From it: rate, boost and ramp, both FOVs, distance and side of the camera.
+- Needed from the owner: a photo of the settings and one video: stick fully right for three turns, the same while aiming, up and down, standing by a wall;
+  rolls from standing, walking and sprinting, to the side and back.
+  From it: rate, boost and ramp, both FOVs, distance and side of the camera, length and time of a roll.
 - Then: settings with the names and numbers of ARC Raiders. The game has no boost yet (`js/core/stick.js`); camera in `CAMERA` (`rooms.js`).
