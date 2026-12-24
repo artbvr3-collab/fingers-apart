@@ -6,7 +6,7 @@ import { RECOIL, recoilOf } from './core/recoil.js';
 import { DRAW, BACK, SWING, AFTER } from './core/nades.js';
 import { ARM, LEG, BONE, BONES, REST, HEAD, NECK, CHEST, add, between, carry, cross, dot, frame, mix, spot, unit } from './bones.js';
 
-const UP = [0, 1, 0], MUZZLE = [.52, .245], HOLD = [.25, 0];   // SMG, pistol: metres from the grip to the muzzle and to the other hand
+const UP = [0, 1, 0], MUZZLE = [.52, .33], HOLD = [.25, 0];   // SMG, pistol: metres from the grip to the muzzle and to the other hand
 /* the middle joint of a limb, pushed towards `pole` → its three frames' places and the direction it bends to */
 function limb(a, b, l1, l2, pole) {
   let d = add(b, a, -1), L = Math.hypot(...d); const max = (l1 + l2) * .998; if (L > max) { b = add(a, d, max / L); L = max; d = add(b, a, -1); }
@@ -44,7 +44,7 @@ const rollX = a => { const { ankle: h, ball: b, heel: e } = GAIT; return a > 0 ?
 function gait(P, pos, dt, pose, crouch) {
   const g = pose.gait ??= { vx: P.v.x, vz: P.v.z, phase: .1, hips: 0, feet: [1, -1].map(e => ({ e, down: true, x: 0, z: 0, yaw: 0, ox: 0, oz: 0, oy: 0, off: 0, t: 0, span: 1, land: 0, side: 0, ahead: 0, turn: 0, lift: 0, toe: 0 })) }, s = Math.sin(P.body), c = Math.cos(P.body), near = 1 - Math.exp(-dt * 20);
   g.vx += (P.v.x - g.vx) * near; g.vz += (P.v.z - g.vz) * near; const side = g.vx * c + g.vz * s, ahead = g.vx * s - g.vz * c, v = Math.hypot(side, ahead), go = smooth(.15, 1.3, v), hand = clamp(P.side, -1, 1);
-  const calm = Math.max(P.ads, crouch) * smooth(4.4, 3.2, v), run = smooth(1.8, 3.4, v) * (1 - calm), fast = pose.run * smooth(4, 6.5, v), rate = ([a, b]) => a + b * v, by = (stand, walk, jog, sprint) => lerp(lerp(stand, lerp(walk, jog, run), go), sprint, fast);
+  const calm = Math.max(P.ads, crouch) * smooth(3.4, 2.5, v), run = smooth(1.6, 2.6, v) * (1 - calm), fast = pose.run * smooth(3.1, 4.9, v), rate = ([a, b]) => a + b * v, by = (stand, walk, jog, sprint) => lerp(lerp(stand, lerp(walk, jog, run), go), sprint, fast);
   /* the hips turn towards the way, backwards the other way round, so that nobody has to cross the legs */
   const way = Math.atan2(side, ahead), far = Math.abs(way), goal = Math.sign(way) * (far * smooth(1.95, 1.65, far) - (Math.PI - far) * smooth(1.65, 1.95, far)) * lerp(.42, .52, fast) * go * (hand * way < 0 ? .85 : 1); g.hips += (goal - g.hips) * (1 - Math.exp(-dt * 11));
   const hs = Math.sin(g.hips), hc = Math.cos(g.hips), along = v > .01 ? (ahead * hc + side * hs) / v * go : 0, cross = v > .01 ? Math.abs(side * hc - ahead * hs) / v * go : 0;   // cross: how much of the way goes to the side of the hips
@@ -93,7 +93,7 @@ export function figure(P, pos, dt, pose) {
   const shot = recoilOf(P), nade = pose.nade * (1 - down), toss = nade > .001 ? throwing(P) : null, wind = toss ? toss.wind * nade * up : 0, loose = ready * (1 - change) * (1 - nade), flick = shot.gun * loose, heave = shot.arms * loose * lerp(RECOIL.hip, 1, P.ads), give = P.arms ? shot.body * loose : 0;   // the enemies move only gun and arms: head and trunk stay where hits count
 
   /* trunk and head */
-  const aim = ready * (1 - .5 * nade) * lerp(.7, 1, P.ads) * (P.arms ? 1 : .3), bend = (pose.pitch < 0 ? soft(-pose.pitch * .4, .55) : -soft(pose.pitch * .27, .34)) * aim, hips = G.hips * walk, twist = clamp(off, -1, 1) * .5 * (1 - low) * up + hand * (.5 * ready * (1 - .4 * pose.heal) + give * RECOIL.twist - wind * .55) + hips * .2, tilt = (clamp(ahead, -1, 1.5) * .1 + pose.run * .2) * walk - slide * .62 + crouch * .42 + down * .62 - give * RECOIL.body + wind * .16;
+  const aim = ready * (1 - .5 * nade) * lerp(.7, 1, P.ads) * (P.arms ? 1 : .3), bend = (pose.pitch < 0 ? soft(-pose.pitch * .4, .55) : -soft(pose.pitch * .27, .34)) * aim, hips = G.hips * walk, twist = clamp(off, -1, 1) * .5 * (1 - low) * up + hand * (.5 * ready * (1 - .4 * pose.heal) + give * RECOIL.twist - wind * .55) + hips * .2, tilt = (clamp(ahead, -1, 1.5) * .1 + pose.run * .34) * walk - slide * .62 + crouch * .42 + down * .62 - give * RECOIL.body + wind * .16;
   let hip = [0, .93 - slide * .74 - crouch * .44 - down * .47 + (G.high + crouch * G.go * .1) * walk - dip * .8 - give * RECOIL.sink, -slide * .12 - give * RECOIL.sink * .7 - Math.sin(bend) * .16];
   /* a planted leg is never too short: the hips come down to it instead */
   let need = 0; for (const f of G.feet) if (f.down) { const d = Math.hypot(f.side + Math.sin(f.turn) * rollX(f.toe) - f.e * .1 * Math.cos(hips), f.ahead + Math.cos(f.turn) * rollX(f.toe) + f.e * .1 * Math.sin(hips) - hip[2]); need = Math.max(need, hip[1] - rollY(f.toe) - Math.sqrt(Math.max(.1, GAIT.leg * GAIT.leg - d * d))); } pose.sag = ease(pose.sag ?? 0, Math.min(.3, need), need > (pose.sag ?? 0) ? 45 : 14, dt); hip[0] = G.over * walk; hip[1] -= pose.sag * walk;

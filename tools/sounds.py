@@ -9,7 +9,9 @@ optimized/mlx, the weights in weights/). Run this with its Python:
 
 sounds.json says everything: what is asked for, which seeds were chosen, how they are cut. The same seed gives the same take.
 A gunshot is layered (`layers`): a dry hit near by, the echo of a hall, a thump of lows; they start together, in stereo.
-A pick is then one seed per layer.
+A pick is then one seed per layer. A layer may start later (`at`, seconds), lose its lows (`above`, Hz) and be cut short (`shape`,
+points of [seconds, dB]). Then the whole can be bent to numbers measured elsewhere: `tones` says how loud every one of BANDS is in a
+stretch of time, `course` how loud the whole is at a time, in dB. The Anvil gets those of notes/anvil.md that way.
 """
 import json
 import math
@@ -111,10 +113,50 @@ def stack(takes, r):
     n = int(r["length"] * RATE)
     out = np.zeros((2, n))
     for x, layer in zip(takes, r["layers"]):
-        x = x[:, onset(x.mean(0)):][:, :n]
+        x = x[:, onset(x.mean(0)):][:, :n].copy()
         x = below(x, layer["below"]) if "below" in layer else x
-        out[:, :x.shape[1]] += x * layer["gain"] / loudness(x)
+        x = x - below(x, layer["above"]) if "above" in layer else x
+        x = x * layer["gain"] / loudness(x)
+        x = x * curve(layer["shape"], x.shape[1]) if "shape" in layer else x
+        s = int(layer.get("at", 0) * RATE)
+        out[:, s:s + x.shape[1]] += x[:, :n - s]
+    out = toned(out, r["tones"]) if "tones" in r else out
+    return bent(out, r["course"]) if "course" in r else out
+
+
+def curve(points, n):
+    """Points of [seconds, dB] as a factor for every sample."""
+    t, db = zip(*points)
+    return 10 ** (np.interp(np.arange(n) / RATE, t, db) / 20)
+
+
+BANDS = [20, 80, 200, 500, 1200, 3000, 7000, 16000]
+
+
+def toned(x, stretches):
+    """Every stretch [from, to, dB of every band] gets these shares of its loudness; two neighbours are blended over 10 ms."""
+    n, out = x.shape[1], np.zeros_like(x)
+    f = np.fft.rfftfreq(n, 1 / RATE)
+    mids = [math.log(math.sqrt(a * b)) for a, b in zip(BANDS, BANDS[1:])]
+    for i, (a, b, want) in enumerate(stretches):
+        part = x[:, int(a * RATE):int(b * RATE)].mean(0)
+        power, g = np.abs(np.fft.rfft(part * np.hanning(len(part)))) ** 2, np.fft.rfftfreq(len(part), 1 / RATE)
+        have = np.array([power[(g >= p) & (g < q)].sum() + 1e-12 for p, q in zip(BANDS, BANDS[1:])])
+        gain = np.clip(np.array(want) - 10 * np.log10(have / have.sum()), -18, 18)
+        y = np.fft.irfft(np.fft.rfft(x) * 10 ** (np.interp(np.log(np.maximum(f, 1)), mids, gain) / 20), n)
+        t, last = np.arange(n) / RATE, i == len(stretches) - 1
+        out += y * (np.clip((t - a) / .01 + .5, 0, 1) if i else 1) * (1 if last else np.clip((b - t) / .01 + .5, 0, 1))
     return out
+
+
+def bent(x, points):
+    """Its own loudness evened out and the asked one put in its place: in steps of 5 ms at the start, of 40 ms after .1 s."""
+    edges = np.concatenate([np.arange(0, .1, .005), np.arange(.1, x.shape[1] / RATE, .04)])
+    mids, gain = (edges[:-1] + edges[1:]) / 2, []
+    for a, b, m in zip(edges, edges[1:], mids):
+        have = 10 * np.log10((x[:, int(a * RATE):int(b * RATE)] ** 2).mean() + 1e-10)
+        gain.append(np.clip(np.interp(m, *zip(*points)) - have, -40, 40))
+    return x * 10 ** (np.interp(np.arange(x.shape[1]) / RATE, mids, gain) / 20)
 
 
 def cut(x, r):

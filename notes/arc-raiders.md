@@ -7,17 +7,29 @@ Their pad settings: 115 / 115, zoom multiplier 25 %, linear, dead zones 0, look 
 Measured in their video (phone, 60 pictures a second), stick fully over:
 - A full turn takes 75.2 pictures from the hip and 300.5 aiming: one unit is 2.5 °/s (115 → 287.5), the zoom multiplier a plain share of it. Up and down
   aiming is as fast as sideways. No ramp. Within about 1 %.
-- The field of view counts the height of the picture: 80 there is about 112° across. Aiming about 44° high (±2°, with a pistol), reached in about 0.3 s.
-- Middle of the head from the reticle and width of the head, as shares of the picture: hip 9 % left, 5 % up, 4.6 %; aiming 22 % left, 15 % up, 12.4 %.
-  `CAMERA` (`js/core/rooms.js`) and `cameraOf` (`js/core/player.js`) are set to that, for the open modes too.
+- The field of view counts the height of the picture: the setting 80 measures 80.0° ±0.3 (six stretches, camera motion solved from the picture). A sprint and
+  a slide leave it alone, so here it no longer widens either. Aiming a pistol halves it, 40.2° ±0.4, gently at both ends in 0.37 s ±0.02; out in 0.45 to 0.5 s
+  (here 0.38 both ways).
 Not here: look boost (theirs is 0) and aim assist, so near an enemy it does not slow down as it does there. The curves “exponential” and “sinusoidal” are not copied.
 Open: the cone from the hip (`HIP`) was once measured in footage, and nobody wrote down which field of view was assumed. If it was 80 across, the true cone is wider.
 
+## Camera, figure, speeds: the second recording
+56 s on nearly flat ground (−2 to +5°), measured 2026-12-24 by solving the way of the camera (points followed through the pictures, the compass for the turn).
+That gives everything in one unknown unit. Metres here take the figure as 1.80 m to the top of the cap, as ours is: ±4 % on every length and speed. A
+20-foot container beside the road gives 5 % less, a road sign (if 90 cm) 15 % less. The 3.65 and 6.32 m/s of a community test would need a person of 2.1 m.
+- Camera: turns around a point 1.60 m ±.05 above the ground, 1.19 m ±.05 behind it and .34 m ±.04 to the side; the same standing, jogging and sprinting, no
+  bob, no lag. Aiming moves it .27 m straight ahead (±.05), in the time of the zoom. Crouched the point is at 1.29 m, sliding .83, rolling out of a jog .97;
+  in the dive out of a sprint it first rises, falls to 1.35 and catches up from behind.
+- Speeds: jog 2.85 ±.15 m/s, backwards and sideways just as fast; sprint 5.3 ±.2 (one stretch up to 6.1), 1.87 times the jog, reached in .4 to .8 s. A stop from
+  a jog takes under .1 s. Crouched about 1.6, seen for .2 s only: weak. Aimed walking was not in the video: 2.1 keeps the old share of the jog.
+- Slide: starts at 5.8 m/s, ends at 2.7 after 1.1 s, 4.2 to 4.8 m.
+- Roll: jog 2.9 m in about 1 s with getting up, sprint 3.6 to 4.2 m in .7 to .85 s. Standing: not seen.
+- Kept apart on purpose: the crouched camera turns at 1.145 m and not 1.29, because low cover is 1.2 m and a crouch has to hide behind it. Copying it means
+  low cover of about 1.35 m, and the crouched body and hit shapes with it. The rolling one stays at 1.275 m without the rise of the dive: calm, and nothing between
+  it and the crates.
+`FEEL`, `cameraOf` (`js/core/player.js`) and `CAMERA` (`js/core/rooms.js`) hold the numbers, for the open modes too.
+
 ## Roll
 There a quick double press of crouch. Here too (`js/core/player.js`): the first press answers at once, a second one within 0.3 s rolls. Modes see `roll`
-instead of the second `slide`. A button of its own can still be given. Metres and seconds: standing 3.4 / .60, jog 3.7 / .60, sprint 5.2 / .70, a jog sideways
-3.35, backwards 3.0. No hits from .04 to .34 s, then a pause of .35 s, as there is no stamina here. All of it in `FEEL` and an estimate: sources agree
-only that a sprint makes it longer and backwards is shortest. A clip of the owner's rolls would settle it.
-
-## Speeds
-Jog 3.9 and sprint 7.5 m/s (were 4.5 and 7: the owner found walking too fast, running too slow). One community test of the game says 3.65 and 6.32.
+instead of the second `slide`. A button of its own can still be given. Metres and seconds: standing 2.6 / .70, jog 2.9 / .70 and then getting up, sprint 4.2 / .80;
+sideways .9 and backwards .8 of that. No hits from .04 to .34 s, then a pause of .35 s, as there is no stamina here. Jog and sprint are measured, the rest is an estimate.

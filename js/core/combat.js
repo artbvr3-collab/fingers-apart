@@ -6,11 +6,12 @@ import { clamp } from './util.js';
 
 export const STITCHER = 0, ANVIL = 1;
 /* damage: to the body; head: times that for a head; every: seconds between shots; reload: from empty (QUICK with rounds left).
-   The sources disagree about the reload of the Anvil, 2.5 or 5.5 s. The rest is ours: kick and side (recoil), aimed,
-   heat (how much a shot opens the cone) and calm (how much of that is lost in a second) */
+   Kick, side and reload of the Anvil are measured in the owner's video (notes/anvil.md): the view jumps 5.9 degrees up and hardly
+   aside and does not come back by itself (`stay`); it loads round by round, `rounds`: seconds to the first, each further one, and the cylinder shut after the last. The rest is
+   ours: aimed, heat (how much a shot opens the cone) and calm (how much of that is lost in a second) */
 export const GUNS = [
   { name: 'Stitcher', mag: 20, every: 60 / 680, auto: true, damage: 6.5, head: 1.75, reload: 3, kick: .0062, side: .0035, hip: HIP.smg, aimed: .0015, heat: .38 },
-  { name: 'Anvil', mag: 6, every: 60 / 40, auto: false, damage: 40, head: 2.5, reload: 2.5, kick: .063, side: .018, jolt: true, hip: HIP.pistol, aimed: .001, heat: 1, calm: 1 },
+  { name: 'Anvil', mag: 6, every: 60 / 40, auto: false, damage: 40, head: 2.5, reload: 5.63, rounds: { first: 1.93, each: .7, shut: .2 }, kick: .103, side: .003, stay: true, jolt: true, hip: HIP.pistol, aimed: .001, heat: 1, calm: 1 },
 ];
 export const HEALTH = 100, SHIELD = 70, SOAK = .425;
 export const damageOf = (weapon, head) => GUNS[weapon].damage * (head ? GUNS[weapon].head : 1);

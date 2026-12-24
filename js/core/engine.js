@@ -21,17 +21,17 @@ export class Engine {
   frame(dt, input) {
     setLevel(this.level); const P = this.player, dead = P.down > 0;
     this.input = input; const rate = dead || this.mode?.heal?.still ? { yaw: 0, pitch: 0 } : lookRate(input.rx, input.ry, this.s, P.ads);
-    const y0 = P.yaw, p0 = P.pitch, y1 = y0 + rate.yaw * dt, p1 = clamp(p0 + rate.pitch * dt, LOOK_DOWN, LOOK_UP);
+    const y0 = P.yaw, p0 = P.pitch, y1 = y0 + rate.yaw * dt, p1 = clamp(p0 + rate.pitch * dt, LOOK_DOWN, LOOK_UP); let up = 0;
     const m = deadzone(input.lx, input.ly, this.s.deadLeft), move = { x: m.x, y: m.y, held: input.held, pressed: input.pressed };
     this.moving = m.m > .3; this.left += dt; this.shift = 0;
     const n = Math.floor(this.left / STEP + 1e-9); this.left = Math.max(0, this.left - n * STEP);
     if (!n && input.pressed.length) this.late = [...(this.late || []), ...input.pressed];   // a very fast screen: keep the press for the next step
     for (let i = 1; i <= n; i++) {
-      this.snap(); P.yaw = lerp(y0, y1, i / n) + this.shift; P.pitch = lerp(p0, p1, i / n);
+      this.snap(); P.yaw = lerp(y0, y1, i / n) + this.shift; P.pitch = clamp(lerp(p0, p1, i / n) + up, LOOK_DOWN, LOOK_UP);
       if (i === 1 && this.late) { move.pressed = [...this.late, ...move.pressed]; this.late = null; }
-      this.step(STEP, move); move.pressed = [];
+      this.step(STEP, move); move.pressed = []; up += P.lift; P.lift = 0;   // a kick that stays
     }
-    P.yaw = wrap(y1 + this.shift); P.pitch = p1; if (this.facing !== undefined) { P.yaw = P.body = this.facing; P.pitch = 0; this.facing = undefined; }
+    P.yaw = wrap(y1 + this.shift); P.pitch = clamp(p1 + up, LOOK_DOWN, LOOK_UP); if (this.facing !== undefined) { P.yaw = P.body = this.facing; P.pitch = 0; this.facing = undefined; }
   }
   step(h, input) {
     const P = this.player, alive = P.down <= 0, side = P.side, shot = P.step(h, input, this.emit);
@@ -79,7 +79,7 @@ export class Engine {
     if (wide || this.level?.clouds?.length) { if (wide) f = stray(f, wide, this.mode.rand);   // smoke stops looks, not bullets
       let best = null; for (const e of this.foes || [this.enemy]) if (e && (this.onRay(e, f) || this.headOn(e, f)) && (!best || away(e) < away(best))) best = e; hit = !!best; if (best) this.enemy = best; }
     const e = this.enemy, head = hit && this.headOn(e, f), far = hit ? away(e) : Math.min(60, cast(c.x, c.y, c.z, f.x, f.y, f.z, 60));
-    this.emit('shot', { hit, head, shield: hit && e.shield > 0, indoors: !!this.level, dud: hit && e.gun !== undefined && e.gun !== n, weapon: n, every: w.every, kill: false, to: head ? { x: e.skull.x - f.x * e.skull.r, y: e.skull.y, z: e.skull.z - f.z * e.skull.r } : hit ? this.spot(far, f) : { x: c.x + f.x * far, y: c.y + f.y * far, z: c.z + f.z * far } });
+    this.emit('shot', { hit, head, shield: hit && e.shield > 0, indoors: !!this.level, dud: hit && e.gun !== undefined && e.gun !== n, weapon: n, every: w.every, last: !P.ammo[n], kill: false, to: head ? { x: e.skull.x - f.x * e.skull.r, y: e.skull.y, z: e.skull.z - f.z * e.skull.r } : hit ? this.spot(far, f) : { x: c.x + f.x * far, y: c.y + f.y * far, z: c.z + f.z * far } });
     if (hit) { e.hit(f, w.damage); this.mode.hitEnemy?.(w.damage, n, far, head); } else this.mode.missed?.(n);
   }
   /* where on the target the bullet lands: the point of the body nearest to the ray, on the side of the camera */

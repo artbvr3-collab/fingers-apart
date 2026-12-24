@@ -24,7 +24,7 @@ function steady(input, press) {
   return { slide: sum / n, steps: turns * 2 / (T * H), air: air / T, speed, wide: mean(marks.slice(1).map((b, i) => Math.abs((b[0] - marks[i][0]) * z - (b[1] - marks[i][1]) * x))), ahead: mean(marks.map(m => m[2] * x + m[3] * z)), far };
 }
 test('a planted foot stays where it is, in every direction; only running leaves the floor', () => {
-  for (const [name, input, press, air, steps] of [['jog', { y: -1 }, null, [.3, .55], [2.9, 3.3]], ['back', { y: 1 }, null, [.3, .6], [2.9, 3.3]], ['sideways', { x: 1 }, null, [.3, .6], [3.3, 3.9]], ['diagonal', { x: -.7, y: -.7 }, null, [.3, .6], [3, 3.7]], ['sprint', { y: -1 }, 'sprint', [.4, .7], [3, 3.5]], ['aimed', { y: -1, ...AIM }, null, [0, .25], [3, 3.5]], ['crouched', { y: -1 }, 'slide', [0, .05], [2.6, 3.2]]]) {
+  for (const [name, input, press, air, steps] of [['jog', { y: -1 }, null, [.25, .5], [2.7, 3.1]], ['back', { y: 1 }, null, [.25, .55], [2.7, 3.1]], ['sideways', { x: 1 }, null, [.3, .6], [3.1, 3.7]], ['diagonal', { x: -.7, y: -.7 }, null, [.25, .55], [2.8, 3.5]], ['sprint', { y: -1 }, 'sprint', [.3, .6], [2.8, 3.3]], ['aimed', { y: -1, ...AIM }, null, [0, .25], [2.6, 3.1]], ['crouched', { y: -1 }, 'slide', [0, .05], [2.4, 3]]]) {
     const r = steady(input, press), text = `${name}: ${JSON.stringify(r)}`; if (process.env.SHOW) console.log(text); assert.ok(r.slide < .35, text); assert.ok(r.air >= air[0] && r.air <= air[1], text); assert.ok(r.steps >= steps[0] && r.steps <= steps[1], text); if (press === 'sprint') { assert.ok(r.speed > FEEL.sprint * .95); continue; }
     assert.ok(r.wide < .15, `feet set wide apart: ${text}`); assert.ok(r.ahead < .33, `lands far ahead: ${text}`); assert.ok(r.far < .75, `a lunge: ${text}`);
   }

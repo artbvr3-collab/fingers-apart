@@ -90,9 +90,9 @@ export class Renderer {
 
   /* items: {mesh, m, size} solid | {a, b, r} capsule | {mesh, parts} static; plus tint, glow [r,g,b,k], alpha, noShadow.
      people: everybody in the picture (people.js); rough: the same as capsules { a, b, r, tint, glow, who }, for the mirrors.
-     haze: smoke and blasts (gl-site.js).
+     haze: smoke and blasts (gl-site.js). powder: fire and smoke of the big revolver (powder.js).
      light: { sun, sunny, lamps: [{ at, half, colour, reach }], fog, grid } indoors, DAY outside; flashes: [{ at, reach, colour }]; detail 0…2; bright: 1 is normal */
-  frame({ eye, f, up, fovY, focus, items, people = [], rough = [], light = DAY, flashes = [], haze = null, detail = 2, bright = 1, time = 0 }) {
+  frame({ eye, f, up, fovY, focus, items, people = [], rough = [], light = DAY, flashes = [], haze = null, powder = null, detail = 2, bright = 1, time = 0 }) {
     const gl = this.gl, [width, height] = this.inner || [this.canvas.width, this.canvas.height], inside = !!light.lamps, W = light.works, lamps = W ? [] : (light.lamps || []).slice(0, LAMPS), [near, end] = [.06, inside ? 120 : 260], P = perspective(fovY, width / height, near, end), VP = mul(P, lookAlong(eye, f, up)), inv = invert(VP); this.room(width, height);
     /* the shadow map follows the player in whole texels, or the edges would crawl */
     const L = lookAlong([0, 0, 0], light.sun.map(k => -k)), tx = 2 * HALF / MAP, c = [0, 1, 2].map(r => L[r] * focus[0] + L[4 + r] * focus[1] + L[8 + r] * focus[2]), lx = Math.round(c[0] / tx) * tx, ly = Math.round(c[1] / tx) * tx;
@@ -132,6 +132,7 @@ export class Renderer {
       this.fill(this.lots[3], rough); W.mirror(this.half2, bare(), rough, this.lots[3], light, eye, (w, small) => { deep(w, small); if (w.uInv) { gl.uniformMatrix4fv(w.uInv, false, inv); gl.uniform3fv(w.uEye, eye); } });
     }
     const part = W && haze && this.samples && spread(haze, VP, eye); if (part) { this.puff ??= this.flat(Math.max(1, Math.ceil(width / 4)), Math.max(1, Math.ceil(height / 4)), [gl.RGBA16F, gl.RGBA, gl.HALF_FLOAT], gl.NEAREST); W.smoke(haze, this.puff, bare(), detail > 0 ? this.calm : null, part, light, time, (w, small) => { deep(w, small && detail > 0); if (w.uInv) { gl.uniformMatrix4fv(w.uInv, false, inv); gl.uniform3fv(w.uEye, eye); } }); }
+    powder?.draw({ to: bare(), VP, f, inside, lights, deep: w => deep(w, detail > 0) });
     let from = this.done; this.glow.forEach((t, i) => { this.pass(this.down, t, w => { this.bind(7, gl.TEXTURE_2D, from.tex, w.uT); gl.uniform1f(w.uCut, i ? 0 : inside ? W ? .8 : 1.1 : 1.7); }); from = t; });
     gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE); for (let i = MIPS - 1; i > 0; i--) this.pass(this.up, this.glow[i - 1], w => this.bind(7, gl.TEXTURE_2D, this.glow[i].tex, w.uT), true); gl.disable(gl.BLEND);
     this.pass(W ? W.last : this.last, null, w => { this.bind(7, gl.TEXTURE_2D, this.done.tex, w.uT); this.bind(8, gl.TEXTURE_2D, this.calm.tex, w.uSoft); this.bind(10, gl.TEXTURE_2D, this.glow[0].tex, w.uBloom); deep(w); gl.uniform1f(w.uFx, detail > 0 ? 1 : 0); gl.uniform1i(w.uIn, +inside); gl.uniform1f(w.uGlowK, inside ? W ? .10 : .085 : .04); gl.uniform1f(w.uBright, bright); gl.uniform1f(w.uGrain, (time * 60 % 64) * 5.588); if (W) W.tones(w); });

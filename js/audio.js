@@ -24,10 +24,10 @@ function tone(f0, f1, time, gain, type = 'sine', delay = 0) { const t = ctx.curr
 /* something struck: the higher a partial, the shorter it rings */
 const bell = (f, time, gain, delay = 0) => { for (const [m, g, t] of [[1, 1, 1], [2.76, .4, .5], [5.4, .16, .28]]) if (f * m < 15000) tone(f * m, f * m * .996, time * t, gain * g, 'sine', delay); };
 function hiss(f, q, time, gain, delay = 0, type = 'bandpass') { const t = ctx.currentTime + delay, s = ctx.createBufferSource(), b = ctx.createBiquadFilter(), g = ctx.createGain(); s.buffer = noise; b.type = type; b.frequency.value = f; b.Q.value = q; g.gain.setValueAtTime(gain, t); g.gain.exponentialRampToValueAtTime(.0008, t + time); s.connect(b).connect(g).connect(out); s.start(t, Math.random() * .2); s.stop(t + time); }
-/* the sets of hits.js: behind the crack of the shot, later with the Anvil, whose crack is longer. Hits less than ROW seconds apart are in a row */
+/* the sets of hits.js: behind the crack of the shot, much later with the Anvil: .185 s, as measured in ARC Raiders (notes/anvil.md), so its blow is over before the hit is told. Hits less than ROW seconds apart are in a row */
 const KIT = { tone, hiss, bell, file: (name, o) => files.hit(name, o) }, ROW = .6; let set = 0, row = 0, lastHit = -9;
-const behind = e => e.weapon && e.every > .6 ? .055 : .025;
-function struck(e) { if (e.dud || !e.hit) return knock(e); row = ctx.currentTime - lastHit < ROW ? Math.min(row + 1, 8) : 0; lastHit = ctx.currentTime; SETS[set][e.head ? 'head' : e.shield ? 'shield' : 'body'](KIT, { at: behind(e), row }); }
+const behind = e => e.weapon && e.every > .6 ? .185 : .025; let late = 0;
+function struck(e) { if (e.dud || !e.hit) return knock(e); row = ctx.currentTime - lastHit < ROW ? Math.min(row + 1, 8) : 0; lastHit = ctx.currentTime; late = lastHit + behind(e); SETS[set][e.head ? 'head' : e.shield ? 'shield' : 'body'](KIT, { at: behind(e), row }); }
 /* the old one: a dry knock of its own right behind the shot, the same with both kinds of guns */
 function knock(e) { if (e.dud) tone(180, 90, .09, .5, 'square', .03); else if (e.head) { tone(2900, 2500, .11, .5, 'triangle', .03); tone(4350, 3900, .07, .25, 'sine', .03); hiss(5200, 4, .04, .7, .03); } else if (e.hit) { tone(2100, 1500, .035, .4, 'square', .03); hiss(3400, 3, .04, .7, .03); tone(340, 120, .07, .5, 'triangle', .03); } }
 const SOUND = {
@@ -50,17 +50,20 @@ const SOUND = {
 };
 /* The same events from files; a gun and a frag get a short synthesised crack on top, the files are a little soft there. false: there is none, take the synthesised one. The reload comes in three parts: the last one belongs to
    `loaded`, so the gun snaps shut in the very moment it can fire again */
-const NAMES = [['stitcher-out', 'stitcher-in', 'stitcher-bolt'], ['anvil-open', 'anvil-in', 'anvil-shut']], INSERT = .52, ROCKET = .16;
+const NAMES = [['stitcher-out', 'stitcher-in', 'stitcher-bolt'], ['anvil-open', 'anvil-in', 'anvil-shut']], INSERT = .52, ROCKET = .16, COCK = .87;
+/* a revolver is loaded round by round (`rounds` in combat.js): seconds to the cases falling out, to the first round, from one to the next, and what is left after the last */
+const ROUNDS = { out: .72, first: 1.43, each: .7, rest: .7 };
 const REAL = {
   /* the quick pistol of the other modes is the same gun with a lighter round */
-  shot: e => { if (!files.hit(e.weapon ? 'anvil' : 'stitcher', e.weapon && e.every < .6 ? { rate: 1.3, gain: .55, line: 'own' } : { line: 'own' })) return false; if (e.weapon) hiss(5200, .7, .025, .5); struck(e); return true; },
+  shot: e => { if (!files.hit(e.weapon ? 'anvil' : 'stitcher', e.weapon && e.every < .6 ? { rate: 1.3, gain: .55, line: 'own' } : { line: 'own' })) return false; if (e.weapon) hiss(5200, .7, e.every < .6 ? .025 : .012, .5); if (e.weapon && e.every > .6 && !e.last) files.hit('empty', { gain: .3, delay: COCK, hold: true }); struck(e); return true; },
   /* a shot fills a hall: from the other end of a room it is hardly quieter, only duller; it gets quiet beyond that */
   foeShot: e => files.hit(e.weapon ? 'anvil' : 'stitcher', { line: 'foe' + e.weapon, gain: .85 / (1 + (e.far / 22) ** 1.5), low: 16000 / (1 + e.far / 14) }),
-  reload: e => { const n = NAMES[e.weapon]; files.cut(); return files.hit(n[0], { hold: true }) && files.hit(n[1], { delay: e.time * INSERT, hold: true }); },
-  loaded: e => files.hit(NAMES[e.weapon][2]),
+  reload: e => { const n = NAMES[e.weapon]; files.cut(); if (e.weapon && e.time > 2) { if (!files.hit(n[0], { delay: .08, hold: true })) return false; files.hit(n[0], { delay: ROUNDS.out, rate: .8, hold: true }); for (let t = ROUNDS.first; t < e.time - ROUNDS.rest + .05; t += ROUNDS.each) files.hit(n[1], { delay: t, hold: true }); return true; }
+    return files.hit(n[0], { hold: true }) && files.hit(n[1], { delay: e.time * INSERT, hold: true }); },
+  loaded: e => { files.cut(); return files.hit(NAMES[e.weapon][2]); },
   blast: e => { const g = Math.max(.3, 1.15 - e.far / 26); if (!files.hit('blast', { gain: g, low: 18000 / (1 + e.far / 12), vary: .06 })) return false; hiss(4200, .4, .05, 1.2 * g); return true; },
   /* the tune of a kill, and for a person the signal rocket that goes up (flares.js): it pops, then climbs */
-  kill: e => { SETS[set].kill(KIT, { at: .07, head: e.head, small: e.small }); if (!e.small && files.hit('flare', { delay: ROCKET })) tone(700, 1900, .5, .05, 'sine', ROCKET + .03); return true; },
+  kill: e => { SETS[set].kill(KIT, { at: Math.max(.07, late - ctx.currentTime + .015), head: e.head, small: e.small }); if (!e.small && files.hit('flare', { delay: ROCKET })) tone(700, 1900, .5, .05, 'sine', ROCKET + .03); return true; },
   jump: () => files.hit('jump'), land: () => files.hit('land'), roll: () => files.hit('roll'), slide: () => files.hit('slide'),
   crouch: () => files.hit('cloth', { rate: .92 }), stand: () => files.hit('cloth', { rate: 1.08, gain: .8 }), shoulder: () => files.hit('cloth', { rate: 1.35, gain: .6 }),
   empty: () => files.hit('empty'), swap: () => files.hit('swap'), draw: () => files.hit('draw'), stow: () => files.hit('stow'), toss: () => files.hit('toss', { rate: .8 }), healStart: () => files.hit('heal', { hold: true }),

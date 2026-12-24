@@ -52,7 +52,7 @@ test('in the air, running, sliding and crouched it goes as well; a roll lowers t
 });
 test('taking one breaks a reload off without its sign, and the throw of an Anvil shot goes on below it', () => {
   const e = site(), P = e.player; P.ammo[P.weapon] = 0; tap(e, 'reload'); go(e, .5); assert.ok(loadOf(P)); tap(e, 'grenade'); assert.equal(P.reload, 0); assert.equal(loadOf(P), null); go(e, .5); tap(e, 'grenade'); go(e, .3); assert.equal(P.load, null); assert.equal(P.ammo[P.weapon], 0);
-  tap(e, 'swap'); go(e, 1); tap(e, 'fire', { fire: true }); go(e, .03); const r = recoilOf(P); assert.ok(r.gun > .3, `${r.gun}`); const twin = site(), Q = twin.player; tap(twin, 'swap'); go(twin, 1); tap(twin, 'fire', { fire: true }); go(twin, .03); tap(e, 'grenade'); tap(twin, 'jump'); go(e, .2); go(twin, .2); assert.deepEqual(recoilOf(P), recoilOf(Q)); assert.ok(SWAP > 0);
+  tap(e, 'swap'); go(e, 1); tap(e, 'fire', { fire: true }); go(e, .1); const r = recoilOf(P); assert.ok(r.gun > .3, `${r.gun}`); const twin = site(), Q = twin.player; tap(twin, 'swap'); go(twin, 1); tap(twin, 'fire', { fire: true }); go(twin, .1); tap(e, 'grenade'); tap(twin, 'jump'); go(e, .2); go(twin, .2); assert.deepEqual(recoilOf(P), recoilOf(Q)); assert.ok(SWAP > 0);
 });
 test('a pause with the trigger held throws nothing, and with the wheel open uses nothing', () => {
   const e = site(), P = e.player, H = e.mode.heal; tap(e, 'grenade'); go(e, .4); go(e, .5, { ...FIRE, pressed: ['fire'] }); H.relax(); go(e, 1); assert.ok(P.nade); assert.equal(P.nade.arm, 0); assert.equal(H.stock[FRAG], 1); go(e, .3, { ...FIRE, pressed: ['fire'] }); go(e, .3); assert.equal(H.stock[FRAG], 0);

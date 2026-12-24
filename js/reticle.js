@@ -21,7 +21,7 @@ function drawLoad(g, load, r, s) {
 /* recoil: throws all of it up (recoil.js); grow: a short swelling for a gun that is not thrown. Both in the one `transform` of the group: a scale
    in its CSS would switch the attribute off, and for a long time nobody saw the throw */
 export function drawReticle(g, s, { radius = 0, on = false, height = 0, recoil = null, grow = 0, load = null } = {}) {
-  const up = recoil ? recoil.gun * height : 0, [own, arc] = g.children, [ringUnder, ring, dotUnder, dot] = own.children, r = Math.max(0, Math.max(s.ringSize, s.ringSpread ? radius : 0) + up * RECOIL.open).toFixed(1), colour = on ? s.reticleColour === 1 ? '#ff5a3c' : '#f7c22d' : (COLOURS[Math.round(s.reticleColour)] || COLOURS[0])[1];
+  const up = recoil ? recoil.gun * height : 0, [own, arc] = g.children, [ringUnder, ring, dotUnder, dot] = own.children, r = Math.max(0, Math.max(s.ringSize, s.ringSpread ? radius : 0) + (recoil ? recoil.ring * height * RECOIL.open : 0)).toFixed(1), colour = on ? s.reticleColour === 1 ? '#ff5a3c' : '#f7c22d' : (COLOURS[Math.round(s.reticleColour)] || COLOURS[0])[1];
   put(g, { transform: `translate(${(up * RECOIL.reticle * RECOIL.drift * (recoil?.turn || 0)).toFixed(1)} ${(0 - up * RECOIL.reticle).toFixed(1)}) scale(${(1 + grow).toFixed(2)})` }); put(own, { opacity: s.reticleAlpha }); for (const e of [ringUnder, ring]) put(e, { r, display: s.ringSize ? 'inline' : 'none' }); for (const e of [dotUnder, dot]) put(e, { display: s.dotSize ? 'inline' : 'none' });
   put(ringUnder, { 'stroke-width': +(s.ringWidth + 1.8).toFixed(1) }); put(ring, { 'stroke-width': s.ringWidth, stroke: colour }); put(dotUnder, { r: +(s.dotSize + .9).toFixed(1) }); put(dot, { r: s.dotSize, fill: colour }); drawLoad(arc, load, +r, s);
 }

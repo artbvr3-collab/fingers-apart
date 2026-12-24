@@ -5,26 +5,28 @@
 import { ease, lerp, smooth, wrap, clamp } from './util.js';
 import { slope, support, resolve, floor, headroom, RISE } from './world.js';
 
+/* Speeds, slide, roll and camera follow the owner's recording of ARC Raiders (notes/arc-raiders.md), in metres of a person 1.8 tall */
 export const FEEL = {
   radius: .35, tall: 1.8, low: .9, squat: 1.1,
-  jog: 3.9, sprint: 7.5, aiming: 2.9, crouch: 2.2, healing: 2,
-  accel: 42, brake: 40, air: 10,              // m/s²: a jog is reached in 0.09 s, a full turn-round takes 0.19 s
-  sprintIn: .22, sprintOut: .14,              // from a jog to a full sprint and back
+  jog: 2.85, sprint: 5.3, aiming: 2.1, crouch: 1.65, healing: 1.6,   // every direction of a jog is as fast
+  accel: 42, brake: 40, air: 10,              // m/s²: a jog is reached in 0.07 s, a full turn-round takes 0.14 s
+  sprintIn: .45, sprintOut: .14,              // from a jog to a full sprint and back
   crouchIn: .26, crouchOut: .32,              // going down and standing up
   windup: .075, windupLow: .2,                // knees bend before a jump; longer from a crouch
   landing: .16, landingSlow: .72,             // after a jump: no new jump or roll, and slower legs
   jump: 1.15, gravity: 21, fall: 27,          // metres up; heavier on the way down
-  slideFrom: 5.2, slide: 9.4, slideIn: .1, slideMin: 3, slideDrag: 5.6, slideTime: 1.05, slideSteer: 1.6,
-  /* a roll: seconds and metres, by the speed before it; sideways and backwards a share of that. Estimates: nobody gives numbers of ARC Raiders */
+  slideFrom: 4.2, slide: 5.8, slideIn: .1, slideMin: 2.5, slideDrag: 2.8, slideTime: 1.1, slideSteer: 1.6,
+  /* a roll: seconds and metres, by the speed before it; sideways and backwards a share of that. Out of a jog and a sprint measured, the others estimates */
   double: .3,                                 // a second press of crouch within this rolls
-  roll: .6, rollLong: .7,                     // from standing or a jog; out of a sprint
-  rollStand: 3.4, rollJog: 3.7, rollSprint: 5.2, rollSide: .9, rollBack: .8,
+  roll: .7, rollLong: .8,                     // from standing or a jog; out of a sprint
+  rollStand: 2.6, rollJog: 2.9, rollSprint: 4.2, rollSide: .9, rollBack: .8,
   rollIn: .06, rollEnd: .88,                  // until it is at full speed; the speed it ends with, as a share of the run after it
   rollPause: .35,                             // before the next one, or rolling would beat running
   dodgeFrom: .04, dodgeTo: .34,
   push: .2,                                   // the stick is meant, not drifting: the dead zone may be 0
   buffer: .2, coyote: .1, slideBuffer: .35,
-  aimIn: 15,                                  // how fast the camera goes to the shoulder
+  aimIn: .38,                                 // the camera goes to the shoulder and back, gently at both ends
+  eye: 1.575, eyeLow: 1.12, eyeSlide: .85, eyeRoll: 1.25,   // height the camera turns around: standing, crouched (low cover, 1.2, still hides), sliding, rolling
   shoulder: .24,                              // the camera crosses to the other shoulder
   raise: .16,                                 // the weapon comes up after a sprint or a roll
 };
@@ -49,10 +51,10 @@ export const SWAP = .55, HANDS = .3;          // the old weapon goes down, at HA
 export class Player {
   constructor(x = 0, z = 14) {
     this.p = { x, y: floor(x, z), z }; this.v = { x: 0, y: 0, z: 0 };
-    this.yaw = 0; this.pitch = 0; this.body = 0; this.punch = { x: 0, y: 0 };        // recoil: added to the aim, returns by itself
+    this.yaw = 0; this.pitch = 0; this.body = 0; this.punch = { x: 0, y: 0 }; this.climb = this.lift = 0;        // recoil: added to the aim, returns by itself
     this.grounded = true; this.state = 'run'; this.time = 0;       // time spent in the state
     this.want = 0; this.goal = 0; this.low = 0;                    // crouch: asked for, being done now, how far it is (0 stands, 1 is down)
-    this.sprint = false; this.rush = 0; this.ads = 0; this.eye = 1.5; this.dip = 0; this.stride = 0; this.lean = 0;
+    this.sprint = false; this.rush = 0; this.zoom = 0; this.ads = 0; this.eye = FEEL.eye; this.dip = 0; this.stride = 0; this.lean = 0;
     this.shoulder = 1; this.side = 1; this.spring = 0; this.heavy = 0; this.unready = 0;
     this.arms = WEAPONS; this.strict = false;                     // strict: nothing reloads by itself, and a full magazine is left alone
     this.dry = this.reloads = this.quicks = 0; this.heat = 0; this.mend = 15;   // mend: health that comes back by itself, per second
@@ -158,9 +160,9 @@ export class Player {
     const shot = this.hands(h, held, pressed, emit); this.progress(h, shot);
 
     /* what the camera and the figure follow */
-    this.ads = ease(this.ads, aiming ? 1 : 0, F.aimIn, h);
+    this.zoom = clamp(this.zoom + (aiming ? h : -h) / F.aimIn, 0, 1); this.ads = smooth(0, 1, this.zoom);
     this.side += clamp(this.shoulder - this.side, -2 * h / F.shoulder, 2 * h / F.shoulder);
-    this.eye = ease(this.eye, this.state === 'roll' ? 1 : this.state === 'slide' ? .95 : lerp(1.5, 1, smooth(0, 1, this.low)) - (this.spring ? .1 : 0), 18, h);
+    this.eye = ease(this.eye, this.state === 'roll' ? F.eyeRoll : this.state === 'slide' ? F.eyeSlide : lerp(F.eye, F.eyeLow, smooth(0, 1, this.low)) - (this.spring ? .1 : 0), this.state === 'run' ? 18 : 10, h);
     this.dip = ease(this.dip, 0, 9, h); this.stride += this.speed * h;
     const face = this.state === 'roll' ? Math.atan2(this.dir.x, -this.dir.z) : this.state === 'slide' || (this.running && m) ? Math.atan2(v.x, -v.z) : this.yaw;
     this.body = wrap(this.body + wrap(face - this.body) * (1 - Math.exp(-18 * h)));
@@ -174,7 +176,9 @@ export class Player {
     this.heat = Math.max(0, this.heat - (this.arms[this.weapon].calm || LOOSE.cool) * h); this.unready = this.running || this.healing || this.nade || this.state === 'roll' ? F.raise : Math.max(0, this.unready - h);
     const gun = this.arms[this.weapon], back = gun.jolt ? Math.max(9, 4 / gun.every) : 9;   // a fast pistol is down again by the next shot
     this.punch.x = ease(this.punch.x, 0, back, h); this.punch.y = ease(this.punch.y, 0, back, h);
-    if (this.reload > 0 && (this.reload -= h) <= 0) { this.reload = 0; if (this.load) this.load.full = true; this.ammo[this.weapon] = this.arms[this.weapon].mag; this.reloads++; if (this.fast) this.quicks++; emit('loaded', { quick: this.fast, weapon: this.weapon }); }
+    if (this.climb) { const up = this.climb < 1e-4 ? this.climb : this.climb * (1 - Math.exp(-14 * h)); this.climb -= up; this.lift += up; }   // the rest of a kick that stays; engine.js adds `lift` to the look
+    const R = gun.rounds; if (R && this.reload) { if (buf.fire && this.reload > R.shut && this.ammo[this.weapon]) { this.reload = R.shut; buf.fire = R.shut + .05; } this.ammo[this.weapon] = Math.max(this.ammo[this.weapon], gun.mag - (this.reload > R.shut ? Math.ceil((this.reload - R.shut) / R.each - 1e-9) : 0)); }   // round by round: what is in stays in, and the trigger shuts the cylinder
+    if (this.reload > 0 && (this.reload -= h) <= 0) { this.reload = 0; if (this.load) this.load.full = true; if (!gun.rounds) this.ammo[this.weapon] = gun.mag; this.reloads++; if (this.fast) this.quicks++; emit('loaded', { quick: this.fast, weapon: this.weapon }); }
     if (this.swap > 0) { const was = this.swap; this.swap = Math.max(0, was - h); if (was > HANDS && this.swap <= HANDS) this.weapon = 1 - this.weapon; }
     if (buf.swap && !this.swap) { this.swap = SWAP; this.reload = 0; buf.swap = 0; emit('swap'); }
     if (buf.reload && !this.reload && !this.swap && !this.healing) { buf.reload = 0; this.startReload(emit); }
@@ -191,16 +195,16 @@ export class Player {
     const left = shot ? 0 : Math.max(this.reload, this.cool, this.down, this.state === 'roll' ? this.dir.time - this.time + F.raise : this.running ? 0 : this.unready); L.part = left > 0 ? Math.min(.9999, L.part + (1 - L.part) * h / (left + h)) : 1;
   }
   /* after the bullet has left: it goes where the reticle was */
-  recoil() { const w = this.arms[this.weapon], k = this.crouched ? .7 : 1; this.punch.y += w.kick * k; this.punch.x += w.side * k * Math.sin(this.shots * 2.4); this.heat = Math.min(1, this.heat + (w.heat || 0)); }
-  startReload(emit) { const w = this.arms[this.weapon], left = this.ammo[this.weapon]; if (this.strict && left >= w.mag) return; this.fast = left > 0; this.reload = w.reload * (this.fast ? QUICK : 1); this.load = { part: 0, since: 0, full: false }; emit('reload', { time: this.reload, weapon: this.weapon }); }
+  recoil() { const w = this.arms[this.weapon], k = this.crouched ? .7 : 1; if (w.stay) { this.lift += w.kick * k * .78; this.climb += w.kick * k * .22; } else this.punch.y += w.kick * k; this.punch.x += w.side * k * Math.sin(this.shots * 2.4); this.heat = Math.min(1, this.heat + (w.heat || 0)); }
+  startReload(emit) { const w = this.arms[this.weapon], left = this.ammo[this.weapon]; if (this.strict && left >= w.mag) return; this.fast = left > 0; const R = w.rounds; this.reload = R ? R.first + R.each * (w.mag - left - 1) + R.shut : w.reload * (this.fast ? QUICK : 1); this.load = { part: 0, since: 0, full: false }; emit('reload', { time: this.reload, weapon: this.weapon }); }
 }
 
 /* Over the shoulder (`side` 1 is the right one, −1 the left); closer when aiming. Never goes through a wall.
    `room` holds the numbers for indoors (CAMERA in rooms.js); there `p.reach` says how far out the camera may be now. */
-export const OUT = .49;
+export const OUT = .34;
 export function cameraOf(p, cast, room = null) {
   const s = Math.sin(p.yaw + p.punch.x), c = Math.cos(p.yaw + p.punch.x), pitch = p.pitch + p.punch.y, cp = Math.cos(pitch), sp = Math.sin(pitch), a = p.ads;
-  const f = { x: s * cp, y: sp, z: -c * cp }, side = (room ? room.shoulder : OUT) * Math.abs(p.side), to = p.side < 0 ? -1 : 1, back = room ? room.back - room.closer * a : 1.9 - .44 * a, up = .025;
+  const f = { x: s * cp, y: sp, z: -c * cp }, side = (room ? room.shoulder : OUT) * Math.abs(p.side), to = p.side < 0 ? -1 : 1, back = room ? room.back - room.closer * a : 1.19 - .27 * a, up = .025;
   let x = p.p.x, y = p.p.y + p.eye + up - p.dip, z = p.p.z;
   if (room) return indoors(p, cast, room, { x, y, z }, f, { x: c * to, z: s * to }, side, back);
   const out = Math.max(0, Math.min(side, cast(x, y, z, c * to, 0, s * to, side + .2, .05) - .2)) * to; x += c * out; z += s * out;

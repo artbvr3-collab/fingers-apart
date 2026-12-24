@@ -39,7 +39,7 @@ test('jump, sprint, slide, roll do what they promise', () => {
   const e = fresh(), P = e.player, y = P.p.y; let top = 0; e.frame(1 / 240, { ...idle, pressed: ['jump'] }); for (let i = 0; i < 240; i++) { e.frame(1 / 240, idle); top = Math.max(top, P.p.y - y); } assert.ok(Math.abs(top - FEEL.jump) < .03, `${top}`); assert.ok(P.grounded);
   go(e, .6, { lx: 1 }); assert.ok(Math.abs(P.speed - FEEL.jog) < .05); const s = fresh(); go(s, .6, { ly: -1, pressed: ['sprint'] }); assert.ok(Math.abs(s.player.speed - FEEL.sprint) < .05, `${s.player.speed}`);
   go(s, .1, { ly: -1, pressed: ['slide'] }); assert.equal(s.player.state, 'slide'); assert.ok(s.player.speed > FEEL.sprint); go(s, 1.2, { ly: -1 }); assert.equal(s.player.state, 'run');
-  const r = fresh(), x = r.player.p.x; go(r, .2, { lx: 1, pressed: ['roll'] }); assert.ok(r.player.dodging); go(r, .5); const d = r.player.p.x - x; assert.ok(d > 3 && d < 3.5, `${d}`);
+  const r = fresh(), x = r.player.p.x; go(r, .2, { lx: 1, pressed: ['roll'] }); assert.ok(r.player.dodging); go(r, .5); const d = r.player.p.x - x; assert.ok(Math.abs(d - FEEL.rollStand * FEEL.rollSide) < .1, `${d}`);
 });
 test('a press in the air is kept for the landing', () => { const e = fresh(); go(e, .6, { ly: -1, pressed: ['sprint'] }); go(e, .6, { ly: -1, pressed: ['jump'] }); assert.ok(!e.player.grounded); go(e, .25, { ly: -1, pressed: ['slide'] }); assert.equal(e.player.state, 'slide'); });
 test('the crouch button slides only out of a sprint, otherwise it crouches and stands up', () => {
@@ -55,13 +55,13 @@ const twice = (e, i = {}, gap = .15, after = i) => { const P = e.player; go(e, g
 test('a quick second press of crouch rolls: as far as the speed before it and the direction say', () => {
   const roll = (i, sprint, gap, back = i) => { const e = fresh(); if (i.ly > 0) e.player.p.z = 4; go(e, .6, { ...i, pressed: sprint ? ['sprint'] : [] }); const r = twice(e, back, gap); assert.ok(r.t > .5, 'rolled'); return { ...r, P: e.player, e }; }, F = { ly: -1 };
   const stand = roll({}), jog = roll(F), run = roll(F, true), side = roll({ lx: 1 }), back = roll({ ly: 1 }); if (process.env.SHOW) console.log(Object.entries({ stand, jog, run, side, back }).map(([k, r]) => `${k} ${r.far.toFixed(2)} m ${r.t.toFixed(2)} s, ends at ${r.P.speed.toFixed(1)}`).join('\n'));
-  for (const r of [stand, jog]) { assert.ok(r.far > 3.25 && r.far < 3.85, `${r.far}`); assert.ok(Math.abs(r.t - FEEL.roll) < .02); } assert.ok(run.far > 4.9 && run.far < 5.5, `${run.far}`); assert.ok(Math.abs(run.t - FEEL.rollLong) < .03, `${run.t}`);
+  for (const [r, far] of [[stand, FEEL.rollStand], [jog, FEEL.rollJog], [run, FEEL.rollSprint]]) assert.ok(Math.abs(r.far - far) < .1, `${r.far}`); for (const r of [stand, jog]) assert.ok(Math.abs(r.t - FEEL.roll) < .02); assert.ok(run.far > jog.far * 1.3 && jog.far > stand.far, 'longer out of a sprint'); assert.ok(Math.abs(run.t - FEEL.rollLong) < .03, `${run.t}`);
   assert.ok(Math.abs(side.far / jog.far - .9) < .03 && Math.abs(back.far / jog.far - .8) < .03, `${side.far} ${back.far}`);
-  const { e, P } = run; let slow = 9; for (let i = 0; i < 60; i++) { e.frame(1 / 240, { ...idle, ...F }); slow = Math.min(slow, P.speed); } assert.ok(slow > 6 && P.speed > FEEL.sprint - .1 && P.running, `the sprint goes on: ${slow}, ${P.speed}`);
-  slow = 9; for (let i = 0; i < 90; i++) { jog.e.frame(1 / 240, { ...idle, ...F }); slow = Math.min(slow, jog.P.speed); } assert.ok(slow > 3.3 && slow < 4, `${slow}`); assert.equal(jog.P.low, 0);
+  const { e, P } = run; let slow = 9; for (let i = 0; i < 60; i++) { e.frame(1 / 240, { ...idle, ...F }); slow = Math.min(slow, P.speed); } assert.ok(slow > FEEL.sprint * .8 && P.speed > FEEL.sprint - .1 && P.running, `the sprint goes on: ${slow}, ${P.speed}`);
+  slow = 9; for (let i = 0; i < 90; i++) { jog.e.frame(1 / 240, { ...idle, ...F }); slow = Math.min(slow, jog.P.speed); } assert.ok(slow > FEEL.jog * .85 && slow < FEEL.jog + .1, `${slow}`); assert.equal(jog.P.low, 0);
 });
 test('after a double press one stands, unless crouch is held or the ceiling is low', () => {
-  const e = fresh(), P = e.player; go(e, .3); const z = P.p.z; twice(e, { lx: .1 }); assert.ok(P.p.z < z - 3 && Math.abs(P.p.x) < .2, 'a drifting stick does not aim it'); go(e, .4); assert.deepEqual([P.low, P.want], [0, 0]); go(e, .5, { pressed: ['slide'] }); assert.equal(P.low, 1); twice(e); go(e, .4); assert.deepEqual([P.low, P.want], [0, 0], 'out of a crouch as well');
+  const e = fresh(), P = e.player; go(e, .3); const z = P.p.z; twice(e, { lx: .1 }); assert.ok(P.p.z < z - FEEL.rollStand * .9 && Math.abs(P.p.x) < .2, 'a drifting stick does not aim it'); go(e, .4); assert.deepEqual([P.low, P.want], [0, 0]); go(e, .5, { pressed: ['slide'] }); assert.equal(P.low, 1); twice(e); go(e, .4); assert.deepEqual([P.low, P.want], [0, 0], 'out of a crouch as well');
   go(e, .4); twice(e, {}, .15, { held: { slide: true } }); go(e, .4, { held: { slide: true } }); go(e, .4); assert.deepEqual([P.low, P.want], [1, 1]);
   const r = bare(inside(), [{ x0: -9, x1: 9, z0: -99, z1: -91.5, y0: SIZE.under, y1: 4 }]), Q = r.player; go(r, .5, { ly: -1 }); twice(r, { ly: -1 }); assert.ok(Q.p.z < -92, `${Q.p.z}`); for (let i = 0; i < 120; i++) { go(r, 1 / 60); assert.ok(Q.tall < SIZE.under); }
 });
@@ -82,7 +82,7 @@ test('nothing heavy is instant: jump, landing, swap, shot after a sprint', () =>
   e = fresh(); go(e, .6, { ly: -1, pressed: ['sprint'] }); const f = at(e, { ly: -1, held: { fire: true }, pressed: ['fire'] }, P => P.shots); assert.ok(f > .1 && f < .25, `${f}`); e = fresh(); assert.ok(at(e, { held: { fire: true }, pressed: ['fire'] }, P => P.shots) < .02, 'a ready weapon fires at once');
 });
 test('the other shoulder: the camera crosses, the reticle stays on its point', () => {
-  const e = fresh(), P = e.player; go(e, .3); Object.assign(e, { enemy: null }); go(e, .1); const c = e.cam, d = e.depth(), at = { x: c.x + c.f.x * d, z: c.z + c.f.z * d }; go(e, .5, { pressed: ['shoulder'] }); assert.equal(P.side, -1); const n = e.cam, k = (at.z - n.z) / n.f.z, x = n.x + n.f.x * k; assert.ok(n.x < c.x - 1, 'moved'); assert.ok(Math.abs(x - at.x) < .12, `${x} vs ${at.x}`); go(e, .5, { pressed: ['shoulder'] }); assert.equal(P.side, 1);
+  const e = fresh(), P = e.player; go(e, .3); Object.assign(e, { enemy: null }); go(e, .1); const c = e.cam, d = e.depth(), at = { x: c.x + c.f.x * d, z: c.z + c.f.z * d }; go(e, .5, { pressed: ['shoulder'] }); assert.equal(P.side, -1); const n = e.cam, k = (at.z - n.z) / n.f.z, x = n.x + n.f.x * k; assert.ok(c.x - n.x > 1.98 * CAMERA.shoulder && c.x - n.x < 2.3 * CAMERA.shoulder, `moved ${c.x - n.x}`); assert.ok(Math.abs(x - at.x) < .12, `${x} vs ${at.x}`); go(e, .5, { pressed: ['shoulder'] }); assert.equal(P.side, 1);
 });
 test('recoil lifts the aim and gives it back', () => { const e = fresh(), P = e.player; go(e, .3); const p = P.pitch; go(e, .5, { held: { fire: true } }); assert.ok(P.punch.y > .004); go(e, 1); assert.ok(Math.abs(P.punch.y) < 1e-4 && P.pitch === p); });
 test('a pistol shot throws the reticle, and it is back when the next shot is ready', () => {
@@ -92,15 +92,15 @@ test('a pistol shot throws the reticle, and it is back when the next shot is rea
 /* reloads and holds the trigger all the time; `also` does something on the way. The part of the arc in every step, and the step of the shot */
 const loading = (M, gun, ammo, also = () => ({})) => {
   const e = fresh(M), P = e.player; go(e, 3.2); P.weapon = gun; P.ammo[gun] = ammo; P.shield = 70; e.frame(1 / 240, { ...idle, pressed: ['reload'] }); const n = P.shots, parts = []; let t = 0;
-  for (; P.shots === n && t < 6; t += 1 / 240) { const i = also(t, P) || {}; e.frame(1 / 240, { ...idle, ...i, held: { fire: true, ...i.held }, pressed: ['fire', ...(i.pressed || [])] }); parts.push(loadOf(P)?.part ?? null); } return { parts, t, P, e };
+  for (; P.shots === n && t < 9; t += 1 / 240) { const i = also(t, P) || {}; e.frame(1 / 240, { ...idle, ...i, held: { fire: true, ...i.held }, pressed: [...(P.arms[gun].rounds && P.reload > .05 ? [] : ['fire']), ...(i.pressed || [])] }); parts.push(loadOf(P)?.part ?? null); } return { parts, t, P, e };
 };
 test('the arc of a reload is full in the very step in which the first shot leaves, with every gun', () => {
   for (const [M, guns] of [[Balls, KIT], [Rooms, GUNS]]) for (const gun of [0, 1]) for (const ammo of [0, 1]) {
-    const { parts, t } = loading(M, gun, ammo), full = guns[gun].reload * (ammo ? QUICK : 1); assert.ok(Math.abs(t - full) < .01, `${guns[gun].name} ${t}`); assert.equal(parts.at(-1), 1); assert.ok(parts.at(-2) < 1); parts.slice(0, -1).forEach((v, i) => assert.ok(Math.abs(v - i / parts.length) < .01, `even: ${v} at ${i} of ${parts.length}`));
+    const { parts, t } = loading(M, gun, ammo), w = guns[gun], full = w.rounds ? w.reload - ammo * w.rounds.each : w.reload * (ammo ? QUICK : 1); assert.ok(Math.abs(t - full) < .01, `${guns[gun].name} ${t}`); assert.equal(parts.at(-1), 1); assert.ok(parts.at(-2) < 1); parts.slice(0, -1).forEach((v, i) => assert.ok(Math.abs(v - i / parts.length) < .01, `even: ${v} at ${i} of ${parts.length}`));
   }
 });
 test('what holds the shot longer than the magazine holds the arc as well: a roll, a landing gun; it never goes back', () => {
-  for (const at of [.2, 1.9, 2.3, 2.45]) { const { parts, t } = loading(Rooms, ANVIL, 0, T => Math.abs(T - at) < 1 / 480 ? { lx: 1, pressed: ['roll'] } : {}); assert.ok(at < 1 || t > GUNS[ANVIL].reload + .1, `${t}`); parts.slice(0, -1).forEach((v, i) => assert.ok(v < 1 && (!i || v >= parts[i - 1]), `roll at ${at}: ${v}`)); assert.equal(parts.at(-1), 1); }
+  for (const at of [.2, 5.03, 5.43, 5.58]) { const { parts, t } = loading(Rooms, ANVIL, 0, T => Math.abs(T - at) < 1 / 480 ? { lx: 1, pressed: ['roll'] } : {}); assert.ok(at < 1 || t > GUNS[ANVIL].reload + .1, `${t}`); parts.slice(0, -1).forEach((v, i) => assert.ok(v < 1 && (!i || v >= parts[i - 1]), `roll at ${at}: ${v}`)); assert.equal(parts.at(-1), 1); }
   /* a sprint into the last moment: the trigger ends it, the gun has to come up */
   const { parts } = loading(Rooms, ANVIL, 0, T => T < 2.42 ? { ly: -1, held: { fire: false }, pressed: T < .01 ? ['sprint'] : [] } : { ly: -1 }); assert.equal(parts.at(-1), 1); assert.ok(parts.at(-2) < 1);
 });
@@ -144,7 +144,7 @@ test('waves: jump saves from the low one, a slide from the high one', () => {
   const hit = (kind, action, when) => { const e = fresh(Duel), m = e.mode; go(e, 3.2, { ly: -.6 }); m.wait = 99; const P = e.player; m.shots = []; m.taken = 0; m.waves = [{ kind, x: P.p.x, z: P.p.z - 9, r: .6, done: false }]; let done = false; for (let i = 0; i < 180; i++) { const w = m.waves[0], left = w ? Math.hypot(P.p.x - w.x, P.p.z - w.z) - w.r : 9, now = action && !done && left < when; if (now) done = true; e.frame(1 / 120, { ...idle, ly: -.8, pressed: now ? [action] : [] }); } return m.taken; };
   assert.equal(hit('low'), 1); assert.equal(hit('high'), 1); assert.equal(hit('low', 'jump', 3), 0); assert.equal(hit('high', 'slide', 3), 0); assert.equal(hit('high', 'roll', 3), 0);
 });
-test('plain tracking: a steady hand scores high and climbs, a poor one does not', () => { const a = play(fresh(Hold), new Bot()), b = play(fresh(Hold), new Bot({ skill: .3 })); assert.ok(a.share > .75 && a.level > 3, JSON.stringify(a)); assert.ok(b.share < .5 && b.level < 1); });
+test('plain tracking: a steady hand scores high and climbs, a poor one does not', () => { const a = play(fresh(Hold), new Bot()), b = play(fresh(Hold), new Bot({ skill: .3 })); assert.ok(a.share > .75 && a.level > 3, JSON.stringify(a)); assert.ok(b.share < a.share * .6 && b.level < 1, JSON.stringify(b)); });
 test('precise shots: balls never rest, hits and misses are counted, an ignored ball leaves', () => {
   const a = play(fresh(Precise), new Bot()); assert.ok(a.hits > 25 && a.hits <= a.fired && a.pace < 2, JSON.stringify(a)); const b = play(fresh(Precise), new Bot({ shoot: false, skill: .1 })); assert.equal(b.fired, 0); assert.ok(b.lost > 8);
   const e = fresh(Precise, { level: 0 }); go(e, 3.2); let slow = 9; for (let i = 0; i < 240; i++) { const p = { ...e.enemy.p }, was = e.enemy; e.frame(1 / 60, idle); if (was === e.enemy && e.enemy.pop > .8 && !(e.enemy.dead > 0)) slow = Math.min(slow, Math.hypot(e.enemy.p.x - p.x, e.enemy.p.y - p.y, e.enemy.p.z - p.z) * 60 > .02 ? 1 : 0); } assert.equal(slow, 1);
@@ -193,7 +193,7 @@ test('rooms: every run can be walked, two or three rooms are empty, openings alt
 test('rooms: whole runs end, nobody gets into a wall, the camera stays inside and does not jump', () => {
   for (let i = 1; i < 5; i++) {
     const e = fresh(Rooms, { rand: rng(i), level: i }), bot = new Bot({ skill: .7 }); let was = null, jumps = 0, n = 0;
-    bot.watch = e => { const { cam: c, p } = e.view(), s = e.level.solid; assert.ok(!wallIn(s, c.x, c.y, c.z), `camera in a wall ${c.x} ${c.y} ${c.z}`); assert.ok(c.y > .1 && c.y < CAMERA.top + .01, `${c.y}`); assert.ok(!wallIn(s, p.x, p.y + .4, p.z), 'body'); for (const f of e.foes) assert.ok(!wallIn(s, f.p.x, .4, f.p.z), 'foe'); n++; if (was && Math.abs(c.far - was) > .9) jumps++; was = c.far; };
+    bot.watch = e => { const { cam: c, p } = e.view(), s = e.level.solid; assert.ok(!wallIn(s, c.x, c.y, c.z), `camera in a wall ${c.x} ${c.y} ${c.z}`); assert.ok(c.y > .1 && c.y < CAMERA.top + .01, `${c.y}`); assert.ok(!wallIn(s, p.x, p.y + .4, p.z), 'body'); for (const f of e.foes) assert.ok(!wallIn(s, f.p.x, .4, f.p.z), 'foe'); n++; if (was && Math.abs(c.far - was) > CAMERA.back * .47) jumps++; was = c.far; };
     const r = play(e, bot); assert.equal(r.rooms, SIZE.rooms, JSON.stringify(r)); assert.ok(r.kills >= 5 && r.landed <= r.fired && r.seconds < 400); assert.ok(jumps / n < .01, `${jumps} of ${n}`);
   }
 });
@@ -204,7 +204,7 @@ test('rooms: a bullet hits the nearest of several enemies and nobody behind a wa
   go(e, .5); m.level.solid.push({ x0: -1, x1: 2, z0: -93, z1: -92.8, y0: -1, y1: 3 }); go(e, .3, { held: { fire: true }, pressed: ['fire'] }); assert.equal(near.hp, hp); assert.ok(!e.on && !near.vis && side.vis);
 });
 test('rooms: an enemy sees the body and not the camera, bullets stop at walls, nobody dies at once', () => {
-  const e = inside({ level: 10 }), m = e.mode, P = e.player, back = { x0: -9, x1: 9, z0: -99, z1: -98, y0: -1, y1: 4 }, wall = { x0: -3, x1: .3, z0: -91.2, z1: -91, y0: -1, y1: 3.5 }; m.window = () => {}; P.p = { x: -.15, y: 0, z: -90 }; e.face(0);
+  const e = inside({ level: 10 }), m = e.mode, P = e.player, back = { x0: -9, x1: 9, z0: -99, z1: -98, y0: -1, y1: 4 }, wall = { x0: -3, x1: -.15 + CAMERA.shoulder * .75, z0: -91.2, z1: -91, y0: -1, y1: 3.5 }; m.window = () => {}; P.p = { x: -.15, y: 0, z: -90 }; e.face(0);
   const f = new Foe('camper', { x: .5, z: -96, out: { x: .5, z: -96 } }, rng(1), { x: 0, z: -90 }); f.up = true; f.hp = 1e9; e.foes = [f]; m.level.solid = [back, wall]; m.taken = 0; m.diff.level = 10; go(e, 3); assert.ok(f.vis, 'the camera looks past the edge'); assert.ok(!f.see); assert.equal(m.taken, 0); go(e, .5, { pressed: ['shoulder'] }); assert.ok(!f.vis, 'the other shoulder does not'); go(e, .5, { pressed: ['shoulder'] }); assert.ok(f.vis);
   m.shots = [{ x: -.15, y: 1.3, z: -94, vx: 0, vy: 0, vz: 38, t: 0 }]; go(e, .3); assert.equal(m.taken, 0, 'the wall takes the bullet');
   m.level.solid = [back]; let t = 0; for (; !m.deaths && t < 30; t += 1 / 60) { m.diff.level = 10; e.frame(1 / 60, idle); } assert.ok(t > 4 && t < 9, `one enemy at the highest level needs ${t} s, the reaction included`);
@@ -213,8 +213,11 @@ test('rooms: a knockdown starts the same room again, out of sight', () => {
   for (let i = 0; i < 12; i++) { const e = inside({ rand: rng(i), level: 6 }), m = e.mode, P = e.player, at = m.at, cast = m.level.rooms[at].cast, spots = JSON.stringify(m.level.rooms.map(r => r.spots.map(s => [s.x, s.z]))); if (!cast) continue;
     const n = cast.length; P.hp = 1; P.shield = 0; m.wound(5, { x: 0, z: 0, vx: 0, vz: 0 }); go(e, 1.6); assert.equal(m.deaths, 1); assert.equal(P.shield, SHIELD); assert.equal(m.at, at); assert.equal(e.foes.length, n); assert.equal(m.level.rooms[at].cast, cast); assert.equal(JSON.stringify(m.level.rooms.map(r => r.spots.map(s => [s.x, s.z]))), spots); assert.equal(P.hp, 100); assert.ok(P.p.z > m.level.doors[at].z); assert.ok(!e.foes.some(f => f.see)); }
 });
+test('rooms: the difficulty stays where it was put, whatever happens in the fight', () => {
+  const e = inside({ level: 4 }), m = e.mode, P = e.player, n = m.level.rooms[m.at].cast?.length; for (let i = 0; i < 7; i++) { P.hp = 1; P.shield = 0; m.wound(5, { x: 0, z: 0, vx: 0, vz: 0 }); go(e, 1.6); } assert.ok(m.deaths >= 7); assert.equal(m.level.rooms[m.at].cast?.length, n, 'nobody is taken away'); m.fell(e.foes[0]); assert.equal(m.diff.level, 4); assert.equal(m.result().level, 4);
+});
 test('rooms: higher levels are harder without more damage or health, and the pool is back afterwards', () => {
-  const [a, b] = [foeTune(0), foeTune(10)]; assert.ok(b.react < a.react && b.error < a.error && b.rest < a.rest && b.burst > a.burst && b.more > a.more); assert.ok(!('hp' in a) && !('damage' in a));
+  const [a, b] = [foeTune(0), foeTune(10)]; assert.ok(b.react < a.react && b.error < a.error && b.first < a.first && b.first >= 1 && b.rest < a.rest && b.burst > a.burst && b.more > a.more); assert.ok(!('hp' in a) && !('damage' in a));
   const e = inside(); assert.equal(floor(0, -20), 0); const s = e.level.solid.length; const f = fresh(Balls); go(f, .1); assert.equal(f.level, null); assert.ok(floor(0, -20) < -1.7); assert.ok(Math.abs(cast(0, .5, 11, 1, 0, 0, 99) - 5.9) < 1e-6); go(e, .1); assert.equal(e.level.solid.length, s); f.view(); assert.ok(floor(0, -20) < -1.7);
 });
 
@@ -241,9 +244,9 @@ test('healing: a knockdown gives back the stock and the things on the floor as t
 });
 test('low passages: a crouch and a slide go through, nobody stands up, jumps or gets stuck under them', () => {
   const beam = [{ x0: -9, x1: 9, z0: -93, z1: -91.5, y0: SIZE.under, y1: 4 }], make = () => bare(inside(), beam), under = P => P.p.z < -91.2 && P.p.z > -93.3;
-  let e = make(), P = e.player; go(e, 1.5, { ly: -1 }); assert.ok(P.p.z > -91.2, 'standing: a wall'); go(e, .4, { pressed: ['slide'] }); go(e, .6, { ly: -1 }); assert.ok(under(P)); go(e, .2); const z = P.p.z;
-  go(e, .5, { pressed: ['slide'] }); assert.equal(P.low, 1); assert.ok(P.tall < SIZE.under); go(e, .5, { pressed: ['jump'] }); assert.ok(P.grounded && P.low > .9 && Math.abs(P.p.z - z) < .05, 'stays where it is'); assert.ok(e.cam.y < SIZE.under); go(e, 1.6, { ly: -1 }); assert.ok(P.p.z < -93.3); assert.equal(P.low, 0, 'and stands up behind it');
-  e = make(); P = e.player; P.p.z = -87; go(e, .45, { ly: -1, pressed: ['sprint'] }); go(e, 1.4, { ly: -1, pressed: ['slide'] }); assert.ok(P.p.z < -93.3, `the slide ends at ${P.p.z}`);
+  let e = make(), P = e.player; go(e, 1.5, { ly: -1 }); assert.ok(P.p.z > -91.2, 'standing: a wall'); go(e, .4, { pressed: ['slide'] }); go(e, 1.3 / FEEL.crouch, { ly: -1 }); assert.ok(under(P)); go(e, .2); const z = P.p.z;
+  go(e, .5, { pressed: ['slide'] }); assert.equal(P.low, 1); assert.ok(P.tall < SIZE.under); go(e, .5, { pressed: ['jump'] }); assert.ok(P.grounded && P.low > .9 && Math.abs(P.p.z - z) < .05, 'stays where it is'); assert.ok(e.cam.y < SIZE.under); go(e, 3.5 / FEEL.crouch, { ly: -1 }); assert.ok(P.p.z < -93.3); assert.equal(P.low, 0, 'and stands up behind it');
+  e = make(); P = e.player; P.p.z = -88.2; go(e, .6, { ly: -1, pressed: ['sprint'] }); go(e, 1.4, { ly: -1, pressed: ['slide'] }); assert.ok(P.p.z < -93.3, `the slide ends at ${P.p.z}`);
   const R = rng(4); e = make(); P = e.player; for (let i = 0; i < 300; i++) { go(e, .15, { lx: R() * 2 - 1, ly: P.p.z < -92 ? 1 : -1, pressed: [['jump', 'roll', 'slide', 'sprint'][Math.floor(R() * 4)]] }, 60); if (P.p.z < -91.5 && P.p.z > -93 && Math.abs(P.p.x) < 9) assert.ok(P.p.y + P.tall < SIZE.under + .01, `${P.state} ${P.tall}`); }
 });
 test('low passages: enemies crouch through, some rooms cannot be left without one', () => {

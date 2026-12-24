@@ -32,7 +32,7 @@ test('look: separate axes, aiming multiplier, inverted Y', () => {
 test('the settings of ARC Raiders: 115 turns 287° a second, aiming a quarter of it; no dead zone, and still nothing at rest', () => {
   const s = defaultSettings(), deg = 180 / Math.PI; near(lookRate(1, 0, s).yaw * deg, 287.5); near(lookRate(0, 1, s).pitch * deg, -287.5); near(lookRate(1, 0, s, 1).yaw * deg, 71.875); near(lookRate(.485, 0, s).yaw * deg, 143.75);
   for (const ads of [0, 1]) for (const [x, y] of [[0, 0], [-0, 0], [NaN, 0]]) { const r = lookRate(x, y, s, ads); assert.ok(r.yaw === 0 && r.pitch === 0); } const least = lookRate(1e-300, 0, s); assert.ok(Number.isFinite(least.yaw) && least.yaw >= 0);
-  near(verticalFov(80) * deg, 80); near(verticalFov(80, 1) * deg, 44); near(2 * Math.atan(Math.tan(verticalFov(80) / 2) * 16 / 9) * deg, 112.3, .1);
+  near(verticalFov(80) * deg, 80); near(verticalFov(80, 1) * deg, 40); near(2 * Math.atan(Math.tan(verticalFov(80) / 2) * 16 / 9) * deg, 112.3, .1);
 });
 test('old saves start once from the numbers of ARC Raiders and keep the rest', () => {
   const s = cleanSettings(upgrade({ fov: 95, sensX: 300, sensY: 90, sensAds: .8, curve: 2, deadRight: .1, deadLeft: .2, volume: .3, invertY: true })), d = defaultSettings(); assert.deepEqual(s, { ...d, volume: .3, invertY: true });

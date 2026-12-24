@@ -1,9 +1,12 @@
 {
   "anvil": {"layers": [
-      {"prompt": "TrackType: SFX. A single gunshot from a heavy .44 magnum revolver, close microphone, instant sharp crack, deep powerful low-end punch, short echo in a large concrete hall", "seconds": 3, "gain": 1},
-      {"prompt": "TrackType: SFX. A single extremely loud .44 magnum revolver gunshot inside a huge empty concrete factory hall, instant sharp crack, massive low-end punch, long booming echo rolling away", "seconds": 4, "gain": 0.6},
-      {"prompt": "TrackType: SFX. Cinematic magnum gunshot, huge punch, explosive, deep boom, long reverb tail in a giant warehouse", "seconds": 4, "gain": 0.6, "below": 170}],
-    "picks": [[1, 1, 8], [13, 6, 4], [5, 8, 2]], "length": 2.4, "fade": 1.2, "level": 0.42},
+      {"prompt": "TrackType: SFX. A single gunshot from a heavy .44 magnum revolver, close microphone, instant sharp crack, deep powerful low-end punch, short echo in a large concrete hall", "seconds": 3, "gain": 0.8, "above": 1200, "shape": [[0, 0], [0.012, -6], [0.018, -40]]},
+      {"prompt": "TrackType: SFX. A single gunshot from a heavy .44 magnum revolver, close microphone, instant sharp crack, deep powerful low-end punch, short echo in a large concrete hall", "seconds": 3, "gain": 1, "at": 0.021},
+      {"prompt": "TrackType: SFX. A single extremely loud .44 magnum revolver gunshot inside a huge empty concrete factory hall, instant sharp crack, massive low-end punch, long booming echo rolling away", "seconds": 4, "gain": 0.6, "at": 0.021},
+      {"prompt": "TrackType: SFX. Cinematic magnum gunshot, huge punch, explosive, deep boom, long reverb tail in a giant warehouse", "seconds": 4, "gain": 0.8, "below": 170, "at": 0.021, "shape": [[0, 0], [0.08, 0], [0.2, -14]]}],
+    "tones": [[0, 0.018, [-31, -29, -19, -12, -9, -6, -3]], [0.018, 0.1, [-6, -10, -8, -10, -12, -9, -9]], [0.1, 0.25, [-19, -8, -5, -7, -10, -11, -15]], [0.25, 0.7, [-18, -8, -4, -6, -11, -20, -24]], [0.7, 2.4, [-16, -9, -4, -6, -10, -16, -20]]],
+    "course": [[0.0025, -13], [0.0075, -14], [0.0125, -17], [0.0175, -27], [0.0225, -16], [0.0275, -10], [0.0375, -11], [0.0525, -13], [0.0675, -17], [0.0775, -21], [0.1, -22], [0.65, -23], [0.85, -26], [1.05, -29], [1.35, -33.5], [1.7, -38.5], [2.4, -52]],
+    "picks": [[1, 1, 1, 8], [13, 13, 6, 4], [5, 5, 8, 2]], "length": 2.4, "fade": 0.5, "level": 0.33},
   "stitcher": {"layers": [
       {"prompt": "TrackType: SFX. A single gunshot from a small caliber submachine gun, close microphone, instant sharp crack, tight low-end punch, very short echo", "seconds": 2, "gain": 1},
       {"prompt": "TrackType: SFX. A single loud submachine gun shot, close, instant sharp crack, punchy low-end, echo in a large concrete hall", "seconds": 3, "gain": 0.8}],
