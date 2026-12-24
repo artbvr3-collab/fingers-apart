@@ -67,7 +67,7 @@ export class Nades {
     const { P, heal } = this; if (P.toss && (P.toss.t += h) > AFTER) P.toss = null; if (P.down > 0) { P.nade = P.toss = null; return; }
     if (pressed.includes('grenade')) { if (P.nade) this.away(); else { const i = heal.stock[heal.nade] ? heal.nade : [FRAG, SMOKE].find(q => heal.stock[q]) ?? heal.nade; if (heal.stock[i]) this.take(i); else this.eng.emit('healNo', { why: 'none', item: i }); return; } }
     const n = P.nade; if (!n) return;
-    if (pressed.includes('swap')) { this.away(); return; } if (pressed.includes('reload')) { this.away(); P.buf.reload = AWAY; return; }
+    if (pressed.includes('swap') || pressed.includes('melee')) { this.away(); return; } if (pressed.includes('reload')) { this.away(); P.buf.reload = AWAY; return; }
     if (P.swap) return; n.t += h; if (pressed.includes('fire')) { n.armed = true; n.free = false; }
     if (P.state === 'roll') { n.armed = n.armed && !!held.fire; n.free = false; n.arm = n.go = 0; return; }   // both arms are needed; who still holds the trigger goes on afterwards
     if (!n.armed || n.t < DRAW) return; if (!held.fire) n.free = true; n.arm += h; if (n.free && n.arm >= BACK && (n.go += h) >= SWING) this.launch(n.i);

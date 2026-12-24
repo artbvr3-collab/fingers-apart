@@ -22,6 +22,5 @@
 - [ ] T-541 New menu, full screen, sound without a click — the chosen building with the player behind the menu, settings in blocks, full screen and sound with the first press; open until the owner has tried it with a real pad in their browser (`notes/menu.md`)
 
 ## Next
-- [ ] T-543 Убрать оружие, быстрый бег без него и ближний бой — as in ARC Raiders: a short press of swap changes the gun, holding it puts the gun on the back; without it she runs with free arms (`P.bare` in `js/figure.js` already draws that) and a little faster; aiming or firing brings it back after a delay; a melee hit on a free button (RB or D-pad left), with and without a gun; strikes to look at: Quaternius Universal Animation Library 1 and 2, CC0 (Punch_Jab, Punch_Cross, Melee_Hook). Check the difficulty of the sites afterwards. After T-542
 
 ## Ideas

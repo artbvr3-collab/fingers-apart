@@ -50,7 +50,7 @@ export class Foe {
   constructor(kind, spot, rand, watch, weapon = STITCHER) {
     Object.assign(this, { kind, spot, rand, watch, weapon, hp: HEALTH, shield: SHIELD, ammo: GUNS[weapon].mag }); this.up = kind === 'camper' && !spot.low && rand() < .5; const p = this.up ? spot.out : spot; this.p = { x: p.x, y: p.y || 0, z: p.z }; this.v = { x: 0, y: 0, z: 0 };
     this.low = spot.low && kind === 'camper' ? 1 : 0; this.yaw = this.body = this.to(watch); this.dead = this.flash = 0; this.see = this.alert = this.vis = false; this.tick = rand() / 30; this.eye = 0; this.lost = 9; this.wait = 0; this.burst = 0; this.cool = 0; this.timer = this.between(STAY); this.rush = 0; this.met = null; this.stuck = 0; this.sway = rand() < .5 ? -1 : 1; this.hid = this.blind = this.deaf = 0; this.guess = this.wild = false;
-    this.news = Infinity; this.task = null; this.mute = this.cover = this.strike = false; this.answer = null; this.sting = this.bare = this.refused = this.retry = 0; this.near = this.stir = false; this.held = this.pass = 0; this.bold = rand(); if (kind === 'rat') this.low = spot.low ? 1 : 0;
+    this.news = Infinity; this.task = null; this.mute = this.cover = this.strike = false; this.answer = null; this.sting = this.bare = this.refused = this.retry = 0; this.near = this.stir = false; this.held = this.pass = this.daze = 0; this.bold = rand(); if (kind === 'rat') this.low = spot.low ? 1 : 0;
   }
   get role() { return this.task ? { hold: 'camper', press: 'pusher', go: 'go' }[this.task.do] : this.kind; }
   get speed() { return Math.hypot(this.v.x, this.v.z); }
@@ -60,12 +60,15 @@ export class Foe {
   to(q) { return Math.atan2(q.x - this.p.x, this.p.z - q.z); }
   between([a, b]) { return a + this.rand() * (b - a); }
   hear(at, soon, shot) { this.alert = true; this.news = 0; if (!this.see || !this.at) this.at = { x: at.x, y: at.y, z: at.z }; if (soon) this.rush = 3; if (shot) this.near = true; if (shot && this.blind && this.deaf <= 0) { this.guess = true; this.deaf = AGAIN; } }
+  /* the shock of the baton: thrown back a little, and for a moment it can do nothing. Who hit it is known */
+  stun(dir, { daze, push }, at) { this.daze = daze; this.burst = 0; this.reload = 0; this.answer = null; this.v.x = dir.x * push; this.v.z = dir.z * push; this.hit(); this.hear(at); }
   hit() { this.flash = 1; this.sting = STING; this.bare = BARE; }
 
   /* w: { P the player, nav, spots, free(spot), token(foe), shoot(foe, at) } */
   step(h, k, w) {
     this.flash = Math.max(0, this.flash - h * 9); this.kick = ease(this.kick, 0, 16, h); this.time += h; this.cool = Math.max(0, this.cool - h);
     if (this.dead > 0) { this.dead -= h; this.down = 1; return; }
+    if (this.daze > 0) { this.daze = Math.max(0, this.daze - h); const { p, v } = this, k = Math.exp(-6 * h); v.x *= k; v.z *= k; p.x += v.x * h; p.z += v.z * h; resolve(p, v, RADIUS, lerp(TALL, 1.1, this.low)); this.stand(h); return; }
     const { P } = w, up = P.down <= 0, d = Math.hypot(P.p.x - this.p.x, P.p.y - this.p.y, P.p.z - this.p.z);
     if ((this.tick -= h) <= 0) { this.tick += 1 / 30; const was = this.see; this.see = up && this.look(P, w); if (this.see) { this.hid = 0; this.guess = this.wild = this.cover = false; } else if (this.blind) { if (was) this.guess = true; if (this.alert && this.at) this.hid = HID; } }   // it vanishes: one burst at where it was
     this.hid = Math.max(0, this.hid - h); this.deaf = Math.max(0, this.deaf - h);

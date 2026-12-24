@@ -4,6 +4,7 @@
    once begun, is finished before the next one starts; a press made meanwhile waits for its turn. */
 import { ease, lerp, smooth, wrap, clamp } from './util.js';
 import { slope, support, resolve, floor, headroom, RISE } from './world.js';
+import { BATON } from './melee.js';
 
 /* Speeds, slide, roll and camera follow the owner's recording of ARC Raiders (notes/arc-raiders.md), in metres of a person 1.8 tall */
 export const FEEL = {
@@ -11,6 +12,8 @@ export const FEEL = {
   jog: 2.85, sprint: 5.3, aiming: 2.1, crouch: 1.65, healing: 1.6,   // every direction of a jog is as fast
   accel: 42, brake: 40, air: 10,              // m/s²: a jog is reached in 0.07 s, a full turn-round takes 0.14 s
   sprintIn: .45, sprintOut: .14,              // from a jog to a full sprint and back
+  bare: 1.12,                                 // times as fast in a jog and a sprint with the gun on the back; ours
+  stow: .42, unstow: .38,                     // seconds the swap button is held until the gun goes on the back; from there until it can shoot
   crouchIn: .26, crouchOut: .32,              // going down and standing up
   windup: .075, windupLow: .2,                // knees bend before a jump; longer from a crouch
   landing: .16, landingSlow: .72,             // after a jump: no new jump or roll, and slower legs
@@ -62,8 +65,10 @@ export class Player {
     this.dry = this.reloads = this.quicks = 0; this.heat = 0; this.mend = 15;   // mend: health that comes back by itself, per second
     this.healing = null; this.lock = false;                       // an item being used; the wheel of items is open, so no shooting
     this.nade = null; this.toss = null;                           // a grenade in the hand; the arm that has just thrown one (nades.js)
+    this.bare = false; this.keep = -1; this.drawing = 0;          // the gun is on the back; seconds the swap button has been held since a swap began, −1: let go; until the gun can shoot again
+    this.melee = null;                                            // a blow with the baton: { t, n: which one in a row, e: the hand, leap }, see melee.js
     this.weapon = 0; this.ammo = WEAPONS.map(w => w.mag); this.reload = 0; this.swap = 0; this.cool = 0; this.kick = 0; this.shots = 0; this.load = null;
-    this.buf = { jump: 0, roll: 0, slide: 0, fire: 0, swap: 0, reload: 0 }; this.tap = { left: 0, speed: 0, sprint: false }; this.heard = []; this.from = this.rest = 0; this.flow = false;   // the last press of crouch; the speed before a double press; what was pressed, a double press as a roll; the pause after a roll; running on out of one
+    this.buf = { jump: 0, roll: 0, slide: 0, fire: 0, swap: 0, reload: 0, melee: 0 }; this.tap = { left: 0, speed: 0, sprint: false }; this.heard = []; this.from = this.rest = 0; this.flow = false;   // the last press of crouch; the speed before a double press; what was pressed, a double press as a roll; the pause after a roll; running on out of one
     this.airTime = 0; this.hp = 100; this.shield = 0; this.hurt = 9; this.down = 0;
   }
   get tall() { const F = FEEL; return this.state === 'roll' ? F.low : this.state === 'slide' ? lerp(F.tall, F.low, Math.min(1, this.time / F.slideIn)) : lerp(F.tall, F.squat, smooth(0, 1, this.low)); }
@@ -93,13 +98,14 @@ export class Player {
   step(h, input, emit) {
     const F = FEEL, { p, v, buf } = this;
     let { x, y, held, pressed } = input;
-    if (this.down > 0) { this.down -= h; x = y = 0; held = {}; pressed = []; }
+    if (this.down > 0) { this.down -= h; x = y = 0; held = {}; pressed = []; this.melee = null; this.buf.melee = 0; }
     if (!buf.roll) this.from = 0; pressed = this.heard = this.twice(pressed); this.tap.left -= h; if (this.state !== 'roll') this.rest = Math.max(0, this.rest - h);
     if (this.lock || this.nade) { held = { ...held, fire: false }; pressed = pressed.filter(a => a !== 'fire' && !(this.nade && (a === 'swap' || a === 'reload'))); buf.fire = 0; }   // with a grenade in the hand these three belong to it
     for (const k in buf) if (k !== 'roll' || (!this.rest && !this.heavy)) buf[k] = Math.max(0, buf[k] - h);   // a roll waits for the legs
     for (const a of pressed) {
       if (a === 'jump' || a === 'roll' || a === 'fire') buf[a] = Math.max(buf[a], F.buffer);
       if (a === 'swap' || a === 'reload') buf[a] = SWAP;
+      if (a === 'melee' && !this.lock) buf.melee = BATON.next;
       if (a === 'slide') buf.slide = F.slideBuffer;
       if (a === 'sprint' && !this.healing) { this.sprint = true; this.want = 0; }
       if (a === 'shoulder') { this.shoulder = -this.shoulder; emit('shoulder'); }
@@ -109,7 +115,7 @@ export class Player {
     const m = Math.min(1, Math.hypot(x, y)), s = Math.sin(this.yaw), c = Math.cos(this.yaw);
     const wx = m ? (x * c - y * s) / Math.hypot(x, y) : 0, wz = m ? (x * s + y * c) / Math.hypot(x, y) : 0, push = m > F.push;   // where the stick points in the world
     if (m < .5 || Math.atan2(Math.abs(x), -y) > 1.4) this.sprint = false;     // sprint ends when the stick is let go or pulled back
-    const aiming = !!held.aim && this.state !== 'roll' && !this.healing, busy = aiming || held.fire || !!this.nade?.armed;
+    this.blow(h, emit); const aiming = !!held.aim && this.state !== 'roll' && !this.healing && !this.melee, busy = aiming || held.fire || !!this.nade?.armed || !!this.melee;
     if (this.goal || !this.low || this.state !== 'run') this.flow = false;
     this.running = this.sprint && !busy && this.state === 'run' && (this.low < .35 || this.flow);
     this.rush = clamp(this.rush + (this.running ? h / F.sprintIn : -h / F.sprintOut), 0, 1);
@@ -147,9 +153,9 @@ export class Player {
       const sp = this.speed; if (m && sp > .1) { v.x += wx * F.slideSteer * m * h * 4; v.z += wz * F.slideSteer * m * h * 4; const n = this.speed; if (n > sp) { v.x *= sp / n; v.z *= sp / n; } }
       if (this.speed < F.slideMin || this.time > F.slideTime) { this.settle(1, 1); this.want = held.slide ? 1 : 0; }   // stays down only while the button is held
     } else {
-      const slow = this.heavy > 0 ? F.landingSlow : 1, top = Math.min(this.healing ? F.healing : 99, slow * lerp(aiming ? F.aiming : lerp(F.jog, F.sprint, this.rush), F.crouch, this.flow ? 0 : smooth(0, 1, this.low))), tx = wx * m * top, tz = wz * m * top;
+      const slow = this.heavy > 0 ? F.landingSlow : 1, top = Math.min(this.healing ? F.healing : 99, slow * lerp(aiming ? F.aiming : lerp(F.jog, F.sprint, this.rush) * (this.bare ? F.bare : 1), F.crouch, this.flow ? 0 : smooth(0, 1, this.low))), tx = wx * m * top, tz = wz * m * top;
       const dx = tx - v.x, dz = tz - v.z, d = Math.hypot(dx, dz), a = (this.grounded ? push ? F.accel : F.brake : push ? F.air : 0) * h;
-      if (d > 0) { const k = Math.min(1, a / d); v.x += dx * k; v.z += dz * k; }
+      const { leap, t } = this.melee || {}; if (leap && t < BATON.hit && this.grounded) { v.x = leap.x; v.z = leap.z; } else if (d > 0) { const k = Math.min(1, a / d); v.x += dx * k; v.z += dz * k; }   // the step before a blow
     }
 
     /* up and down; the position uses the mean speed of the step, exact for constant gravity */
@@ -172,20 +178,32 @@ export class Player {
     this.hurt += h; if (this.hurt > 4 && this.down <= 0) this.hp = Math.min(100, this.hp + this.mend * h);
     return shot;
   }
+  /* the clock of the baton; another press in time follows with the next blow from the other side */
+  blow(h, emit) {
+    if (this.melee && ((this.melee.t += h) >= BATON.time || this.state === 'roll' || this.healing)) this.melee = null; const { melee: m, buf } = this;
+    if (!buf.melee || this.nade || this.healing || this.lock || this.state === 'roll' || m && m.t < BATON.next) return;
+    if (this.swap > HANDS) this.weapon = 1 - this.weapon; this.swap = this.reload = 0; this.keep = -1; this.load = null; buf.melee = buf.fire = 0; this.melee = { t: 0, n: m ? m.n + 1 : 0, e: m?.e ?? (this.bare ? 1 : -1) * (this.shoulder), done: false }; emit('swing', { n: this.melee.n });
+  }
   /* the weapon works apart from the legs; a sprint or a roll lowers it, and it needs a moment to come back up */
   hands(h, held, pressed, emit) {
     const F = FEEL, { buf } = this; this.cool = Math.max(0, this.cool - h); this.kick = ease(this.kick, 0, 16, h);
-    this.heat = Math.max(0, this.heat - (this.arms[this.weapon].calm || LOOSE.cool) * h); this.unready = this.running || this.healing || this.nade || this.state === 'roll' ? F.raise : Math.max(0, this.unready - h);
+    this.heat = Math.max(0, this.heat - (this.arms[this.weapon].calm || LOOSE.cool) * h); this.unready = this.running || this.healing || this.nade || this.melee || this.state === 'roll' ? F.raise : Math.max(0, this.unready - h);
     const gun = this.arms[this.weapon], back = gun.jolt ? Math.max(9, 4 / gun.every) : 9;   // a fast pistol is down again by the next shot
     this.punch.x = ease(this.punch.x, 0, back, h); this.punch.y = ease(this.punch.y, 0, back, h);
     if (this.climb) { const up = this.climb < 1e-4 ? this.climb : this.climb * (1 - Math.exp(-14 * h)); this.climb -= up; this.lift += up; }   // the rest of a kick that stays; engine.js adds `lift` to the look
     const R = gun.rounds; if (R && this.reload) { if (buf.fire && this.reload > R.shut && this.ammo[this.weapon]) { this.reload = R.shut; buf.fire = R.shut + .05; } this.ammo[this.weapon] = Math.max(this.ammo[this.weapon], gun.mag - (this.reload > R.shut ? Math.ceil((this.reload - R.shut) / R.each - 1e-9) : 0)); }   // round by round: what is in stays in, and the trigger shuts the cylinder
     if (this.reload > 0 && (this.reload -= h) <= 0) { this.reload = 0; if (this.load) this.load.full = true; if (!gun.rounds) this.ammo[this.weapon] = gun.mag; this.reloads++; if (this.fast) this.quicks++; emit('loaded', { quick: this.fast, weapon: this.weapon }); }
-    if (this.swap > 0) { const was = this.swap; this.swap = Math.max(0, was - h); if (was > HANDS && this.swap <= HANDS) this.weapon = 1 - this.weapon; }
-    if (buf.swap && !this.swap) { this.swap = SWAP; this.reload = 0; buf.swap = 0; emit('swap'); }
-    if (buf.reload && !this.reload && !this.swap && !this.healing) { buf.reload = 0; this.startReload(emit); }
+    /* On the back: whatever needs the gun brings it back, a shot waits for it. The swap button alone does so too, without a change */
+    this.drawing = Math.max(0, this.drawing - h); if (this.bare && !this.melee && !this.nade && !this.healing && this.state !== 'roll' && !this.lock && (held.fire || buf.fire || held.aim || buf.swap || buf.reload)) { this.bare = false; this.drawing = F.unstow; this.keep = -1; buf.swap = 0; if (buf.fire) buf.fire = F.unstow + F.buffer; if (buf.reload) buf.reload = F.unstow + F.buffer; emit('unstow'); }
+    /* a swap: pressed shortly the other gun comes up; as long as the button is held none does, and after `stow` the one it was goes on the back */
+    if (this.keep >= 0) this.keep = held.swap ? this.keep + h : -1;
+    if (this.swap > 0) {
+      const was = this.swap; this.swap = Math.max(0, was - h); if (was > HANDS && this.swap <= HANDS) { if (this.keep >= F.stow) { this.swap = 0; this.keep = -1; this.bare = true; this.quiet = 0; emit('bare'); } else if (this.keep >= 0) this.swap = HANDS + 1e-6; else this.weapon = 1 - this.weapon; }
+    }
+    if (buf.swap && !this.swap && !this.melee) { this.swap = SWAP; this.reload = 0; buf.swap = 0; this.keep = 0; emit('swap'); }
+    if (buf.reload && !this.reload && !this.swap && !this.healing && !this.melee && !this.drawing) { buf.reload = 0; this.startReload(emit); }
     if (!held.fire) this.clicked = false;
-    const w = this.arms[this.weapon]; if (!(w.auto ? held.fire || buf.fire : buf.fire) || this.cool || this.reload || this.swap || this.unready || this.state === 'roll') return false;
+    const w = this.arms[this.weapon]; if (!(w.auto ? held.fire || buf.fire : buf.fire) || this.cool || this.reload || this.swap || this.unready || this.bare || this.drawing || this.melee || this.state === 'roll') return false;
     buf.fire = 0; if (!this.ammo[this.weapon]) { if (!this.strict) this.startReload(emit); else if (!this.clicked) { this.clicked = true; this.dry++; emit('empty'); } return false; }
     this.ammo[this.weapon]--; this.cool = w.every; this.kick = 1; this.shots++;
     return true;

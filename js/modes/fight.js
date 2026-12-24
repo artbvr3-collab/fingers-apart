@@ -3,6 +3,7 @@
    everybody. Where the fight is, who waits there and what a knockdown does belongs to the places: rooms.js, factory.js. */
 import { Mode } from './mode.js';
 import { GUNS, HEALTH, SHIELD, STITCHER, ANVIL, damageOf, wound } from '../core/combat.js';
+import { BATON } from '../core/melee.js';
 import { foeTune, BULLET, HEAD, HEAR } from '../core/foe.js';
 import { Heal, ITEMS, HEALS } from '../core/heal.js';
 import { cast, floor } from '../core/world.js';
@@ -18,7 +19,7 @@ export class Fight extends Mode {
   get items() { return HEALS; }
   constructor(eng, o) {
     super(eng, { length: Infinity, ...o }); const P = eng.player; P.arms = GUNS; P.strict = true; P.weapon = STITCHER; P.ammo = GUNS.map(w => w.mag); P.hp = HEALTH; P.shield = SHIELD; P.mend = 0;
-    Object.assign(this, { shots: [], deaths: 0, taken: 0, kills: 0, time: 0, fired: 0, landed: 0, heads: 0 }); this.heal = new Heal(P, eng.emit, this.items); this.saved = this.heal.save();
+    Object.assign(this, { shots: [], deaths: 0, taken: 0, kills: 0, time: 0, fired: 0, landed: 0, heads: 0, blows: 0 }); this.heal = new Heal(P, eng.emit, this.items); this.saved = this.heal.save();
   }
   metered(a) { return super.metered(a) && !(this.eng.player.nade && (a === 'swap' || a === 'reload')); }   // there they only put the grenade away
   get occupied() { const P = this.eng.player; return !!(this.heal?.open || P.nade); }
@@ -65,10 +66,15 @@ export class Fight extends Mode {
     if (P.hp <= 0) { this.killer = s.by; P.hp = HEALTH; P.shield = SHIELD; P.down = 1.5; P.sprint = false; P.want = 0; this.fallen = true; this.deaths++; this.eng.emit('down'); }
   }
   /* on the feet again: here, looking there, with everything of the last save */
-  stand(at, yaw) { const { eng } = this, P = eng.player; P.p = at; P.v = { x: 0, y: 0, z: 0 }; P.hp = HEALTH; P.shield = SHIELD; P.hurt = 9; P.ammo = GUNS.map(w => w.mag); P.reload = P.swap = P.low = P.want = P.goal = P.spring = 0; P.grounded = true; P.go('run'); P.punch = { x: 0, y: 0 }; P.reach = null; P.heat = 0; this.heal.restore(this.saved); eng.face(yaw); eng.snap(); }
+  stand(at, yaw) { const { eng } = this, P = eng.player; P.p = at; P.v = { x: 0, y: 0, z: 0 }; P.hp = HEALTH; P.shield = SHIELD; P.hurt = 9; P.ammo = GUNS.map(w => w.mag); P.melee = null; P.bare = false; P.keep = -1; P.reload = P.swap = P.drawing = P.low = P.want = P.goal = P.spring = 0; P.grounded = true; P.go('run'); P.punch = { x: 0, y: 0 }; P.reach = null; P.heat = 0; this.heal.restore(this.saved); eng.face(yaw); eng.snap(); }
   alarm() { const P = this.eng.player; for (const f of this.eng.foes) if (f.dead <= 0) f.hear(P.p, false, true); }
   hitEnemy(damage, weapon, far, head) {
     const { eng } = this, e = eng.enemy; if (this.t < 0 || this.over || e.dead > 0) return; this.fired++; this.landed++; this.alarm(); if (head) this.heads++; if (wound(e, damageOf(weapon, head)).broke) eng.emit('crack', { at: { ...e.p } }); if (e.hp <= 0) this.fell(e, head);
+  }
+  /* the baton has met somebody. No shot: hits and misses stay what they were, and only he knows of it */
+  clubbed(e, dir) {
+    if (this.t < 0 || this.over || e.dead > 0) return; const { eng } = this, P = eng.player, broke = wound(e, BATON.damage).broke, at = { x: e.p.x - dir.x * .2, y: e.p.y + e.height * .8, z: e.p.z - dir.z * .2 }; e.stun(dir, BATON, P.p); this.blows++;
+    eng.emit('zap', { at, kill: e.hp <= 0 }); if (broke) eng.emit('crack', { at: { ...e.p } }); if (e.hp <= 0) this.fell(e);
   }
   /* an enemy is down, by whatever */
   fell(e, head = false) {
@@ -76,5 +82,5 @@ export class Fight extends Mode {
   }
   missed() { if (this.t < 0 || this.over) return; this.fired++; this.alarm(); }
   get clock() { return Math.max(0, this.t); }
-  result() { const P = this.eng.player, { deaths, taken, kills, fired, landed, heads } = this; return { ...super.result(), deaths, taken: Math.round(taken), kills, fired, landed, heads, reloads: P.reloads, quicks: P.quicks, used: this.heal.used, healed: Math.round(this.heal.healed), pace: kills ? this.time / kills : null }; }
+  result() { const P = this.eng.player, { deaths, taken, kills, fired, landed, heads } = this; return { ...super.result(), deaths, taken: Math.round(taken), kills, fired, landed, heads, blows: this.blows, reloads: P.reloads, quicks: P.quicks, used: this.heal.used, healed: Math.round(this.heal.healed), pace: kills ? this.time / kills : null }; }
 }
