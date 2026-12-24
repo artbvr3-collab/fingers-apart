@@ -27,7 +27,7 @@ export const SETTINGS = [
   { id: 'full', block: 'picture', name: 'Full screen', hint: 'Opens with your first press. To leave it, turn this off or hold Esc.', bool: true, def: true },
   { id: 'fov', block: 'picture', name: 'Field of view', hint: 'The number of ARC Raiders, counted up and down. 80 is about 112° across a 16:9 screen.', min: 60, max: 80, step: 1, def: 80, show: v => `${v}°` },
   { id: 'bright', block: 'picture', name: 'Brightness', hint: 'Raise it if you lose enemies in the dark.', min: .5, max: 2, step: .1, def: 1, show: v => `${Math.round(v * 100)}%` },
-  { id: 'detail', block: 'picture', name: 'Light detail', hint: 'Lower it if the picture is not smooth.', min: 0, max: 2, step: 1, def: 2, show: v => ['Low', 'Medium', 'High'][Math.round(v)] },
+  { id: 'detail', block: 'picture', name: 'Light detail', hint: 'Lower it if the picture is not smooth. Ultra lights every pixel of the screen, up to 4K, and is meant for a strong graphics card.', min: 0, max: 3, step: 1, def: 2, show: v => ['Low', 'Medium', 'High', 'Ultra'][Math.round(v)] },
   { id: 'shake', block: 'picture', name: 'Camera shake', hint: 'From shots, blasts and hits. It never moves your aim.', min: 0, max: 1, step: .1, def: 1, show: v => v ? `${Math.round(v * 100)}%` : 'Off' },
   { id: 'volume', block: 'sound', name: 'Volume', min: 0, max: 1, step: .05, def: .5, show: v => v ? `${Math.round(v * 100)}%` : 'Off' },
   { id: 'real', block: 'sound', name: 'New sounds', hint: 'Guns, moves, grenades and hits from sound files. Off: the old synthesised ones.', bool: true, def: true },
