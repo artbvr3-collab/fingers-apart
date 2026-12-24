@@ -4,7 +4,7 @@
    A knockdown starts one area over: the one of whoever shot, and the one the player fell in. Clear areas stay clear,
    in the others whoever is down stays down, and the player gets up at the nearest checkpoint nobody can see. `way` leads: to the nearest area that is not clear, inside one of them
    only after a while without anybody in sight. `place`: which site, one of core/sites.js. */
-import { Fight, MERCY } from './fight.js';
+import { Fight } from './fight.js';
 import { GUNS, BLAST, blastAt, spare, wound } from '../core/combat.js';
 import { Foe, TALL } from '../core/foe.js';
 import { Floors, CELL } from '../core/nav.js';
@@ -74,7 +74,7 @@ export class Site extends Fight {
     this.lead();
   }
   done(z) {
-    if (z.clear) return; const { level } = this; z.clear = true; this.cleared++; this.diff.hit(1); this.swing(true, ...level.gates.filter(g => g.from === z.id || g.to === z.id)); const left = level.zones.filter(q => !q.clear).length; this.eng.emit('open', { area: z.name, left });
+    if (z.clear) return; const { level } = this; z.clear = true; this.cleared++; this.swing(true, ...level.gates.filter(g => g.from === z.id || g.to === z.id)); const left = level.zones.filter(q => !q.clear).length; this.eng.emit('open', { area: z.name, left });
     if (!left) { const n = 2 + (this.rand() < this.foe.third), { crew, yard } = this.plan, zone = level.zones.find(q => q.id === crew.zone); this.final = Array.from({ length: n }, (_, i) => { const p = { x: crew.at[i], y: yard.y, z: yard.z - .6 }; return { ...this.pick(), kind: i === 1 ? 'runner' : 'pusher', zone, watch: { ...crew.watch }, spot: { ...p, out: p } }; }); this.people(); for (const f of this.eng.foes) f.hear(this.eng.player.p); this.swing(true, level.gates.find(g => g.id === 'exit')); this.eng.emit('gate'); }
     this.next = null; this.save();
   }
@@ -96,7 +96,7 @@ export class Site extends Fight {
   again() {
     this.fallen = false; const { eng, level, nav } = this, { p } = eng.player, by = this.final ? null : this.killer?.zone; this.shots = []; this.nades.clear();
     for (const c of this.final || level.zones.filter(z => z === by || z.id === this.at(p)).flatMap(z => z.cast)) c.gone = false;
-    if (by) { by.falls = (by.falls || 0) + 1; if (by.falls % MERCY === 0 && by.cast.length > 1) by.cast = by.cast.filter(c => c !== this.killer.from); } this.people([]); this.loot.forEach((l, i) => { l.taken = this.saved.loot[i]; });
+    this.people([]); this.loot.forEach((l, i) => { l.taken = this.saved.loot[i]; });
     const from = { ...p }, at = this.checkpoint(from); this.stand({ ...at }, 0); this.idle = this.inside = 0; this.lead(); const w = this.way; if (w?.to) eng.face(Math.atan2(w.x - at.x, at.z - w.z)); else { const q = nav.ahead(nav.field(from.x, from.z, from.y), at.x, at.z, at.y); if (q) eng.face(Math.atan2(q.x - at.x, at.z - q.z)); }
   }
   checkpoint(from) {

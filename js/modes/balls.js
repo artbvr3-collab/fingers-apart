@@ -4,7 +4,7 @@
    Nothing on the screen orders a press, the situation does. The kinds join one at a time in every run. */
 import { Mode } from './mode.js';
 import { Ball } from '../core/enemy.js';
-import { WEAPONS, HIP, SWAP, cameraOf } from '../core/player.js';
+import { FEEL, WEAPONS, HIP, SWAP, cameraOf } from '../core/player.js';
 import { BLOCKS, HALF_X, HALF_Z, block, setCover, cast, clear, support } from '../core/world.js';
 import { RAD, clamp, lerp } from '../core/util.js';
 import { MAX } from '../core/difficulty.js';
@@ -52,7 +52,7 @@ export class Balls extends Mode {
       if (Math.abs(x) > HALF_X - HALF || Math.abs(z) > HALF_Z - HALF || Math.max(Math.abs(x - P.p.x), Math.abs(z - P.p.z)) < HALF + .45) continue;
       const b = block([x, z, HALF, HALF, 3.1]); if (BLOCKS.some(o => b.x0 < o.x1 && b.x1 > o.x0 && b.z0 < o.z1 && b.z1 > o.z0)) continue;
       setCover(b); const ball = new Ball(P.p, yaw, far, this.tune, this.rand, { ...FAR, sway: .22 }), y = support(q.x, q.z, 9, .3) + ball.high;
-      const sees = (to, ads) => [-.22, 0, .22].map(d => clear(cameraOf({ p: P.p, yaw, pitch: 0, ads, eye: 1.5, dip: 0, side: to, punch: { x: 0, y: 0 } }, cast), { x: q.x + c * d, y, z: q.z + s * d }));
+      const sees = (to, ads) => [-.22, 0, .22].map(d => clear(cameraOf({ p: P.p, yaw, pitch: 0, ads, eye: FEEL.eye, dip: 0, side: to, punch: { x: 0, y: 0 } }, cast), { x: q.x + c * d, y, z: q.z + s * d }));
       if ([0, 1].every(ads => sees(side, ads).every(Boolean) && !sees(-side, ads).some(Boolean)) && !exposed(P, { ...q, y })) { this.eng.enemy = ball; this.side = side; this.cover = { b, k: 0, up: true }; return true; }
       setCover(null);
     }

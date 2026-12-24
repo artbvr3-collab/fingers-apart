@@ -15,7 +15,7 @@ export class Floors {
       const x = this.x(i), z = this.z(j), near = index.at(x, z).filter(b => far(b, x, z) < r), tops = [level.base]; first[c] = X.length;
       for (const b of near) if (!b.thin && !b.step && b.kind !== 'roof' && x > b.x0 - .02 && x < b.x1 + .02 && z > b.z0 - .02 && z < b.z1 + .02) tops.push(b.y1);
       for (const q of ramps) { const h = rampAt(q, x, z); if (h > -Infinity) tops.push(h); }
-      for (const y of [...new Set(tops)].sort((a, b) => a - b)) if (!near.some(b => b.y1 > y + (b.step ? RISE : .3) && b.y0 < y + LOW)) { X.push(x); Y.push(y); Z.push(z); }
+      for (const y of [...new Set(tops)].sort((a, b) => a - b)) if (!near.some(b => b.y1 > y + (b.step ? RISE : .3) && b.y0 < y + LOW)) { if (Y.length > first[c] && y - Y.at(-1) <= .3) Y[Y.length - 1] = y; else { X.push(x); Y.push(y); Z.push(z); } }   // the foot of a stair lies on the floor: feet stand on the higher one (`support`), and a node of its own below it would have no way in
     }
     first[this.w * this.h] = X.length; const n = this.n = X.length; this.X = X; this.Y = Y; this.Z = Z; this.walk = new Int32Array(n * 4).fill(-1); this.drop = new Int32Array(n * 4).fill(-1); this.from = Array.from({ length: n }, () => []);
     for (let j = 0, c = 0; j < this.h; j++) for (let i = 0; i < this.w; i++, c++) for (let u = first[c]; u < first[c + 1]; u++) SIDES.forEach(([a, b], s) => {

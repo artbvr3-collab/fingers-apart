@@ -35,19 +35,19 @@ const app = {
   offers(place) { return !!siteOf(place) || this.old && (place === 'any' || PLACES.some(p => p.id === place)); },
   get lit() { return !!scene?.traced(this.state === 'menu' ? this.pick : this.place); },   // the light of the site is traced
   get sharp() { return this.state === 'play' ? this.pace.sharp : 1; },   // a menu is one still frame, it can be sharp
-  changed() { store.save(); setVolume(this.settings.volume); setReal(this.settings.real); setHits(this.settings.hits); if (this.state !== 'play') this.still = true; },
+  changed() { store.save(); const m = this.eng?.mode; if (m?.id === 'rooms') m.diff.level = this.settings.level; setVolume(this.settings.volume); setReal(this.settings.real); setHits(this.settings.hits); if (this.state !== 'play') this.still = true; },
   /* place: a site or, with ?old, one of the older buildings or 'any' for a new one of them every time; left out, the last choice stays; what the menu does not offer becomes the first site */
   start(id, place) {
     if (!this.input.raw) { ui.check(); return; } if (place) this.pick = place; if (id === 'rooms') { if (!this.offers(this.pick)) this.pick = SITES[0].id; const other = PLACES.filter(p => p.id !== this.place); this.place = this.pick !== 'any' ? this.pick : other[Math.floor(Math.random() * other.length)].id; }
     const runs = store.last('track', 6), counts = {}; for (const r of runs) for (const [a, v] of Object.entries(r.tax.acts)) counts[a] = (counts[a] || 0) + v.n;
-    this.eng = new Engine(this.settings); new (id === 'rooms' && siteOf(this.place) ? Site : MODES[id])(this.eng, { level: nextStart(store.levels[id] ?? (id === 'balls' ? store.levels.precise : id === 'rooms' ? store.levels.balls * .5 : 0)), counts, place: this.place }); scene.reset(); this.go(); this.wait = 0;
+    this.eng = new Engine(this.settings); new (id === 'rooms' && siteOf(this.place) ? Site : MODES[id])(this.eng, { level: id === 'rooms' ? this.settings.level : nextStart(store.levels[id] ?? (id === 'balls' ? store.levels.precise : 0)), counts, place: this.place }); scene.reset(); this.go(); this.wait = 0;
   },
   go() { scene.ready(); ui.hide(); hudBox.hidden = false; document.body.classList.add('play'); this.state = 'play'; this.pace.start(this.eng.level ? 'rooms' : 'pool'); setPlace(this.eng.mode.id === 'rooms' ? this.place : 'pool'); },
   stop() { hudBox.hidden = true; document.body.classList.remove('play'); this.still = true; setPlace(null); },
   pause(why) { if (this.state !== 'play') return; this.state = 'pause'; this.stop(); ui.pause(this.eng.mode.id, why); ui.settle(); },
   resume() { if (!this.input.raw) return; this.eng.mode.heal?.relax(); this.go(); this.wait = 1; },
   quit() { this.state = 'menu'; this.eng = null; this.stop(); ui.menu(); },
-  finish() { const m = this.eng.mode, run = { at: Date.now(), ...m.result() }; store.levels[m.id] = m.diff.level; store.addRun(run); this.state = 'results'; this.stop(); play({ name: 'end' }); ui.results(run); ui.settle(); },
+  finish() { const m = this.eng.mode, run = { at: Date.now(), ...m.result() }; if (m.id !== 'rooms') store.levels[m.id] = m.diff.level; store.addRun(run); this.state = 'results'; this.stop(); play({ name: 'end' }); ui.results(run); ui.settle(); },
 };
 const ui = new UI(app), hud = new Hud(), stage = poster();
 

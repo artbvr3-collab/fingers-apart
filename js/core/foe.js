@@ -22,6 +22,7 @@ export const foeTune = level => {
   const at = (a, b) => lerp(a, b, clamp(level / MAX, 0, 1));
   return {
     react: at(.55, .28), error: at(.066, .038),   // seconds; radians
+    first: at(1.6, 1.1),                         // how much worse it aims in the first 1.2 seconds of seeing somebody
     lead: at(.3, .85), rest: at(1.4, .8),        // how well it leads a runner; seconds between bursts
     burst: Math.round(at(4, 7)), speed: at(2, 3.7), turn: at(4.5, 9),
     flee: at(.45, .9),                           // how often it runs from a frag
@@ -49,7 +50,7 @@ export class Foe {
   constructor(kind, spot, rand, watch, weapon = STITCHER) {
     Object.assign(this, { kind, spot, rand, watch, weapon, hp: HEALTH, shield: SHIELD, ammo: GUNS[weapon].mag }); this.up = kind === 'camper' && !spot.low && rand() < .5; const p = this.up ? spot.out : spot; this.p = { x: p.x, y: p.y || 0, z: p.z }; this.v = { x: 0, y: 0, z: 0 };
     this.low = spot.low && kind === 'camper' ? 1 : 0; this.yaw = this.body = this.to(watch); this.dead = this.flash = 0; this.see = this.alert = this.vis = false; this.tick = rand() / 30; this.eye = 0; this.lost = 9; this.wait = 0; this.burst = 0; this.cool = 0; this.timer = this.between(STAY); this.rush = 0; this.met = null; this.stuck = 0; this.sway = rand() < .5 ? -1 : 1; this.hid = this.blind = this.deaf = 0; this.guess = this.wild = false;
-    this.news = Infinity; this.task = null; this.mute = this.cover = this.strike = false; this.answer = null; this.sting = this.bare = this.refused = this.retry = 0; this.near = this.stir = false; this.bold = rand(); if (kind === 'rat') this.low = spot.low ? 1 : 0;
+    this.news = Infinity; this.task = null; this.mute = this.cover = this.strike = false; this.answer = null; this.sting = this.bare = this.refused = this.retry = 0; this.near = this.stir = false; this.held = this.pass = 0; this.bold = rand(); if (kind === 'rat') this.low = spot.low ? 1 : 0;
   }
   get role() { return this.task ? { hold: 'camper', press: 'pusher', go: 'go' }[this.task.do] : this.kind; }
   get speed() { return Math.hypot(this.v.x, this.v.z); }
@@ -152,10 +153,10 @@ export class Foe {
       if (!this.alert || !this.at) goal = this.spot; else if (d > 2.8 || !this.see) goal = this.hid || w.crew ? this.at : w.P.p; else { goal = { y: p.y, x: p.x + (p.z - w.P.p.z) / d * this.sway, z: p.z - (p.x - w.P.p.x) / d * this.sway }; if (this.timer <= 0) { this.sway = -this.sway; this.timer = .6 + this.rand(); } }   // near enough: steps from side to side
       if (this.rush) fast *= 1.35; else if (this.see || this.reload) fast *= .75;
     }
-    let tx = 0, tz = 0; const other = Math.abs((goal.y || 0) - p.y) > .6, left = Math.hypot(goal.x - p.x, goal.z - p.z) + (other ? 2 : 0);   // `other`: another floor, the way there is never straight
+    let tx = 0, tz = 0; const other = Math.abs((goal.y || 0) - p.y) > .6, left = Math.hypot(goal.x - p.x, goal.z - p.z) + (other ? 2 : 0); this.left = left;   // `other`: another floor, the way there is never straight
     if (left > .12) {
       let q = goal; const far = task?.way && left > 1.6; if (left > .9 && (far || other || !(nav.direct ? nav.direct(p, goal) : clear({ x: p.x, y: .5, z: p.z }, { x: goal.x, y: .5, z: goal.z }, RADIUS + .02)))) {
-        if (far) this.way = null; else { this.path = (this.path || 0) - h; if (!this.way || this.path <= 0 || this.goal !== goal) { this.goal = goal; this.path = .35; this.way = nav.field(goal.x, goal.z, goal.y); } } q = nav.ahead(far ? task.way : this.way, p.x, p.z, p.y) || goal; }
+        const step = far && nav.ahead(task.way, p.x, p.z, p.y); if (step) { this.way = null; q = step; } else { this.path = (this.path || 0) - h; if (!this.way || this.path <= 0 || this.goal !== goal) { this.goal = goal; this.path = .35; this.way = nav.field(goal.x, goal.z, goal.y); } q = nav.ahead(this.way, p.x, p.z, p.y) || goal; } }   // a planned way is a narrow strip: whoever has left it takes the usual one
       const x = q.x - p.x, z = q.z - p.z, l = Math.hypot(x, z) || 1, s = Math.min(fast, left * 7); tx = x / l * s; tz = z / l * s;
     }
     const a = Math.min(1, 16 * h / (Math.hypot(tx - v.x, tz - v.z) || 1)); v.x += (tx - v.x) * a; v.z += (tz - v.z) * a;

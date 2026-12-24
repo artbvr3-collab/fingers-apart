@@ -23,7 +23,25 @@ time, and hands out tasks. A new map needs nothing of its own: everything comes 
 - No news for 8 s: one looks at the last place and up to three hiding places near by, then all go home.
 - Nobody has to be hunted for: after 6 s in an area pushers get a hint every 8 s; after 20 s without contact the nearest one comes, after 40 s a rat too.
 - The last crew has no area (`hunt`) and gets a hint every 4 s.
-- Damage, health and the number of shooters at a time (`TOKENS`) are untouched.
+- Damage and health are untouched. `TOKENS` in `fight.js`: one enemy shoots at a time below level 2, two from there on (until 2026-12-24 from level 4).
+- After a knockdown the enemies of the area where the player fell, and of the area of whoever shot, come back, those already down too. Clear areas stay clear.
+
+## Difficulty (2026-12-24)
+The owner's wish: fights a little harder without crowds, better aim, and no automatic easing: only the player's hand changes the difficulty.
+- The setting `level` (0 to 10, default 3; slider in the menu and in the settings) counts at once, also during a run; only how many enemies there are is dealt at its start.
+- Nothing in a building changes it: not wounds, knockdowns, kills or clear areas. The old mercy, one enemy fewer after three knockdowns in one place, is gone.
+- `first` in `foeTune`: how much worse somebody aims in the first 1.2 s of seeing the player, 1.6 at level 0 to 1.1 at level 10 (was 1.8 always).
+- The modes outside the buildings stay adaptive on purpose.
+
+The pretend player (`tests/bot.mjs`) turns the level down by one after each knockdown, takes the second gun instead of reloading before an enemy, and goes out of sight to reload or heal.
+Eight runs of up to 4 minutes at a fixed level 1 / 3 / 6 with the speeds and guns of 2026-12-24, before → after this change: damage taken per minute, factory 137 / 163 / 221 → 132 / 203 / 303, institute 106 / 158 / 262 → 152 / 217 / 405.
+Still, a few dealt hands (two pushers in a small first room) can hold it up for minutes.
+
+## Nobody stands wedged (2026-12-24)
+Enemies could hang for good in the Institute. Three causes, all covered by `tests/stuck.test.mjs`:
+- The foot of a stair had two nodes on top of each other in `Floors`, and no way led into the lower one. Heights within .3 m are one node now, the higher one, as `support` has it.
+- A planned way (`wary`) is a narrow strip. Whoever left it, by dropping from a ledge for example, walked straight at the goal and into a railing; now it takes the usual way (`move` in `foe.js`).
+- Somebody standing in a narrow place held up whoever wanted past, the push apart undid every step. After `HELD` seconds on the spot the two may pass through each other for `PASS` seconds (`act` in `fight.js`).
 
 ## Under fire (2026-12-24)
 The owner's complaint: enemies stood like posts while being shot at. Now a hit, or now and then a near miss, gets an `answer` after a short

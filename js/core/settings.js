@@ -5,6 +5,7 @@ const HIT_SETS = ['Punch', 'Arcade', 'Signal'];   // the sets of js/hits.js, in 
 export const UNIT = 2.5;
 const px = v => v ? `${v} px` : 'hidden';
 export const SETTINGS = [
+  { id: 'level', head: 'Factory and Institute', name: 'Difficulty', hint: 'Stays where you put it. Enemies react and aim better, more of them shoot at once. How many there are is dealt at the start of a run.', min: 0, max: 10, step: .5, def: 3, show: v => v.toFixed(1) },
   { id: 'fov', head: 'As in ARC Raiders', name: 'Field of view', hint: 'The number of ARC Raiders, counted up and down. 80 is about 112° across a 16:9 screen.', min: 60, max: 80, step: 1, def: 80, show: v => `${v}°` },
   { id: 'sensX', name: 'Horizontal sensitivity', hint: `The number of ARC Raiders. 1 is ${UNIT}° a second with the stick all the way over.`, min: 10, max: 400, step: 1, def: 115, show: v => `${v}` },
   { id: 'sensY', name: 'Vertical sensitivity', hint: 'The number of ARC Raiders, in the same units.', min: 10, max: 400, step: 1, def: 115, show: v => `${v}` },
@@ -37,6 +38,7 @@ export function cleanSettings(saved) {
   for (const s of SETTINGS) { const v = saved?.[s.id]; if (s.bool ? typeof v === 'boolean' : Number.isFinite(v)) out[s.id] = s.bool ? v : Math.min(s.max, Math.max(s.min, v)); }
   return out;
 }
-/* The angle up and down, the same on any window. The zoom of ARC Raiders with a pistol: from 80° to 44° */
-const RAD = Math.PI / 180, ZOOM = Math.tan(22 * RAD) / Math.tan(40 * RAD);
-export const verticalFov = (deg, ads = 0) => 2 * Math.atan(Math.tan(deg * RAD / 2) * (1 - (1 - ZOOM) * ads));
+/* The angle up and down, the same on any window. ARC Raiders halves it while aiming with a pistol (80° to 40°), step by step in degrees;
+   a sprint leaves it alone */
+const RAD = Math.PI / 180, ZOOM = .5;
+export const verticalFov = (deg, ads = 0) => deg * RAD * (1 - (1 - ZOOM) * ads);
