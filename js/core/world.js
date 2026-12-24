@@ -45,6 +45,8 @@ export function stairAt(x, z, y) {
   if (level?.ramps) for (const q of level.ramps) { const h = q.n ? rampAt(q, x, z) : -Infinity; if (Math.abs(h - y) > 1) continue; const k = Math.max(0, Math.min(q.n, Math.ceil(((q.along === 'x' ? x : z) - q.a) / (q.b - q.a) * q.n - .5))); return { q, k, y: q.y0 + (q.y1 - q.y0) * k / q.n }; }
   return null;
 }
+/* all slopes of the place in force */
+export const ramps = () => level?.ramps || [];
 /* the middle of step k along the stair */
 export const stepMid = (q, k) => q.a + (q.b - q.a) * k / q.n;
 

@@ -12,6 +12,7 @@ import { surveying } from './core/site-trace.js';
 import { Works } from './gl-site.js';
 import { Bake } from './bake.js';
 import { figure } from './figure.js';
+import { Fall } from './fall.js';
 import { Thrown } from './thrown.js';
 import { Baton } from './baton.js';
 import { Flares } from './flares.js';
@@ -34,6 +35,7 @@ const FOE_PARTS = { suit: FOES.suit, plate: FOES.red, pack: FOES.dark, head: FOE
 const FADE = .3, SPOT = 1.6, DIM = .012, FIRST = 30, REST = 9, PLAY = 2, NEARLY = 160, COME = 1.6;   // a site: seconds in which a lamp takes the place of another; metres after which the choice is made anew; the least share of a lamp that counts; milliseconds of the first frame for the bounced light; of a frame for the traced light, in a menu and in play; what is left of it is done at once if it is less than that; seconds in which it comes in during play
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
 
+const LIES = { most: 6, long: 20, fade: 1.2, near: 8, throws: [5, 1.4] };   // bodies on the floor: so many at once, the oldest goes first; seconds one lies there and takes to vanish; metres from a frag that throws whoever it kills, metres a second right beside it and at the edge
 const NEAR = [.4, .75];   // metres from the camera at which the figure is gone and fully there, indoors
 const HITS = [C.red, C.white, C.sun], HEADS = [C.sun, C.white], SHARDS = [C.aqua, C.white], DUST = [C.white, C.tile, C.aqua], BRASS = [C.sun];
 
@@ -84,7 +86,7 @@ export class Scene {
   /* LAMPS of its lamps throw the shadows of what moves, those that give most to what can be seen from here and have somebody near; they take turns softly */
   shine(level, cam, dt, eng, p) {
     const gates = level.gates.map(g => +(g.k > .3)).join(''); if (gates !== this.gatesWere) { this.gatesWere = gates; this.ranks.clear(); } const key = [cam.x, cam.y, cam.z].map(v => Math.round(v / SPOT)).join(), jump = !this.eye || Math.hypot(cam.x - this.eye.x, cam.y - this.eye.y, cam.z - this.eye.z) > 4 || this.clock < .1; this.eye = { x: cam.x, y: cam.y, z: cam.z };
-    let list = this.ranks.get(key); if (!list) this.ranks.set(key, list = works.rank(level, this.eye, cast, clear)); const moves = [p, ...(eng.mate?.here ? [eng.mate.p] : []), ...eng.foes.map(f => f.p), ...level.gates.filter(g => g.k < 1 && Math.hypot(g.x - cam.x, g.z - cam.z) < 24).map(g => ({ x: g.x, y: g.y, z: g.z })), ...this.looseParts.map(q => ({ x: (q.x0 + q.x1) / 2, y: q.y0, z: (q.z0 + q.z1) / 2 }))], want = list.filter(([l, k]) => k > DIM && moves.some(q => q.y < l.y && Math.hypot(q.x - l.x, q.y - l.y, q.z - l.z) < l.reach)).slice(0, LAMPS).map(([l]) => l), slots = this.slots; if (jump) slots.fill(null);
+    let list = this.ranks.get(key); if (!list) this.ranks.set(key, list = works.rank(level, this.eye, cast, clear)); const moves = [p, ...(eng.mate?.here ? [eng.mate.p] : []), ...eng.foes.map(f => f.p), ...this.bodies.map(b => b.fall.at), ...level.gates.filter(g => g.k < 1 && Math.hypot(g.x - cam.x, g.z - cam.z) < 24).map(g => ({ x: g.x, y: g.y, z: g.z })), ...this.looseParts.map(q => ({ x: (q.x0 + q.x1) / 2, y: q.y0, z: (q.z0 + q.z1) / 2 }))], want = list.filter(([l, k]) => k > DIM && moves.some(q => q.y < l.y && Math.hypot(q.x - l.x, q.y - l.y, q.z - l.z) < l.reach)).slice(0, LAMPS).map(([l]) => l), slots = this.slots; if (jump) slots.fill(null);
     slots.forEach((s, i) => { if (!s) return; s.k = clamp(s.k + (want.includes(s.l) ? dt : -dt) / FADE, 0, 1); if (!s.k) slots[i] = null; }); for (const l of want) if (!slots.some(s => s?.l === l)) { const i = slots.indexOf(null); if (i < 0) break; slots[i] = { l, id: level.lamps.indexOf(l), k: jump ? 1 : .01 }; }
     const { sky } = this.works; return { works: this.works.light, sun: sky.sun, sunny: sky.sunny, fog: sky.fog, now: level.lamps.map(l => l.dead ? 0 : calm.matches ? 1 : flicker(l, this.clock)), lamps: slots, airy: list.filter(([, k]) => k > DIM).map(([l]) => level.lamps.indexOf(l)), grid: this.grid, torch: null, focus: [p.x, p.y, p.z] };
   }
@@ -110,11 +112,12 @@ export class Scene {
     else if (l.kind === 'cage') { put(.34, .1, .34, .1, IRON); items.push({ mesh: this.cap, a: [x, y + .05, z], b: [x, y - .02, z], r: [.1, .1], glow: hot(7), noShadow: true }); }
     else { const bell = l.kind === 'bell', r = bell ? .3 : .13; items.push({ mesh: this.cap, a: [x, y + .3, z], b: [x, high, z], r: [.014, .014], tint: IRON, noShadow: true }); if (bell) { items.push({ mesh: this.cap, a: [x, y + .13, z], b: [x, y + .34, z], r: [r, .07], tint: IRON, noShadow: true }, { mesh: this.cap, a: [x, y + .02, z], b: [x, y + .021, z], r: [.15, .15], glow: hot(7), noShadow: true }); } else items.push({ mesh: this.cap, a: [x, y + .04, z], b: [x, y + .05, z], r: [r, r], glow: hot(4.5), noShadow: true }, { mesh: this.cap, a: [x, y + .19, z], b: [x, y + .28, z], r: [.06, .03], tint: IRON, noShadow: true }); }
   }
-  reset() { this.baton.reset(); this.theirs.reset(); this.thrown.reset(); this.flares.reset(); this.powder.reset(); this.pose = {}; this.poses = new WeakMap(); this.sparks = []; this.tracers = []; this.blasts = []; this.flash = 0; this.fx = { zoom: 0, roll: 0, shake: 0, t: 0, ring: 0, since: 9 }; }
+  reset() { this.baton.reset(); this.theirs.reset(); this.thrown.reset(); this.flares.reset(); this.powder.reset(); this.pose = {}; this.poses = new WeakMap(); this.bodies = []; this.fell = this.mateFell = null; this.news = { kills: [], booms: [], from: null }; this.sparks = []; this.tracers = []; this.blasts = []; this.flash = 0; this.fx = { zoom: 0, roll: 0, shake: 0, t: 0, ring: 0, since: 9 }; }
   event(e) {
     /* the camera is pushed along the look and tilted around it, never turned: the reticle stays where the aim is */
     if (e.name === 'shot' && this.pose.easy > .02) { this.pose.easy = this.pose.easyLead = 0; figure(this.pose.of, this.pose.at, 0, this.pose); }   // fired out of a hanging hand: the gun is up at once
     const { fx } = this, big = e.weapon ? 1 : .42, m = this.pose.muzzle; this.thrown.event(e, this.pose); this.flares.event(e); this.baton.event(e);
+    if (e.name === 'kill') this.news.kills.push(e); if (e.name === 'blast') this.news.booms.push(e.at); if (e.name === 'hurt') Object.assign(this.news, { from: e.from, head: e.head });
     if (e.name === 'shot') {
       this.tracers.push({ a: m, to: e.to, t: 0, big }); this.flash = 1; this.fire = null; this.star = Math.random() * 6.28; const way = Math.random() < .5 ? -1 : 1; if (e.weapon) { const k = strength(e.every); fx.zoom += RECOIL.push * k; fx.ring = way * RECOIL.roll * k; fx.since = 0; fx.shake += RECOIL.shake * k; } else { fx.zoom += .014; fx.roll += way * .0046; }
       for (const q of e.more || []) { this.tracers.push({ a: m, to: q, t: 0, big: .42 }); this.burst(q, 2, q.hit ? 3.5 : 1.8, q.hit ? HITS : DUST, .55); }
@@ -140,7 +143,7 @@ export class Scene {
     this.lamp = torch; if (!torch) this.hand = null;   // turned on again it looks ahead at once
     this.people = []; this.rough = []; this.fires = []; { const { manner, sling, hip, cape } = SKINS.find(s => s.id === this.r.people.worn); Object.assign(this.pose, { manner, sling, hip, caped: cape }); } const { p, e, cam, foes, flock } = eng.view(), P = eng.player, indoors = eng.level, items = [], cap = this.cap, E = eng.enemy, m = eng.mode, flashes = [...lights], tail = m?.tail ?? 0, at = m?.at ?? 0; let light = DAY; this.clock = (this.clock || 0) + dt;
     if (indoors?.zones) { this.site(indoors); const w = this.works; items.push(w.house, w.ink); if (w.glass) items.push(w.glass); this.snow(items, indoors, performance.now() / 1000); if (this.looseParts.length) items.push({ mesh: this.loose, parts: this.looseParts }); light = this.shine(indoors, cam, dt, eng, p); light.torch = P.down > 0 || !torch ? null : this.torch(P, p, cam, dt); w.light.house = w.house; light.mirrors = (eng.s.detail ?? 2) > 1 && !!w.light.trace && !!this.r.deep; light.solids = light.mirrors ? this.solids(indoors, cam) : []; } else if (indoors) { this.building(indoors, at); const z1 = indoors.rooms[tail].z1 + .4, z0 = indoors.rooms[Math.min(at + 1, indoors.rooms.length - 1)].z0 - .4, seen = q => q.z1 > z0 && q.z0 < z1; items.push({ mesh: this.house, parts: this.parts.filter(seen) }, { mesh: this.ink, parts: this.inkParts.filter(seen), alpha: .99 }); light = this.lamps(items, indoors, tail, at, p); } else items.push({ mesh: this.pool });
-    if (indoors) { this.indoors(items, eng, p, cam, foes, dt, flashes); } else { figure(P, p, dt, this.pose); if (cam.far > .55) this.person('hero', P, p, this.pose); }
+    if (indoors) { this.indoors(items, eng, p, cam, foes, dt, flashes); } else { const at = this.hero(P, p, dt); if (cam.far > .55) this.person('hero', P, at, this.pose); }
     if (flock) flock.forEach((q, i) => this.target(items, eng.flock[i], q, m, P)); else if (e && !foes && !(E.dead > 0) && !hideTarget) this.target(items, E, e, m, P);
     if (m?.cover) { const { b, k } = m.cover, w = b.x1 - b.x0, tall = b.y1 - b.y0, y = b.y0 - (1 - smooth(0, 1, k)) * tall, solid = (mesh, sx, sy, cy) => items.push({ mesh, m: new Float32Array([sx, 0, 0, 0, 0, sy, 0, 0, 0, 0, sx, 0, (b.x0 + b.x1) / 2, cy, (b.z0 + b.z1) / 2, 1]), size: [sx, sy, sx] }); solid(this.post, w, tall - .1, y + (tall - .1) / 2); solid(this.cap2, w + .06, .1, y + tall - .05); }
     if (this.flash > 0 && this.pose.muzzle && cam.far > .55) { const at = [p.x, p.y, p.z], fire = this.fire ??= { from: this.pose.muzzle.map((v, i) => v - at[i]), dir: this.pose.dir }, d = fire.dir, o = fire.from.map((v, i) => v + at[i]), S = POWDER.small, k = this.big ? 1 : smooth(0, S.fades, this.flash), big = this.big ? RECOIL.flash : S.light;   // the fire goes along with the body, but stays where the bullet left: the gun flies out of it
@@ -162,17 +165,35 @@ export class Scene {
     const q = fx.shake * fx.shake * .06 * power, sx = Math.sin(fx.t * 71) * q, sy = Math.sin(fx.t * 97 + 1) * q, flat = Math.hypot(cam.f.x, cam.f.z) || 1, rx = -cam.f.z / flat, rz = cam.f.x / flat, tilt = (fx.roll + Math.sin(fx.t * 53) * q * .5 + fx.ring * Math.exp(-fx.since / .13) * Math.sin(fx.since * 91)) * power;
     const wide = 1 - fx.zoom * power, fovY = 2 * Math.atan(Math.tan(verticalFov(eng.s.fov, P.ads) / 2) * wide);
     this.r.frame({ eye: [cam.x + rx * sx, cam.y + sy, cam.z + rz * sx], f: [cam.f.x, cam.f.y, cam.f.z], up: [rx * tilt, 1, rz * tilt], fovY, focus: [p.x + cam.f.x * 8, p.y, p.z + cam.f.z * 8], items, people: this.people, rough: this.rough, light, flashes, haze: this.thrown.haze(m?.nades, p), powder: this.powder.step(dt, this.fires, calm.matches ? .35 : 1), detail: eng.s.detail ?? 2, bright: eng.s.bright ?? 1, time: this.clock });
+    this.news.kills.length = this.news.booms.length = 0;
+  }
+  /* somebody falls: which way, how hard, and whether at once. from: where the shot came from */
+  falling(P, at, pose, from, head) {
+    const boom = this.news.booms.map(b => ({ b, far: Math.hypot(b.x - at.x, b.y - at.y, b.z - at.z) })).filter(q => q.far < LIES.near).sort((a, b) => a.far - b.far)[0], o = boom ? boom.b : from, x = o ? at.x - o.x : 0, z = o ? at.z - o.z : 0, l = Math.hypot(x, z) || 1;
+    return new Fall(P, at, pose, { dir: [x / l, z / l], head, blast: boom ? lerp(...LIES.throws, boom.far / LIES.near) : 0 });
+  }
+  /* the pose of the player, on their feet or falling; gives where the figure is. Up again, all who lay there are gone: the area begins anew */
+  hero(P, p, dt) {
+    if (P.down > 0) { this.fell ??= this.falling(P, p, this.pose, this.news.from, this.news.head); this.fell.step(dt); return this.fell.at; }
+    if (this.fell) { this.fell = null; this.pose.gait = null; this.bodies = []; } figure(P, p, dt, this.pose); return p;
+  }
+  /* whoever was shot down lies there for a while */
+  lying(dt, night, marks) {
+    this.bodies = this.bodies.filter(b => (b.t += dt) < LIES.long + LIES.fade); const stay = this.bodies.filter(b => b.t < LIES.long); if (stay.length > LIES.most) stay[0].t = LIES.long;
+    for (const { look, fall, t } of this.bodies) { fall.step(dt); const alpha = smooth(LIES.long + LIES.fade, LIES.long, t); this.person(look, fall, fall.at, fall.pose, { alpha, visor: marks ? 0 : -1 }, night && alpha === 1 && FOE_PARTS); }
   }
   indoors(items, eng, p, cam, foes, dt, flashes) {
-    const P = eng.player, night = !!eng.level.zones, marks = eng.s.marks ?? true, edge = marks ? EDGE : null, close = Math.hypot(cam.x - p.x, cam.z - p.z, Math.max(0, cam.y - p.y - 1.75)), k = P.down > 0 ? 1 : smooth(...NEAR, close), torch = night && P.down <= 0 && this.lamp; this.own = k; figure(P, p, dt, this.pose);
-    this.person('hero', P, p, this.pose, { own: true, alpha: k > .98 ? 1 : k > .02 ? k : 0, visor: -1, lamps: torch ? [Math.max(0, -this.pose.side), Math.max(0, this.pose.side)] : [0, 0] }, night && OWN_PARTS[this.r.people.worn]);
-    if (eng.mate?.here) this.mate(items, flashes, eng.mate, dt, night, eng.mode.rival, edge);
+    const P = eng.player, night = !!eng.level.zones, marks = eng.s.marks ?? true, edge = marks ? EDGE : null, close = Math.hypot(cam.x - p.x, cam.z - p.z, Math.max(0, cam.y - p.y - 1.75)), k = P.down > 0 ? 1 : smooth(...NEAR, close), torch = night && P.down <= 0 && this.lamp; this.own = k; const lies = this.hero(P, p, dt);
+    this.person('hero', P, lies, this.pose, { own: true, alpha: k > .98 ? 1 : k > .02 ? k : 0, visor: -1, lamps: torch ? [Math.max(0, -this.pose.side), Math.max(0, this.pose.side)] : [0, 0] }, night && OWN_PARTS[this.r.people.worn]);
+    if (eng.mate?.here) this.mate(items, flashes, eng, dt, night, edge);
     eng.foes.forEach((f, n) => {
       if (f.mate) return;   // drawn above
-      let pose = this.poses.get(f); if (!pose) this.poses.set(f, pose = { manner: MARCH }); const who = f.from || f, gone = f.dead > 0, at = foes[n], q = { x: at.x, y: at.y - (gone ? smooth(.45, 0, f.dead) : 0) * 1.4, z: at.z }; if (!this.looks.has(who)) this.looks.set(who, LOOKS[this.met++ % LOOKS.length]); figure(f, q, dt, pose);
-      this.person(this.looks.get(who), f, q, pose, { glow: night && !gone ? edge : null, visor: !marks ? -1 : gone ? 0 : night ? 1 : .5 }, night && FOE_PARTS, gone ? null : edge);   // -1: nothing on them shines by itself
-      if (f.kick > .5 && !gone) { flashes.push({ at: pose.muzzle, dir: pose.dir, reach: 7, colour: [5 * f.kick, 2.8 * f.kick, 1.1 * f.kick] }); this.blaze(items, pose, .8 * f.kick); this.spark(pose, smooth(.5, .7, f.kick), n + (f.ammo || 0) * 1.7); }
-    });
+      const who = f.from || f, q = foes[n], body = this.bodies.find(b => b.who === f); if (f.dead > 0 && body) return; if (body) { body.who = null; body.t = Math.max(body.t, LIES.long); }   // a bot of the shooting range gets up again
+      let pose = this.poses.get(f); if (!pose) this.poses.set(f, pose = { manner: MARCH }); if (!this.looks.has(who)) this.looks.set(who, LOOKS[this.met++ % LOOKS.length]);
+      if (f.dead > 0) { const shot = this.news.kills.find(k => Math.hypot(k.at.x - f.p.x, k.at.y - f.p.y, k.at.z - f.p.z) < .5); this.bodies.push({ who: f, look: this.looks.get(who), fall: this.falling(f, q, pose, p, shot?.head), t: 0 }); this.poses.delete(f); return; } figure(f, q, dt, pose);
+      this.person(this.looks.get(who), f, q, pose, { glow: night ? edge : null, visor: !marks ? -1 : night ? 1 : .5 }, night && FOE_PARTS, edge);   // -1: nothing on them shines by itself
+      if (f.kick > .5) { flashes.push({ at: pose.muzzle, dir: pose.dir, reach: 7, colour: [5 * f.kick, 2.8 * f.kick, 1.1 * f.kick] }); this.blaze(items, pose, .8 * f.kick); this.spark(pose, smooth(.5, .7, f.kick), n + (f.ammo || 0) * 1.7); }
+    }); this.lying(dt, night, marks);
     const T = performance.now() / 1000, c = Math.cos(T * 1.4), s = Math.sin(T * 1.4), block = (l, sx, sy, sz, y, tint, dy = 0) => items.push({ mesh: this.cap2, m: new Float32Array([c * sx, 0, s * sx, 0, 0, sy, 0, 0, -s * sz, 0, c * sz, 0, l.x, y + dy, l.z, 1]), size: [sx, sy, sz], tint });
     const level = eng.level, loot = level.loot || level.rooms.flatMap(r => r.loot); for (const l of loot) if (!l.taken) { const h = l.y || 0, y = h + .42 + Math.sin(T * 2 + l.x) * .05; items.push({ mesh: this.cap, a: [l.x, h + .03, l.z], b: [l.x, h + .031, l.z], r: [.34, .34], glow: [1.6, 1.25, .3, .5], alpha: .35, noShadow: true });   // the same things as on the wheel
       if (l.item > 3) { this.thrown.put(items, l.item, [l.x, y, l.z], [c * .3, 1, s * .3], 2.5); continue; }
@@ -183,9 +204,9 @@ export class Scene {
     for (const d of eng.level.gates) if (d.box.y1 === SIZE.doorHigh) items.push({ mesh: this.cap2, m: new Float32Array([.7, 0, 0, 0, 0, .07, 0, 0, 0, 0, .56, 0, d.x, SIZE.doorHigh + .16, d.z, 1]), size: [.7, .07, .56], glow: d.open ? [.1, 2.6, .7, 1] : [3, .07, .03, 1], noShadow: true });
   }
   /* the other player: a figure like the own one, with everything in the hands and the light on the shoulder. Against each other (`rival`) they are lit like an enemy */
-  mate(items, flashes, M, dt, night, rival = null, edge = null) {
-    const { people } = this.r; people.befriend(M.skin); let pose = this.poses.get(M); if (!pose) this.poses.set(M, pose = {}); const skin = SKINS.find(s => s.id === people.theirs), lit = night && M.torch && !M.down, { p } = M; pose.manner = skin.manner; pose.sling = skin.sling; pose.hip = skin.hip; pose.caped = skin.cape; figure(M, p, dt, pose);
-    const rim = rival && !M.down && night ? edge : null; this.person('mate', M, p, pose, { glow: rim, visor: rim ? 1 : -1, lamps: lit ? [Math.max(0, -pose.side), Math.max(0, pose.side)] : [0, 0] }, night && OWN_PARTS[skin.id], rim); this.thrown.held(items, M.nade, pose); this.theirs.draw(items, flashes, pose.rod, [], dt, 1, calm.matches, this.eye && [this.eye.x, this.eye.y, this.eye.z]);
+  mate(items, flashes, eng, dt, night, edge = null) {
+    const { mate: M, mode: { rival } } = eng, { people } = this.r; people.befriend(M.skin); let pose = this.poses.get(M); if (!pose) this.poses.set(M, pose = {}); const skin = SKINS.find(s => s.id === people.theirs), lit = night && M.torch && !M.down, { p } = M; pose.manner = skin.manner; pose.sling = skin.sling; pose.hip = skin.hip; pose.caped = skin.cape; let at = p; if (M.down) { this.mateFell ??= this.falling(M, p, pose, eng.player.p, this.news.kills[0]?.head); this.mateFell.step(dt); at = this.mateFell.at; } else { if (this.mateFell) { this.mateFell = null; pose.gait = null; } figure(M, p, dt, pose); }
+    const rim = rival && !M.down && night ? edge : null; this.person('mate', M, at, pose, { glow: rim, visor: rim ? 1 : -1, lamps: lit ? [Math.max(0, -pose.side), Math.max(0, pose.side)] : [0, 0] }, night && OWN_PARTS[skin.id], rim); this.thrown.held(items, M.nade, pose); this.theirs.draw(items, flashes, pose.rod, [], dt, 1, calm.matches, this.eye && [this.eye.x, this.eye.y, this.eye.z]);
     if (M.flash > 0 && pose.muzzle) { const k = M.flash; flashes.push({ at: pose.muzzle, dir: pose.dir, reach: 7, colour: [5 * k, 2.8 * k, 1.1 * k] }); this.blaze(items, pose, (M.weapon ? 1.5 : .8) * k); this.spark(pose, smooth(0, .5, k), (M.shots || 0) * 1.7, M.weapon ? 1.6 : 1); }
     if (lit) flashes.push(this.beam(M, pose));
   }
