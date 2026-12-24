@@ -32,10 +32,10 @@ export const FEEL = {
      how deep it may be; the feet pass so much below its top; room over the top; the body meanwhile; how much farther a quick one may land.
      The way may meet its face at `vaultTurn`, the cosine of the angle, or straighter */
   vaultFrom: .5, vaultTo: 1.3, vaultReach: .25, vaultRun: .12, vaultTurn: .7, vaultDeep: 1.45, vaultLow: .6, vaultRoom: 1.2, vaultTall: 1.25, vaultFar: 1.3,
-  vaultPace: 3, vaultLeast: .74, vaultMost: 1, vaultFly: .42,   // m/s over it at least; seconds at least and at most: a barrier takes .8 in ARC Raiders (notes/arc-raiders.md); the seconds of her speed that a quick one may land ahead
+  vaultPace: 2.7, vaultLeast: .84, vaultMost: 1.1, vaultFly: .47,   // m/s over it at least; seconds at least and at most: a barrier takes .8 in ARC Raiders (notes/arc-raiders.md); the seconds of her speed that a quick one may land ahead
   /* only out of a sprint: slower than `vaultFast` she gets up onto it, if it can be stood on. A way up: metres high at most, from how far away, how straight
      (as vaultTurn), room over the top; seconds, and more for every metre, as in ARC Raiders; more for a pull out of the air; the share of the hips' way down that the camera takes */
-  vaultFast: 3.4, climbTo: 2.5, climbReach: .45, climbTurn: .766, climbRoom: 1.85, climbTime: .35, climbMore: .49, climbCaught: .3, eyeClimb: .9,
+  vaultFast: 3.4, climbTo: 2.5, climbReach: .45, climbTurn: .766, climbRoom: 1.85, climbTime: .42, climbMore: .55, climbCaught: .45, eyeClimb: .9,
   /* in the air her hands take what comes within reach, if Jump took her there or is held (vault.js, caught()). Metres: from the feet up to the hands at most, vaultFrom at least;
      from how far away, and more for every m/s; m/s²: how quickly the arms take a fall; seconds until she takes the same edge again after letting go; the stick is pulled back so far */
   catchTo: 2, catchReach: .2, catchRun: .06, catchDrag: 40, catchAgain: .4, pullBack: .5,
@@ -337,6 +337,7 @@ export function follow(p, cast, room, h) {
   if (c.side > .05) { const top = c.wide / c.side, tries = [1, .8, .6, .4, .2, 0].map(k => { const at = Math.min(top, k); return [at, c.behind(at * c.side)]; }), most = Math.max(...tries.map(t => t[1])); want = tries.find(t => t[1] >= most * .7)[0]; }
   reach.side = ease(reach.side, want, room.sideways, h); reach.lift = ease(reach.lift, 1 - want, room.sideways, h);
   /* a frame the body walks past would cut the view in one picture: look where the body will be and start earlier */
+  const far = p.wide > .01;   // still out after a climb: it looks further ahead then, too, and comes in with a soft start and end
   let goal = c.full, last = 0; const pace = p.speed, spin = clamp(wrap(p.yaw - (reach.yaw ?? p.yaw)) / h, -SPIN, SPIN); reach.yaw = p.yaw;
   if (pace > .5 || Math.abs(spin) > .3 || p.move) {
     if (p.move) {
@@ -346,8 +347,8 @@ export function follow(p, cast, room, h) {
     }
     const free = pace > .5 ? Math.max(0, cast(p.p.x, p.p.y + 1, p.p.z, p.v.x / pace, 0, p.v.z / pace, pace * .3) - .05) / pace : 0;   // seconds until the body meets something
     /* what shows up between two of these moments may be there right after the first one, so that is the time left */
-    for (const t of AHEAD) { const go = Math.min(t, free); goal = Math.min(goal, c.behind(c.out, p.v.x * go, p.v.z * go, room.rise ? climb(p, go) : 0, spin * Math.min(t, .16)) + room.early * last); last = t; }
+    for (const t of far ? RIDE : AHEAD) { const go = Math.min(t, free); goal = Math.min(goal, c.behind(c.out, p.v.x * go, p.v.z * go, room.rise ? climb(p, go) : 0, spin * Math.min(t, .16)) + room.early * last); last = t; }
   }
   if (goal < reach.far) reach.outs = 0;
-  reach.far = Math.min(c.most, goal < reach.far ? Math.max(goal, reach.far - room.early * h) : outwards(p, reach, goal, room, h));
+  reach.rate = far && goal < reach.far ? Math.min(room.early, (reach.rate || 0) + room.early * h / START, (reach.far - goal) * 14 + .2) : 0; reach.far = Math.min(c.most, goal < reach.far ? Math.max(goal, reach.far - (far ? reach.rate : room.early) * h) : outwards(p, reach, goal, room, h));
 }
