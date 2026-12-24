@@ -1,10 +1,11 @@
 /* Short sounds: synthesised here, and everything physical (guns, moves, grenades, wounds, the hall of the factory) also from
-   files (samples.js), which the setting “New sounds” turns on. What a hit and a kill sound like is in hits.js. Browsers allow sound only after a click or a key,
+   files (samples.js), which the setting “New sounds” turns on. Browsers allow sound only after a click or a key,
    so the context is made at the first of them; a pad alone may leave the game silent. */
 import { Samples } from './samples.js';
-import { SETS } from './hits.js';
+import { Ears } from './ears.js';
+import { leave } from './core/flare.js';
 import { SMOKE } from './core/heal.js';
-let ctx = null, out = null, loud = null, noise = null, volume = .5, files = null, real = null, place = null;
+let ctx = null, out = null, loud = null, noise = null, volume = .5, files = null, ears = null, way = null, real = null, place = null;   // way: where a synthesised sound goes that has a place in the world
 export const setVolume = v => { volume = v; if (out) { out.gain.value = v * v; loud.gain.value = v * v * BOOST; } };
 /* shots and blasts from files have a way of their own: louder than everything else, and the limiter lets the first milliseconds through, which make a shot feel loud */
 const BOOST = 1.7;
@@ -16,18 +17,19 @@ function wake() {
   const roof = ctx.createGain(), soft = ctx.createWaveShaper(); roof.gain.value = .25; soft.curve = ROOF; roof.connect(soft).connect(ctx.destination);
   out = ctx.createGain(); const press = ctx.createDynamicsCompressor(); press.threshold.value = -14; press.ratio.value = 5; press.attack.value = .002; press.release.value = .09; out.connect(press).connect(roof);
   loud = ctx.createGain(); const top = ctx.createDynamicsCompressor(); top.threshold.value = -6; top.knee.value = 6; top.ratio.value = 8; top.attack.value = .006; top.release.value = .16; loud.connect(top).connect(roof); setVolume(volume); noise = ctx.createBuffer(1, ctx.sampleRate / 2, ctx.sampleRate); const d = noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
-  files = new Samples(ctx, out, loud); files.ready.then(surround);
+  ears = new Ears(ctx); files = new Samples(ctx, out, loud, ears); files.ready.then(surround);
 }
 for (const e of ['pointerdown', 'keydown']) addEventListener(e, wake, { passive: true });
 export const audible = () => ctx?.state === 'running' && volume > 0;
-function tone(f0, f1, time, gain, type = 'sine', delay = 0) { const t = ctx.currentTime + delay, o = ctx.createOscillator(), g = ctx.createGain(); o.type = type; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + time); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(gain, t + .004); g.gain.exponentialRampToValueAtTime(.0008, t + time); o.connect(g).connect(out); o.start(t); o.stop(t + time + .02); }
+function tone(f0, f1, time, gain, type = 'sine', delay = 0) { const t = ctx.currentTime + delay, o = ctx.createOscillator(), g = ctx.createGain(); o.type = type; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + time); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(gain, t + .004); g.gain.exponentialRampToValueAtTime(.0008, t + time); o.connect(g).connect(way || out); o.start(t); o.stop(t + time + .02); }
 /* something struck: the higher a partial, the shorter it rings */
 const bell = (f, time, gain, delay = 0) => { for (const [m, g, t] of [[1, 1, 1], [2.76, .4, .5], [5.4, .16, .28]]) if (f * m < 15000) tone(f * m, f * m * .996, time * t, gain * g, 'sine', delay); };
-function hiss(f, q, time, gain, delay = 0, type = 'bandpass') { const t = ctx.currentTime + delay, s = ctx.createBufferSource(), b = ctx.createBiquadFilter(), g = ctx.createGain(); s.buffer = noise; b.type = type; b.frequency.value = f; b.Q.value = q; g.gain.setValueAtTime(gain, t); g.gain.exponentialRampToValueAtTime(.0008, t + time); s.connect(b).connect(g).connect(out); s.start(t, Math.random() * .2); s.stop(t + time); }
-/* the sets of hits.js: behind the crack of the shot, much later with the Anvil: .185 s, as measured in ARC Raiders (notes/anvil.md), so its blow is over before the hit is told. Hits less than ROW seconds apart are in a row */
-const KIT = { tone, hiss, bell, file: (name, o) => files.hit(name, o) }, ROW = .6; let set = 0, row = 0, lastHit = -9;
-const behind = e => e.weapon && e.every > .6 ? .185 : .025; let late = 0;
-function struck(e) { if (e.dud || !e.hit) return knock(e); row = ctx.currentTime - lastHit < ROW ? Math.min(row + 1, 8) : 0; lastHit = ctx.currentTime; late = lastHit + behind(e); SETS[set][e.head ? 'head' : e.shield ? 'shield' : 'body'](KIT, { at: behind(e), row }); }
+function hiss(f, q, time, gain, delay = 0, type = 'bandpass') { const t = ctx.currentTime + delay, s = ctx.createBufferSource(), b = ctx.createBiquadFilter(), g = ctx.createGain(); s.buffer = noise; b.type = type; b.frequency.value = f; b.Q.value = q; g.gain.setValueAtTime(gain, t); g.gain.exponentialRampToValueAtTime(.0008, t + time); s.connect(b).connect(g).connect(way || out); s.start(t, Math.random() * .2); s.stop(t + time); }
+/* Of the hits only the one in the head is heard (the owner's choice): short, hard, high, without a tune. A body and a shield are told by the reticle
+   and the sparks, a kill by the signal rocket. It comes behind the crack of the shot, much later with the Anvil: .185 s, as measured in ARC Raiders
+   (notes/anvil.md), so its blow is over before the hit is told; the echo of the own shot steps back for it */
+const behind = e => e.weapon && e.every > .6 ? .185 : .025, ASIDE = .4;
+function struck(e) { if (e.dud) return knock(e); if (!e.hit || !e.head) return; const at = behind(e); files.hit('head', { delay: at, vary: .02, gain: 1.4 }); tone(230, 85, .07, .5, 'triangle', at); tone(3350, 3120, .06, .16, 'triangle', at); files.aside('own', at, ASIDE); }
 /* the old one: a dry knock of its own right behind the shot, the same with both kinds of guns */
 function knock(e) { if (e.dud) tone(180, 90, .09, .5, 'square', .03); else if (e.head) { tone(2900, 2500, .11, .5, 'triangle', .03); tone(4350, 3900, .07, .25, 'sine', .03); hiss(5200, 4, .04, .7, .03); } else if (e.hit) { tone(2100, 1500, .035, .4, 'square', .03); hiss(3400, 3, .04, .7, .03); tone(340, 120, .07, .5, 'triangle', .03); } }
 const SOUND = {
@@ -51,41 +53,43 @@ const SOUND = {
 };
 /* The same events from files; a gun and a frag get a short synthesised crack on top, the files are a little soft there. false: there is none, take the synthesised one. The reload comes in three parts: the last one belongs to
    `loaded`, so the gun snaps shut in the very moment it can fire again */
-const NAMES = [['stitcher-out', 'stitcher-in', 'stitcher-bolt'], ['anvil-open', 'anvil-in', 'anvil-shut']], INSERT = .52, ROCKET = .16, COCK = .87;
+const NAMES = [['stitcher-out', 'stitcher-in', 'stitcher-bolt'], ['anvil-open', 'anvil-in', 'anvil-shut']], INSERT = .52, COCK = .87;
 /* a revolver is loaded round by round (`rounds` in combat.js): seconds to the cases falling out, to the first round, from one to the next, and what is left after the last */
 const ROUNDS = { out: .72, first: 1.43, each: .7, rest: .7 };
 const REAL = {
   /* the quick pistol of the other modes is the same gun with a lighter round */
   shot: e => { if (!files.hit(e.weapon ? 'anvil' : 'stitcher', e.weapon && e.every < .6 ? { rate: 1.3, gain: .55, line: 'own' } : { line: 'own' })) return false; if (e.weapon) hiss(5200, .7, e.every < .6 ? .025 : .012, .5); if (e.weapon && e.every > .6 && !e.last) files.hit('empty', { gain: .3, delay: COCK, hold: true }); struck(e); return true; },
   /* a shot fills a hall: from the other end of a room it is hardly quieter, only duller; it gets quiet beyond that */
-  foeShot: e => files.hit(e.weapon ? 'anvil' : 'stitcher', { line: 'foe' + e.weapon, gain: .85 / (1 + (e.far / 22) ** 1.5), low: 16000 / (1 + e.far / 14) }),
+  foeShot: e => files.hit(e.weapon ? 'anvil' : 'stitcher', { at: e.at, line: 'foe' + e.weapon, gain: .85 / (1 + (e.far / 22) ** 1.5), low: 16000 / (1 + e.far / 14) }),
   reload: e => { const n = NAMES[e.weapon]; files.cut(); if (e.weapon && e.time > 2) { if (!files.hit(n[0], { delay: .08, hold: true })) return false; files.hit(n[0], { delay: ROUNDS.out, rate: .8, hold: true }); for (let t = ROUNDS.first; t < e.time - ROUNDS.rest + .05; t += ROUNDS.each) files.hit(n[1], { delay: t, hold: true }); return true; }
     return files.hit(n[0], { hold: true }) && files.hit(n[1], { delay: e.time * INSERT, hold: true }); },
   loaded: e => { files.cut(); return files.hit(NAMES[e.weapon][2]); },
   blast: e => { const g = Math.max(.3, 1.15 - e.far / 26); if (!files.hit('blast', { gain: g, low: 18000 / (1 + e.far / 12), vary: .06 })) return false; hiss(4200, .4, .05, 1.2 * g); return true; },
-  /* the tune of a kill, and for a person the signal rocket that goes up (flares.js): it pops, then climbs */
-  kill: e => { SETS[set].kill(KIT, { at: Math.max(.07, late - ctx.currentTime + .015), head: e.head, small: e.small }); if (!e.small && files.hit('flare', { delay: ROCKET })) tone(700, 1900, .5, .05, 'sine', ROCKET + .03); return true; },
+  /* a ball pops. A person is told by the signal rocket (core/flare.js): it pops, climbs and burns, where he was */
+  kill: e => { if (e.small) { hiss(1500, .6, .07, .7, .03, 'lowpass'); tone(430, 130, .06, .4, 'triangle', .03); return true; }
+    const at = e.at && { ...e.at, y: (e.at.y || 0) + 2.5 }, far = e.at ? ears.far(e.at) : 0, delay = leave(e); if (!files.hit('flare', { delay, at, gain: 2 / (1 + (far / 30) ** 1.5) })) return false; files.hit('burn', { delay: delay + .25, at, gain: 1 / (1 + (far / 14) ** 1.5) }); return true; },
   jump: () => files.hit('jump'), land: () => files.hit('land'), roll: () => files.hit('roll'), slide: () => files.hit('slide'),
   crouch: () => files.hit('cloth', { rate: .92 }), stand: () => files.hit('cloth', { rate: 1.08, gain: .8 }), shoulder: () => files.hit('cloth', { rate: 1.35, gain: .6 }),
   empty: () => files.hit('empty'), swap: () => files.hit('swap'), draw: () => files.hit('draw'), stow: () => files.hit('stow'), toss: () => files.hit('toss', { rate: .8 }), healStart: () => files.hit('heal', { hold: true }),
-  foeReload: e => files.hit('foe-reload', { gain: 1 / (1 + (e.far / 12) ** 1.5), low: 14000 / (1 + e.far / 12) }),
+  foeReload: e => files.hit('foe-reload', { at: e.at, gain: 1 / (1 + (e.far / 12) ** 1.5), low: 14000 / (1 + e.far / 12) }),
   /* a can of smoke is lighter and duller than a frag */
   clink: e => files.hit('clink', { rate: e.item === SMOKE ? .78 : 1, gain: Math.min(1, .25 + e.v / 9) / (1 + (e.far / 12) ** 1.5), low: 15000 / (1 + e.far / 14) }),
   /* the file is the pop and the first second, the rest of the cloud is hissed */
   hiss: e => { const g = Math.max(.15, 1 - e.far / 22); if (!files.hit('smoke', { gain: 1.6 * g, low: 15000 / (1 + e.far / 14) })) return false; for (let i = 2; i < 6; i++) hiss(2000 - i * 180, .6, .48, .4 * g * (1 - i * .15), i * .3); return true; },
   hurt: e => { const g = e.head === undefined ? 1 : Math.min(1, .45 + e.n / 25); if (!files.hit('hurt', { gain: g })) return false; tone(150, 38, .22 * g, .5 * g, 'triangle'); if (e.head) tone(1250, 1100, .2, .45, 'triangle'); return true; },
   /* the own shield breaks lower than that of an enemy */
-  crack: e => files.hit('crack', { rate: e.own ? .72 : 1.05, gain: e.own ? 1.2 : 1 }), whiz: () => files.hit('whiz'),
+  crack: e => files.hit('crack', { rate: e.own ? .72 : 1.05, gain: e.own ? 1.2 : 1 }), whiz: e => files.hit('whiz', { at: e.at }),
   open: () => { if (!files.hit('gate')) return false; tone(520, 780, .16, .2, 'triangle', .05); return true; },
   boom: e => files.hit('blast', { rate: 1.25, gain: .6 * Math.max(.25, 1.1 - e.far / 16), low: 16000 / (1 + e.far / 12) }),
 };
 const BREAKS = new Set(['swap', 'healStart', 'healStop', 'draw', 'down']);   // these end a reload
-export function play(e) { if (!audible()) return; if (BREAKS.has(e.name)) files.cut(); if (!(real && REAL[e.name]?.(e))) SOUND[e.name]?.(e); }
+const PLACED = new Set(['foeShot', 'foeReload', 'whiz']);   // these come from a side
+export function play(e) { if (!audible()) return; if (BREAKS.has(e.name)) files.cut(); if (real && REAL[e.name]?.(e)) return; way = e.at && PLACED.has(e.name) ? ears.way(e.at, out, 2) : null; SOUND[e.name]?.(e); way = null; }
+/* where the player is and which way they look, for every frame of a run */
+export function listen(p, yaw) { ears?.turn({ x: p.x, y: p.y + 1.6, z: p.z, f: { x: Math.sin(yaw), z: -Math.cos(yaw) } }); }
 /* the hall of the factory hums while a run is going there; `at` is the place, null in the menus */
 const surround = () => files?.under(real && place === 'factory' ? 'hall' : null);
 export function setPlace(at) { place = at; surround(); if (!at) files?.cut(); }
 /* files or not; a change is heard at once, with a shot of the Anvil */
 export function setReal(on) { const was = real; real = on; surround(); if (was !== null && was !== on) play({ name: 'shot', weapon: 1, every: 1.5 }); }
-/* another set of hit sounds; it plays itself when it is chosen: two bodies, a shield, a head, a kill */
-export function setHits(n) { const was = set; set = Math.max(0, Math.min(SETS.length - 1, Math.round(n))); if (was === set || !real || !audible()) return; const s = SETS[set]; s.body(KIT, { at: .05, row: 0 }); s.body(KIT, { at: .17, row: 1 }); s.shield(KIT, { at: .45, row: 0 }); s.head(KIT, { at: .8, row: 0 }); s.kill(KIT, { at: 1.25 }); }
 export const samples = () => files;   // for the tests

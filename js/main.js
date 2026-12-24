@@ -21,7 +21,7 @@ import { Free } from './modes/free.js';
 import { UI } from './ui.js';
 import { Hud } from './hud.js';
 import { Scene } from './scene.js';
-import { play, setVolume, setReal, setHits, setPlace } from './audio.js';
+import { play, listen, setVolume, setReal, setPlace } from './audio.js';
 
 const MODES = { track: Track, duel: Duel, hold: Hold, precise: Precise, balls: Balls, turn: Turnaround, circuit: Circuit, range: Range, rooms: Rooms, dodge: Dodge, free: Free }, params = new URLSearchParams(location.search), canvas = document.getElementById('view'), fpsBox = document.getElementById('fps'), hudBox = document.getElementById('hud');
 /* strong motor, milliseconds, weak motor */
@@ -36,7 +36,7 @@ const app = {
   offers(place) { return !!siteOf(place) || this.old && (place === 'any' || PLACES.some(p => p.id === place)); },
   get lit() { return !!scene?.traced(this.state === 'menu' ? this.pick : this.place); },   // the light of the site is traced
   get sharp() { return this.state === 'play' ? this.pace.sharp : 1; },   // a menu is one still frame, it can be sharp
-  changed() { store.save(); scene.dress(this.settings.skin); const m = this.eng?.mode; if (m?.id === 'rooms') m.diff.level = this.settings.level; setVolume(this.settings.volume); setReal(this.settings.real); setHits(this.settings.hits); if (this.state !== 'play') this.still = true; },
+  changed() { store.save(); scene.dress(this.settings.skin); const m = this.eng?.mode; if (m?.id === 'rooms') m.diff.level = this.settings.level; setVolume(this.settings.volume); setReal(this.settings.real); if (this.state !== 'play') this.still = true; },
   /* place: a site or, with ?old, one of the older buildings or 'any' for a new one of them every time; left out, the last choice stays; what the menu does not offer becomes the first site */
   start(id, place) {
     if (!this.input.raw) { ui.check(); return; } if (place) this.pick = place; if (id === 'rooms') { if (!this.offers(this.pick)) this.pick = SITES[0].id; const other = PLACES.filter(p => p.id !== this.place); this.place = this.pick !== 'any' ? this.pick : other[Math.floor(Math.random() * other.length)].id; }
@@ -78,12 +78,12 @@ function frame(now) {
     else {
       const { eng } = app; if (input.pressed.includes('light') && eng.level?.zones && eng.player.down <= 0) { app.torch = !app.torch; play({ name: 'light', on: app.torch }); }
       if (app.wait > 0) app.wait -= dt; else eng.frame(dt, { ...input.sticks, held: input.held, pressed: input.pressed.filter(a => a !== 'light') });
-      for (const e of eng.events.splice(0)) { scene.event(e); hud.event(e, eng.mode); play(e); const r = app.settings.rumble && RUMBLE[e.name]?.(e); if (r) input.rumble(...r); }
+      listen(eng.player.p, eng.player.yaw); for (const e of eng.events.splice(0)) { scene.event(e); hud.event(e, eng.mode); play(e); const r = app.settings.rumble && RUMBLE[e.name]?.(e); if (r) input.rumble(...r); }
       if (eng.mode.over) app.finish(); else { size(); scene.draw(eng, dt, { torch: app.torch }); hud.draw(eng, dt, input, app.wait); show(app.pace.play(real * 1000)); }
     }
   } else { if (scene && now > SOON && scene.wants(app.pick) && scene.prepare(app.pick)) app.still = true; app.pace.rest(real * 1000); ui.nav(input.nav, dt, input.navHeld); ui.tick?.(dt); if (app.still && scene && app.state !== 'play') { app.still = false; size(); scene.draw(app.eng || stage, 1, { torch: app.torch }); } }
 }
 function show(r) { if (r && params.has('fps')) { fpsBox.hidden = false; fpsBox.textContent = `${Math.round(1000 / r.mid)} fps of ${Math.round(1000 / app.pace.turn)}, worst frame ${dec1(r.worst)} ms, missed ${r.missed}, sharpness ${Math.round(r.sharp * 100)}%`; } }
 const dec1 = v => v.toFixed(1);
-if (scene) { scene.dress(app.settings.skin); setVolume(app.settings.volume); setReal(app.settings.real); setHits(app.settings.hits); ui.menu(); window.trainer = app; requestAnimationFrame(frame); }
+if (scene) { scene.dress(app.settings.skin); setVolume(app.settings.volume); setReal(app.settings.real); ui.menu(); window.trainer = app; requestAnimationFrame(frame); }
 else { const p = document.createElement('p'); p.className = 'sign side'; p.textContent = 'This browser has no WebGL2, and the arena needs it. Open the page in a recent Chrome, Firefox or Safari.'; document.getElementById('ui').append(p); }

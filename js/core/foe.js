@@ -77,7 +77,7 @@ export class Foe {
     this.yaw = wrap(this.yaw + clamp(off, -k.turn * h, k.turn * h)); this.body = this.yaw; this.pitch = this.see ? ease(this.pitch, Math.atan2(P.p.y + P.tall * .6 - this.p.y - this.height, d), 10, h) : ease(this.pitch, 0, 5, h);
 
     const gun = GUNS[this.weapon]; if (this.reload > 0 && (this.reload -= h) <= 0) { this.reload = 0; this.ammo = gun.mag; }
-    if (!this.reload && !this.burst && (!this.ammo || this.lost > CALM && this.ammo <= gun.mag / 2)) { this.reload = gun.reload * (this.ammo ? QUICK : 1); w.reload?.(d); }
+    if (!this.reload && !this.burst && (!this.ammo || this.lost > CALM && this.ammo <= gun.mag / 2)) { this.reload = gun.reload * (this.ammo ? QUICK : 1); w.reload?.(d, this); }
     this.wait -= h; if (this.burst > 0) { if (this.lost > .2 && !this.wild || !up || !this.ammo || this.refuge) this.burst = 0; else if (!this.cool) { this.cool = gun.every; this.ammo--; this.burst--; this.kick = 1; w.shoot(this, this.aim); } if (!this.burst) { this.wait = k.rest * (.7 + .6 * this.rand()); this.stir = !this.wild; this.wild = false; } }
     else if (this.mute) this.cover = false;
     else if (this.see && this.eye > this.delay && Math.abs(off) < .2 && this.wait <= 0 && !this.reload && !this.cool && !this.refuge) { if (w.token(this)) { this.burst = gun.auto ? k.burst : 1; this.refused = 0; } else if ((this.refused += h) > REFUSED) { this.refused = 0; this.stir = true; } }

@@ -40,8 +40,10 @@
   "crack": {"prompt": "TrackType: SFX. An energy shield shatters, one bright glass break with a short electric zap, close microphone", "seconds": 2, "picks": [5, 8, 3], "length": 1.1, "fade": 0.5, "level": 0.09},
   "whiz": {"prompt": "TrackType: SFX. One bullet flies past very close to the ear, single fast supersonic snap and whizz, dry", "seconds": 1, "picks": [10, 6, 2], "length": 0.2, "fade": 0.06, "level": 0.06},
   "gate": {"prompt": "TrackType: SFX. A big metal roller shutter unlocks and starts to roll up, one heavy clunk and a metal rattle in a concrete hall", "seconds": 3, "picks": [2], "length": 1.7, "fade": 0.7, "level": 0.05},
-  "flesh": {"prompt": "TrackType: SFX. One bullet hits a body, single tight wet meaty thwack, punchy, close microphone, dry game sound", "seconds": 1, "picks": [1, 8, 2, 7], "length": 0.22, "fade": 0.08, "level": 0.11},
-  "plate": {"prompt": "TrackType: SFX. One bullet hits hard ceramic body armor, single tight crunchy knock, punchy, close microphone, dry game sound", "seconds": 1, "picks": [7, 5, 4], "length": 0.2, "fade": 0.08, "level": 0.1},
-  "helmet": {"prompt": "TrackType: SFX. One bullet hits a steel helmet, single bright ringing metal ping, close microphone, dry", "seconds": 1, "picks": [6, 1, 9], "length": 0.2, "fade": 0.08, "level": 0.1},
-  "flare": {"prompt": "TrackType: SFX. A signal flare pistol is fired, one hollow pop, then the flare rises with a fizzing whistle", "seconds": 3, "picks": [3, 8, 2], "length": 1.0, "fade": 0.5, "level": 0.05}
+  "head": {"layers": [
+      {"prompt": "TrackType: SFX. A hammer strikes a thick steel helmet once, short hard metallic dink, no ringing, close microphone, dry", "seconds": 1, "gain": 1, "above": 900},
+      {"prompt": "TrackType: SFX. Headshot hit marker, one short crunchy metallic dink, punchy, instant attack, dry game sound", "seconds": 1, "gain": 0.8}],
+    "picks": [[9, 6], [4, 4], [7, 10]], "length": 0.16, "fade": 0.07, "level": 0.2},
+  "burn": {"prompt": "TrackType: SFX. A road flare burning, constant sizzling hiss, dry", "seconds": 5, "picks": [1, 4], "length": 3.9, "fade": 1.6, "level": 0.03, "above": 500},
+  "flare": {"prompt": "TrackType: SFX. A signal flare pistol is fired, one hollow pop, then the flare rises with a fizzing whistle", "seconds": 3, "picks": [3, 8, 2], "length": 1.0, "fade": 0.5, "level": 0.1}
 }

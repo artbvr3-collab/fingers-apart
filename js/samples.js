@@ -1,27 +1,30 @@
 /* Sounds from files in ../sounds, made by tools/sounds.py. They are fetched and decoded once the browser
    allows sound; until then, and for a file that is missing, `hit` says false and the synthesised sound plays. */
 const TAKES = { anvil: 3, stitcher: 4, 'anvil-open': 1, 'anvil-in': 1, 'anvil-shut': 1, 'stitcher-out': 1, 'stitcher-in': 1, 'stitcher-bolt': 1, blast: 2, hall: 1,
-  jump: 3, land: 3, roll: 2, slide: 2, cloth: 3, empty: 2, swap: 2, 'foe-reload': 3, draw: 2, stow: 2, toss: 2, clink: 4, smoke: 2, heal: 2, hurt: 3, crack: 3, whiz: 3, gate: 1, flesh: 4, plate: 3, helmet: 3, flare: 3 };
+  jump: 3, land: 3, roll: 2, slide: 2, cloth: 3, empty: 2, swap: 2, 'foe-reload': 3, draw: 2, stow: 2, toss: 2, clink: 4, smoke: 2, heal: 2, hurt: 3, crack: 3, whiz: 3, gate: 1, head: 3, burn: 2, flare: 3 };
 const LOUD = new Set(['anvil', 'stitcher', 'blast']);   // these take the way with more room for the hit
 const EDGE = .2;                               // a loop carries this much of itself on both ends
 export class Samples {
   bank = {}; last = {}; missing = []; loop = null; busy = []; lines = {};
-  constructor(ctx, out, loud) {
-    this.ctx = ctx; this.out = out; this.loud = loud;
+  constructor(ctx, out, loud, ears) {
+    this.ctx = ctx; this.out = out; this.loud = loud; this.ears = ears;
     this.ready = Promise.all(Object.entries(TAKES).flatMap(([name, n]) => { this.bank[name] = []; return Array.from({ length: n }, async (_, i) => {
       try { const r = await fetch(new URL(`../sounds/${name}-${i + 1}.flac`, import.meta.url)); if (!r.ok) throw new Error(r.status); this.bank[name].push(await ctx.decodeAudioData(await r.arrayBuffer())); } catch { this.missing.push(`${name}-${i + 1}`); }
     }); }));
   }
   /* never the same take twice in a row, and never quite the same pitch. low: a filter for what is far away; hold: can be broken off by `cut`;
-     line: of one gun; every shot pushes the echo of the one before down, so a burst stays single shots and the last one rolls out in full */
-  hit(name, { gain = 1, rate = 1, low = 0, delay = 0, vary = .03, hold = false, line = '' } = {}) {
+     line: of one gun; every shot pushes the echo of the one before down, so a burst stays single shots and the last one rolls out in full;
+     at: where in the world it comes from, left out: from everywhere */
+  hit(name, { gain = 1, rate = 1, low = 0, delay = 0, vary = .03, hold = false, line = '', at = null } = {}) {
     const all = this.bank[name]; if (!all?.length) return false; const { ctx } = this;
     let i = Math.floor(Math.random() * all.length); if (all.length > 1 && i === this.last[name]) i = (i + 1) % all.length; this.last[name] = i;
     const s = ctx.createBufferSource(), g = ctx.createGain(); s.buffer = all[i]; s.playbackRate.value = rate + (Math.random() * 2 - 1) * vary; g.gain.value = gain; let end = g;
-    if (low) { end = ctx.createBiquadFilter(); end.type = 'lowpass'; end.frequency.value = low; g.connect(end); } s.connect(g); end.connect(LOUD.has(name) ? this.loud : this.out); s.start(ctx.currentTime + delay);
+    if (low) { end = ctx.createBiquadFilter(); end.type = 'lowpass'; end.frequency.value = low; g.connect(end); } s.connect(g); const bus = LOUD.has(name) ? this.loud : this.out; end.connect(at ? this.ears.way(at, bus, delay + all[i].duration / s.playbackRate.value + .1) : bus); s.start(ctx.currentTime + delay);
     if (line) { const was = this.lines[line], t = ctx.currentTime + delay; if (was && t - was.t < 1) was.g.gain.setTargetAtTime(was.gain * .22, t, .02); this.lines[line] = { g, gain, t }; }
     if (hold) { const b = { s, g }; this.busy.push(b); s.onended = () => { this.busy = this.busy.filter(q => q !== b); }; } return true;
   }
+  /* the last shot of a line goes down to `k` after so many seconds, to let something else be heard */
+  aside(line, delay, k) { const was = this.lines[line]; if (was) was.g.gain.setTargetAtTime(was.gain * k, this.ctx.currentTime + delay, .008); }
   /* what was being done has been broken off */
   cut() { const t = this.ctx.currentTime; for (const { s, g } of this.busy) { g.gain.setTargetAtTime(0, t, .012); s.stop(t + .08); } this.busy = []; }
   /* one endless sound under everything else; null is silence */

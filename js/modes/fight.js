@@ -32,7 +32,7 @@ export class Fight extends Mode {
   act(h, place) {
     const { eng } = this, P = eng.player, k = this.foe;
     const noise = P.reload > 0 && !this.loading; this.loading = P.reload > 0;
-    const w = { P, ...place, free: s => !eng.foes.some(f => f.spot === s), token: f => eng.foes.filter(o => o !== f && o.burst > 0).length < TOKENS(this.diff.level), shoot: (f, y) => this.shoot(f, y), reload: far => eng.emit('foeReload', { far }) };
+    const w = { P, ...place, free: s => !eng.foes.some(f => f.spot === s), token: f => eng.foes.filter(o => o !== f && o.burst > 0).length < TOKENS(this.diff.level), shoot: (f, y) => this.shoot(f, y), reload: (far, f) => eng.emit('foeReload', { far, at: f && { x: f.p.x, y: f.p.y + 1.2, z: f.p.z } }) };
     const was = eng.foes.map(f => [f.p.x, f.p.z]); for (const f of eng.foes) {
       if (f.dead <= 0) { const d = Math.hypot(f.p.x - P.p.x, f.p.y - P.p.y, f.p.z - P.p.z); if (noise && d < HEAR.reload) f.hear(P.p, f.kind === 'pusher'); if (P.running && d < HEAR.run) f.hear(P.p); if (f.vis && f.met === null) f.met = this.t; }
       f.step(h, k, w);
@@ -47,7 +47,7 @@ export class Fight extends Mode {
   shoot(f, y) {
     const { P, k } = { P: f.wild ? { p: { ...f.at, y: f.at.y || 0 }, v: { x: 0, z: 0 }, speed: 0 } : this.eng.player, k: this.foe }, { p } = f, far = Math.hypot(P.p.x - p.x, P.p.z - p.z) || 1, lead = k.lead * far / BULLET, wide = k.error * (f.wild ? BLIND : 1) * (f.eye < 1.2 ? k.first : 1) * (1 + f.speed * .12) * (1 + P.speed * .09), g = () => (this.rand() + this.rand() - 1) * 2 * wide, from = p.y + f.height - .12;
     const yaw = Math.atan2(P.p.x + P.v.x * lead - p.x, p.z - P.p.z - P.v.z * lead) + g(), rise = (P.p.y + y - from) / far + g() * .5, n = Math.hypot(1, rise), v = BULLET / n;
-    this.shots.push({ x: p.x, y: from, z: p.z, vx: Math.sin(yaw) * v, vy: rise * v, vz: -Math.cos(yaw) * v, t: 0, near: false, weapon: f.weapon, by: f }); this.eng.emit('foeShot', { far, weapon: f.weapon });
+    this.shots.push({ x: p.x, y: from, z: p.z, vx: Math.sin(yaw) * v, vy: rise * v, vz: -Math.cos(yaw) * v, t: 0, near: false, weapon: f.weapon, by: f }); this.eng.emit('foeShot', { far, weapon: f.weapon, at: { x: p.x, y: from, z: p.z } });
   }
   fly(h) {
     const P = this.eng.player, { p } = P;
@@ -55,7 +55,7 @@ export class Fight extends Mode {
       const run = cast(s.x, s.y, s.z, s.vx / BULLET, s.vy / BULLET, s.vz / BULLET, BULLET * h); s.x += s.vx * h; s.y += s.vy * h; s.z += s.vz * h; s.t += h;
       if (run < BULLET * h - 1e-9 || s.y < floor(s.x, s.z) || s.t > 1) return false; const off = Math.hypot(s.x - p.x, s.z - p.z), body = s.y > p.y - .05 && s.y < p.y + P.tall + .03;
       if (P.down > 0) return true; if (off < .36 && body) { if (P.dodging) return true; const head = this.atHead(s); this.wound(damageOf(s.weapon || STITCHER, head), s, head); return false; }
-      if (off < CLOSE && !s.near && (s.x - p.x) * s.vx + (s.z - p.z) * s.vz > 0) { s.near = true; this.eng.emit('whiz'); } return true;
+      if (off < CLOSE && !s.near && (s.x - p.x) * s.vx + (s.z - p.z) * s.vz > 0) { s.near = true; this.eng.emit('whiz', { at: { x: s.x, y: s.y, z: s.z } }); } return true;
     });
   }
   /* does the way of the bullet go through the head? Taken where it passes the middle of the body */

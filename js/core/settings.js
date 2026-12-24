@@ -1,7 +1,6 @@
 /* Everything the player can tune. `show` turns the stored number into text; `pick`: one of a list, a number outside of it means the default. */
 export const COLOURS = [['White', '#ffffff'], ['Yellow', '#f7c22d'], ['Green', '#5dff7a'], ['Aqua', '#4df0ff'], ['Pink', '#ff6ad5'], ['Red', '#ff4a3a']];
 const SKINS = ['Scavenger', 'Lightkeeper', 'Night diver', 'Dune courier', 'Operative', 'Detective'];   // js/skins.js, in their order
-const HIT_SETS = ['Punch', 'Arcade', 'Signal'];   // the sets of js/hits.js, in their order
 /* degrees a second for 1 of sensitivity, measured in a video of ARC Raiders: 115 turns 287° a second, with a zoom multiplier of 25% 72° */
 export const UNIT = 2.5;
 const px = v => v ? `${v} px` : 'hidden';
@@ -21,7 +20,6 @@ export const SETTINGS = [
   { id: 'detail', name: 'Light detail', hint: 'Lower it if the picture is not smooth.', min: 0, max: 2, step: 1, def: 2, show: v => ['low', 'medium', 'high'][Math.round(v)] },
   { id: 'volume', head: 'Sound and feel', name: 'Volume', min: 0, max: 1, step: .05, def: .5, show: v => v ? `${Math.round(v * 100)}%` : 'off' },
   { id: 'real', name: 'New sounds', hint: 'Guns, moves, grenades and hits from sound files. Off: the old synthesised ones.', bool: true, def: true },
-  { id: 'hits', name: 'Hit sounds', hint: 'Body, shield, head and kill. Move it to hear a set. Only with the new sounds.', min: 0, max: HIT_SETS.length - 1, step: 1, def: 0, show: v => HIT_SETS[Math.round(v)] },
   { id: 'shake', name: 'Camera shake', hint: 'From shots, blasts and hits. It never moves your aim.', min: 0, max: 1, step: .1, def: 1, show: v => v ? `${Math.round(v * 100)}%` : 'off' },
   { id: 'rumble', name: 'Vibration', bool: true, def: true },
   { id: 'ringSize', head: 'Reticle', name: 'Circle size', hint: 'Radius. 0 hides the circle.', min: 0, max: 40, step: 1, def: 12, show: px },
