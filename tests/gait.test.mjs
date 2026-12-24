@@ -1,0 +1,53 @@
+/* node --test tests/gait.test.mjs   walking and running, and the body that follows the look up and down */
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { Player, FEEL } from '../js/core/player.js';
+import { figure } from '../js/figure.js';
+import { BONE, REST, HEAD } from '../js/bones.js';
+import { RAD } from '../js/core/util.js';
+
+const H = 1 / 240, idle = { x: 0, y: 0, held: {}, pressed: [] }, AIM = { held: { aim: true } };
+const place = (M, b, [x, y, z]) => [0, 1, 2].map(r => M[b * 12 + r * 4] * x + M[b * 12 + r * 4 + 1] * y + M[b * 12 + r * 4 + 2] * z + M[b * 12 + r * 4 + 3]), apart = (a, b) => Math.hypot(...a.map((v, i) => v - b[i]));
+/* somebody on an endless floor: the walls of the arena never come */
+function walker() {
+  const P = new Player(0, 14), home = { ...P.p }, pos = { x: 0, y: 0, z: 0 }, pose = {}; return { P, pos, pose, step(input) { P.step(H, { ...idle, ...input }, () => {}); pos.x += P.v.x * H; pos.z += P.v.z * H; Object.assign(P.p, home); P.v.y = 0; P.grounded = true; figure(P, pos, H, pose); } };
+}
+/* ball, heel and ankle of a foot, and whether it stands */
+const foot = (M, i) => { const x = i ? -.1 : .1, at = [[x, 0, .12], [x, 0, -.055], [x, .06, 0]].map(q => place(M, BONE.leg[i] + 4, q)); return { at, low: at[0][1] < at[1][1] ? 0 : 1 }; };
+/* how fast planted feet slide on the average, steps a second, share of the time with no foot on the floor; metres: from the line of one foot to that of the
+   other, how far ahead of the body a foot lands, the ankles apart at most */
+function steady(input, press) {
+  const w = walker(); for (let i = 0; i < 360; i++) w.step({ ...input, pressed: i || !press ? [] : [press] }); let last = [0, 1].map(i => foot(w.pose.bones, i)), sum = 0, n = 0, air = 0, turns = 0, far = 0; const T = 720, marks = [], stood = w.pose.gait.feet.map(f => f.down);
+  for (let k = 0; k < T; k++) { const was = w.pose.gait.phase; w.step(input); turns += (w.pose.gait.phase - was + 1) % 1; const now = [0, 1].map(i => foot(w.pose.bones, i)); let floor = 0; now.forEach((f, i) => { if (!w.pose.gait.feet[i].down) return; floor++; const p = last[i].at[f.low], q = f.at[f.low]; sum += Math.hypot(q[0] - p[0], q[2] - p[2]) / H; n++; }); air += !floor; last = now; far = Math.max(far, Math.hypot(now[0].at[2][0] - now[1].at[2][0], now[0].at[2][2] - now[1].at[2][2]));
+    w.pose.gait.feet.forEach((f, i) => { if (f.down && !stood[i]) marks.push([f.x, f.z, now[i].at[2][0] - w.pos.x, now[i].at[2][2] - w.pos.z]); stood[i] = f.down; }); }
+  const { v, speed } = w.P, x = v.x / speed, z = v.z / speed, mean = a => a.reduce((p, q) => p + q, 0) / a.length;
+  return { slide: sum / n, steps: turns * 2 / (T * H), air: air / T, speed, wide: mean(marks.slice(1).map((b, i) => Math.abs((b[0] - marks[i][0]) * z - (b[1] - marks[i][1]) * x))), ahead: mean(marks.map(m => m[2] * x + m[3] * z)), far };
+}
+test('a planted foot stays where it is, in every direction; only running leaves the floor', () => {
+  for (const [name, input, press, air, steps] of [['jog', { y: -1 }, null, [.3, .55], [2.9, 3.3]], ['back', { y: 1 }, null, [.3, .6], [2.9, 3.3]], ['sideways', { x: 1 }, null, [.3, .6], [3.3, 3.9]], ['diagonal', { x: -.7, y: -.7 }, null, [.3, .6], [3, 3.7]], ['sprint', { y: -1 }, 'sprint', [.4, .7], [3, 3.5]], ['aimed', { y: -1, ...AIM }, null, [0, .25], [3, 3.5]], ['crouched', { y: -1 }, 'slide', [0, .05], [2.6, 3.2]]]) {
+    const r = steady(input, press), text = `${name}: ${JSON.stringify(r)}`; if (process.env.SHOW) console.log(text); assert.ok(r.slide < .35, text); assert.ok(r.air >= air[0] && r.air <= air[1], text); assert.ok(r.steps >= steps[0] && r.steps <= steps[1], text); if (press === 'sprint') { assert.ok(r.speed > FEEL.sprint * .95); continue; }
+    assert.ok(r.wide < .15, `feet set wide apart: ${text}`); assert.ok(r.ahead < .33, `lands far ahead: ${text}`); assert.ok(r.far < .75, `a lunge: ${text}`);
+  }
+});
+test('no foot jumps and no leg is torn when a sprint starts or stops, or the way turns round', () => {
+  const w = walker(); let last = null, worst = 0; const way = [[.5, {}], [.6, { y: -1 }], [.8, { y: -1 }, 'sprint'], [.7, {}], [.5, { x: 1 }], [.5, { x: -1 }], [.5, { y: 1, ...AIM }], [.4, { x: .7, y: -.7 }], [.8, {}], [.5, {}, 'slide'], [.6, { y: -1 }], [1.2, {}, 'slide']];
+  for (const [secs, input, press] of way) for (let i = 0; i < secs / H; i++) {
+    w.step({ ...input, pressed: i || !press ? [] : [press] }); const { v } = w.P, now = [0, 1].map(k => foot(w.pose.bones, k).at[2]); if (last) now.forEach((q, k) => { worst = Math.max(worst, Math.hypot(q[0] - last[k][0] - v.x * H, q[1] - last[k][1], q[2] - last[k][2] - v.z * H)); }); last = now; assert.ok(w.pose.bones.every(Number.isFinite));
+  }
+  if (process.env.SHOW) console.log('largest step of a foot', worst); assert.ok(worst < .07, `${worst} m in ${H} s`); assert.ok(w.pose.gait.rest, 'stands still at the end');
+});
+test('after a stop one closing step at most', () => {
+  for (const input of [{ y: -1 }, { x: 1 }, { y: 1, ...AIM }]) for (let n = 0; n < 6; n++) { const w = walker(), T = 260 + n * 13; let was = [true, true], steps = 0; for (let i = 0; i < T + 300; i++) { w.step(i < T ? input : {}); w.pose.gait.feet.forEach((f, k) => { steps += i > T + 24 && was[k] && !f.down; was[k] = f.down; }); } assert.ok(steps < 2, `${steps} steps`); assert.ok(w.pose.gait.rest); }
+});
+test('hands stay on the gun, the gun looks where the player does and the trunk goes along', () => {
+  const grip = (M, i) => { const q = place(M, BONE.arm[i] + 4, REST.limbs[i].arm[2].o), G = BONE.gun * 12, d = q.map((v, r) => v - M[G + r * 4 + 3]); return [0, 1, 2].map(c => d[0] * M[G + c] + d[1] * M[G + 4 + c] + d[2] * M[G + 8 + c]); };
+  for (const weapon of [0, 1]) for (const side of [1, -1]) for (const low of [0, 1]) for (const ads of [0, 1]) {
+    const at = pitch => { const P = new Player(0, 14), pose = {}; Object.assign(P, { weapon, side, shoulder: side, low, ads, pitch: pitch * RAD }); for (let i = 0; i < 60; i++) figure(P, P.p, .02, pose); return pose; }, level = at(0), chest = p => place(p.bones, BONE.chest, [0, 1.42, 0])[2]; let before = -9;
+    for (let a = -58; a <= 62; a += 10) {
+      const p = at(a), M = p.bones, text = `gun ${weapon}, side ${side}, low ${low}, aimed ${ads}, ${a}°`; for (const i of [0, 1]) assert.ok(apart(grip(M, i), grip(level.bones, i)) < .02, `${text}: hand ${i} is off`); assert.ok(Math.abs(Math.asin(p.dir[1]) / RAD - a) < .1, `${text}: ${p.dir}`);
+      const z = chest(p); assert.ok(z > before, `${text}: the trunk does not follow`); before = z; assert.ok(Math.abs(p.lamp[0] - level.lamp[0]) < .03, `${text}: the lamp dips`);
+      const head = place(M, BONE.head, HEAD); for (let t = -.1; t < .5; t += .05) assert.ok(apart(head, place(M, BONE.gun, [0, 0, t])) > .2, `${text}: the gun is in the helmet`);
+    }
+    const lean = chest(at(-58)) - chest(at(62)); assert.ok(Math.abs(lean) > (ads ? .15 : .1), `${lean}`);
+  }
+});

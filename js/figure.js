@@ -1,6 +1,6 @@
 /* The pose of a person: from the state of the player or an enemy to the bones of bones.js. Everything is worked out in the
    body's own directions and turned into the world at the end. Reads the game, never changes it. */
-import { clamp, lerp, smooth, wrap } from './core/util.js';
+import { clamp, ease, lerp, smooth, wrap } from './core/util.js';
 import { FEEL, SWAP } from './core/player.js';
 import { RECOIL, recoilOf } from './core/recoil.js';
 import { DRAW, BACK, SWING, AFTER } from './core/nades.js';
@@ -27,13 +27,65 @@ function throwing(P) {
   const n = P.nade, t = P.toss; if (!n) { const k = t ? t.t / AFTER : 1, s = smooth(0, .75, k); return { at: key(LEAVE, DOWN, s), wind: 1 - smooth(.2, 1, k) }; }
   const out = smooth(0, 1, Math.min(1, n.t / DRAW)), back = smooth(0, 1, Math.min(1, n.arm / BACK)), go = Math.min(1, n.go / SWING), at = key(key(BELT, HELD, out), COCK, back); return { at: go ? key(at, LEAVE, go) : at, wind: go ? lerp(-back, 1, go) : -back };
 }
+/* The gait. A planted foot is held in the world where it came down, so it cannot slide whatever the body does; the other one swings from where it left
+   the floor to where the hip will need it. `phase` counts strides (two steps), the left foot is half a stride behind the right one: it is added up
+   with a pace that follows the smoothed speed, so nothing jumps when a sprint starts. A foot is on the floor for the share `duty` of a stride:
+   above a half is a walk, below it both are off the floor for a moment. */
+const GAIT = {
+  reach: [.74, .68, .95],               // metres the body goes over a planted foot at most: walk, jog, sprint
+  walk: [1.65, .57], jog: [2.2, .23], run: [2.15, .153], side: .75,   // steps a second: standing still, and more for every m/s; a sprint; more for steps to the side
+  front: [.35, .28, .46],               // how much of that way lies ahead of the hips where the foot lands: walk, jog, sprint; backwards it is more than half
+  wide: [.10, .062, .045, .075],        // metres from the middle to a foot: standing, walk, jog, sprint
+  ankle: .075, ball: .12, heel: .055,   // metres: height of the ankle, and from under it to where the foot rolls off and lands
+  leg: LEG[0] + LEG[1] - .006,
+};
+/* where the ankle is before and above a foot that rolls over its ball (a > 0) or its heel */
+const rollX = a => { const { ankle: h, ball: b, heel: e } = GAIT; return a > 0 ? b - b * Math.cos(a) + h * Math.sin(a) : e * Math.cos(a) - e + h * Math.sin(a); }, rollY = a => GAIT.ankle * Math.cos(a) + (a > 0 ? GAIT.ball : GAIT.heel) * Math.abs(Math.sin(a));
+function gait(P, pos, dt, pose, crouch) {
+  const g = pose.gait ??= { vx: P.v.x, vz: P.v.z, phase: .1, hips: 0, feet: [1, -1].map(e => ({ e, down: true, x: 0, z: 0, yaw: 0, ox: 0, oz: 0, oy: 0, off: 0, t: 0, span: 1, land: 0, side: 0, ahead: 0, turn: 0, lift: 0, toe: 0 })) }, s = Math.sin(P.body), c = Math.cos(P.body), near = 1 - Math.exp(-dt * 20);
+  g.vx += (P.v.x - g.vx) * near; g.vz += (P.v.z - g.vz) * near; const side = g.vx * c + g.vz * s, ahead = g.vx * s - g.vz * c, v = Math.hypot(side, ahead), go = smooth(.15, 1.3, v), hand = clamp(P.side, -1, 1);
+  const calm = Math.max(P.ads, crouch) * smooth(4.4, 3.2, v), run = smooth(1.8, 3.4, v) * (1 - calm), fast = pose.run * smooth(4, 6.5, v), rate = ([a, b]) => a + b * v, by = (stand, walk, jog, sprint) => lerp(lerp(stand, lerp(walk, jog, run), go), sprint, fast);
+  /* the hips turn towards the way, backwards the other way round, so that nobody has to cross the legs */
+  const way = Math.atan2(side, ahead), far = Math.abs(way), goal = Math.sign(way) * (far * smooth(1.95, 1.65, far) - (Math.PI - far) * smooth(1.65, 1.95, far)) * lerp(.42, .52, fast) * go * (hand * way < 0 ? .85 : 1); g.hips += (goal - g.hips) * (1 - Math.exp(-dt * 11));
+  const hs = Math.sin(g.hips), hc = Math.cos(g.hips), along = v > .01 ? (ahead * hc + side * hs) / v * go : 0, cross = v > .01 ? Math.abs(side * hc - ahead * hs) / v * go : 0;   // cross: how much of the way goes to the side of the hips
+  const strike = along > 0 ? lerp(.1, by(0, -.18, -.04, -.1), along) : lerp(.1, .4, -along) * go, off = (along > 0 ? lerp(.4, by(0, .85, .9, .95), along) : lerp(.4, .05, -along)) * go;
+  const steps = by(3.4, Math.min(3.4, rate(GAIT.walk)), rate(GAIT.jog), rate(GAIT.run)) + GAIT.side * cross, pace = steps / 2, duty = Math.min(.6, (by(GAIT.reach[0], ...GAIT.reach) - .25 * cross - .06 * Math.max(0, -along)) * pace / Math.max(v, .01));
+  const wide = by(...GAIT.wide) + crouch * (1 - go) * .035 + cross * .03, stagger = hand * (1 - go) * -(.10 + crouch * .03), out = by(.12, .06, .05, .12), stay = duty / pace, front = lerp(by(GAIT.front[0], ...GAIT.front), lerp(.38, .56, Math.max(0, -along)), Math.max(cross, -along, 0) * (1 - fast)) * stay, swing = (1 - duty) / pace;
+  const loose = !P.grounded || P.state !== 'run' || P.down > 0, homeX = e => e * (wide * hc + stagger * hs), homeZ = e => e * (stagger * hc - wide * hs), keep = (f, x, z) => { f.x = pos.x + c * x + s * z; f.z = pos.z + s * x - c * z; f.yaw = P.body + g.hips + f.e * out; };
+  let away = v > .25; for (const f of g.feet) { const dx = f.x - pos.x, dz = f.z - pos.z; if (f.down) { f.side = dx * c + dz * s; f.ahead = dx * s - dz * c; f.turn = wrap(f.yaw - P.body); } if (!f.down || Math.hypot((f.side - homeX(f.e)) / .09, (f.ahead - homeZ(f.e)) / .19) > 1 || Math.abs(f.turn - g.hips - f.e * out) > .45) away = true; }
+  /* somebody who stood still leaves with the foot that is further behind */
+  if (away && g.rest) { const [a, b] = g.feet, back = f => v > .25 ? f.side * side + f.ahead * ahead : -Math.hypot(f.side - homeX(f.e), f.ahead - homeZ(f.e)) - Math.abs(f.turn - g.hips - f.e * out) * .2; g.phase = back(a) < back(b) ? duty : duty + .5; }
+  g.rest = !away; if (away) g.phase = (g.phase + dt * pace) % 1;
+  for (const f of g.feet) {
+    const { e } = f, p = (g.phase + (e < 0 ? .5 : 0)) % 1, hx = homeX(e), hz = homeZ(e), jump = !f.at || Math.hypot(f.side - hx, f.ahead - hz) > 1.7; f.at = true;
+    if (loose || jump) { f.down = true; const t = p < duty ? front - p / pace : front - stay + smooth(duty, 1, p) * stay, k = jump ? 1 : near; keep(f, f.side += (hx + side * t - f.side) * k, f.ahead += (hz + ahead * t - f.ahead) * k); f.turn = g.hips + e * out; f.lift *= 1 - k; f.toe *= 1 - k; continue; }
+    if (f.down) {
+      const late = -((f.side - hx) * side + (f.ahead - hz) * ahead) / (v || 1) > v * (stay - front) + .07;   // the body runs away from it: at a start, or when it turns round
+      if (away && (p >= duty && p < .8 || late && v > .5) && (v > .25 || Math.hypot((f.side - hx) / .07, (f.ahead - hz) / .15) > 1 || Math.abs(f.turn - g.hips - e * out) > .12)) { f.down = false; f.t = 0; f.span = Math.max(.38, 1 - p); f.land = p + f.span - 1; f.ox = f.side; f.oz = f.ahead; f.oy = f.turn; f.off = f.toe; }
+    } else if ((f.t += dt * pace / f.span) >= 1) { f.down = true; const t = front - (f.land + (f.t - 1) * f.span) / pace; keep(f, f.side = hx + side * t, f.ahead = hz + ahead * t); f.turn = g.hips + e * out; }
+    if (f.down) {
+      const q = p > .8 ? 0 : clamp(p / duty, 0, 1), lag = clamp(f.turn - g.hips - e * out, -.7, .7); f.turn = g.hips + e * out + lag; f.yaw = P.body + f.turn; f.lift = 0; const toe = strike * smooth(.24, 0, q) + off * smooth(.45, 1, q) ** 1.3; f.toe += (toe - f.toe) * (1 - Math.exp(-dt * 60));
+    } else {
+      const { t } = f, u = 1 - t, k = 3 * t * t - 2 * t * t * t, m0 = t * u * u * Math.min(swing, .22) * (.8 - .6 * cross), m1 = t * t * u * Math.min(swing, lerp(.17, .25, fast)), to = front - f.land / pace, lx = hx + side * to, lz = hz + ahead * to;
+      f.side = f.ox + (lx - f.ox) * k - side * m0 + side * m1; f.ahead = f.oz + (lz - f.oz) * k - ahead * m0 + ahead * m1; f.turn = f.oy + wrap(g.hips + e * out - f.oy) * k;
+      f.lift = Math.sin(Math.PI * t ** .8) ** lerp(.95, 1.2, fast) * by(.05, .11, .25, .33) * (1 - .35 * Math.max(cross, -along, 0)); f.toe = lerp(f.off, strike, smooth(.12, .95, t)) + Math.sin(Math.PI * Math.min(1, t / .7)) * by(0, 0, .3, .5) * Math.max(0, along);
+    }
+  }
+  const beat = Math.cos(4 * Math.PI * (g.phase - duty / 2)), swayed = Math.cos(2 * Math.PI * g.phase); g.go = go; g.fore = ahead; g.sway = swayed * go;   // sway: 1 when the right foot comes down before the body
+g.turn = by(0, .1, .08, .16); g.high = by(0, -.03, -.045, -.07) - go * beat * by(0, -.012, .03, .036); g.over = Math.cos(2 * Math.PI * (g.phase - duty / 2)) * by(0, .018, .012, .018); return g;
+}
+/* `max` is never reached: the way there gets slower and slower */
+const soft = (v, max) => max * Math.tanh(v / max);
+
 /* pose keeps what goes on from frame to frame and takes the result: bones, muzzle and dir of the weapon, lamp (height and distance
    of the flashlight before the body), side of it, rough: capsules for the reflections */
 export function figure(P, pos, dt, pose) {
   const s = Math.sin(P.body), c = Math.cos(P.body), local = ([x, y, z]) => [x * c + z * s, y, x * s - z * c], world = ([r, u, f]) => [pos.x + c * r + s * f, pos.y + u, pos.z + s * r - c * f], turn = ([r, u, f]) => [c * r + s * f, u, s * r - c * f];
-  const v = local([P.v.x, 0, P.v.z]), side = v[0] / FEEL.jog, ahead = v[2] / FEEL.jog, go = clamp(P.speed / FEEL.jog, 0, 1.4), want = { slide: +(P.state === 'slide'), roll: +(P.state === 'roll'), air: +!P.grounded, down: +(P.down > 0), run: +!!P.running, heal: +!!P.healing, nade: +!!(P.nade || P.toss && P.toss.t < AFTER * .62) };
-  for (const k in want) pose[k] = lerp(pose[k] ?? 0, want[k], 1 - Math.exp(-dt * (k === 'roll' ? 26 : k === 'nade' ? 18 : 15)));
-  const { slide, air, down, roll } = pose, up = 1 - roll, crouch = P.state === 'slide' ? 0 : smooth(0, 1, P.low) + (P.spring ? .45 : 0), step = P.stride * (P.running ? 1.75 : 2.15), walk = Math.min(1, go) * (1 - air) * up * (1 - slide), bounce = Math.abs(Math.sin(step)) * .05 * go * (1 - air), still = (1 - Math.min(1, go * 2)) * (1 - air) * (1 - slide) * (1 - down) * up;
+  const want = { spring: +(P.spring > 0), slide: +(P.state === 'slide'), roll: +(P.state === 'roll'), air: +!P.grounded, down: +(P.down > 0), run: +!!P.running, heal: +!!P.healing, nade: +!!(P.nade || P.toss && P.toss.t < AFTER * .62) };
+  for (const k in want) pose[k] = lerp(pose[k] ?? 0, want[k], 1 - Math.exp(-dt * (k === 'roll' ? 26 : k === 'nade' ? 18 : k === 'spring' ? 40 : 15)));
+  const { slide, air, down, roll } = pose, up = 1 - roll, crouch = (P.state === 'slide' ? 0 : smooth(0, 1, P.low) * (1 - slide)) + pose.spring * .45, dip = pose.dip = ease(pose.dip ?? 0, P.dip, 45, dt), G = gait(P, pos, dt, pose, crouch), walk = (1 - air) * up * (1 - slide) * (1 - down), sway = G.sway * walk, ahead = G.fore / FEEL.jog, still = (1 - G.go) * walk;
+  /* the look up and down: about a third of it is the trunk, a little late; the shoulders carry the grip round, the gun itself looks exactly there at once */
+  pose.pitch = ease(pose.pitch ?? P.pitch, P.pitch, 16, dt);
 
   /* where the weapon looks: with the camera, not with the hips; turned far away from it, running, it is carried low */
   const cp = Math.cos(P.pitch), A = local([Math.sin(P.yaw) * cp, Math.sin(P.pitch), -Math.cos(P.yaw) * cp]), off = wrap(P.yaw - P.body), low = Math.max(smooth(.7, 1.3, Math.abs(off)) * (P.ads > .3 ? 0 : 1), pose.run, down) * .999;
@@ -41,15 +93,18 @@ export function figure(P, pos, dt, pose) {
   const shot = recoilOf(P), nade = pose.nade * (1 - down), toss = nade > .001 ? throwing(P) : null, wind = toss ? toss.wind * nade * up : 0, loose = ready * (1 - change) * (1 - nade), flick = shot.gun * loose, heave = shot.arms * loose * lerp(RECOIL.hip, 1, P.ads), give = P.arms ? shot.body * loose : 0;   // the enemies move only gun and arms: head and trunk stay where hits count
 
   /* trunk and head */
-  const sway = Math.sin(step) * walk, twist = clamp(off, -1, 1) * .5 * (1 - low) * up + hand * (.5 * ready * (1 - .4 * pose.heal) + give * RECOIL.twist - wind * .55), tilt = clamp(ahead, -1, 1.5) * .1 + pose.run * .16 - slide * .62 + crouch * .42 + down * .62 - give * RECOIL.body + wind * .16;
-  let hip = [0, .93 - slide * .74 - crouch * .44 - down * .47 + bounce * (1 - down) - P.dip * .8 - give * RECOIL.sink, -slide * .12 - give * RECOIL.sink * .7]; hip = mix(hip, [0, .33, -.17], roll); const bow = lerp(tilt, .8, roll), belly = facing(twist * .35 - sway * .07, bow * .75), pelvis = frame(hip, belly.y, belly.z);
-  const chestAt = add(add(hip, [0, Math.cos(bow), Math.sin(bow)], CHEST - .93), [1, 0, 0], P.lean * .05 * up), rib = facing(twist + sway * (.06 + .06 * pose.run), lerp(bow * (1 - .25 * crouch), 1.25, roll)), chest = frame(chestAt, add(rib.y, [1, 0, 0], P.lean * .08), rib.z);
-  const nod = lerp(tilt * .6, 1.5, roll), neck = add(chestAt, [0, Math.cos(nod), Math.sin(nod)], NECK - CHEST), look = facing(clamp(off, -1.1, 1.1) * up * (1 - down), clamp(-P.pitch * .55 + down * .7 + pose.run * .05, -.45, .8) * up + roll * 1.9), head = frame(add(neck, mix([0, HEAD[1] - NECK, HEAD[2] + slide * .06], [0, .02, .12], roll)), look.y, look.z);
+  const aim = ready * (1 - .5 * nade) * lerp(.7, 1, P.ads) * (P.arms ? 1 : .3), bend = (pose.pitch < 0 ? soft(-pose.pitch * .4, .55) : -soft(pose.pitch * .27, .34)) * aim, hips = G.hips * walk, twist = clamp(off, -1, 1) * .5 * (1 - low) * up + hand * (.5 * ready * (1 - .4 * pose.heal) + give * RECOIL.twist - wind * .55) + hips * .2, tilt = (clamp(ahead, -1, 1.5) * .1 + pose.run * .2) * walk - slide * .62 + crouch * .42 + down * .62 - give * RECOIL.body + wind * .16;
+  let hip = [0, .93 - slide * .74 - crouch * .44 - down * .47 + (G.high + crouch * G.go * .1) * walk - dip * .8 - give * RECOIL.sink, -slide * .12 - give * RECOIL.sink * .7 - Math.sin(bend) * .16];
+  /* a planted leg is never too short: the hips come down to it instead */
+  let need = 0; for (const f of G.feet) if (f.down) { const d = Math.hypot(f.side + Math.sin(f.turn) * rollX(f.toe) - f.e * .1 * Math.cos(hips), f.ahead + Math.cos(f.turn) * rollX(f.toe) + f.e * .1 * Math.sin(hips) - hip[2]); need = Math.max(need, hip[1] - rollY(f.toe) - Math.sqrt(Math.max(.1, GAIT.leg * GAIT.leg - d * d))); } pose.sag = ease(pose.sag ?? 0, Math.min(.3, need), need > (pose.sag ?? 0) ? 45 : 14, dt); hip[0] = G.over * walk; hip[1] -= pose.sag * walk;
+  hip = mix(hip, [0, .33, -.17], roll); const flat0 = lerp(tilt, .8, roll), bow = lerp(tilt + bend, .8, roll), belly = facing(twist * .25 + hips - sway * G.turn, lerp(tilt * .75 + bend * .4, .6, roll)), pelvis = frame(hip, belly.y, belly.z);
+  const chestAt = add(add(hip, [0, Math.cos(bow), Math.sin(bow)], CHEST - .93), [1, 0, 0], P.lean * .05 * up), rib = facing(twist + sway * (.05 + .12 * pose.run), lerp(tilt * (1 - .25 * crouch) + bend * 1.3, 1.25, roll)), chest = frame(chestAt, add(rib.y, [1, 0, 0], P.lean * .08), rib.z);
+  const nod = lerp(tilt * .6 + bend * 1.2, 1.5, roll), neck = add(chestAt, [0, Math.cos(nod), Math.sin(nod)], NECK - CHEST), look = facing(clamp(off, -1.1, 1.1) * up * (1 - down), (soft(-pose.pitch * lerp(.55, .8, aim), pose.pitch < 0 ? 1.1 : .75) * (1 - down) + down * .7 + pose.run * .05) * up + roll * 1.9), head = frame(add(neck, mix([0, HEAD[1] - NECK, HEAD[2] + slide * .06], [0, .02, .12], roll)), look.y, look.z);
 
   /* the weapon */
-  const sd = unit(local([Math.cos(P.yaw), 0, Math.sin(P.yaw)])), one = P.weapon ? 1 : 0, rest = [-.62 * hand, -.42, .5], hang = Math.max(low, nade); let dir = unit([lerp(A[0], rest[0], hang), lerp(A[1], rest[1], hang) - busy * .3 - heal * .5 - change * .9 + (one ? 0 : P.kick * .06), lerp(A[2], rest[2], hang)]); const flat = unit(cross(dir, UP)), reach = swing(dir, flat, heave * RECOIL.arms); let grip = add(add(add(chestAt, sd, lerp(.19 - low * .05 + heave * RECOIL.out, -.15, nade) * hand), reach, lerp(lerp(.30, .24, low), .30, nade) - (one ? shot.arms * loose * RECOIL.back : P.kick * .045)), UP, P.ads * .15 * (1 - hang) - .02 - change * .25 - low * .06 * (1 - nade) - heal * .08 - nade * .30);
+  const sd = unit(local([Math.cos(P.yaw), 0, Math.sin(P.yaw)])), one = P.weapon ? 1 : 0, rest = [-.62 * hand, -.42, .5], hang = Math.max(low, nade); let dir = unit([lerp(A[0], rest[0], hang), lerp(A[1], rest[1], hang) - busy * .3 - heal * .5 - change * .9 + (one ? 0 : P.kick * .06), lerp(A[2], rest[2], hang)]); const flat = unit(cross(dir, UP)), rise = Math.asin(clamp(dir[1], -1, 1)) * ready, reach = swing(dir, flat, heave * RECOIL.arms - rise * (rise > 0 ? .42 : .1)), above = swing(UP, flat, rise * (rise > 0 ? .2 : .9)); let grip = add(add(add(chestAt, sd, lerp(.19 - low * .05 + heave * RECOIL.out, -.15, nade) * hand), reach, lerp(lerp(.30, .24, low), .30, nade) + Math.min(0, rise) * .05 * (1 - P.ads) - (one ? shot.arms * loose * RECOIL.back : P.kick * .045)), above, P.ads * .15 * (1 - hang)); grip = add(grip, UP, -.02 - change * .25 - low * .06 * (1 - nade) - heal * .08 - nade * .30);
   if (one) grip = add(grip, reach, .08 * (1 - low)); if (roll > 0) { dir = unit(mix(dir, [-.85 * hand, .5, .2], roll)); grip = mix(grip, [.12 * hand, .40, .26], roll); }
-  const lay = -hand * (busy * .5 + low * .35 * (1 - nade)), tip = Math.min(1.9, heave * RECOIL.arms + flick * RECOIL.wrist), over = swing(unit(add(UP, unit(cross(UP, dir)), lay)), flat, tip); if (tip) dir = unit(add(swing(dir, flat, tip), sd, flick * shot.turn * .16)); const gun = frame(grip, over, dir), at = (x, y, z) => spot(gun, x, y, z);   // gun.z looks out of the barrel, gun.y is its upper side
+  const lay = -hand * (busy * .5 + low * .35 * (1 - nade)), tip = Math.min(1.9, heave * RECOIL.arms + flick * RECOIL.wrist), over = swing(unit(add(swing(UP, flat, Math.asin(clamp(dir[1], -1, 1))), unit(cross(UP, dir)), lay)), flat, tip); if (tip) dir = unit(add(swing(dir, flat, tip), sd, flick * shot.turn * .16)); const gun = frame(grip, over, dir), at = (x, y, z) => spot(gun, x, y, z);   // gun.z looks out of the barrel, gun.y is its upper side
 
   /* hands: one on the grip, the other one before it or around it; for a reload that one takes the magazine to the belt and a new one back */
   const fist = (e, o, along, thumb, rod = .078, palm = .03) => { const f = frame(o, along, thumb); return { ...f, o: spot(f, -e * palm, -rod, 0) }; };
@@ -63,19 +118,19 @@ export function figure(P, pos, dt, pose) {
   const M = pose.bones ??= new Float32Array(BONES * 12), { arm, leg } = BONE, rough = pose.rough ??= [], put = (i, a, b, r, kind) => { const q = rough[i] ??= { r: [r, r], kind }; q.a = a; q.b = b; }; carry(M, BONE.pelvis, pelvis, REST.pelvis); carry(M, BONE.chest, chest, REST.chest); carry(M, BONE.head, head, REST.head); between(M, BONE.spine, BONE.pelvis, BONE.chest, [0, 1.12, 0]); between(M, BONE.neck, BONE.chest, BONE.head, [0, NECK, 0]); carry(M, BONE.gun, gun, REST.gun); const other = hands[hand >= 0 ? 1 : 0]; carry(M, BONE.mag, P.reload > 0 && away > 0 ? blend(gun, { ...gun, o: add(spot(other, (hand >= 0 ? -1 : 1) * .03, .078, 0), spot({ ...gun, o: [0, 0, 0] }, ...well), -1) }, smooth(0, .25, away)) : gun, REST.gun);
   put(0, spot(pelvis, 0, .03, 0), spot(chest, 0, -.06, 0), .15, 'suit'); put(1, spot(chest, -.1, .02, 0), spot(chest, .1, .02, 0), .115, 'plate'); put(2, spot(chest, 0, -.22, -.17), spot(chest, 0, .03, -.17), .09, 'pack'); put(3, spot(head, 0, 0, -.01), spot(head, 0, .045, -.01), .125, 'head'); put(4, spot(head, -.04, .035, .1), spot(head, .04, .035, .1), .036, 'eyes'); put(5, at(0, 0, one ? -.03 : -.18), at(0, 0, MUZZLE[one]), .024, 'gun');
   for (const [i, e] of [[0, 1], [1, -1]]) {
-    const Q = REST.limbs[i], b = arm[i], sh = spot(chest, e * .18, .06, 0), H = hands[i], { up: u, low: l, end } = limb(sh, H.o, ...ARM, add(add([0, -1, 0], [1, 0, 0], e * (.75 + .5 * roll - .3 * P.ads * ready)), [0, 0, 1], -.35)), h = { ...H, o: end }; if (toss && e === (hand >= 0 ? 1 : -1)) pose.grip = { o: spot(h, e * .045, .05, .034), up: h.z };
+    const Q = REST.limbs[i], b = arm[i], sh = spot(chest, e * .18, .06, 0), H = hands[i], { up: u, low: l, end } = limb(sh, H.o, ...ARM, add(add([0, -1, 0], [1, 0, 0], e * (.75 + .5 * roll - .48 * P.ads * ready)), [0, 0, 1], -.35)), h = { ...H, o: end }; if (toss && e === (hand >= 0 ? 1 : -1)) pose.grip = { o: spot(h, e * .045, .05, .034), up: h.z };
     carry(M, b + 1, u, Q.arm[0]); carry(M, b + 3, l, Q.arm[1]); carry(M, b + 4, h, Q.arm[2]); between(M, b, BONE.chest, b + 1, Q.arm[0].o); between(M, b + 2, b + 1, b + 3, Q.arm[1].o); put(6 + i, u.o, l.o, .06, 'suit'); put(8 + i, l.o, spot(h, 0, .08, 0), .046, 'suit');
-    /* legs: the foot is ahead when it lands, the heel leaves the floor first */
-    const ph = step + (e > 0 ? Math.PI : 0), cos = Math.cos(ph), lift = Math.max(0, -Math.sin(ph)) * (.16 + .2 * pose.run) * Math.min(1, go), way = Math.abs(ahead) + Math.abs(side) > .1 ? cos * .36 * go : 0, back = clamp(cos * Math.sign(ahead || 1), -1, 1); let toe = walk * Math.min(1, Math.abs(ahead)) * (.75 * smooth(.1, -1, back) - .3 * smooth(.45, 1, back)) + lift * .8, foot = [e * (.1 + still * .035 + crouch * .035) + way * side * .8, .075 + lift + Math.max(0, toe) * .07 * walk, way * ahead + still * -.10 * e * hand + crouch * (1 - Math.min(1, go)) * -.13 * e * hand];
+    /* legs: heel first, over the ball and off with the toes */
+    const F = G.feet[i], rolled = rollX(F.toe); let toe = F.toe, foot = [F.side + Math.sin(F.turn) * rolled, rollY(toe) + F.lift, F.ahead + Math.cos(F.turn) * rolled];
     foot = mix(foot, [e * .13, hip[1] - (e > 0 ? .62 : .48), e > 0 ? .12 : -.22], air); toe = lerp(toe, e > 0 ? .25 : .7, air); foot = mix(foot, [e * .12, e > 0 ? .1 : .2, e > 0 ? .78 : .42], slide); toe = lerp(toe, e > 0 ? -.75 : -.2, slide); foot = mix(foot, [e * .13, .09, -.38], down); toe = lerp(toe, 1.35, down); foot = mix(foot, [e * .1, .15, .1], roll); toe = lerp(toe, .5, roll);
-    const j = spot(pelvis, e * .1, 0, 0), g = limb(j, foot, ...LEG, [e * (.10 + .35 * crouch * still + .5 * roll) + twist * .3, slide * 1.2 + roll * .6, 1]), f = facing(twist * .3 + e * .12 * (still + crouch * .5), toe), ft = frame(g.end, f.y, f.z), n = leg[i];
+    const j = spot(pelvis, e * .1, 0, 0), knee = lerp(0, (hips + F.turn) / 2, walk) + (1 - walk) * twist * .3, g = limb(j, foot, ...LEG, [Math.sin(knee) + e * (.10 + .35 * crouch * still + .5 * roll), slide * 1.2 + roll * .6, Math.cos(knee)]), f = facing(F.turn * walk, toe), ft = frame(g.end, f.y, f.z), n = leg[i];
     carry(M, n + 1, g.up, Q.leg[0]); carry(M, n + 3, g.low, Q.leg[1]); carry(M, n + 4, ft, Q.leg[2]); between(M, n, BONE.pelvis, n + 1, Q.leg[0].o); between(M, n + 2, n + 1, n + 3, Q.leg[1].o); put(10 + i, g.up.o, g.low.o, .078, 'legs'); put(12 + i, g.low.o, g.end, .058, 'legs'); put(14 + i, spot(ft, 0, -.02, -.02), spot(ft, 0, -.025, .12), .048, 'boots');
   }
   /* a roll turns all of it over forwards; then into the world */
-  let ca = 1, sa = 0, drop = 0; if (P.state === 'roll') { const a = Math.min(1, P.time / FEEL.roll) * Math.PI * 2; ca = Math.cos(a); sa = Math.sin(a); drop = .12 * Math.sin(clamp((a - 2) / 3.6, 0, 1) * Math.PI); }   /* drop: down on the pack */ const spin = ([r, u, f]) => [r, .48 - drop + (u - .48) * ca - f * sa, f * ca + (u - .48) * sa], over2 = sa || ca < 1;
+  let ca = 1, sa = 0, drop = 0; if (P.state === 'roll') { const a = Math.min(1, P.time / (P.dir?.time ?? FEEL.roll)) * Math.PI * 2; ca = Math.cos(a); sa = Math.sin(a); drop = .12 * Math.sin(clamp((a - 2) / 3.6, 0, 1) * Math.PI); }   /* drop: down on the pack */ const spin = ([r, u, f]) => [r, .48 - drop + (u - .48) * ca - f * sa, f * ca + (u - .48) * sa], over2 = sa || ca < 1;
   for (let b = 0; b < BONES; b++) { const k = b * 12; for (let j = 0; j < 4; j++) { let r = M[k + j], u = M[k + 4 + j], f = M[k + 8 + j]; if (over2) { const t = j === 3 ? .48 : 0, w = u - t; u = t + w * ca - f * sa - (j === 3 ? drop : 0); f = f * ca + w * sa; } M[k + j] = c * r + s * f + (j === 3 ? pos.x : 0); M[k + 4 + j] = u + (j === 3 ? pos.y : 0); M[k + 8 + j] = s * r - c * f + (j === 3 ? pos.z : 0); } }
   for (const q of rough) { q.a = world(over2 ? spin(q.a) : q.a); q.b = world(over2 ? spin(q.b) : q.b); }
   /* where the grenade is, and its own direction upwards */
   const g = pose.grip; pose.palm = P.nade && nade > .05 ? { at: world(over2 ? spin(g.o) : g.o), up: turn(g.up), k: nade } : null;
-  pose.muzzle = world(at(0, one ? .017 : .004, MUZZLE[one])); pose.dir = turn(gun.z); pose.side = hand; const lamp = spot(chest, hand * .15, .16, .09); pose.lamp = [lerp(lamp[1], .7, roll), lerp(lamp[2], .1, roll), Math.abs(lamp[0])]; return pose;
+  pose.muzzle = world(at(0, one ? .017 : .004, MUZZLE[one])); pose.dir = turn(gun.z); pose.side = hand; /* the beam does not dip with the chest: the lamp as if the trunk were not bent by the look */ const straight = facing(twist + sway * (.05 + .12 * pose.run), lerp(tilt * (1 - .25 * crouch), 1.25, roll)), lamp = spot(frame(add([hip[0] + P.lean * .05 * up, hip[1], hip[2] + Math.sin(bend) * .16 * up], [0, Math.cos(flat0), Math.sin(flat0)], CHEST - .93), straight.y, straight.z), hand * .15, .16, .09); pose.lamp = [lerp(lamp[1], .7, roll), lerp(lamp[2], .1, roll), Math.abs(lamp[0])]; return pose;
 }
