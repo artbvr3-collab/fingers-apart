@@ -7,7 +7,7 @@ import { GUNS } from './core/combat.js';
 import { RECOIL, recoilOf, pumpOf } from './core/recoil.js';
 import { DRAW, BACK, SWING, AFTER } from './core/nades.js';
 import { BATON } from './core/melee.js';
-import { moving, armOf, TROT } from './moves.js';
+import { moving, armsOf, TROT } from './moves.js';
 import { cape } from './cape.js';
 import { ARM, LEG, BONE, BONES, REST, HEAD, NECK, CHEST, add, between, carry, cross, dot, frame, mix, spot, unit } from './bones.js';
 
@@ -119,9 +119,10 @@ function gait(P, pos, dt, pose, crouch) {
   }
   const beat = Math.cos(4 * Math.PI * (g.phase - duty / 2)), swayed = Math.cos(2 * Math.PI * g.phase); g.go = go; g.fore = ahead; g.tilt = less('lean'); { const q = under?.q, k = q ? (q.y1 - q.y0) / (q.b - q.a) : 0; g.grade = q ? (q.along === 'x' ? s : -c) * k : 0; } /* grade: how much higher the stair is a metre ahead */ g.sway = swayed * go;   // sway: 1 when the right foot comes down before the body
 g.turn = by(0, .1, .08, .16); g.high = by(0, -.03, -.045, -.07) - go * beat * by(0, -.012, .03, .036); g.over = Math.cos(2 * Math.PI * (g.phase - duty / 2)) * by(0, .018, .012, .018); g.own = null;
-  if (M) { const m = g.own = moving(M, g.phase, duty, own); g.knee = lerp(.1, M.knee, own); g.high = lerp(g.high, 0, own) + m.high; g.over = lerp(g.over, 0, own) + m.over; } g.high -= less('low') * (1 - 2 * crouch);
+  g.loose = ease(g.loose ?? run, run, 5, dt);   // 0 in a walk, 1 from a jog on; it follows slowly: the heavy gun does not jump away from the body
+  if (M) { const m = g.own = moving(M, g.phase, duty, own, g.loose); g.knee = lerp(.1, M.knee, own); g.high = lerp(g.high, 0, own) + m.high; g.over = lerp(g.over, 0, own) + m.over; } g.high -= less('low') * (1 - 2 * crouch);
   g.aside = cross * go * Math.sign(side * hc - ahead * hs); g.weight = Math.cos(2 * Math.PI * (g.phase - duty / 2));   // aside: how much of the way goes to the side of the hips, to the right is positive; weight: 1 while the right leg carries, -1 the left one
-  g.arm = e => armOf(TROT, g.phase + (TROT.s.duty - duty) / 2 + (e < 0 ? .5 : 0));   // everybody's free arms go like this
+  g.arm = e => armsOf(M?.free ? M : TROT, g.phase, duty, e, g.loose);   // free arms go like this, unless a manner has its own
   return g;
 }
 /* `max` is never reached: the way there gets slower and slower */
@@ -144,16 +145,16 @@ function loosely(G, e, sh, walk, twist) {
 
 /* The Anvil on the way, carried in one hand as in ARC Raiders (the owner's recording): the arm nearly straight, well away from the body and a little behind it,
    the barrel goes on from the arm, down, outwards and back. It is heavy: the arm swings little and late, sinks after every step, and the gun hangs behind
-   whatever the body does. `sway`: that lag, a weight on a spring: [to its own side, forward, up], metres. Places from the shoulder: [outwards, up, forward] */
-const LADEN = { hand: [.30, -.435, -.11], low: [.31, -.37, -.13], elbow: [.16, -.225, -.10], barrel: [.58, -.72, -.34], swing: .045, sink: .016, late: .11, tip: 2.6, spring: 90, damp: 9, pull: [.55, .8, 1.1], most: .09 };
+   whatever the body does. So in a jog and a sprint; in a walk (`near`, the owner's wish) the arm hangs close to the body and the barrel down beside the leg. `sway`: that lag, a weight on a spring: [to its own side, forward, up], metres. Places from the shoulder: [outwards, up, forward] */
+const LADEN = { hand: [.30, -.435, -.11], near: [.145, -.505, -.03], nearElbow: [.10, -.255, -.06], nearBarrel: [.16, -.93, -.10], low: [.31, -.37, -.13], elbow: [.16, -.225, -.10], barrel: [.58, -.72, -.34], swing: .045, sink: .016, late: .11, tip: 2.6, spring: 90, damp: 9, pull: [.55, .8, 1.1], most: .09 };
 function lag(P, G, pos, dt, pose, e, out) {
   const q = pose.weight ??= { at: [0, 0, 0], v: [0, 0, 0], was: null, out }, s = Math.sin(P.body), c = Math.cos(P.body), v = [(P.v.x * c + P.v.z * s) * e, P.v.x * s - P.v.z * c, P.grounded ? 0 : P.v.y], a = q.was && dt > 0 ? v.map((x, i) => clamp((x - q.was[i]) / Math.max(dt, .004), -26, 26)) : [0, 0, 0]; q.was = v; a[2] += clamp((out - q.out) / Math.max(dt, .004), -6, 6) * 5; q.out = out;
   for (let left = Math.min(dt, .1); left > 1e-6; left -= .008) { const h = Math.min(left, .008); for (let i = 0; i < 3; i++) { q.v[i] += (-LADEN.spring * q.at[i] - LADEN.damp * q.v[i] - a[i] * LADEN.pull[i]) * h; q.at[i] = clamp(q.at[i] + q.v[i] * h, -LADEN.most, LADEN.most); } } return q.at;
 }
 /* the arm with it: like loosely(). k: how much of all this there is, on the way 1, standing 0; fore: metres the shoulder leans ahead of the hips, the arm hangs back by most of it */
 function laden(G, e, sh, k, twist, crouch, [x, z, y], plain, fore) {
-  const p = G.phase + (e < 0 ? .5 : 0) - LADEN.late, w = Math.sin(2 * Math.PI * p), step = Math.cos(4 * Math.PI * p), s = Math.sin(twist * .3), c = Math.cos(twist * .3), place = (n, far) => { const [a, b, d] = mix(LADEN[n], LADEN.low, n === 'hand' ? crouch : 0), X = (a + x * far) * e, Z = d - Math.max(0, fore) * .75 * far + (w * LADEN.swing + z) * far; return add(sh, [X * c + Z * s, b + (y - step * LADEN.sink) * far, Z * c - X * s]); };
-  const hand = place('hand', 1), elbow = place('elbow', .45), d = unit(add(hand, elbow, -1)), late = Math.sin(2 * Math.PI * (p - .07)), B = LADEN.barrel, barrel = unit([(B[0] + x * LADEN.tip + crouch * .25) * e, B[1] + crouch * .35 + y * 1.5, B[2] + late * .10 + z * LADEN.tip]);
+  const p = G.phase + (e < 0 ? .5 : 0) - LADEN.late, w = Math.sin(2 * Math.PI * p), step = Math.cos(4 * Math.PI * p), s = Math.sin(twist * .3), c = Math.cos(twist * .3), by = (1 - G.loose) * (1 - crouch), place = (n, far) => { const [a, b, d] = mix(mix(LADEN[n], n === 'hand' ? LADEN.near : LADEN.nearElbow, by), LADEN.low, n === 'hand' ? crouch : 0), X = (a + x * far) * e, Z = d - Math.max(0, fore) * .75 * far + (w * LADEN.swing + z) * far; return add(sh, [X * c + Z * s, b + (y - step * LADEN.sink) * far, Z * c - X * s]); };
+  const hand = place('hand', 1), elbow = place('elbow', .45), d = unit(add(hand, elbow, -1)), late = Math.sin(2 * Math.PI * (p - .07)), B = mix(LADEN.barrel, LADEN.nearBarrel, by), barrel = unit([(B[0] + x * LADEN.tip + crouch * .25) * e, B[1] + crouch * .35 + y * 1.5, B[2] + late * .10 + z * LADEN.tip]);
   return { hand: blend(plain.hand, frame(hand, d, [-e * .55, .1, .8]), k), pole: mix(plain.pole, [e * .35, -.25, -.9], k), barrel, k };
 }
 
