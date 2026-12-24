@@ -178,6 +178,7 @@ def cut(x, r):
         n = min(x.shape[-1], int(r.get("fade", .25) * RATE))
         x[..., -n:] *= np.linspace(1, 0, n) ** 2
         x[..., :16] *= np.linspace(0, 1, 16)
+    x = x.mean(0) if r.get("mono") else x                               # what has a place in the game gets its two ears there
     x = x * r.get("level", .2) / loudness(x)
     top = np.abs(x).max()
     if top > .98:                                                       # rounds the peaks off instead of cutting them

@@ -6,6 +6,7 @@ import { Samples } from './samples.js';
 import { Ears } from './ears.js';
 import { leave } from './core/flare.js';
 import { SMOKE } from './core/heal.js';
+import { carry } from './steps.js';
 let ctx = null, out = null, loud = null, noise = null, volume = .5, files = null, ears = null, way = null, real = null, place = null;   // way: where a synthesised sound goes that has a place in the world
 export const setVolume = v => { volume = v; if (out) { out.gain.value = v * v; loud.gain.value = v * v * BOOST; } };
 /* shots and blasts from files have a way of their own: louder than everything else, and the limiter lets the first milliseconds through, which make a shot feel loud */
@@ -33,7 +34,10 @@ const behind = e => e.weapon && e.every > .6 ? .185 : .025, ASIDE = .4;
 function struck(e) { if (e.dud) return knock(e); if (!e.hit || !e.head) return; const at = behind(e); files.hit('head', { delay: at, vary: .02, gain: 1.4 }); tone(230, 85, .07, .5, 'triangle', at); tone(3350, 3120, .06, .16, 'triangle', at); files.aside('own', at, ASIDE); }
 /* the old one: a dry knock of its own right behind the shot, the same with both kinds of guns */
 function knock(e) { if (e.dud) tone(180, 90, .09, .5, 'square', .03); else if (e.head) { tone(2900, 2500, .11, .5, 'triangle', .03); tone(4350, 3900, .07, .25, 'sine', .03); hiss(5200, 4, .04, .7, .03); } else if (e.hit) { tone(2100, 1500, .035, .4, 'square', .03); hiss(3400, 3, .04, .7, .03); tone(340, 120, .07, .5, 'triangle', .03); } }
+/* how loud a step is: the own ones stay under those of the others, which are what one listens for */
+const tread = e => (.7 + .3 * Math.min(1, e.speed / 5.3)) * (e.own ? .7 : 2.4 * carry(e.far)), TREAD = { concrete: [420, .07], tile: [1300, .035], metal: [2100, .09], wood: [300, .08], snow: [3400, .14] };
 const SOUND = {
+  step: e => { const g = tread(e), [f, t] = TREAD[e.on]; hiss(f, 1.2, t, .5 * g); tone(e.on === 'metal' ? 520 : 130, e.on === 'metal' ? 470 : 60, t, .16 * g, 'triangle'); },
   /* a crack, a body and a tail; a hit adds a dry knock of its own right behind it */
   shot: e => { const p = e.weapon; hiss(5200, .7, .025, .8); hiss(p ? 1300 : 1900, .5, p ? .16 : .09, p ? 1.1 : .7, 0, 'lowpass'); tone(p ? 190 : 230, 42, p ? .17 : .09, p ? 1 : .6, 'triangle'); if (p && e.every > .6) { tone(95, 30, .32, .9); hiss(260, .5, .5, .35, .02, 'lowpass'); } hiss(600, .5, p ? .34 : .16, .16, .03); knock(e); },
   reload: () => { hiss(3200, 4, .05, .4); hiss(2500, 4, .06, .4, .22); }, empty: () => { hiss(4200, 6, .03, .7); tone(900, 700, .03, .15, 'square'); }, loaded: () => hiss(3800, 5, .05, .5), swap: () => { hiss(1800, 3, .08, .35); hiss(3000, 5, .04, .35, .16); },
@@ -58,6 +62,8 @@ const NAMES = [['stitcher-out', 'stitcher-in', 'stitcher-bolt'], ['anvil-open', 
 /* a revolver is loaded round by round (`rounds` in combat.js): seconds to the cases falling out, to the first round, from one to the next, and what is left after the last */
 const ROUNDS = { out: .72, first: 1.43, each: .7, rest: .7 };
 const REAL = {
+  /* the boots of the others are a little heavier; far away a step is duller */
+  step: e => files.hit('step-' + e.on, { at: e.at, gain: tread(e), rate: e.own ? 1.03 : .95, vary: .05, low: e.own ? 0 : 16000 / (1 + e.far / 12) }),
   /* the quick pistol of the other modes is the same gun with a lighter round */
   shot: e => { if (!files.hit(e.weapon ? 'anvil' : 'stitcher', e.weapon && e.every < .6 ? { rate: 1.3, gain: .55, line: 'own' } : { line: 'own' })) return false; if (e.weapon) hiss(5200, .7, e.every < .6 ? .025 : .012, .5); if (e.weapon && e.every > .6 && !e.last) files.hit('empty', { gain: .3, delay: COCK, hold: true }); struck(e); return true; },
   /* a shot fills a hall: from the other end of a room it is hardly quieter, only duller; it gets quiet beyond that */
@@ -84,7 +90,7 @@ const REAL = {
   boom: e => files.hit('blast', { rate: 1.25, gain: .6 * Math.max(.25, 1.1 - e.far / 16), low: 16000 / (1 + e.far / 12) }),
 };
 const BREAKS = new Set(['swap', 'healStart', 'healStop', 'draw', 'down']);   // these end a reload
-const PLACED = new Set(['foeShot', 'foeReload', 'whiz']);   // these come from a side
+const PLACED = new Set(['foeShot', 'foeReload', 'whiz', 'step']);   // these come from a side
 export function play(e) { if (!audible()) return; if (BREAKS.has(e.name)) files.cut(); if (real && REAL[e.name]?.(e)) return; way = e.at && PLACED.has(e.name) ? ears.way(e.at, out, 2) : null; SOUND[e.name]?.(e); way = null; }
 /* where the player is and which way they look, for every frame of a run */
 export function listen(p, yaw) { ears?.turn({ x: p.x, y: p.y + 1.6, z: p.z, f: { x: Math.sin(yaw), z: -Math.cos(yaw) } }); }

@@ -12,7 +12,7 @@ const LOOK = {
   lab: { foot: [hex('#dfe3e2'), hex('#c4d2d3'), hex('#d8d3c4')], footM: 7, wall: hex('#e4e8e7'), wallM: 7, trim: teal, edge: dark, floor: hex('#8d999c'), floorM: 9, roof: hex('#b9c1c3'), roofM: 7, beam: hex('#7b878b'), door: teal, cover: hex('#d3d9d8'), coverM: 7 },
   depot: { foot: [hex('#6b7a4a'), hex('#8a6a2c'), hex('#4f6470')], footM: 8, wall: hex('#83807a'), wallM: 5, trim: C.sun, edge: iron, floor: hex('#807a70'), floorM: 6, roof: hex('#6e6a64'), roofM: 11, beam: hex('#7a3f22'), door: hex('#b98316'), cover: hex('#8b8780'), coverM: 5 },
 };
-export const doorColour = place => LOOK[place].door;
+export const doorColour = place => LOOK[place].door, floorOf = place => LOOK[place].floorM;
 const PAINTS = [rust, hex('#2f5d62'), hex('#a8782a'), hex('#5b6b46'), hex('#7f8a8c')];
 /* a number between 0 and 1 that belongs to a place, so that a crate keeps its colour */
 export const luck = (b, k = 0) => { const v = Math.sin(b.x0 * 12.9 + b.z0 * 78.2 + k * 37.7) * 43758.5; return v - Math.floor(v); };

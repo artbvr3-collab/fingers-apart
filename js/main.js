@@ -22,6 +22,7 @@ import { Hud } from './hud.js';
 import { Scene } from './scene.js';
 import { stage } from './stage.js';
 import { play, listen, wake, setVolume, setReal, setPlace } from './audio.js';
+import { Steps } from './steps.js';
 import { press, goOn, onLeave, setFull, changing } from './full.js';
 
 const MODES = { track: Track, duel: Duel, hold: Hold, precise: Precise, balls: Balls, turn: Turnaround, circuit: Circuit, range: Range, rooms: Rooms, dodge: Dodge, free: Free }, params = new URLSearchParams(location.search), canvas = document.getElementById('view'), fpsBox = document.getElementById('fps'), hudBox = document.getElementById('hud');
@@ -77,7 +78,7 @@ canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); app.pause
 addEventListener('keydown', e => { if (e.key === 'Escape') app.state === 'play' ? app.pause() : ui.back?.(); else if (e.key?.startsWith('Arrow') && app.state !== 'play') { const k = e.key.slice(5).toLowerCase(); if (document.activeElement?.type !== 'range' || k === 'up' || k === 'down') { e.preventDefault(); const lock = ui.lock; ui.lock = false; ui.calm = 0; ui.stale = null; ui.nav([k], 0, {}); ui.lock = lock; } } });
 
 const SOON = performance.now() + 350;   // the menu first, then the light of the chosen site
-let last = performance.now();
+let last = performance.now(); const steps = new Steps();
 function frame(now) {
   requestAnimationFrame(frame); const real = (now - last) / 1000, dt = Math.min(.1, Math.max(0, real)); last = now; app.input.poll(dt); const { input } = app; if (input.touched) { wake(); press(); }
   if (app.state === 'play') {
@@ -87,7 +88,7 @@ function frame(now) {
       const { eng } = app; if (input.pressed.includes('light') && eng.level?.zones && eng.player.down <= 0) { app.torch = !app.torch; play({ name: 'light', on: app.torch }); }
       if (app.wait > 0) app.wait -= dt; else eng.frame(dt, { ...input.sticks, held: input.held, pressed: input.pressed.filter(a => a !== 'light') });
       listen(eng.player.p, eng.player.yaw); for (const e of eng.events.splice(0)) { scene.event(e); hud.event(e, eng.mode); play(e); const r = app.settings.rumble && RUMBLE[e.name]?.(e); if (r) input.rumble(...r); }
-      if (eng.mode.over) app.finish(); else { size(); scene.draw(eng, dt, { torch: app.torch }); hud.draw(eng, dt, input, app.wait); show(app.pace.play(real * 1000)); }
+      if (eng.mode.over) app.finish(); else { size(); scene.draw(eng, dt, { torch: app.torch }); steps.after(eng, scene).forEach(play); hud.draw(eng, dt, input, app.wait); show(app.pace.play(real * 1000)); }
     }
   } else { if (scene && now > SOON && scene.wants(app.pick) && scene.prepare(app.pick)) app.still = true; if (scene && app.state === 'menu') behind(); app.pace.rest(real * 1000); ui.nav(input.nav, dt, input.navHeld); ui.tick?.(dt); if (app.still && scene && app.state !== 'play') { app.still = false; still(); } }
 }
