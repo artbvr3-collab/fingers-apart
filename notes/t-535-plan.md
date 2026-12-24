@@ -43,9 +43,20 @@ Now: 0.62 s, 9.6 → 4.2 m/s from any start, the same in every direction, no hit
 
 ## Look as in ARC Raiders
 Its pad settings (arcraiders.wiki): horizontal 10–400 (80), vertical 10–400 (60), zoom multiplier 1–200 % (25), curve exponential, linear or
-sinusoidal, inner dead zone 0–90 (5), look boost 55 / 15 with ramp-up 1.6, zoomed boost 55 / 39 with ramp-up 1.2, FOV 60–80 (70).
-Nobody publishes degrees per second, the boost formula, the FOV while aiming or the place of the camera; mouse converters do not help.
-- Needed from the owner: a photo of the settings and one video: stick fully right for three turns, the same while aiming, up and down, standing by a wall;
-  rolls from standing, walking and sprinting, to the side and back.
-  From it: rate, boost and ramp, both FOVs, distance and side of the camera, length and time of a roll.
-- Then: settings with the names and numbers of ARC Raiders. The game has no boost yet (`js/core/stick.js`); camera in `CAMERA` (`rooms.js`).
+sinusoidal, inner dead zones 0–90 (5, 15), look boost 55 / 15 with ramp-up 1.6, zoomed boost 55 / 39 with ramp-up 1.2, FOV 60–80 (70).
+The owner's (photo, 2026-12-24): 115 / 115, zoom 25 %, scoped 50 %, linear, both dead zones 0, boost 0 / 0, aim assist on. FOV not in the photo.
+
+Measured in the owner's video (phone, 60 pictures a second), stick fully over:
+- A full turn takes 75.2 pictures from the hip and 300.5 aiming: 287 and 71.8 °/s. So one unit is 2.5 °/s (115 → 287.5) and the zoom multiplier
+  is a plain share of it (25 % → 71.9). Up and down aiming moves the picture as fast as sideways: the same 2.5. Within about 1 %.
+- No ramp: full speed two or three pictures after the thumb moves.
+- FOV by the motion of far things: from the hip about 112° across, which is 80° up and down, so the slider counts the height and stands at 80;
+  aiming about 71° across, 44° up and down (±2°), with a pistol. The way there takes about 0.3 s.
+- Here now 80° across is only 50° up and down, and the zoom takes 30 % off instead of about half.
+- Camera, as shares of the picture, middle of the head from the reticle, width of the head: hip 9 % left, 5 % up, 4.6 % wide; aiming 22 % left,
+  15 % up, 12.4 % wide. With a head of 0.24 m: 1.75 m behind and 0.47 m aside, aiming 1.35 and 0.42 (±15 %). Match the shares in our own picture.
+To do:
+- Settings in the units of ARC Raiders (sensitivity, zoom multiplier, FOV 60–80 by height); the owner's numbers become the defaults, saved ones
+  change over once. No look boost: the owner has it at 0. No aim assist here, so near an enemy it will not feel the same.
+- Frame times afterwards: more than twice the width comes into view. The cone of the hip (`HIP`) was measured in footage: check which FOV was assumed.
+- Still wanted: a clip of rolls (standing, walking, sprinting, to the side, back) and of a jog and a sprint. In the first video there are none.
