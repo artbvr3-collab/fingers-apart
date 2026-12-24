@@ -1,5 +1,6 @@
 /* What a bullet does in the rooms: one table of weapons and one rule of damage, for the player and for the enemies.
-   The numbers are those of ARC Raiders: Stitcher and Anvil at level I, 100 health and a medium shield. They never
+   The numbers are those of ARC Raiders: Stitcher and Anvil at level I, 100 health and a medium shield; only the magazine of the
+   Stitcher (there 20) and its reload (there 3 s) are the owner's (2026-12-24). They never
    depend on the difficulty; a harder fight comes from how the enemies shoot and move (foeTune in foe.js). */
 import { HIP } from './player.js';
 import { clamp } from './util.js';
@@ -10,7 +11,7 @@ export const STITCHER = 0, ANVIL = 1;
    aside and does not come back by itself (`stay`); it loads round by round, `rounds`: seconds to the first, each further one, and the cylinder shut after the last. The rest is
    ours: aimed, heat (how much a shot opens the cone) and calm (how much of that is lost in a second) */
 export const GUNS = [
-  { name: 'Stitcher', mag: 20, every: 60 / 680, auto: true, damage: 6.5, head: 1.75, reload: 3, kick: .0062, side: .0035, hip: HIP.smg, aimed: .0015, heat: .38 },
+  { name: 'Stitcher', mag: 30, every: 60 / 680, auto: true, damage: 6.5, head: 1.75, reload: 2.2, kick: .0062, side: .0035, hip: HIP.smg, aimed: .0015, heat: .38 },
   { name: 'Anvil', mag: 6, every: 60 / 40, auto: false, damage: 40, head: 2.5, reload: 5.63, rounds: { first: 1.93, each: .7, shut: .2 }, kick: .103, side: .003, stay: true, jolt: true, hip: HIP.pistol, aimed: .001, heat: 1, calm: 1 },
 ];
 export const HEALTH = 100, SHIELD = 70, SOAK = .425;

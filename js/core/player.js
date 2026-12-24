@@ -31,7 +31,7 @@ export const FEEL = {
   raise: .16,                                 // the weapon comes up after a sprint or a roll
 };
 export const WEAPONS = [
-  { name: 'Rifle', mag: 24, every: .11, auto: true, damage: 9, reload: 1.7, kick: .0062, side: .0035 },
+  { name: 'Rifle', mag: 30, every: .11, auto: true, damage: 9, reload: 1.25, kick: .0062, side: .0035 },
   { name: 'Pistol', mag: 8, every: .2, auto: false, damage: 24, reload: 1.3, kick: .063, side: .018, jolt: true },
 ];
 export const QUICK = .65;                      // a reload with rounds left takes this share of one from empty

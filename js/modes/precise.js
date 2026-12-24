@@ -13,7 +13,7 @@ export class Precise extends Mode {
     this.eng.enemy = new Ball(P.p, yaw, clamp(6 + this.rand() * 5, 5, 12), k, this.rand); this.eng.emit('ball');
   }
   step(h, pressed) {
-    const live = super.step(h, pressed), { eng } = this, e = eng.enemy, P = eng.player; P.ammo[1] = 8; P.ammo[0] = 24; if (this.t < 0) e.age = 0; if (!live) return;
+    const live = super.step(h, pressed), { eng } = this, e = eng.enemy, P = eng.player; P.ammo[1] = 8; P.ammo[0] = 30; if (this.t < 0) e.age = 0; if (!live) return;
     if (e.gone && e.dead <= 0) return this.spawn();
     if (!e.gone && e.age > e.life) { this.lost++; this.diff.miss(.8); e.gone = true; e.dead = .15; eng.emit('lost'); }
   }
