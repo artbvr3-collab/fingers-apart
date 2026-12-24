@@ -7,7 +7,7 @@ import { BONE, REST, HEAD, add } from '../js/bones.js';
 import { RAD } from '../js/core/util.js';
 import { TROT, MARCH, STRIDE } from '../js/moves.js';
 import { setLevel, stairAt } from '../js/core/world.js';
-import { SITES, ARENAS } from '../js/core/sites.js';
+import { SITES, ARENAS, RANGES } from '../js/core/sites.js';
 import { site } from '../js/core/site.js';
 import { GUNS } from '../js/core/combat.js';
 import { readFileSync } from 'node:fs';
@@ -126,7 +126,7 @@ test('onto a stair and off it again no foot jumps, and somebody can stand on one
   for (const yaw of [0, Math.PI / 2, Math.PI, -2.4]) for (const z of [-1, -1.13, -2.21]) { const r = climb(19, z, yaw, {}, null, 2); assert.ok(r.rest, `steps on the spot, looking ${yaw}`); assert.ok(r.sunk < .04 && r.over < .06, JSON.stringify(r)); }
 });
 test('the steps of the feet are those that are drawn, on every site', () => {
-  for (const plan of [...SITES, ...ARENAS]) { const l = site(plan); setLevel(l); try { const steps = l.solid.filter(b => b.kind === 'step'); assert.ok(steps.length); for (const b of steps) { const on = stairAt((b.x0 + b.x1) / 2, (b.z0 + b.z1) / 2, b.y1); assert.ok(on && Math.abs(on.y - b.y1) < .001, `${plan.id}: ${on?.y} against ${b.y1}`); } } finally { setLevel(null); } }
+  for (const plan of [...SITES, ...ARENAS, ...RANGES]) { const l = site(plan); setLevel(l); try { const steps = l.solid.filter(b => b.kind === 'step'); assert.ok(steps.length); for (const b of steps) { const on = stairAt((b.x0 + b.x1) / 2, (b.z0 + b.z1) / 2, b.y1); assert.ok(on && Math.abs(on.y - b.y1) < .001, `${plan.id}: ${on?.y} against ${b.y1}`); } } finally { setLevel(null); } }
 });
 test('on the way the pistol hangs heavy in one hand: arm down, out and back, the barrel after it, late when the body starts', () => {
   for (const side of [1, -1]) for (const press of [null, 'sprint']) {

@@ -8,7 +8,7 @@ import { siteOf } from './core/sites.js';
 import { freshMatch, merge } from './modes/versus.js';
 import { SKINS } from './skins.js';
 
-const RATE = 60, VERSION = 6;
+const RATE = 60, VERSION = 7;
 export const TROUBLE = { nobody: 'Nobody answers there yet. Is the page of your friend still open?', blocked: 'You two found each other, but your networks let no direct line through. Trying again…', server: 'The page of your friend cannot be reached. Trying again…', version: 'You two have different versions of the game. Reload both pages.' };
 const skinOf = v => Number.isInteger(v) && SKINS[v] ? v : 0, seconds = () => performance.now() / 1000;
 
@@ -26,10 +26,12 @@ export class Together {
     let q; try { q = JSON.parse(text); } catch { return; } if (!q || typeof q !== 'object') return; const { mate } = this;
     if (q.k === 'hello') {
       if (q.version !== VERSION) { this.said = 'version'; return; } mate.skin = skinOf(q.skin); merge(this.match, q.match); if (!this.host) { if (!siteOf(q.place) || !Number.isInteger(q.seed)) return; if (this.running && (q.place !== this.place || q.seed !== this.seed)) this.running = false; this.place = siteOf(q.place).id; this.seed = q.seed; } this.ready = true;
-    } else if (q.k === 'skin') mate.skin = skinOf(q.skin); else if (q.k === 'score') merge(this.match, q.match); else if (q.k === 'hurt') this.fight?.harmed(q); else if (q.k === 'took') this.fight?.took(q); else if (q.k === 'bye') { this.left = true; this.mate.reset(); } else mate.hear(q);
+    } else if (q.k === 'skin') mate.skin = skinOf(q.skin); else if (q.k === 'score') merge(this.match, q.match); else if (q.k === 'hurt') this.fight?.harmed(q); else if (q.k === 'took') this.fight?.took(q); else if (q.k === 'bot') this.range?.theirs(q); else if (q.k === 'bye') { this.left = true; this.mate.reset(); } else mate.hear(q);
   }
   /* the fight against each other, if this is one */
   get fight() { const m = this.running && this.app.eng?.mode; return m?.versus ? m : null; }
+  /* the shooting range, if they are there */
+  get range() { const m = this.running && this.app.eng?.mode; return m?.bots ? m : null; }
   /* what the own player has just done */
   tell(events) {
     const t = seconds(); for (const e of events) { if (e.name === 'shot') this.say({ k: 'shot', t, weapon: e.weapon, to: [e.to.x, e.to.y, e.to.z] }); else if (e.name === 'reload') this.say({ k: 'reload', t }); else if (e.name === 'toss') this.say({ k: 'toss', t, i: e.item, at: e.at, v: e.v }); }

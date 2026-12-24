@@ -14,11 +14,12 @@ import { Balls } from './modes/balls.js';
 import { Turnaround, Circuit, Range } from './modes/drills.js';
 import { Rooms } from './modes/rooms.js';
 import { Site } from './modes/site.js';
-import { SITES, ARENAS, siteOf } from './core/sites.js';
+import { SITES, siteOf } from './core/sites.js';
 import { PLACES } from './core/plans.js';
 import { Free } from './modes/free.js';
 import { Duo } from './modes/duo.js';
 import { Versus } from './modes/versus.js';
+import { Proving } from './modes/proving.js';
 import { Together } from './together.js';
 import { UI } from './ui.js';
 import { Hud } from './hud.js';
@@ -30,7 +31,7 @@ import { press, goOn, onLeave, setFull, changing } from './full.js';
 
 const MODES = { track: Track, duel: Duel, hold: Hold, precise: Precise, balls: Balls, turn: Turnaround, circuit: Circuit, range: Range, rooms: Rooms, dodge: Dodge, free: Free }, params = new URLSearchParams(location.search), canvas = document.getElementById('view'), fpsBox = document.getElementById('fps'), hudBox = document.getElementById('hud');
 /* strong motor, milliseconds, weak motor */
-const RUMBLE = { shot: e => e.weapon ? e.every > .6 ? [1, 130, 1] : [.55, 70, .8] : [.22, 45, .5], kill: e => e.small ? null : [.8, 140, .8], hurt: e => e.head === undefined ? [.9, 160, .7] : [Math.min(1, .3 + e.n / 30), 60 + Math.min(100, e.n * 4), .5], crack: e => e.own ? [1, 220, 1] : null, down: () => [1, 350, 1], toss: () => [.2, 40, .5], swing: () => [.12, 40, .35], zap: () => [.85, 110, 1], blast: e => e.far < 22 ? [Math.min(1, 1.2 - e.far / 24), 120 + 160 * Math.max(0, 1 - e.far / 12), Math.max(.2, 1 - e.far / 16)] : null, boom: e => e.far < 8 ? [1 - e.far / 9, 180, .5] : null, land: () => [.25, 50, 0], climb: e => e.tall ? [.2, 60, .3] : null, palm: () => [.15, 30, .25] };
+const RUMBLE = { shot: e => e.weapon ? e.every > .6 ? [1, 130, 1] : [.55, 70, .8] : [.22, 45, .5], kill: e => e.small || e.theirs ? null : [.8, 140, .8], hurt: e => e.head === undefined ? [.9, 160, .7] : [Math.min(1, .3 + e.n / 30), 60 + Math.min(100, e.n * 4), .5], crack: e => e.own ? [1, 220, 1] : null, down: () => [1, 350, 1], toss: () => [.2, 40, .5], swing: () => [.12, 40, .35], zap: () => [.85, 110, 1], blast: e => e.far < 22 ? [Math.min(1, 1.2 - e.far / 24), 120 + 160 * Math.max(0, 1 - e.far / 12), Math.max(.2, 1 - e.far / 16)] : null, boom: e => e.far < 8 ? [1 - e.far / 9, 180, .5] : null, land: () => [.25, 50, 0], climb: e => e.tall ? [.2, 60, .3] : null, palm: () => [.15, 30, .25] };
 let scene = null; try { scene = new Scene(canvas); } catch (e) { if (e.message !== 'no webgl2') throw e; }
 
 const app = {
@@ -44,21 +45,23 @@ const app = {
   get lit() { return !!scene?.traced(this.state === 'menu' ? this.pick : this.place); },   // the light of the site is traced
   get sharp() { return this.state === 'play' ? this.pace.sharp : 1; },   // a menu is one still frame, it can be sharp
   changed() { store.save(); scene.dress(this.settings.skin); if (this.settings.full !== this.wasFull) setFull(this.wasFull = this.settings.full, true); const m = this.eng?.mode; m?.carry?.(); if (m?.id === 'rooms' && !m.versus) m.diff.level = this.settings.level; setVolume(this.settings.volume); setReal(this.settings.real); if (this.state !== 'play') this.still = true; },
-  /* place: a site or, with ?old, one of the older buildings or 'any' for a new one of them every time; left out, the last choice stays; what the menu does not offer becomes the first site */
+  /* place: a site, a range (that one is no choice of a building and is not kept) or, with ?old, one of the older buildings or 'any' for a new one of them every time; left out, the last choice stays; what the menu does not offer becomes the first site */
   start(id, place) {
     this.part();
-    if (!this.input.raw) { ui.check(); return; } if (place) this.pick = place; if (id === 'rooms') { if (!this.offers(this.pick)) this.pick = SITES[0].id; const other = PLACES.filter(p => p.id !== this.place); this.place = this.pick !== 'any' ? this.pick : other[Math.floor(Math.random() * other.length)].id; }
+    if (!this.input.raw) { ui.check(); return; } const { range } = id === 'rooms' && siteOf(place) || {}; if (range) this.place = place; else { if (place) this.pick = place; if (id === 'rooms') { if (!this.offers(this.pick)) this.pick = SITES[0].id; const other = PLACES.filter(p => p.id !== this.place); this.place = this.pick !== 'any' ? this.pick : other[Math.floor(Math.random() * other.length)].id; } }
     const runs = store.last('track', 6), counts = {}; for (const r of runs) for (const [a, v] of Object.entries(r.tax.acts)) counts[a] = (counts[a] || 0) + v.n;
-    this.eng = new Engine(this.settings); new (id === 'rooms' && siteOf(this.place) ? Site : MODES[id])(this.eng, { level: id === 'rooms' ? this.settings.level : nextStart(store.levels[id] ?? (id === 'balls' ? store.levels.precise : ['turn', 'circuit', 'range'].includes(id) ? store.levels.balls : 0)), counts, place: this.place }); scene.reset(); this.go(); this.wait = 0;
+    this.eng = new Engine(this.settings); new (range ? Proving : id === 'rooms' && siteOf(this.place) ? Site : MODES[id])(this.eng, { level: id === 'rooms' ? this.settings.level : nextStart(store.levels[id] ?? (id === 'balls' ? store.levels.precise : ['turn', 'circuit', 'range'].includes(id) ? store.levels.balls : 0)), counts, place: this.place }); scene.reset(); this.go(); this.wait = 0;
   },
-  /* playing together: `code` comes with the link of a friend, without it a room is opened here; arena: against each other */
+  /* the same once more */
+  restart() { this.start(this.eng.mode.id, this.eng.level?.plan?.range ? this.place : undefined); },
+  /* playing together: `code` comes with the link of a friend, without it a room is opened here; place: an arena, to play against each other, or a range; without it the chosen site */
   mates: null,
-  meet(code, arena = false) { if (!code) { this.part(); this.pick = siteOf(this.pick)?.id || SITES[0].id; } this.mates = new Together(this, { code, place: arena ? ARENAS[0].id : this.pick }); ui.together(this.mates); },
+  meet(code, place = null) { if (!code) { this.part(); this.pick = siteOf(this.pick)?.id || SITES[0].id; } this.mates = new Together(this, { code, place: place || this.pick }); ui.together(this.mates); },
   /* no longer together; the link is spent */
   part() { this.mates?.close(); this.mates = null; if (this.eng) this.eng.mate = null; if (params.has('join')) { params.delete('join'); history.replaceState(null, '', `${location.pathname}${params.size ? `?${params}` : ''}`); } },
   /* both are there: the run begins, or the guest is back in it */
   both() {
-    const { place, seed, mate, host } = this.mates; this.mates.running = true; const { mates } = this, { arena } = siteOf(place); this.place = place; if (!arena) this.pick = place; this.eng = new Engine(this.settings); new (arena ? Versus : Duo)(this.eng, { place, seed, side: host ? -1 : 1, mate, level: this.settings.level, status: () => arena ? mates.trouble : mates.status(), ping: () => mates.ping, match: mates.match, say: q => mates.say(q) }); scene.reset(); this.go(); this.wait = 0;
+    const { place, seed, mate, host } = this.mates; this.mates.running = true; const { mates } = this, { arena, range } = siteOf(place); this.place = place; if (!arena && !range) this.pick = place; this.eng = new Engine(this.settings); new (arena ? Versus : range ? Proving : Duo)(this.eng, { place, seed, side: host ? -1 : 1, mate, level: this.settings.level, status: () => arena ? mates.trouble : mates.status(), ping: () => mates.ping, match: mates.match, say: q => mates.say(q) }); scene.reset(); this.go(); this.wait = 0;
   },
   go() { scene.dress(this.settings.skin); scene.ready(); ui.hide(); goOn(); this.behind = null; document.body.classList.add('lit');   // whoever is still being made is waited for in frame()
     hudBox.hidden = false; document.body.classList.add('play'); this.state = 'play'; this.pace.start(this.eng.level ? 'rooms' : 'pool'); setPlace(this.eng.mode.id === 'rooms' ? this.place : 'pool'); },
