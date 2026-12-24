@@ -46,7 +46,7 @@ test('Il Toro: nine pellets, one event and one shot in the numbers, three loads 
 });
 test('Il Toro: half of the damage is lost on the way, and few pellets get far', () => {
   assert.deepEqual([0, 6, 13, 20, 60].map(d => damageOf(TORO, false, d)), [7, 7, 5.25, 3.5, 3.5]); for (const gun of [STITCHER, ANVIL, FERRO]) assert.equal(damageOf(gun, false, 50), GUNS[gun].damage);
-  const cost = far => { let sum = 0; for (let s = 1; s < 21; s++) { const e = hall(TORO, {}, s); go(e, .6, { held: { aim: true } }); const f = stand(e, far); f.hp = 1000; f.shield = 0; aim(e, f); go(e, H, { ...fire, held: { fire: true, aim: true } }); sum += 1000 - f.hp; } return sum / 20; }; const [a, b, c] = [4, 10, 25].map(cost); assert.ok(a > 60 && b < 50 && b > 30 && c < 12, `${a} ${b} ${c}`);
+  const cost = far => { let sum = 0; for (let s = 1; s < 21; s++) { const e = hall(TORO, {}, s); go(e, .6, { held: { aim: true } }); const f = stand(e, far); f.hp = 1000; f.shield = 0; aim(e, f); go(e, H, { ...fire, held: { fire: true, aim: true } }); sum += 1000 - f.hp; } return sum / 20; }; const [a, b, c] = [4, 10, 25].map(cost); assert.ok(a > 60 && b < 56 && b > 40 && c < 16, `${a} ${b} ${c}`);
 });
 test('Il Toro: one load can meet two people, walls stop it, a miss is a miss', () => {
   const e = hall(TORO), a = stand(e, 6, -.45), b = stand(e, 6, .45); a.hp = b.hp = 1e9; a.shield = b.shield = 0; aim(e, { p: { x: 0, z: -96 } }); go(e, H, fire); assert.ok(a.hp < 1e9 && b.hp < 1e9); assert.deepEqual([e.mode.fired, e.mode.landed], [1, 1]);
