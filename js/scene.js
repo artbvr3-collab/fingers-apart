@@ -28,7 +28,7 @@ import { verticalFov } from './core/settings.js';
 
 const WARN = { burst: hex('#ff4a22'), low: hex('#ffb400'), high: hex('#0d3fd0'), bomb: hex('#e0208a') }, RING = 72, MANY = 130, SLICE = 2, IRON = hex('#2b2f33'), SHUT = hex('#a86a24');   // SLICE: milliseconds of a frame for the bounced light
 const BEAM = [6.6, 7.0, 7.4], AIM = 9, LATE = 26;   // the flashlight: its light; metres at which it meets the look; how quickly it follows
-const EDGE = [.30, .58, .74, -.10], RIM = [0, 0, 0, -.055];   // people in a site: the light on their edges and the share of their own colour that is always there, never brighter or darker; the enemies and the player
+const EDGE = [.30, .58, .74, -.10];   // the enemies in a site, with their highlight on: the light on their edges and the share of their own colour that is always there, never brighter or darker. The players have none: only real light shows them
 /* the figures as the mirrors on the floor see them: a colour for every part of figure() */
 const FOE_PARTS = { suit: FOES.suit, plate: FOES.red, pack: FOES.dark, head: FOES.red, eyes: FOES.dark, gun: IRON, legs: FOES.suit, boots: FOES.dark }, OWN_PARTS = Object.fromEntries(SKINS.map(s => [s.id, { ...s.tint, gun: IRON }])), GLASS = [...FOES.visor, 1];
 const FADE = .3, SPOT = 1.6, DIM = .012, FIRST = 30, REST = 9, PLAY = 2, NEARLY = 160, COME = 1.6;   // a site: seconds in which a lamp takes the place of another; metres after which the choice is made anew; the least share of a lamp that counts; milliseconds of the first frame for the bounced light; of a frame for the traced light, in a menu and in play; what is left of it is done at once if it is less than that; seconds in which it comes in during play
@@ -165,7 +165,7 @@ export class Scene {
   }
   indoors(items, eng, p, cam, foes, dt, flashes) {
     const P = eng.player, night = !!eng.level.zones, marks = eng.s.marks ?? true, edge = marks ? EDGE : null, close = Math.hypot(cam.x - p.x, cam.z - p.z, Math.max(0, cam.y - p.y - 1.75)), k = P.down > 0 ? 1 : smooth(...NEAR, close), torch = night && P.down <= 0 && this.lamp; this.own = k; figure(P, p, dt, this.pose);
-    this.person('hero', P, p, this.pose, { own: true, alpha: k > .98 ? 1 : k > .02 ? k : 0, glow: night ? RIM : null, lamps: torch ? [Math.max(0, -this.pose.side), Math.max(0, this.pose.side)] : [0, 0] }, night && OWN_PARTS[this.r.people.worn], RIM);
+    this.person('hero', P, p, this.pose, { own: true, alpha: k > .98 ? 1 : k > .02 ? k : 0, visor: -1, lamps: torch ? [Math.max(0, -this.pose.side), Math.max(0, this.pose.side)] : [0, 0] }, night && OWN_PARTS[this.r.people.worn]);
     if (eng.mate?.here) this.mate(items, flashes, eng.mate, dt, night, eng.mode.rival, edge);
     eng.foes.forEach((f, n) => {
       if (f.mate) return;   // drawn above
@@ -185,7 +185,7 @@ export class Scene {
   /* the other player: a figure like the own one, with everything in the hands and the light on the shoulder. Against each other (`rival`) they are lit like an enemy */
   mate(items, flashes, M, dt, night, rival = null, edge = null) {
     const { people } = this.r; people.befriend(M.skin); let pose = this.poses.get(M); if (!pose) this.poses.set(M, pose = {}); const skin = SKINS.find(s => s.id === people.theirs), lit = night && M.torch && !M.down, { p } = M; pose.manner = skin.manner; pose.sling = skin.sling; figure(M, p, dt, pose);
-    const rim = rival && !M.down && edge || RIM; this.person('mate', M, p, pose, { glow: rival?.flash > 0 ? [2.2, 2.1, 1.7, rival.flash * .22] : night ? rim : null, lamps: lit ? [Math.max(0, -pose.side), Math.max(0, pose.side)] : [0, 0] }, night && OWN_PARTS[skin.id], rim); this.thrown.held(items, M.nade, pose); this.theirs.draw(items, flashes, pose.rod, [], dt, 1, calm.matches, this.eye && [this.eye.x, this.eye.y, this.eye.z]);
+    const rim = rival && !M.down && night ? edge : null; this.person('mate', M, p, pose, { glow: rival?.flash > 0 ? [2.2, 2.1, 1.7, rival.flash * .22] : rim, visor: rim ? 1 : -1, lamps: lit ? [Math.max(0, -pose.side), Math.max(0, pose.side)] : [0, 0] }, night && OWN_PARTS[skin.id], rim); this.thrown.held(items, M.nade, pose); this.theirs.draw(items, flashes, pose.rod, [], dt, 1, calm.matches, this.eye && [this.eye.x, this.eye.y, this.eye.z]);
     if (M.flash > 0 && pose.muzzle) { const k = M.flash; flashes.push({ at: pose.muzzle, dir: pose.dir, reach: 5, colour: [3.4 * k, 1.7 * k, .6 * k] }); this.blaze(items, pose, (M.weapon ? 1.5 : .8) * k); }
     if (lit) flashes.push(this.beam(M, pose));
   }
