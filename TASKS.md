@@ -15,8 +15,8 @@
 - [ ] T-532 Item wheel of six, frag and smoke grenades — hold LB for the wheel, D-pad up for the last grenade, hold RT and let go to throw; open until the owner has played it (`js/core/nades.js`)
 - [ ] T-533 Sampled sounds: hits and kills to choose — all physical sounds, three sets of hit and kill sounds (setting “Hit sounds”) and the signal rocket are in; open until the owner has played it and chosen a set, then drop the other two; after that, if the owner wants it, enemy shots heard from the left and right (`notes/sound.md`)
 - [ ] T-534 Smarter enemies — teams that go round the player, rats, one helper at a time, areas instead of a crowd; open until the owner has played it, then tune (`js/core/squad.js`, `notes/enemies.md`)
+- [ ] T-535 Aim up and down, gait, flashlight button, ARC Raiders look — the trunk follows the look, feet stop sliding, slower jog and faster sprint, shoulder on D-pad right, flashlight on R3, roll by a double press of crouch and as in ARC Raiders, sensitivity, FOV and camera as in ARC Raiders; starts after the other chats in this tree are done; findings and plan in `notes/t-535-plan.md`
 
 ## Next
-- [ ] T-535 Aim up and down, gait, flashlight button, ARC Raiders look — the trunk follows the look, feet stop sliding, slower jog and faster sprint, shoulder on D-pad right, flashlight on R3, roll by a double press of crouch and as in ARC Raiders, sensitivity, FOV and camera as in ARC Raiders; starts after the other chats in this tree are done; findings and plan in `notes/t-535-plan.md`
 
 ## Ideas

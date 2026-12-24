@@ -1,6 +1,7 @@
 /* From raw stick numbers to intent. Both stages are radial: the direction the thumb
    chose is never bent towards an axis, only the length is reshaped. */
 import { clamp } from './util.js';
+import { UNIT } from './settings.js';
 
 const OUTER = 0.97;   // worn sticks rarely reach a clean 1.0 in every direction
 
@@ -19,6 +20,6 @@ export const curve = (m, power) => Math.pow(clamp(m, 0, 1), power);
 export function lookRate(x, y, s, ads = 0) {
   const d = deadzone(x, y, s.deadRight);
   if (!d.m) return { yaw: 0, pitch: 0 };
-  const k = curve(d.m, s.curve) / d.m * (1 + (s.sensAds - 1) * ads) * Math.PI / 180;
+  const k = curve(d.m, s.curve) / d.m * (1 + (s.sensAds - 1) * ads) * UNIT * Math.PI / 180;
   return { yaw: d.x * k * s.sensX, pitch: -d.y * k * s.sensY * (s.invertY ? -1 : 1) };
 }

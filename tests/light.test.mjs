@@ -55,3 +55,11 @@ test(`${plan.id}: an enemy can be seen at every hiding place, the flashlight tur
   } finally { await c.close(); }
 });
 }
+test('the flashlight goes off and on with its button, the glass on the strap too, and stays off in the next run', { skip: !chrome && 'no Chrome here' }, async () => {
+  const c = await open(); try {
+    const p = await c.page({ w: 640, h: 360 }); await p.go(); await p.eval('__pad.on = true; 0'); await until(() => p.eval('!!trainer.input.raw'), 5000, 'the gamepad'); const start = async () => { await p.eval(`trainer.start('rooms', 'factory'); 0`); await until(() => p.eval('trainer.scene.people?.length > 0'), 20000, 'a picture'); };
+    const look = () => p.eval(`(() => { const { scene: S, eng } = trainer, { gl } = S.r, w = gl.drawingBufferWidth, h = gl.drawingBufferHeight, a = new Uint8Array(w * h * 4); S.draw(eng, 0, { torch: trainer.torch }); gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, a); let sum = 0; for (let i = 0; i < a.length; i += 4) sum += a[i] + a[i + 1] + a[i + 2]; return { on: trainer.torch, sum: sum / w / h, glass: Math.max(...S.people.find(q => q.look === 'hero').lamps) }; })()`);
+    await start(); const lit = await look(); await p.eval('__tap(11)'); const dark = await look(); assert.ok(lit.on && !dark.on); assert.ok(lit.sum > dark.sum * 1.15, `${lit.sum} ${dark.sum}`); assert.ok(lit.glass > .5 && dark.glass === 0);
+    await start(); assert.equal((await look()).on, false); await p.eval('__tap(11)'); const again = await look(); assert.ok(again.on && again.glass > .5); assert.deepEqual(p.errors, []);
+  } finally { await c.close(); }
+});

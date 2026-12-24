@@ -1,15 +1,17 @@
 /* Everything the player can tune. `show` turns the stored number into text. */
 export const COLOURS = [['White', '#ffffff'], ['Yellow', '#f7c22d'], ['Green', '#5dff7a'], ['Aqua', '#4df0ff'], ['Pink', '#ff6ad5'], ['Red', '#ff4a3a']];
 const HIT_SETS = ['Punch', 'Arcade', 'Signal'];   // the sets of js/hits.js, in their order
+/* degrees a second for 1 of sensitivity, measured in a video of ARC Raiders: 115 turns 287° a second, with a zoom multiplier of 25% 72° */
+export const UNIT = 2.5;
 const px = v => v ? `${v} px` : 'hidden';
 export const SETTINGS = [
-  { id: 'fov', name: 'Field of view', hint: 'Horizontal. Wider shows more, but enemies look smaller.', min: 60, max: 110, step: 1, def: 80, show: v => `${v}°` },
-  { id: 'sensX', name: 'Turn speed', hint: 'Left and right, with the stick all the way over.', min: 60, max: 420, step: 5, def: 230, show: v => `${v}°/s` },
-  { id: 'sensY', name: 'Vertical speed', hint: 'Usually lower than horizontal.', min: 40, max: 300, step: 5, def: 150, show: v => `${v}°/s` },
-  { id: 'sensAds', name: 'Speed while aiming', hint: 'Share of normal speed while you hold aim.', min: .2, max: 1, step: .05, def: .6, show: v => `${Math.round(v * 100)}%` },
-  { id: 'curve', name: 'Response curve', hint: '1 is linear. Higher is calmer near the center.', min: 1, max: 3, step: .1, def: 1.5, show: v => v.toFixed(1) },
-  { id: 'deadRight', name: 'Right stick dead zone', hint: 'Raise it if your aim drifts.', min: 0, max: .3, step: .01, def: .07, show: v => `${Math.round(v * 100)}%` },
-  { id: 'deadLeft', name: 'Left stick dead zone', hint: 'Raise it if the character walks on its own.', min: 0, max: .3, step: .01, def: .12, show: v => `${Math.round(v * 100)}%` },
+  { id: 'fov', head: 'As in ARC Raiders', name: 'Field of view', hint: 'The number of ARC Raiders, counted up and down. 80 is about 112° across a 16:9 screen.', min: 60, max: 80, step: 1, def: 80, show: v => `${v}°` },
+  { id: 'sensX', name: 'Horizontal sensitivity', hint: `The number of ARC Raiders. 1 is ${UNIT}° a second with the stick all the way over.`, min: 10, max: 400, step: 1, def: 115, show: v => `${v}` },
+  { id: 'sensY', name: 'Vertical sensitivity', hint: 'The number of ARC Raiders, in the same units.', min: 10, max: 400, step: 1, def: 115, show: v => `${v}` },
+  { id: 'sensAds', name: 'Zoom sensitivity', hint: 'The zoom multiplier of ARC Raiders: this share of the two above while you aim.', min: .01, max: 2, step: .01, def: .25, show: v => `${Math.round(v * 100)}%` },
+  { id: 'curve', name: 'Response curve', hint: '1 is the linear curve of ARC Raiders. Higher is calmer near the center.', min: 1, max: 3, step: .1, def: 1, show: v => v.toFixed(1) },
+  { id: 'deadRight', name: 'Right stick dead zone', hint: 'The inner dead zone of ARC Raiders. Raise it if your aim drifts.', min: 0, max: .9, step: .01, def: 0, show: v => `${Math.round(v * 100)}%` },
+  { id: 'deadLeft', name: 'Left stick dead zone', hint: 'The inner dead zone of ARC Raiders. Raise it if the character walks on its own.', min: 0, max: .9, step: .01, def: 0, show: v => `${Math.round(v * 100)}%` },
   { id: 'invertY', name: 'Invert vertical', bool: true, def: false },
   { id: 'bright', head: 'Picture', name: 'Brightness', hint: 'Raise it if you lose enemies in the dark.', min: .5, max: 2, step: .1, def: 1, show: v => `${Math.round(v * 100)}%` },
   { id: 'detail', name: 'Light detail', hint: 'Lower it if the picture is not smooth.', min: 0, max: 2, step: 1, def: 2, show: v => ['low', 'medium', 'high'][Math.round(v)] },
@@ -25,10 +27,9 @@ export const SETTINGS = [
   { id: 'reticleAlpha', name: 'Reticle opacity', min: .1, max: 1, step: .1, def: 1, show: v => `${Math.round(v * 100)}%` },
   { id: 'reticleColour', name: 'Reticle color', min: 0, max: COLOURS.length - 1, step: 1, def: 0, show: v => COLOURS[Math.round(v)][0] },
 ];
-/* The first version had calmer defaults and stored them even when nobody had touched them:
-   a number still equal to the old default follows the new one. */
-const OLD = { sensX: 200, sensY: 130, sensAds: .55, curve: 1.7 };
-export const upgrade = saved => saved && Object.fromEntries(Object.entries(saved).filter(([k, v]) => OLD[k] !== v));
+/* Before version 3 these had other units and other defaults: once all of them start from the new ones, the rest is kept */
+const ARC = new Set(['fov', 'sensX', 'sensY', 'sensAds', 'curve', 'deadRight', 'deadLeft']);
+export const upgrade = saved => saved && Object.fromEntries(Object.entries(saved).filter(([k]) => !ARC.has(k)));
 export const defaultSettings = () => Object.fromEntries(SETTINGS.map(s => [s.id, s.def]));
 /* Saved numbers may be old or broken: take only what fits. */
 export function cleanSettings(saved) {
@@ -36,5 +37,6 @@ export function cleanSettings(saved) {
   for (const s of SETTINGS) { const v = saved?.[s.id]; if (s.bool ? typeof v === 'boolean' : Number.isFinite(v)) out[s.id] = s.bool ? v : Math.min(s.max, Math.max(s.min, v)); }
   return out;
 }
-/* vertical angle for a 16:9 screen of this horizontal field of view: the same height on any window */
-export const verticalFov = (deg, ads = 0) => 2 * Math.atan(Math.tan(deg * Math.PI / 360) * 9 / 16 * (1 - .3 * ads));
+/* The angle up and down, the same on any window. The zoom of ARC Raiders with a pistol: from 80° to 44° */
+const RAD = Math.PI / 180, ZOOM = Math.tan(22 * RAD) / Math.tan(40 * RAD);
+export const verticalFov = (deg, ads = 0) => 2 * Math.atan(Math.tan(deg * RAD / 2) * (1 - (1 - ZOOM) * ads));

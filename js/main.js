@@ -29,6 +29,7 @@ let scene = null; try { scene = new Scene(canvas); } catch (e) { if (e.message !
 
 const app = {
   settings: store.settings, input: new Input(), eng: null, state: 'menu', still: true, wait: 0, pace: new Pace(),
+  torch: true,   // the flashlight, on until the player turns it off, also in the next run
   get scene() { return scene; },
   old: params.has('old'), pick: siteOf(store.last('rooms', 1)[0]?.place)?.id || SITES[0].id,   // which building: the last one
   offers(place) { return !!siteOf(place) || this.old && (place === 'any' || PLACES.some(p => p.id === place)); },
@@ -52,7 +53,7 @@ const ui = new UI(app), hud = new Hud(), stage = poster();
 
 /* the picture behind the menu: a real moment of the game, always the same one */
 function poster() {
-  const eng = new Engine({ ...store.settings, fov: 80 }); new Free(eng, { rand: rng(11) }); const s = { lx: .5, ly: -1, rx: 0, ry: 0, held: {}, pressed: ['sprint'] };
+  const eng = new Engine({ ...store.settings, fov: 50.5 }); new Free(eng, { rand: rng(11) }); const s = { lx: .5, ly: -1, rx: 0, ry: 0, held: {}, pressed: ['sprint'] };
   for (let i = 0; i < 52; i++) { eng.frame(1 / 60, s); s.pressed = []; }
   const view = eng.view.bind(eng); eng.view = () => { const v = view(), wide = innerWidth > 900, x = v.p.x - (wide ? 3.1 : 1), z = v.p.z + 3.5, f = [.14, -.03, -1], l = Math.hypot(...f); return { ...v, cam: { x, y: 1.55, z, far: 3, f: { x: f[0] / l, y: f[1] / l, z: f[2] / l } } }; };
   Object.assign(eng.enemy.p, { x: eng.player.p.x + 1.7, z: eng.player.p.z - 5.5 }); eng.enemy.p.y = 0; eng.prev.ref = null; return eng;
@@ -72,11 +73,12 @@ function frame(now) {
   if (app.state === 'play') {
     if (!input.raw) app.pause('Gamepad connection lost.'); else if (input.pressed.includes('pause')) app.pause();
     else {
-      const { eng } = app; if (app.wait > 0) app.wait -= dt; else eng.frame(dt, { ...input.sticks, held: input.held, pressed: input.pressed });
+      const { eng } = app; if (input.pressed.includes('light') && eng.level?.zones && eng.player.down <= 0) { app.torch = !app.torch; play({ name: 'light', on: app.torch }); }
+      if (app.wait > 0) app.wait -= dt; else eng.frame(dt, { ...input.sticks, held: input.held, pressed: input.pressed.filter(a => a !== 'light') });
       for (const e of eng.events.splice(0)) { scene.event(e); hud.event(e, eng.mode); play(e); const r = app.settings.rumble && RUMBLE[e.name]?.(e); if (r) input.rumble(...r); }
-      if (eng.mode.over) app.finish(); else { size(); scene.draw(eng, dt); hud.draw(eng, dt, input, app.wait); show(app.pace.play(real * 1000)); }
+      if (eng.mode.over) app.finish(); else { size(); scene.draw(eng, dt, { torch: app.torch }); hud.draw(eng, dt, input, app.wait); show(app.pace.play(real * 1000)); }
     }
-  } else { if (scene && now > SOON && siteOf(app.pick) && !scene.traced(app.pick) && scene.prepare(app.pick)) app.still = true; app.pace.rest(real * 1000); ui.nav(input.nav, dt, input.navHeld); ui.tick?.(dt); if (app.still && scene && app.state !== 'play') { app.still = false; size(); scene.draw(app.eng || stage, 1, { hideTarget: false }); } }
+  } else { if (scene && now > SOON && siteOf(app.pick) && !scene.traced(app.pick) && scene.prepare(app.pick)) app.still = true; app.pace.rest(real * 1000); ui.nav(input.nav, dt, input.navHeld); ui.tick?.(dt); if (app.still && scene && app.state !== 'play') { app.still = false; size(); scene.draw(app.eng || stage, 1, { torch: app.torch }); } }
 }
 function show(r) { if (r && params.has('fps')) { fpsBox.hidden = false; fpsBox.textContent = `${Math.round(1000 / r.mid)} fps of ${Math.round(1000 / app.pace.turn)}, worst frame ${dec1(r.worst)} ms, missed ${r.missed}, sharpness ${Math.round(r.sharp * 100)}%`; } }
 const dec1 = v => v.toFixed(1);

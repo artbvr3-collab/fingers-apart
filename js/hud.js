@@ -1,5 +1,5 @@
 /* Numbers and signs over the arena. Touches the page only when something has changed. */
-import { CALL_NAME, bindingName } from './core/bindings.js';
+import { CALL_NAME, pressName } from './core/bindings.js';
 import { ITEMS, FRAG, SMOKE, sectors } from './core/heal.js';
 import { SHIELD } from './core/combat.js';
 import { spreadOf, loadOf } from './core/player.js';
@@ -36,13 +36,13 @@ export class Hud {
     if (H.open && this.wheel?.n !== H.n) this.wheel = wheel($('#wheel'), H.n);
     if (H.open) this.wheel.parts.forEach((p, i) => { p.g.classList.toggle('on', H.pick === i); p.g.classList.toggle('none', !H.stock[i]); p.n.textContent = `× ${H.stock[i]}`; });
   }
-  key(action, input) { return bindingName(input.profile?.actions[action], input.standard); }
+  key(action, input) { return pressName(input.profile?.actions, action, input.standard); }
   draw(eng, dt, input, wait) {
     const m = eng.mode, P = eng.player, free = m.id === 'free', left = m.clock ?? m.length - Math.max(0, m.t), count = m.t < 0 && !free ? Math.ceil(-m.t) : wait > 0 ? Math.ceil(wait) : 0;
     this.set('#clock b', 'text', free ? 'Warm-up' : `${Math.floor(Math.ceil(left) / 60)}:${String(Math.ceil(left) % 60).padStart(2, '0')}`); this.set('#clock span', 'text', free ? 'Settings are in the pause menu' : m.score);
     this.set('#level', 'hidden', free); this.set('#level b', 'text', dec(m.diff.level)); this.set('#level u', 'scale', (m.diff.level / MAX).toFixed(3)); drawReticle(this.dot, eng.s, { radius: conePixels(spreadOf(P), eng.s, P.ads, innerHeight), on: eng.on && m.id !== 'precise', recoil: recoilOf(P), height: innerHeight, grow: P.arms[P.weapon].jolt ? 0 : P.kick * .55, load: loadOf(P) }); this.set('#reticle', 'opacity', m.heal?.open ? 0 : P.healing ? .25 : P.nade ? .45 : 1);
     this.mark = Math.max(0, this.mark - dt * 6); this.set('#mark', 'opacity', Math.min(1, this.mark * 1.5).toFixed(2)); this.set('#mark', 'grow', (.8 + .35 * Math.min(1, this.mark) + .25 * this.big).toFixed(2)); this.set('#mark', 'kill', !!this.big); this.set('#mark', 'head', !!this.skull);
-    const c = m.t >= 0 ? m.command : null; this.set('#call', 'hidden', !c || c.left === null); if (c && c.left !== null) { this.note = 0; this.set('#call b', 'text', CALL_NAME[c.action]); this.set('#call kbd', 'hidden', m.diff.level >= 3); this.set('#call kbd', 'text', bindingName(input.profile?.actions[c.action], input.standard)); this.set('#call u', 'scale', Math.max(0, c.left).toFixed(3)); }
+    const c = m.t >= 0 ? m.command : null; this.set('#call', 'hidden', !c || c.left === null); if (c && c.left !== null) { this.note = 0; this.set('#call b', 'text', CALL_NAME[c.action]); this.set('#call kbd', 'hidden', m.diff.level >= 3); this.set('#call kbd', 'text', this.key(c.action, input)); this.set('#call u', 'scale', Math.max(0, c.left).toFixed(3)); }
     this.note -= dt; if (this.note <= 0) $('#note').className = '';
     const goal = count ? free || wait > 0 ? '' : eng.level?.plan ? `${eng.level.plan.goal}; the arrow points to the nearest one that is not clear. Same guns, health and shield for everyone, nothing comes back by itself` : GOAL[m.id] : ''; const key = `${count}|${goal}`; if (this.seen.get('hint') !== key) { this.seen.set('hint', key); const b = document.createElement('b'); b.textContent = count; $('#hint').replaceChildren(...(count ? [b, goal] : [])); }
     this.heal(m.heal, input, P.nade); this.set('#health', 'hidden', !m.armed); this.set('#health u', 'scale', (Math.max(0, P.down > 0 ? 0 : P.hp) / 100).toFixed(2)); this.set('#health', 'low', P.hp < 35); this.set('#health b', 'text', P.down > 0 ? 0 : Math.ceil(P.hp));

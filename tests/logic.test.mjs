@@ -2,7 +2,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { deadzone, curve, lookRate } from '../js/core/stick.js';
-import { family, buttonName, Buttons, Capture, assign, defaults, pressure, pushedAxis } from '../js/core/bindings.js';
+import { family, buttonName, Buttons, Capture, assign, defaults, moved, pressName, pressure, pushedAxis } from '../js/core/bindings.js';
+import { UNIT, SETTINGS, cleanSettings, defaultSettings, upgrade, verticalFov } from '../js/core/settings.js';
 import { Judge } from '../js/core/judge.js';
 import { TaxMeter, taxTable, MIN_PRESSES } from '../js/core/tax.js';
 import { Difficulty, nextStart, tune, commandSet, unlocked, PER_RUN, MAX } from '../js/core/difficulty.js';
@@ -23,9 +24,19 @@ test('curve: ends fixed, centre calmer, always growing', () => {
   for (let m = 0; m < 1; m += .05) assert.ok(curve(m + .05, 1.7) > curve(m, 1.7));
 });
 test('look: separate axes, aiming multiplier, inverted Y', () => {
-  near(lookRate(1, 0, S).yaw, 200 * Math.PI / 180); near(lookRate(0, -1, S).pitch, 100 * Math.PI / 180);
-  near(lookRate(1, 0, S, 1).yaw, 100 * Math.PI / 180);
+  near(lookRate(1, 0, S).yaw, 200 * UNIT * Math.PI / 180); near(lookRate(0, -1, S).pitch, 100 * UNIT * Math.PI / 180);
+  near(lookRate(1, 0, S, 1).yaw, 100 * UNIT * Math.PI / 180);
   assert.ok(lookRate(0, -1, { ...S, invertY: true }).pitch < 0);
+});
+
+test('the settings of ARC Raiders: 115 turns 287° a second, aiming a quarter of it; no dead zone, and still nothing at rest', () => {
+  const s = defaultSettings(), deg = 180 / Math.PI; near(lookRate(1, 0, s).yaw * deg, 287.5); near(lookRate(0, 1, s).pitch * deg, -287.5); near(lookRate(1, 0, s, 1).yaw * deg, 71.875); near(lookRate(.485, 0, s).yaw * deg, 143.75);
+  for (const ads of [0, 1]) for (const [x, y] of [[0, 0], [-0, 0], [NaN, 0]]) { const r = lookRate(x, y, s, ads); assert.ok(r.yaw === 0 && r.pitch === 0); } const least = lookRate(1e-300, 0, s); assert.ok(Number.isFinite(least.yaw) && least.yaw >= 0);
+  near(verticalFov(80) * deg, 80); near(verticalFov(80, 1) * deg, 44); near(2 * Math.atan(Math.tan(verticalFov(80) / 2) * 16 / 9) * deg, 112.3, .1);
+});
+test('old saves start once from the numbers of ARC Raiders and keep the rest', () => {
+  const s = cleanSettings(upgrade({ fov: 95, sensX: 300, sensY: 90, sensAds: .8, curve: 2, deadRight: .1, deadLeft: .2, volume: .3, invertY: true })), d = defaultSettings(); assert.deepEqual(s, { ...d, volume: .3, invertY: true });
+  assert.deepEqual(['fov', 'sensX', 'sensY', 'sensAds', 'curve', 'deadRight', 'deadLeft'].map(k => d[k]), [80, 115, 115, .25, 1, 0, 0]); for (const q of SETTINGS) if (!q.bool) assert.ok(q.def >= q.min && q.def <= q.max, q.id);
 });
 
 const pad = (down = [], axes = [0, 0, 0, 0]) => ({ buttons: Array.from({ length: 17 }, (_, i) => ({ pressed: down.includes(i), value: down.includes(i) ? 1 : 0 })), axes });
@@ -34,9 +45,14 @@ test('a trembling trigger is one press', () => {
   assert.deepEqual([.1, .4, .3, .4, .3, .1, .5].map(v => at(v).length), [0, 1, 0, 0, 0, 0, 1]);
 });
 test('rebinding swaps instead of leaving an action without a button', () => {
-  const { actions, swapped } = assign(defaults().actions, 'roll', { k: 'b', i: 1 });
-  assert.equal(swapped, 'slide'); assert.equal(actions.roll.i, 1); assert.equal(actions.slide.i, 5);
+  const { actions, swapped } = assign(defaults().actions, 'reload', { k: 'b', i: 1 });
+  assert.equal(swapped, 'slide'); assert.equal(actions.reload.i, 1); assert.equal(actions.slide.i, 2);
   assert.equal(assign(defaults().actions, 'roll', { k: 'b', i: 5 }).swapped, null);
+});
+test('every button does one thing, and the roll says that it is crouch twice', () => {
+  const a = defaults().actions, used = Object.values(a).filter(Boolean).map(q => q.i); assert.equal(new Set(used).size, used.length); assert.deepEqual([a.shoulder.i, a.light.i, a.roll], [15, 11, null]);
+  assert.equal(pressName(a, 'roll', 'xbox'), 'B twice'); assert.equal(pressName({ ...a, roll: { k: 'b', i: 5 } }, 'roll', 'xbox'), 'RB'); assert.equal(pressName({ ...a, slide: null }, 'roll', 'xbox'), 'not assigned'); assert.equal(pressName(a, 'light', 'xbox'), 'R3'); assert.equal(pressName(undefined, 'roll', 'xbox'), 'not assigned');
+  const axis = { k: 'a', i: 11, rest: -1, peak: 1 }; assert.deepEqual(moved({ shoulder: axis, roll: { k: 'a', i: 5, rest: 0, peak: 1 } }).shoulder, axis);
 });
 test('capture ignores a button held since before', () => {
   const c = new Capture(pad([0]));

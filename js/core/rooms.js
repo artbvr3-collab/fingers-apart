@@ -10,10 +10,11 @@ export { PLACES };
    under: the gap below a shutter, for a crouch, a slide or a roll */
 export const SIZE = { rooms: 8, high: 4.5, wall: .3, door: 2, wide: 3, doorHigh: 3, low: 1.2, under: 1.45, window: 2.4, windowHigh: 2.6, doorAt: [2.4, 2.9], empty: [2, 3] };
 const WIDE = .3, WINDOW = .4;                                                 // shares of the walls with a double door, with a window
-/* back and closer: metres behind the shoulder, and how much nearer when aiming; shoulder: metres to the side; top: never higher than
+/* In the picture of ARC Raiders the head is 4.6% of the width wide and 9% left of the reticle, aiming 12.4% and 22%: at its angles (settings.js) that makes these three.
+   back and closer: metres behind the shoulder, and how much nearer when aiming; shoulder: metres to the side; top: never higher than
    this, below the door beams; pad and gap: the probe; out and sideways: how fast it returns (1/s); early: how fast (m/s) it starts to pull in
    before a wall it is about to meet; lift: up over the head where there is no place beside it */
-export const CAMERA = { back: 2.3, closer: .7, shoulder: .4, top: 2.95, pad: .1, gap: .16, out: 7, sideways: 9, early: 8, lift: .32 };
+export const CAMERA = { back: 1.9, closer: .44, shoulder: .49, top: 2.95, pad: .1, gap: .16, out: 7, sideways: 9, early: 8, lift: .32 };
 
 const LOBBY = { name: 'lobby', w: 4.5, d: 5, full: [], low: [], spots: [] }, HALL = { ...LOBBY, name: 'hall' };
 const box = (x0, z0, x1, z1, high, kind) => ({ x0: Math.min(x0, x1), x1: Math.max(x0, x1), z0: Math.min(z0, z1), z1: Math.max(z0, z1), y0: -.4, y1: high, kind });

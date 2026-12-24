@@ -1,7 +1,7 @@
 /* Screens around the game. Every screen is a function that fills #ui; nothing here knows the engine. */
 import { store } from './store.js';
-import { SETTINGS, defaultSettings } from './core/settings.js';
-import { ACTIONS, ACTION_NAME, bindingName, buttonName, pressure, assign, Capture, pushedAxis } from './core/bindings.js';
+import { SETTINGS, UNIT, defaultSettings } from './core/settings.js';
+import { ACTIONS, ACTION_NAME, bindingName, pressName, buttonName, pressure, assign, Capture, pushedAxis } from './core/bindings.js';
 import { makeReticle, drawReticle, conePixels } from './reticle.js';
 import { PLACES } from './core/plans.js';
 import { SITES, siteOf } from './core/sites.js';
@@ -67,7 +67,7 @@ export class UI {
     const none = () => h('.', {}, h('p.pad', {}, 'The browser can’t see a gamepad yet'), h('ol.lead', { style: 'padding-left:1.2em;margin-top:1rem;display:grid;gap:.4rem' }, h('li', {}, 'Press any button on the gamepad: the browser hides it until the first press.'), h('li', {}, 'Try another connection: cable, dongle or Bluetooth. On a Mac some gamepads show up over only one of them.'), h('li', {}, 'Try another gamepad mode (Xbox, Switch, Android) and another browser: Chrome, Firefox, Safari.'), h('li', {}, 'Still nothing? Open this page on a Windows computer.')));
     const build = pad => {
       const st = input.standard, ring = k => { const raw = svg('circle', { r: 5, fill: '#cf2f1b' }), use = svg('circle', { r: 9, fill: 'none', stroke: '#12345b', 'stroke-width': 3 }), dead = svg('circle', { r: 0, fill: '#b9d3d2' }); return { k, raw, use, dead, el: h('figure', {}, svg('svg', { viewBox: '-112 -112 224 224' }, svg('circle', { r: 104, fill: '#dcebea' }), dead, svg('path', { d: 'M-104 0H104M0-104V104', stroke: '#b9d3d2' }), use, raw), h('figcaption')) }; };
-      const L = ring('l'), R = ring('r'), trig = ['aim', 'fire'].map(a => ({ a, bar: h('u'), num: h('span'), name: ACTION_NAME[a] })), cells = pad.buttons.map((_, i) => h('span', {}, buttonName(i, st))), axes = pad.axes.map(() => ({ bar: h('u'), num: h('span') })), does = ACTIONS.map(a => ({ a: a.id, el: h('li', {}, h('span', {}, a.name), h('b', {}, bindingName(input.profile.actions[a.id], st))) }));
+      const L = ring('l'), R = ring('r'), trig = ['aim', 'fire'].map(a => ({ a, bar: h('u'), num: h('span'), name: ACTION_NAME[a] })), cells = pad.buttons.map((_, i) => h('span', {}, buttonName(i, st))), axes = pad.axes.map(() => ({ bar: h('u'), num: h('span') })), does = ACTIONS.map(a => ({ a: a.id, el: h('li', {}, h('span', {}, a.name), h('b', {}, pressName(input.profile.actions, a.id, st))) }));
       body.replaceChildren(h('.check', {}, h('.', { style: 'display:grid;gap:1.4rem;align-content:start' }, h('p.pad.on', {}, pad.id || 'Unnamed gamepad'), !st && h('p.lead', {}, 'The browser doesn’t recognize this gamepad’s layout. Set up its sticks and buttons on the next screen.'), h('.sticks', {}, L.el, R.el), h('.trig', {}, trig.flatMap(t => [h('span', {}, t.name), h('.gauge', {}, t.bar), t.num]))),
         h('.', { style: 'display:grid;gap:1.4rem;align-content:start' }, h('.', {}, h('h3', { style: 'margin-bottom:.5rem' }, 'Everything the browser reports'), h('.cells', {}, cells)), !st && h('.trig', {}, axes.flatMap((a, i) => [h('span', {}, `Axis ${i}`), h('.gauge', {}, a.bar), a.num])), h('.', {}, h('h3', { style: 'margin-bottom:.3rem' }, 'What it does in the game'), h('ul.does', {}, does.map(d => d.el))))));
       live = p => { const s = app.settings; for (const [q, x, y, dz, name] of [[L, input.sticks.lx, input.sticks.ly, s.deadLeft, 'Left, move'], [R, input.sticks.rx, input.sticks.ry, s.deadRight, 'Right, aim']]) { q.dead.setAttribute('r', dz * 100); q.raw.setAttribute('cx', x * 100); q.raw.setAttribute('cy', y * 100); const d = deadzone(x, y, dz); q.use.setAttribute('cx', d.x * 100); q.use.setAttribute('cy', d.y * 100); q.el.lastChild.textContent = `${name}: ${Math.round(Math.hypot(x, y) * 100)}%`; }
@@ -82,7 +82,7 @@ export class UI {
   }
   bind(focusId, note = '') {
     const { input } = this.app; if (!input.raw) return this.check(); const st = input.standard, { actions, sticks } = input.profile, status = h('p.lead', { role: 'status' }, note || 'Set up paddles and extra bumpers on the gamepad itself: the game sees the button they mirror.');
-    const rows = ACTIONS.map(a => { const b = h('button.go.small', { type: 'button', onclick: () => this.capture(a) }, h('b', {}, a.name), h('em', {}, bindingName(actions[a.id], st))); if (a.id === focusId) b.dataset.focus = '1'; return b; });
+    const rows = ACTIONS.map(a => { const b = h('button.go.small', { type: 'button', onclick: () => this.capture(a) }, h('b', {}, a.name), h('em', {}, pressName(actions, a.id, st))); if (a.id === focusId) b.dataset.focus = '1'; return b; });
     const el = h('section.sign.side', {}, h('h2', {}, 'Button layout'), status, h('.list', {}, rows), h('.list', {}, h('button.go.small', { type: 'button', onclick: () => this.sticks() }, h('b', {}, 'Detect sticks'), h('em', {}, `axes ${sticks.lx.i}, ${sticks.ly.i}, ${sticks.rx.i}, ${sticks.ry.i}`))), h('.bar', {}, btn('Done', () => this.check()), btn('Reset to defaults', () => { store.resetProfile(input.id); input.reload(); this.bind(null, 'Default layout restored.'); }, true)));
     this.show('bind', el, { back: () => this.check(), focus: el.querySelector('[data-focus]') || rows[0], tick: () => { if (!input.raw) this.check(); } });
   }
@@ -91,7 +91,7 @@ export class UI {
     const { input } = this.app, s = input.profile.sticks, cap = new Capture(input.raw, Object.values(s).map(x => x.i)), done = () => this.bind(a.id);
     this.ask(a.name, 'Press and release a button for this action', { cancel: done, tick: () => { if (!input.raw) return this.check(); const got = cap.read(input.raw, performance.now() / 1000); if (!got) return;
       const { actions, swapped } = assign(input.profile.actions, a.id, got); store.setProfile(input.id, { sticks: s, actions }); input.reload(); input.buttons.held[a.id] = true; if (swapped) input.buttons.held[swapped] = true; input.navHeld = { ...input.navHeld, ok: true, back: true };
-      this.bind(a.id, `${a.name}: ${bindingName(got, input.standard)}.` + (swapped ? ` “${ACTION_NAME[swapped]}” is now on ${bindingName(actions[swapped], input.standard)}.` : '')); } });
+      this.bind(a.id, `${a.name}: ${bindingName(got, input.standard)}.` + (swapped ? ` “${ACTION_NAME[swapped]}” ${actions[swapped] ? `is now on ${bindingName(actions[swapped], input.standard)}` : 'has no button now'}.` : '')); } });
   }
   sticks() {
     const { input } = this.app, steps = [['lx', 'Left stick right'], ['ly', 'Left stick down'], ['rx', 'Right stick right'], ['ry', 'Right stick down']], got = {}, end = () => this.bind();
@@ -114,7 +114,7 @@ export class UI {
       drawReticle(hip.g, s, { radius: Math.min(60, conePixels(KIT[0].hip, s, 0, innerHeight)) }); drawReticle(zoomed.g, s, { radius: conePixels(KIT[0].aimed, s, 1, innerHeight) });
       const { rx, ry } = app.input.sticks, m = Math.min(1, Math.hypot(rx, ry)), key = [m.toFixed(3), s.curve, s.deadRight, s.sensX].join(); if (key === last) return; last = key; const W = 340, X = v => 20 + v * 300, Y = v => 320 - v * 300, f = v => curve(deadzone(v, 0, s.deadRight).m, s.curve);
       g.clearRect(0, 0, W, W); g.fillStyle = '#b9d3d2'; g.fillRect(X(0), Y(1), 300 * s.deadRight, 300); g.strokeStyle = '#b9d3d2'; g.lineWidth = 2; g.strokeRect(20, 20, 300, 300); g.beginPath(); g.moveTo(X(0), Y(0)); g.lineTo(X(1), Y(1)); g.stroke(); g.strokeStyle = '#12345b'; g.lineWidth = 5; g.lineJoin = 'round'; g.beginPath(); for (let v = 0; v <= 1.001; v += .01) g.lineTo(X(v), Y(f(v))); g.stroke();
-      g.fillStyle = '#cf2f1b'; g.beginPath(); g.arc(X(m), Y(f(m)), 10, 0, 7); g.fill(); read.textContent = `Stick ${Math.round(m * 100)}%, turn ${Math.round(f(m) * s.sensX)}°/s`; } });
+      g.fillStyle = '#cf2f1b'; g.beginPath(); g.arc(X(m), Y(f(m)), 10, 0, 7); g.fill(); read.textContent = `Stick ${Math.round(m * 100)}%, turn ${Math.round(f(m) * s.sensX * UNIT)}°/s`; } });
   }
 
   pause(mode, why) {

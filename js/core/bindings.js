@@ -13,6 +13,7 @@ export const ACTIONS = [
   { id: 'swap', name: 'Swap weapon' },
   { id: 'sprint', name: 'Sprint' },
   { id: 'shoulder', name: 'Swap shoulder' },
+  { id: 'light', name: 'Flashlight' },
   { id: 'heal', name: 'Heal, hold for all items', hold: true },
   { id: 'grenade', name: 'Grenade' },
   { id: 'pause', name: 'Pause' },
@@ -21,9 +22,10 @@ export const ACTION_NAME = Object.fromEntries(ACTIONS.map(a => [a.id, a.name]));
 export const CALL_NAME = { ...ACTION_NAME, slide: 'Crouch', shoulder: 'Other shoulder' };   // as a command
 
 const b = i => ({ k: 'b', i });
+/* the roll has no button of its own: a quick double press of crouch does it (player.js) */
 export const defaults = () => ({
   sticks: { lx: { i: 0, s: 1 }, ly: { i: 1, s: 1 }, rx: { i: 2, s: 1 }, ry: { i: 3, s: 1 } },
-  actions: { aim: b(6), fire: b(7), jump: b(0), slide: b(1), roll: b(5), reload: b(2), swap: b(3), sprint: b(10), shoulder: b(11), heal: b(4), grenade: b(12), pause: b(9) },
+  actions: { aim: b(6), fire: b(7), jump: b(0), slide: b(1), roll: null, reload: b(2), swap: b(3), sprint: b(10), shoulder: b(15), light: b(11), heal: b(4), grenade: b(12), pause: b(9) },
 });
 
 const STANDARD = ['A', 'B', 'X', 'Y', 'LB', 'RB', 'LT', 'RT', 'View', 'Menu', 'L3', 'R3', 'D-pad up', 'D-pad down', 'D-pad left', 'D-pad right', 'Xbox'];
@@ -32,6 +34,15 @@ const SONY = ['✕', '○', '□', '△', 'L1', 'R1', 'L2', 'R2', 'Create', 'Opt
 export const family = pad => pad.mapping !== 'standard' ? false : /054c|54c-|dual ?sense|dual ?shock|playstation/i.test(pad.id) ? 'sony' : 'xbox';
 export const buttonName = (i, standard) => standard && (standard === 'sony' ? SONY : STANDARD)[i] || `Button ${i}`;
 export const bindingName = (bind, standard) => !bind ? 'not assigned' : bind.k === 'b' ? buttonName(bind.i, standard) : `Axis ${bind.i}${bind.peak < bind.rest ? ' −' : ' +'}`;
+
+/* what to press for an action, in words */
+export const pressName = (actions, id, standard) => id === 'roll' && !actions?.roll && actions?.slide ? `${bindingName(actions.slide, standard)} twice` : bindingName(actions?.[id], standard);
+/* Layouts saved before the flashlight: the shoulder leaves R3 for D-pad right if that is free, the roll leaves RB. A button chosen for anything else stays;
+   the flashlight itself gets R3 in store.js, like every new action, if nobody has it by then */
+export function moved(actions) {
+  const on = (id, i) => actions[id]?.k === 'b' && actions[id].i === i, out = { ...actions };
+  if (on('shoulder', 11) && !Object.keys(actions).some(id => on(id, 15))) out.shoulder = b(15); if (on('roll', 5)) out.roll = null; return out;
+}
 
 /* How far a control is pressed, 0..1. */
 export function pressure(pad, bind) {
