@@ -3,8 +3,9 @@
    Rule of the feel: the look and the trigger answer at once, the body has weight. A stance change,
    once begun, is finished before the next one starts; a press made meanwhile waits for its turn. */
 import { ease, lerp, smooth, wrap, clamp } from './util.js';
-import { slope, support, resolve, floor, headroom, stairAt, RISE } from './world.js';
+import { slope, support, resolve, hits, floor, headroom, stairAt, RISE } from './world.js';
 import { BATON } from './melee.js';
+import { ahead as overIt, onto, inOf, bodyOf, wayOf, PALM } from './vault.js';
 
 /* Speeds, slide, roll and camera follow the owner's recording of ARC Raiders (notes/arc-raiders.md), in metres of a person 1.8 tall */
 export const FEEL = {
@@ -27,6 +28,17 @@ export const FEEL = {
   rollIn: .06, rollEnd: .88,                  // until it is at full speed; the speed it ends with, as a share of the run after it
   rollPause: .35,                             // before the next one, or rolling would beat running
   dodgeFrom: .04, dodgeTo: .34,
+  /* over something low, a hand on top (vault.js). Metres: how high it may be over the feet; from how far away, standing and more for every m/s;
+     how deep it may be; the feet pass so much below its top; room over the top; the body meanwhile; how much farther a quick one may land.
+     The way may meet its face at `vaultTurn`, the cosine of the angle, or straighter */
+  vaultFrom: .5, vaultTo: 1.3, vaultReach: .25, vaultRun: .12, vaultTurn: .7, vaultDeep: 1.45, vaultLow: .6, vaultRoom: 1.2, vaultTall: 1.25, vaultFar: .8,
+  vaultPace: 3.4, vaultLeast: .42, vaultMost: .9,   // m/s over it at least; seconds at least and at most
+  /* only out of a sprint: slower than `vaultFast` she gets up onto it, if it can be stood on. A way up: metres high at most, from how far away, how straight
+     (as vaultTurn), room over the top; seconds, and more for every metre; the share of the hips' way down that the camera takes */
+  vaultFast: 3.4, climbTo: 2.5, climbReach: .45, climbTurn: .766, climbRoom: 1.85, climbTime: .48, climbMore: .28, eyeClimb: .9,
+  railDown: 1.3,                              // over a rail only by looking at it: the floor behind is no more metres down. Pushed over it she goes, however deep
+  letGo: .1,                                  // the stick is let go; between this and `push` it is on its way
+  edge: .5,                                   // up on top, the push that brought her there ends so many metres before a drop
   push: .2,                                   // the stick is meant, not drifting: the dead zone may be 0
   buffer: .2, coyote: .1, slideBuffer: .35,
   aimIn: .38,                                 // the camera goes to the shoulder and back, gently at both ends
@@ -70,15 +82,20 @@ export class Player {
     this.melee = null;                                            // a blow with the baton: { t, n: which one in a row, e: the hand, leap }, see melee.js
     this.weapon = 0; this.ammo = WEAPONS.map(w => w.mag); this.reload = 0; this.swap = 0; this.cool = 0; this.kick = 0; this.shots = 0; this.load = null;
     this.buf = { jump: 0, roll: 0, slide: 0, fire: 0, swap: 0, reload: 0, melee: 0 }; this.tap = { left: 0, speed: 0, sprint: false }; this.heard = []; this.from = this.rest = 0; this.flow = false;   // the last press of crouch; the speed before a double press; what was pressed, a double press as a roll; the pause after a roll; running on out of one
+    this.move = null; this.stay = null;                                             // the way over something low (vault.js); `back`: a gate has closed where it ends
     this.airTime = 0; this.hp = 100; this.shield = 0; this.hurt = 9; this.down = 0;
   }
-  get tall() { const F = FEEL; return this.state === 'roll' ? F.low : this.state === 'slide' ? lerp(F.tall, F.low, Math.min(1, this.time / F.slideIn)) : lerp(F.tall, F.squat, smooth(0, 1, this.low)); }
+  get tall() { const F = FEEL; return this.state === 'roll' ? F.low : this.move ? this.move.climb && (this.time < this.move.time * .62 || this.time > this.move.time * .9) ? F.tall : F.vaultTall : this.state === 'slide' ? lerp(F.tall, F.low, Math.min(1, this.time / F.slideIn)) : lerp(F.tall, F.squat, smooth(0, 1, this.low)); }
   /* the gun a swap brings: of all there are, two are carried */
   get other() { return this.slots[this.weapon === this.slots[0] ? 1 : 0]; }
   get crouched() { return this.low > .5; }
   get dodging() { return this.state === 'roll' && this.time > FEEL.dodgeFrom && this.time < FEEL.dodgeTo; }
   get speed() { return Math.hypot(this.v.x, this.v.z); }
-  go(state) { this.state = state; this.time = 0; }
+  /* the whole body is at something: no gun, no blow, no throw */
+  get busy() { return this.state === 'roll' || !!this.move; }
+  /* seconds until it is done with that */
+  get left() { return this.state === 'roll' ? this.dir.time - this.time : this.move.back ? this.time : this.move.time - this.time; }
+  go(state, move = null) { this.state = state; this.time = 0; this.move = move; this.stay = null; }
   settle(low, want) { this.go('run'); this.low = low; this.want = this.goal = want; }   // out of a roll or a slide: getting up takes its time
 
   /* The second quick press of crouch is a roll. The first has been answered already, and the roll starts from what was before it */
@@ -97,14 +114,35 @@ export class Player {
     const fast = (far - end * time / 2 - (v.x * x + v.z * z) * F.rollIn / 2) / ((time - F.rollIn) / 2); return { x, z, time, rush, fast, end, vx: v.x, vz: v.z };
   }
 
+  /* one step of the way over something or up onto it. Afterwards she runs on as before; where the floor is lower she falls the rest. How she leaves the
+     top is the stick's (x, z, in the world) until the body moves in. Before it does, crouch, a knockdown and a gate that closes up there make her let go */
+  carried(h, emit, x, z) {
+    const F = FEEL, { p, v, move: m } = this; if (m.back) this.time -= 2 * h; else if (hits(m.to.x, m.to.z, m.to.y, F.tall, F.radius - .02).length) { if (!m.climb) m.back = true; else if (this.time < m.time * inOf(m)) return this.drop(emit); }
+    if (m.climb && (this.buf.slide || this.down > 0) && this.time < m.time * inOf(m)) { this.buf.slide = 0; return this.drop(emit); }
+    if (m.climb && this.time < m.time * inOf(m)) m.out = F.jog * Math.max(0, x * m.dir.x + z * m.dir.z); const q = wayOf(m, this.time); v.x = (q.x - p.x) / h; v.y = (q.y - p.y) / h; v.z = (q.z - p.z) / h; Object.assign(p, q); if (!m.back && this.time - h < m.time * PALM && this.time >= m.time * PALM) emit('palm');
+    if (m.back ? this.time > 0 : this.time < m.time - 1e-6) return;
+    const on = m.back ? 0 : m.out; v.x = m.dir.x * on; v.z = m.dir.z * on; if (m.back || !m.drops) { v.y = 0; emit('land'); } else { this.grounded = false; this.airTime = 9; }
+    this.go('run'); if (m.climb && !m.over && !m.back) this.stay = { dir: m.dir, stick: null }; this.unready = F.raise; if (this.buf.fire) this.buf.fire = F.raise + F.buffer; return on;
+  }
+  /* Up on top she stays: the push that brought her there takes her to the edge, not over it, wherever she looks and also along a wall she is pushed against.
+     Let go, the stick turned to another side, a jump, a sprint or a roll, and it is free again. True: no step further */
+  held(x, y, pressed) {
+    const F = FEEL, { stay, p, v, yaw } = this, m = Math.hypot(x, y), s = Math.sin(yaw), c = Math.cos(yaw), X = (x * c - y * s) / (m || 1), Z = (x * s + y * c) / (m || 1), way = Math.atan2(x, -y);
+    if (m <= F.letGo || !this.grounded || this.state !== 'run' || pressed.some(a => a === 'jump' || a === 'sprint' || a === 'roll') || Math.cos(way - (stay.stick ??= way)) < .35 || !stay.on && X * stay.dir.x + Z * stay.dir.z < .35) { this.stay = null; return false; }
+    stay.on = true; if (m <= F.push) return true; const drops = (a, b) => support(p.x + a * F.edge, p.z + b * F.edge, p.y, 0) < p.y - .4, q = { x: p.x + X * .02, y: p.y, z: p.z + Z * .02 }; resolve(q, { x: 0, y: 0, z: 0 }, F.radius, this.tall);
+    const a = q.x - p.x, b = q.z - p.z, far = Math.hypot(a, b), sp = this.speed; return drops(X, Z) || far > 1e-4 && drops(a / far, b / far) || sp > .5 && drops(v.x / sp, v.z / sp);   // where the stick points, where a wall sends her, where she still goes
+  }
+  drop(emit) { this.go('run'); this.v.x = this.v.y = this.v.z = 0; this.grounded = false; this.airTime = 9; this.unready = FEEL.raise; emit('drop'); }
+
   /* in: { x, y (−1..1, up on the stick is −1), held: {}, pressed: [] }; emit(name, data) tells sound and picture */
   step(h, input, emit) {
     const F = FEEL, { p, v, buf } = this;
     let { x, y, held, pressed } = input;
     if (this.down > 0) { this.down -= h; x = y = 0; held = {}; pressed = []; this.melee = null; this.buf.melee = 0; }
+    const stays = !!this.stay && this.held(x, y, pressed);
     if (!buf.roll) this.from = 0; pressed = this.heard = this.twice(pressed); this.tap.left -= h; if (this.state !== 'roll') this.rest = Math.max(0, this.rest - h);
     if (this.lock || this.nade) { held = { ...held, fire: false }; pressed = pressed.filter(a => a !== 'fire' && !(this.nade && (a === 'swap' || a === 'reload'))); buf.fire = 0; }   // with a grenade in the hand these three belong to it
-    for (const k in buf) if (k !== 'roll' || (!this.rest && !this.heavy)) buf[k] = Math.max(0, buf[k] - h);   // a roll waits for the legs
+    for (const k in buf) if (k === 'slide' ? !this.move : k !== 'roll' || (!this.rest && !this.heavy)) buf[k] = Math.max(0, buf[k] - h);   // a roll waits for the legs, a crouch for the end of a vault
     for (const a of pressed) {
       if (a === 'jump' || a === 'roll' || a === 'fire') buf[a] = Math.max(buf[a], F.buffer);
       if (a === 'swap' || a === 'reload') buf[a] = SWAP;
@@ -117,8 +155,8 @@ export class Player {
 
     const m = Math.min(1, Math.hypot(x, y)), s = Math.sin(this.yaw), c = Math.cos(this.yaw);
     const wx = m ? (x * c - y * s) / Math.hypot(x, y) : 0, wz = m ? (x * s + y * c) / Math.hypot(x, y) : 0, push = m > F.push;   // where the stick points in the world
-    if (m < .5 || Math.atan2(Math.abs(x), -y) > 1.4) this.sprint = false;     // sprint ends when the stick is let go or pulled back
-    this.blow(h, emit); const aiming = !!held.aim && this.state !== 'roll' && !this.healing && !this.melee, busy = aiming || held.fire || !!this.nade?.armed || !!this.melee;
+    if (m < .5 || stays || Math.atan2(Math.abs(x), -y) > 1.4) this.sprint = false;     // sprint ends when the stick is let go or pulled back
+    this.blow(h, emit); const aiming = !!held.aim && !this.busy && !this.healing && !this.melee, busy = aiming || held.fire || !!this.nade?.armed || !!this.melee;
     if (this.goal || !this.low || this.state !== 'run') this.flow = false;
     this.running = this.sprint && !busy && this.state === 'run' && (this.low < .35 || this.flow);
     this.rush = clamp(this.rush + (this.running ? h / F.sprintIn : -h / F.sprintOut), 0, 1);
@@ -127,9 +165,14 @@ export class Player {
 
     /* what starts now */
     const free = this.state === 'run' || this.state === 'slide', ready = free && !this.heavy && !this.spring, roof = headroom(p.x, p.z, p.y, F.radius + .03);   // under something low nobody jumps or stands up
-    if (roof < F.tall + F.jump) buf.jump = 0;
+    let over = null; if (buf.jump && ready && this.grounded && this.state === 'run') {   // over it in a sprint, else up onto it; what nobody can stand on is vaulted by whoever moves, a rail also by who stands before it. Without the stick the look says where
+      const to = push ? { x: wx, z: wz } : { x: s, z: -c }, args = [p, to, Math.max(0, v.x * to.x + v.z * to.z), -this.shoulder], vaults = () => overIt(...args, !push, v), climbs = () => onto(...args, v); over = this.running && this.speed > F.vaultFast ? vaults() || climbs() : climbs() || vaults();
+    }   // before the next line: it needs less room above than a jump
+    if (roof < F.tall + F.jump && !this.move) buf.jump = 0;
     if (buf.roll && this.grounded && ready && !this.rest) {
       this.dir = push ? this.rolling(wx, wz) : this.rolling(s, -c); buf.roll = buf.slide = 0; this.go('roll'); emit('roll');
+    } else if (over) {
+      over.rush = this.rush; buf.jump = buf.slide = 0; this.want = this.goal = 0; this.go(over.climb ? 'climb' : 'vault', over); this.time = h; emit(this.state, { time: over.time, tall: over.high > F.vaultTo });
     } else if (buf.jump && ready && (this.grounded || this.airTime < F.coyote)) {
       this.spring = this.low > .5 ? F.windupLow : F.windup; this.want = this.goal = 0; buf.jump = 0; emit('spring');
     } else if (buf.slide && this.grounded && this.state === 'run' && !this.spring) {
@@ -145,11 +188,14 @@ export class Player {
     if (this.low !== this.goal) this.low = this.goal ? Math.min(1, this.low + h / F.crouchIn) : Math.max(0, this.low - h / F.crouchOut);
 
     /* horizontal speed */
+    const rides = !!this.move;   // its way is worked out already: no weight, nothing pushes
     if (this.state === 'roll') {
       const d = this.dir, k = Math.min(1, this.time / F.rollIn), sp = lerp(d.fast, d.end, Math.min(1, this.time / d.time)); v.x = lerp(d.vx, d.x * sp, k); v.z = lerp(d.vz, d.z * sp, k);
       if (this.time >= d.time) {   // up and on: the legs run at once while the body comes up, held crouch stays down
         const low = held.slide ? 1 : 0; this.settle(.75, low); if (low) buf.slide = 0; else this.flow = true; this.unready = F.raise; this.rest = F.rollPause; if (this.sprint && !low && !held.aim && !held.fire) this.rush = d.rush; else if (low) this.sprint = false;
       }
+    } else if (this.move) {
+      const { rush } = this.move; if (this.carried(h, emit, wx * m, wz * m) && this.sprint && !held.aim && !held.fire) this.rush = rush;
     } else if (this.state === 'slide') {
       if (this.grounded) {
         const sp = this.speed || 1e-6, left = Math.max(0, sp - F.slideDrag * h) / sp; v.x *= left; v.z *= left;
@@ -158,26 +204,29 @@ export class Player {
       const sp = this.speed; if (m && sp > .1) { v.x += wx * F.slideSteer * m * h * 4; v.z += wz * F.slideSteer * m * h * 4; const n = this.speed; if (n > sp) { v.x *= sp / n; v.z *= sp / n; } }
       if (this.speed < F.slideMin || this.time > F.slideTime) { this.settle(1, 1); this.want = held.slide ? 1 : 0; }   // stays down only while the button is held
     } else {
-      const slow = this.heavy > 0 ? F.landingSlow : 1, top = Math.min(this.healing ? F.healing : 99, slow * lerp(aiming ? F.aiming : lerp(F.jog, lerp(F.sprint, F.stairs, smooth(0, 1, this.onStairs)), this.rush) * (this.bare ? F.bare : 1), F.crouch, this.flow ? 0 : smooth(0, 1, this.low))), tx = wx * m * top, tz = wz * m * top;
+      const slow = this.heavy > 0 ? F.landingSlow : 1, top = stays ? 0 : Math.min(this.healing ? F.healing : 99, slow * lerp(aiming ? F.aiming : lerp(F.jog, lerp(F.sprint, F.stairs, smooth(0, 1, this.onStairs)), this.rush) * (this.bare ? F.bare : 1), F.crouch, this.flow ? 0 : smooth(0, 1, this.low))), tx = wx * m * top, tz = wz * m * top;
       const dx = tx - v.x, dz = tz - v.z, d = Math.hypot(dx, dz), a = (this.grounded ? push ? F.accel : F.brake : push ? F.air : 0) * h;
       const { leap, t } = this.melee || {}; if (leap && t < BATON.hit && this.grounded) { v.x = leap.x; v.z = leap.z; } else if (d > 0) { const k = Math.min(1, a / d); v.x += dx * k; v.z += dz * k; }   // the step before a blow
     }
 
     /* up and down; the position uses the mean speed of the step, exact for constant gravity */
-    if (!this.grounded) { const g = v.y > 0 ? F.gravity : F.fall; p.y += v.y * h - g * h * h / 2; v.y -= g * h; this.airTime += h; }
-    p.x += v.x * h; p.z += v.z * h; resolve(p, v, F.radius, this.tall);
-    const ground = support(p.x, p.z, p.y, F.radius * .5);
-    if (this.grounded) { if (p.y - ground > .32) { this.grounded = false; this.airTime = 0; v.y = 0; } else p.y = ground; }
-    else if (v.y <= 0 && p.y <= ground) { this.dip = Math.min(.2, -v.y * .024); if (v.y < -4) this.heavy = F.landing; p.y = ground; v.y = 0; this.grounded = true; this.airTime = 0; emit('land'); }
+    if (!rides) {
+      if (!this.grounded) { const g = v.y > 0 ? F.gravity : F.fall; p.y += v.y * h - g * h * h / 2; v.y -= g * h; this.airTime += h; }
+      p.x += v.x * h; p.z += v.z * h; resolve(p, v, F.radius, this.tall);
+      const ground = support(p.x, p.z, p.y, F.radius * .5);
+      if (this.grounded) { if (p.y - ground > .32) { this.grounded = false; this.airTime = 0; v.y = 0; } else p.y = ground; }
+      else if (v.y <= 0 && p.y <= ground) { this.dip = Math.min(.2, -v.y * .024); if (v.y < -4) this.heavy = F.landing; p.y = ground; v.y = 0; this.grounded = true; this.airTime = 0; emit('land'); }
+    }
 
     const shot = this.hands(h, held, pressed, emit); this.progress(h, shot); this.quiet = shot || aiming || held.fire || this.reload || this.swap || this.healing || this.nade || this.toss || this.down > 0 ? 0 : this.quiet + h * (this.running ? F.quiet / F.quietRun : 1);
 
     /* what the camera and the figure follow */
     this.zoom = clamp(this.zoom + (aiming ? h : -h) / F.aimIn, 0, 1); this.ads = smooth(0, 1, this.zoom);
     this.side += clamp(this.shoulder - this.side, -2 * h / F.shoulder, 2 * h / F.shoulder);
-    this.eye = ease(this.eye, this.state === 'roll' ? F.eyeRoll : this.state === 'slide' ? F.eyeSlide : lerp(F.eye, F.eyeLow, smooth(0, 1, this.low)) - (this.spring ? .1 : 0), this.state === 'run' ? 18 : 10, h);
+    const share = this.move ? clamp(this.time / this.move.time, 0, 1) : 0, down = this.move?.climb ? (bodyOf(this.move, 0).hip - bodyOf(this.move, share).hip) * F.eyeClimb * smooth(1, .8, share) : 0;   // on the way up she kneels and crouches: the camera goes down with her, not into her knees at the landing
+    this.eye = ease(this.eye, this.state === 'roll' ? F.eyeRoll : this.state === 'slide' ? F.eyeSlide : lerp(F.eye, F.eyeLow, smooth(0, 1, this.low)) - (this.spring ? .1 : 0) - down, this.state === 'run' || this.move ? 18 : 10, h);
     this.dip = ease(this.dip, 0, 9, h); this.stride += this.speed * h;
-    const face = this.state === 'roll' ? Math.atan2(this.dir.x, -this.dir.z) : this.state === 'slide' || (this.running && m) ? Math.atan2(v.x, -v.z) : this.yaw;
+    const face = this.state === 'roll' ? Math.atan2(this.dir.x, -this.dir.z) : this.move ? Math.atan2(this.move.dir.x, -this.move.dir.z) : this.state === 'slide' || (this.running && m) ? Math.atan2(v.x, -v.z) : this.yaw;
     this.body = wrap(this.body + wrap(face - this.body) * (1 - Math.exp(-18 * h)));
     this.lean = ease(this.lean, clamp((v.x * c + v.z * s) / F.sprint, -1, 1), 11, h);
     this.hurt += h; if (this.hurt > 4 && this.down <= 0) this.hp = Math.min(100, this.hp + this.mend * h);
@@ -185,21 +234,21 @@ export class Player {
   }
   /* the clock of the baton; another press in time follows with the next blow from the other side */
   blow(h, emit) {
-    if (this.melee && ((this.melee.t += h) >= BATON.time || this.state === 'roll' || this.healing)) this.melee = null; const { melee: m, buf } = this;
-    if (!buf.melee || this.nade || this.healing || this.lock || this.state === 'roll' || m && m.t < BATON.next) return;
+    if (this.melee && ((this.melee.t += h) >= BATON.time || this.busy || this.healing)) this.melee = null; const { melee: m, buf } = this;
+    if (!buf.melee || this.nade || this.healing || this.lock || this.busy || m && m.t < BATON.next) return;
     if (this.swap > HANDS) this.weapon = this.other; this.swap = this.reload = 0; this.keep = -1; this.load = null; buf.melee = buf.fire = 0; this.melee = { t: 0, n: m ? m.n + 1 : 0, e: m?.e ?? (this.bare ? 1 : -1) * (this.shoulder), done: false }; emit('swing', { n: this.melee.n });
   }
   /* the weapon works apart from the legs; a sprint or a roll lowers it, and it needs a moment to come back up */
   hands(h, held, pressed, emit) {
     const F = FEEL, { buf } = this; this.cool = Math.max(0, this.cool - h); this.kick = ease(this.kick, 0, 16, h);
-    this.heat = Math.max(0, this.heat - (this.arms[this.weapon].calm || LOOSE.cool) * h); this.unready = this.running || this.healing || this.nade || this.melee || this.state === 'roll' ? F.raise : Math.max(0, this.unready - h);
+    this.heat = Math.max(0, this.heat - (this.arms[this.weapon].calm || LOOSE.cool) * h); this.unready = this.running || this.healing || this.nade || this.melee || this.busy ? F.raise : Math.max(0, this.unready - h);
     const gun = this.arms[this.weapon], back = gun.jolt ? Math.max(9, 4 / gun.every) : 9;   // a fast pistol is down again by the next shot
     this.punch.x = ease(this.punch.x, 0, back, h); this.punch.y = ease(this.punch.y, 0, back, h);
     if (this.climb) { const up = this.climb < 1e-4 ? this.climb : this.climb * (1 - Math.exp(-14 * h)); this.climb -= up; this.lift += up; }   // the rest of a kick that stays; engine.js adds `lift` to the look
     const R = gun.rounds; if (R && this.reload) { if (buf.fire && this.reload > R.shut && this.ammo[this.weapon]) { this.reload = R.shut; this.cut = true; buf.fire = R.shut + .05; } if (!this.cut) this.ammo[this.weapon] = Math.max(this.ammo[this.weapon], gun.mag - (this.reload > R.shut ? Math.ceil((this.reload - R.shut) / R.each - 1e-9) : 0)); }   // round by round: what is in stays in, and the trigger breaks it off (`cut`): no more rounds, the gun is shut and fires
     if (this.reload > 0 && (this.reload -= h) <= 0) { this.reload = 0; if (this.load) this.load.full = true; if (!gun.rounds) this.ammo[this.weapon] = gun.mag; this.reloads++; if (this.fast) this.quicks++; emit('loaded', { quick: this.fast, weapon: this.weapon }); }
     /* On the back: whatever needs the gun brings it back, a shot waits for it. The swap button alone does so too, without a change */
-    this.drawing = Math.max(0, this.drawing - h); if (this.bare && !this.melee && !this.nade && !this.healing && this.state !== 'roll' && !this.lock && (held.fire || buf.fire || held.aim || buf.swap || buf.reload)) { this.bare = false; this.drawing = F.unstow; this.keep = -1; buf.swap = 0; if (buf.fire) buf.fire = F.unstow + F.buffer; if (buf.reload) buf.reload = F.unstow + F.buffer; emit('unstow'); }
+    this.drawing = Math.max(0, this.drawing - h); if (this.bare && !this.melee && !this.nade && !this.healing && !this.busy && !this.lock && (held.fire || buf.fire || held.aim || buf.swap || buf.reload)) { this.bare = false; this.drawing = F.unstow; this.keep = -1; buf.swap = 0; if (buf.fire) buf.fire = F.unstow + F.buffer; if (buf.reload) buf.reload = F.unstow + F.buffer; emit('unstow'); }
     /* a swap: pressed shortly the other gun comes up; as long as the button is held none does, and after `stow` the one it was goes on the back */
     if (this.keep >= 0) this.keep = held.swap ? this.keep + h : -1;
     if (this.swap > 0) {
@@ -208,7 +257,7 @@ export class Player {
     if (buf.swap && !this.swap && !this.melee) { this.swap = SWAP; this.reload = 0; buf.swap = 0; this.keep = 0; emit('swap'); }
     if (buf.reload && !this.reload && !this.swap && !this.healing && !this.melee && !this.drawing) { buf.reload = 0; this.startReload(emit); }
     if (!held.fire) this.clicked = false;
-    const w = this.arms[this.weapon]; if (!(w.auto ? held.fire || buf.fire : buf.fire) || this.cool || this.reload || this.swap || this.unready || this.bare || this.drawing || this.melee || this.state === 'roll') return false;
+    const w = this.arms[this.weapon]; if (!(w.auto ? held.fire || buf.fire : buf.fire) || this.cool || this.reload || this.swap || this.unready || this.bare || this.drawing || this.melee || this.busy) return false;
     buf.fire = 0; if (!this.ammo[this.weapon]) { if (!this.strict) this.startReload(emit); else if (!this.clicked) { this.clicked = true; this.dry++; emit('empty'); } return false; }
     this.ammo[this.weapon]--; this.cool = w.every; this.kick = 1; this.shots++;
     return true;
@@ -217,7 +266,7 @@ export class Player {
      slows down and still arrives with the shot; it never goes back. A sprint has none: there it ends with the magazine */
   progress(h, shot) {
     const F = FEEL, L = this.load = loadOf(this); if (!L) return; if (L.part >= 1) { if ((L.since += h) > READY) this.load = null; return; }
-    const left = shot ? 0 : Math.max(this.reload, this.cool, this.down, this.state === 'roll' ? this.dir.time - this.time + F.raise : this.running ? 0 : this.unready); L.part = left > 0 ? Math.min(.9999, L.part + (1 - L.part) * h / (left + h)) : 1;
+    const left = shot ? 0 : Math.max(this.reload, this.cool, this.down, this.busy ? this.left + F.raise : this.running ? 0 : this.unready); L.part = left > 0 ? Math.min(.9999, L.part + (1 - L.part) * h / (left + h)) : 1;
   }
   /* after the bullet has left: it goes where the reticle was */
   recoil() { const w = this.arms[this.weapon], k = this.crouched ? .7 : 1; if (w.stay) { this.lift += w.kick * k * .78; this.climb += w.kick * k * .22; } else this.punch.y += w.kick * k; this.punch.x += w.side * k * Math.sin(this.shots * 2.4); this.heat = Math.min(1, this.heat + (w.heat || 0)); }
@@ -255,6 +304,7 @@ function indoors(p, cast, room, o, f, r, side, back) {
 const climb = ({ p, v, grounded }, t) => { const y = grounded ? support(p.x + v.x * t, p.z + v.z * t, p.y + RISE, 0) - p.y : 0; return Math.abs(y) < 1.2 ? y + Math.sign(y) * .06 : 0; };
 /* once a step, before cameraOf(): where the camera wants to be, approached smoothly */
 const AHEAD = [.02, .04, .06, .09, .13, .2, .3];   // seconds
+const RIDE = [.04, .08, .12, .18, .25, .33, .42, .52], CALM = .4, START = .1;   // during a move the way is known: the camera looks further along it, comes in at this share of the pace, and takes so many seconds to get to that
 const SPIN = 9;   // radians a second, more than that is no turn but a new place
 export function follow(p, cast, room, h) {
   const reach = p.reach ||= { side: 1, far: room.back, lift: 0 }, c = cameraOf(p, cast, room); let want = 1;
@@ -262,7 +312,11 @@ export function follow(p, cast, room, h) {
   reach.side = ease(reach.side, want, room.sideways, h); reach.lift = ease(reach.lift, 1 - want, room.sideways, h);
   /* a frame the body walks past would cut the view in one picture: look where the body will be and start earlier */
   let goal = c.full, last = 0; const pace = p.speed, spin = clamp(wrap(p.yaw - (reach.yaw ?? p.yaw)) / h, -SPIN, SPIN); reach.yaw = p.yaw;
-  if (pace > .5 || Math.abs(spin) > .3) {
+  if (pace > .5 || Math.abs(spin) > .3 || p.move) {
+    if (p.move) {
+      const { move, time } = p, now = wayOf(move, time), early = room.early * CALM; for (const t of RIDE) { const q = wayOf(move, Math.max(0, time + (move.back ? -t : t))); goal = Math.min(goal, c.behind(c.out, q.x - now.x, q.z - now.z, q.y - now.y, spin * Math.min(t, .16)) + early * last); last = t; }
+      reach.rate = goal < reach.far ? Math.min(early, (reach.rate || 0) + early * h / START) : 0; reach.far = Math.min(c.most, goal < reach.far ? Math.max(goal, reach.far - reach.rate * h) : ease(reach.far, goal, room.out, h)); return;
+    }
     const free = pace > .5 ? Math.max(0, cast(p.p.x, p.p.y + 1, p.p.z, p.v.x / pace, 0, p.v.z / pace, pace * .3) - .05) / pace : 0;   // seconds until the body meets something
     /* what shows up between two of these moments may be there right after the first one, so that is the time left */
     for (const t of AHEAD) { const go = Math.min(t, free); goal = Math.min(goal, c.behind(c.out, p.v.x * go, p.v.z * go, room.rise ? climb(p, go) : 0, spin * Math.min(t, .16)) + room.early * last); last = t; }

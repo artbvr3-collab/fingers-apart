@@ -48,7 +48,7 @@ test('holding the trigger brings the arm back, letting go throws; a short tap th
   const e = site(), P = e.player; tap(e, 'grenade'); go(e, .4); tap(e, 'fire', { fire: true }); go(e, BACK + SWING); go(e, .1, { ...FIRE, pressed: ['fire'] }); assert.equal(P.shots, 0, 'the gun is not back yet'); go(e, AFTER, FIRE); assert.ok(P.shots > 0);
 });
 test('in the air, running, sliding and crouched it goes as well; a roll lowers the arm and keeps the grenade', () => {
-  for (const [a, more] of [['jump', {}], ['sprint', { ly: -1 }], ['slide', {}]]) { const e = site('factory', [0, 14, 0]), P = e.player; tap(e, 'grenade'); go(e, .4, more); go(e, .15, { ...more, pressed: [a] }); go(e, .3, { ...more, ...FIRE, pressed: ['fire'] }); go(e, .15, more); assert.equal(e.mode.heal.stock[FRAG], 0, a); }
+  for (const [a, more] of [['jump', {}], ['sprint', { ly: -1 }], ['slide', {}]]) { const e = site('factory', [0, 14, 0, a === 'jump' ? 180 : 0]), P = e.player; /* looking at the crate there she would get up onto it */ tap(e, 'grenade'); go(e, .4, more); go(e, .15, { ...more, pressed: [a] }); go(e, .3, { ...more, ...FIRE, pressed: ['fire'] }); go(e, .15, more); assert.equal(e.mode.heal.stock[FRAG], 0, a); }
   const e = site('factory', [0, 14, 0]), P = e.player, H = e.mode.heal; tap(e, 'grenade'); go(e, .4); go(e, .3, { ...FIRE, pressed: ['fire'] }); go(e, .2, { ...FIRE, pressed: ['roll'], ly: -1 }); assert.equal(P.state, 'roll'); assert.equal(P.nade.arm, 0); go(e, 1); assert.equal(H.stock[FRAG], 1, 'let go in the roll: not thrown'); assert.ok(P.nade);
   go(e, .3, { ...FIRE, pressed: ['fire'] }); go(e, .9, { ...FIRE, pressed: ['roll'], ly: -1 }); assert.ok(P.nade.arm > .1, 'still held: the arm goes back again'); go(e, .3); assert.equal(H.stock[FRAG], 0);
 });

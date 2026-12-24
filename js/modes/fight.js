@@ -24,7 +24,7 @@ export class Fight extends Mode {
   /* other guns were chosen in the settings: the one in the hand stays if it is still one of them */
   carry() { const P = this.eng.player, now = slotsOf(this.eng.s); if (`${now}` === `${P.slots}`) return; P.slots = now; if (!now.includes(P.weapon)) { P.weapon = now[0]; P.reload = P.swap = P.cool = P.heat = 0; P.load = null; } }
   metered(a) { return super.metered(a) && !(this.eng.player.nade && (a === 'swap' || a === 'reload')); }   // there they only put the grenade away
-  get occupied() { const P = this.eng.player; return !!(this.heal?.open || P.nade); }
+  get occupied() { const P = this.eng.player; return !!(this.heal?.open || P.nade || P.move); }
   spawn() {}                                                                  // the places bring their own
   retune() { super.retune(); this.foe = foeTune(this.diff.level); this.eng.tolerance = this.tune.exact + FORGIVE; }
   pick() { let r = this.rand() * KINDS.reduce((s, k) => s + k[1], 0), kind = 'camper'; for (const [k, w] of KINDS) if ((r -= w) < 0) { kind = k; break; } return { kind, weapon: this.rand() < ANVILS ? ANVIL : STITCHER }; }

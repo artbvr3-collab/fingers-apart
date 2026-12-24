@@ -83,6 +83,10 @@ export function resolve(p, v, r, tall) {
   if (Math.abs(p.z) > Z) { p.z = Math.sign(p.z) * Z; if (v.z * p.z > 0) v.z = 0; hit = true; }
   return hit;
 }
+/* what a standing cylinder with its feet at y touches: the test of resolve() without the pushing */
+export const hits = (x, z, y, tall, r) => around(x, z).filter(b => y < b.y1 - (b.step ? RISE : .3) && y + tall > b.y0 && Math.hypot(x - Math.max(b.x0, Math.min(x, b.x1)), z - Math.max(b.z0, Math.min(z, b.z1))) < r);
+/* the areas of the place in force, null where there are none: the pool and the older buildings */
+export const zones = () => level?.zones || null;
 /* where a ray enters a box, or `best` if it does not before that */
 function enter(b, ox, oy, oz, dx, dy, dz, best, pad) {
   let a = 0, z = best, p, q;
