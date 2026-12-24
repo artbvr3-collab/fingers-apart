@@ -54,7 +54,7 @@ function stairs(solid, ramps, list) {
     const n = Math.round(UP / RUN / TREAD), t = UP / RUN / n, rise = UP / n, along = axis === 'x' ? 'x' : 'z', sign = axis === 'x' ? dir : -dir, start = axis === 'x' ? foot : -foot, put = (kind, p, q, l, r, y0, y1, more) => { const m = [start + sign * p, start + sign * q].sort((u, w) => u - w); solid.push(axis === 'x' ? { x0: m[0], x1: m[1], z0: -r, z1: -l, y0, y1, kind, ...more } : { x0: l, x1: r, z0: m[0], z1: m[1], y0, y1, kind, ...more }); };
     for (let i = 0; i < n; i++) put('step', i * t, (i + 1) * t, a, b, y, y + (i + 1) * rise, { step: true });
     for (const [l, r] of [[a - .04, a + .04], [b - .04, b + .04]]) for (let i = 0; i < 6; i++) put('banister', i * UP / RUN / 6, (i + 1) * UP / RUN / 6, l, r, y, y + (i + 1) * UP / 6 + 1, { thin: true, slope: { along, a: start, b: start + sign * UP / RUN, y0: y, y1: y + UP } });
-    const s0 = start - sign * t / 2, s1 = start + sign * (n * t - t / 2), e = [s0, s1 + sign * (t / 2 + .1)].sort((u, w) => u - w); ramps.push(axis === 'x' ? { along, x0: e[0], x1: e[1], z0: -b, z1: -a, a: s0, b: s1, y0: y, y1: y + UP } : { along, x0: a, x1: b, z0: e[0], z1: e[1], a: s0, b: s1, y0: y, y1: y + UP });
+    const s0 = start - sign * t / 2, s1 = start + sign * (n * t - t / 2), e = [s0, s1 + sign * (t / 2 + .1)].sort((u, w) => u - w); ramps.push(axis === 'x' ? { along, x0: e[0], x1: e[1], z0: -b, z1: -a, a: s0, b: s1, y0: y, y1: y + UP, n } : { along, x0: a, x1: b, z0: e[0], z1: e[1], a: s0, b: s1, y0: y, y1: y + UP, n });
   }
 }
 const thing = ([kind, x0, v0, x1, v1, h, y = 0]) => kind === 'pipes' ? box(kind, x0, v0, x1, v1, y + SIZE.under, y + h) : kind === 'scanner' ? box(kind, x0, v0, x1, v1, SIZE.under, h) : box(kind, x0, v0, x1, v1, y, y + h);

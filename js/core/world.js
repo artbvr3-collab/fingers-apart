@@ -39,6 +39,15 @@ const around = (x, z) => !level ? SOLID : !level.index ? level.solid : level.shu
 /* the height of a stair at a point, −Infinity beside it: `along` is the axis it climbs, from `a` (y0) to `b` (y1) */
 export const rampAt = (q, x, z, r = 0) => x > q.x0 - r && x < q.x1 + r && z > q.z0 - r && z < q.z1 + r ? q.y0 + (q.y1 - q.y0) * Math.max(0, Math.min(1, ((q.along === 'x' ? x : z) - q.a) / (q.b - q.a))) : -Infinity;
 
+/* The step under x, z of a stair that somebody with the feet at y is on or before, null elsewhere: k: which one, 0 is the floor before the first;
+   y: its top; the ramp q goes through the middle of every step. Only for the picture: what carries a body is the ramp */
+export function stairAt(x, z, y) {
+  if (level?.ramps) for (const q of level.ramps) { const h = q.n ? rampAt(q, x, z) : -Infinity; if (Math.abs(h - y) > 1) continue; const k = Math.max(0, Math.min(q.n, Math.ceil(((q.along === 'x' ? x : z) - q.a) / (q.b - q.a) * q.n - .5))); return { q, k, y: q.y0 + (q.y1 - q.y0) * k / q.n }; }
+  return null;
+}
+/* the middle of step k along the stair */
+export const stepMid = (q, k) => q.a + (q.b - q.a) * k / q.n;
+
 /* The surface that would carry somebody whose feet are at `y`. */
 export function support(x, z, y, r = 0) {
   let best = floor(x, z);

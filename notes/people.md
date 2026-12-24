@@ -18,7 +18,7 @@ now 2 to 3 cm larger than what is seen on each side.
   the feet far apart, and the owner disliked it: now they land close under the body, with step width, landing and knees after four clips of the CMU motion capture
   library (free for any use; only numbers were taken). Strafing is by eye.
 - Going into a slide or a roll gathers speed first and coming out brakes (`SOFT`, `turned` in `js/figure.js`, 2026-12-24): the peak of the acceleration of head and hips is about half of what it was. Only the picture: distance, time and the dodge of a roll are the same.
-- Known: on stairs the feet assume a flat floor.
+- Stairs and the step to the side: below, T-548.
 - The figures are made by workers (`js/maker.js`), one each, as soon as the page is open, about 1.1 s; a run that starts earlier waits with “Getting ready” instead of standing still for 1.6 s. Without workers `People.make` does it in the page.
 - To look at it: `node tools/strip.mjs OUT.png factory/dock fire=0 do=sprint step=48 n=11` (also `side`, `run`, `sprint+roll`).
 
@@ -42,16 +42,16 @@ The owner saw the Operative and a sculpted pilot in anime style and called both 
 - Loaded when chosen (`People.fetch`), the skin before stays on until then; if the file cannot be had, the first skin is worn.
 - Cost: none against the Operative (4K, same views in turns, medians 5.2/6.7 against 5.5/6.8 ms; a second round on a warm machine was noisy). The shadow uses all her triangles.
 - Resolution: the cap at high detail went from 1.25 to 1.8 million pixels (`PIXELS` in `js/main.js`; 1789×1006 at 4K). In a fight of the bot at 4K, 16 s each, one run each: median 5.2 ms at 1.25, 6.0 at 1.8, 8.2 at 2.5; still views in the hall reached 9.4 at 2.5 on a warm machine, so no more than 1.8.
-- Known: a few tiny dark nicks on the back of the coat, seen in bright light; wide hair hides a little more on the left while aiming; crouched, the coat puffs up over the thighs; the enemies look plain beside her. A test cannot see how red her picture is; by eye there is none.
+- Known: a few tiny dark nicks on the back of the coat, seen in bright light; wide hair hides a little more on the left while aiming; the enemies look plain beside her. A test cannot see how red her picture is; by eye there is none.
 - Licences seen on the way: models of known characters (Asuka, Rei) are somebody else's, not used.
 
 ## Manners of moving (T-542, 2026-12-24)
 The owner: her legs kick about; wants a light, feminine trot, from ready-made movement if there is any. Until then everybody, enemies too, had the one gait of `js/figure.js`.
 - `js/moves.js`: a manner is hips, shoulders and free arms out of a recording, laid over our gait; with it the feet go lower (ankle at most .29 to .34 m up in a jog, .39 without) and closer to one line.
-  Speeds, the lock of a planted foot and the aim of the gun stay ours. Only forwards; sideways, backwards and crouched nothing changes. With a gun in the hands less than half of the shoulders shows.
+  Speeds, the lock of a planted foot and the aim of the gun stay ours. Only forwards; backwards and crouched nothing changes, sideways see T-548. With a gun in the hands less than half of the shoulders shows.
 - `tools/moves.mjs` makes `js/strides.js` from BVH files or clips of a GLB: straight strides found by the feet standing still, left laid over right, the mean kept as six waves.
-- The owner chose the light trot ("1 easy trot"), 2026-12-24: it is the Detective's own (`manner` in `js/skins.js`), the other three are gone (commit f838a3e has them). The Scavenger and the enemies run as before.
-- To look at: http://127.0.0.1:8819/people/gaits.html shows either character standing, walking, jogging, sprinting and crouched (`?view=side&skin=hero&gun=ready&slow=1`).
+- The owner chose the light trot ("1 easy trot"), 2026-12-24: it is the Detective's own (`manner` in `js/skins.js`), the other three are gone (commit f838a3e has them). The Scavenger runs as before, the enemies have one of their own since T-548.
+- To look at: http://127.0.0.1:8819/people/gaits.html shows either character standing, walking, jogging, sprinting and crouched (`?view=side&skin=hero&gun=ready&slow=1`; also `skin=enemy`, `gun=easy`, `way=right|left|back`, `ground=up|down` for a long stair).
 - Sources: 100STYLE (CC BY 4.0, one actor, running at 1.2 to 1.6 m/s in a small room, so the arms are swung a little wider here); no style is called feminine there.
   Quaternius 1 and 2 (CC0) were looked at: the jog is a cartoon with wide leaps, more kicking than ours, not used; good for strikes. Bandai Namco has a feminine style, but not for commercial use. Mixamo needs the owner's Adobe login.
 - 100STYLE is 1.5 GB: single files can be read out of the ZIP on Zenodo with range requests.
@@ -65,3 +65,14 @@ The owner: as in ARC Raiders, one hand when there has been no shooting for a whi
 - After 2.5 s without aiming, firing, reloading, changing guns, healing or throwing (.5 s in a sprint: `quiet`, `quietRun` in `FEEL`) the pistol hangs in the hand of the shoulder the camera is on, the other arm swings free. Both characters; the Stitcher stays in both hands.
 - Only a picture: the first shot is as quick and goes to the same place as ever. Fired out of the hanging hand, the gun is up with the same frame (`shot` in `js/scene.js`); aiming brings it up in about .2 s.
 - In the drills it stays up while the reticle is on a target; not in the buildings, where that would tell of somebody unseen.
+
+## Stairs, enemies, the step to the side, the heavy Anvil (T-548, 2026-12-25)
+Only the picture: speeds, hit shapes, aim and what enemies hear are the same. The owner has not seen it yet.
+- Stairs: the body goes along the ramp as before, the feet stand on the steps (`stairAt`, `stepMid` in `js/core/world.js`, `footing` and `STAIRS` in `js/figure.js`). Shorter and quicker steps, the trunk leans in upwards.
+  The gait begins to change .12 s before the stair or its end (`AHEAD`): without it a foot in the air had to change its landing late and jumped. A foot keeps to the step it has chosen, in the last 15 % of its way almost always.
+  Measured over 30 starts each: a planted foot sinks at most about 3 cm into a step (8 in a sprint where the stair begins or ends), no foot faster than 10.5 m/s. A swinging one may cut an edge by up to 13 cm for a moment.
+- Enemies: `MARCH` in `js/moves.js`, broad shoulders at work, feet wider; out of “SwingShoulders” of 100STYLE. The same for every look, so it says nothing about how one fights. `sway` keeps hips and shoulders where hits count.
+- The step to the side: the trunk leans into the way, the hips go over the leg that carries (`ASIDE`). By eye: there is no recording of it here. 100STYLE has some (`Neutral_SR`, `Neutral_SW`, about 1.1 and 1.9 MB packed), to be fetched if the owner wants more.
+- The Anvil on the way (the owner: as in ARC Raiders, one feels its weight, low, a little to the side and back): `LADEN`, `laden`, `lag`. The arm is nearly straight and lags behind the body like a weight on a spring; it fades out while the gun goes from hand to hand. Raising it takes a little longer than before, a shot does not wait for it.
+- The coat: crouched it folds up near the floor and no longer stands out as a bell; on the way down a stair the back of it is lifted by the leg behind, at most .85 (`HIGH`).
+- Known: down a stair in a sprint the coat still flies up with every step.
