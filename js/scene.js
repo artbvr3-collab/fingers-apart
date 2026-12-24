@@ -19,6 +19,7 @@ import { Powder, POWDER } from './powder.js';
 import { RECOIL, strength } from './core/recoil.js';
 import { GUNS } from './core/combat.js';
 import { FOES, LOOKS } from './models.js';
+import { MARCH } from './moves.js';
 import { SKINS } from './skins.js';
 import { floor, cast, clear, support } from './core/world.js';
 import { WAVE, BLAST } from './modes/duel.js';
@@ -168,7 +169,7 @@ export class Scene {
     if (eng.mate?.here) this.mate(items, flashes, eng.mate, dt, night, eng.mode.rival, edge);
     eng.foes.forEach((f, n) => {
       if (f.mate) return;   // drawn above
-      let pose = this.poses.get(f); if (!pose) this.poses.set(f, pose = {}); const who = f.from || f, gone = f.dead > 0, at = foes[n], q = { x: at.x, y: at.y - (gone ? smooth(.45, 0, f.dead) : 0) * 1.4, z: at.z }; if (!this.looks.has(who)) this.looks.set(who, LOOKS[this.met++ % LOOKS.length]); figure(f, q, dt, pose);
+      let pose = this.poses.get(f); if (!pose) this.poses.set(f, pose = { manner: MARCH }); const who = f.from || f, gone = f.dead > 0, at = foes[n], q = { x: at.x, y: at.y - (gone ? smooth(.45, 0, f.dead) : 0) * 1.4, z: at.z }; if (!this.looks.has(who)) this.looks.set(who, LOOKS[this.met++ % LOOKS.length]); figure(f, q, dt, pose);
       this.person(this.looks.get(who), f, q, pose, { glow: f.flash > 0 ? [2.2, 2.1, 1.7, f.flash * .22] : night && !gone ? edge : null, visor: !marks ? -1 : gone ? 0 : night ? 1 : .5 }, night && FOE_PARTS, gone ? null : edge);   // -1: nothing on them shines by itself
       if (f.kick > .5 && !gone) { flashes.push({ at: pose.muzzle, dir: pose.dir, reach: 5, colour: [3.4 * f.kick, 1.7 * f.kick, .6 * f.kick] }); this.blaze(items, pose, .8 * f.kick); }
     });
