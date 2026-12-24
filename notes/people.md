@@ -55,7 +55,7 @@ The owner: her legs kick about; wants a light, feminine trot, from ready-made mo
 - Sources: 100STYLE (CC BY 4.0, one actor, running at 1.2 to 1.6 m/s in a small room, so the arms are swung a little wider here); no style is called feminine there.
   Quaternius 1 and 2 (CC0) were looked at: the jog is a cartoon with wide leaps, more kicking than ours, not used; good for strikes. Bandai Namco has a feminine style, but not for commercial use. Mixamo needs the owner's Adobe login.
 - 100STYLE is 1.5 GB: single files can be read out of the ZIP on Zenodo with range requests.
-- The coat: `bind` in `tools/fit.mjs` gives every corner to one leg, so the back tore between them. `tools/coat.mjs people/NAME`, run once after fit.mjs, gives what hangs below the belt to three bones of its own (`BONE.coat`); `skirts` in `js/figure.js` lets them hang, trail and be pushed by the legs. A test looks for torn edges.
+- The coat: `bind` in `tools/fit.mjs` gives every corner to one leg, so the back tore between them. `tools/coat.mjs people/NAME`, run once after fit.mjs, gives what hangs below the belt to three bones of its own (`BONE.coat`); `skirts` in `js/figure.js` lets them hang, trail and be pushed by the legs. Below the belt a corner goes over from the pelvis to those bones within .34 m (a third bone with a share, bytes 26 and 27 of a corner, only in files): bent right at the belt, the pockets went to and fro by 7 cm in a sprint and the owner saw “the pelvis is separate”; now about 1 cm. The back is painted darker than the coat below the belt, that is the picture of the artist. A test looks for torn edges and swinging pockets.
 
 ## The pistol in one hand (2026-12-24)
 The owner: as in ARC Raiders, one hand when there has been no shooting for a while.

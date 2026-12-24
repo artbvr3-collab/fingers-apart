@@ -104,12 +104,12 @@ function hanging(idle, k) {
 const HEM = .52, SLACK = .14;   // metres from the belt to the hem; how far a leg goes back before it meets the cloth
 function skirts(M, P, pelvis, legs, pose, dt, along, v) {
   if (!P.arms) { for (const b of BONE.coat) carry(M, b, pelvis, REST.pelvis); return; }
-  const to = d => Math.atan2(dot(d, pelvis.z), -dot(d, pelvis.y)), hang = to([0, -1, 0]) - Math.min(.3, v * .05), at = legs.map(g => { const d = add(spot(g.low, 0, .1, 0), g.up.o, -1); return { a: to(d), out: Math.atan2(dot(d, pelvis.x), Math.hypot(dot(d, pelvis.y), dot(d, pelvis.z))) }; }), mean = (at[0].a + at[1].a) / 2;
+  const to = d => Math.atan2(dot(d, pelvis.z), -dot(d, pelvis.y)), hang = to([0, -1, 0]) - Math.min(.2, v * .04), at = legs.map(g => { const d = add(spot(g.low, 0, .1, 0), g.up.o, -1); return { a: to(d), out: Math.atan2(dot(d, pelvis.x), Math.hypot(dot(d, pelvis.y), dot(d, pelvis.z))) }; }), mean = (at[0].a + at[1].a) / 2;
   /* crouched, a foot that swings behind lifts the cloth instead of going through it */
   const kicked = (a, from, g) => { const d = add(g.end, from, -1), far = Math.hypot(...d), to2 = to(d) - .16; return to2 < a ? lerp(a, to2, smooth(HEM + .12, HEM - .02, far) * (1 - along)) : a; };
-  const side = at.map(({ a }) => lerp(a > hang ? hang + (a - hang) * .6 : lerp(hang, a, .85), a, along)), back = lerp(Math.min(hang, at[0].a + SLACK, at[1].a + SLACK), mean, along), belt = REST.coat.map(r => spot(pelvis, r.o[0], 0, r.o[2])), want = [kicked(side[0], belt[0], legs[0]), kicked(side[1], belt[1], legs[1]), kicked(kicked(back, belt[2], legs[0]), belt[2], legs[1])], now = pose.coat ??= want.slice();
+  const side = at.map(({ a }) => lerp(hang + (a - hang) * (a > hang ? .3 : .45), a, along)), back = lerp(Math.min(hang, at[0].a + SLACK, at[1].a + SLACK), mean, along), belt = REST.coat.map(r => spot(pelvis, r.o[0], 0, r.o[2])), want = [kicked(side[0], belt[0], legs[0]), kicked(side[1], belt[1], legs[1]), kicked(kicked(back, belt[2], legs[0]), belt[2], legs[1])], now = pose.coat ??= want.slice();
   want.forEach((a, i) => {
-    now[i] = ease(now[i], a, a < now[i] && i === 2 ? 30 : 16, dt); const rest = REST.coat[i], o = belt[i], out = i < 2 ? (i ? -1 : 1) * Math.max(.03, (i ? -1 : 1) * at[i].out * .8) : (at[0].out + at[1].out) * .3; let t = now[i];
+    now[i] = ease(now[i], a, a < now[i] && i === 2 ? 30 : 12, dt); const rest = REST.coat[i], o = belt[i], out = i < 2 ? (i ? -1 : 1) * Math.max(.03, (i ? -1 : 1) * at[i].out * .8) : (at[0].out + at[1].out) * .3; let t = now[i];
     const way = q => add(add(pelvis.y.map(k => -k * Math.cos(q)), pelvis.z, Math.sin(q)), pelvis.x, Math.tan(out)); if (along < .5) for (let n = 0; n < 12 && o[1] + way(t)[1] * HEM < .03; n++) t -= .12;   // low down the hem slides back over the floor
     const y = way(t); carry(M, BONE.coat[i], frame(o, y, add(pelvis.z.map(k => k * Math.cos(t)), pelvis.y, Math.sin(t))), rest);
   });
