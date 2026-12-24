@@ -14,7 +14,7 @@ const LOOK_UP = 62 * RAD, LOOK_DOWN = -58 * RAD;
 export class Engine {
   constructor(settings) { setCover(null); setLevel(null); this.level = null; this.foes = null; this.flock = null; this.s = settings; this.player = new Player(); this.enemy = null; this.mode = null; this.left = 0; this.events = []; this.tolerance = .4; this.on = false; this.valid = false; this.snap(); }
   emit = (name, data) => { this.events.push({ name, ...data }); };
-  snap() { const { p, eye, dip, ads, side, punch } = this.player, e = this.enemy, reach = this.player.reach; this.prev = { p: { ...p }, eye, dip, ads, side, punch: { ...punch }, reach: reach && { ...reach }, e: e && { ...e.p }, ref: e }; for (const f of this.foes || this.flock || []) f.was = { ...f.p }; }
+  snap() { const { p, eye, dip, ads, side, punch, wide } = this.player, e = this.enemy, reach = this.player.reach; this.prev = { p: { ...p }, eye, dip, ads, side, wide, punch: { ...punch }, reach: reach && { ...reach }, e: e && { ...e.p }, ref: e }; for (const f of this.foes || this.flock || []) f.was = { ...f.p }; }
   /* for a mode with a place of its own and several enemies (`foes`) instead of one */
   enter(level) { this.level = level; this.foes = []; setLevel(level); this.snap(); }
   /* `flock`: several balls in the pool, for a mode that wants more than one target there; `enemy` is then the one the reticle is on or nearest to */
@@ -115,7 +115,7 @@ export class Engine {
   view() {
     setLevel(this.level); const a = clamp(this.left / STEP, 0, 1), P = this.player, q = this.prev, mix = (u, w) => ({ x: lerp(u.x, w.x, a), y: lerp(u.y, w.y, a), z: lerp(u.z, w.z, a) });
     const p = mix(q.p, P.p), e = this.enemy && (q.ref === this.enemy ? mix(q.e, this.enemy.p) : this.enemy.p);
-    const cam = cameraOf({ p, yaw: P.yaw, pitch: P.pitch, ads: lerp(q.ads, P.ads, a), eye: lerp(q.eye, P.eye, a), dip: lerp(q.dip, P.dip, a), side: lerp(q.side, P.side, a), punch: { x: lerp(q.punch.x, P.punch.x, a), y: lerp(q.punch.y, P.punch.y, a) }, reach: q.reach && { side: lerp(q.reach.side, P.reach.side, a), far: lerp(q.reach.far, P.reach.far, a), lift: lerp(q.reach.lift, P.reach.lift, a) } }, cast, this.level?.camera);
+    const cam = cameraOf({ p, yaw: P.yaw, pitch: P.pitch, ads: lerp(q.ads, P.ads, a), eye: lerp(q.eye, P.eye, a), dip: lerp(q.dip, P.dip, a), side: lerp(q.side, P.side, a), wide: lerp(q.wide || 0, P.wide || 0, a), punch: { x: lerp(q.punch.x, P.punch.x, a), y: lerp(q.punch.y, P.punch.y, a) }, reach: q.reach && { side: lerp(q.reach.side, P.reach.side, a), far: lerp(q.reach.far, P.reach.far, a), lift: lerp(q.reach.lift, P.reach.lift, a) } }, cast, this.level?.camera);
     return { p, e, cam, foes: this.foes?.map(f => mix(f.was || f.p, f.p)), flock: this.flock?.map(f => mix(f.was || f.p, f.p)) };
   }
 }
