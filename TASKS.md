@@ -16,6 +16,9 @@
 - [ ] T-533 Sampled sounds: hits and kills to choose — all physical sounds, three sets of hit and kill sounds (setting “Hit sounds”) and the signal rocket are in; open until the owner has played it and chosen a set, then drop the other two; after that, if the owner wants it, enemy shots heard from the left and right (`notes/sound.md`)
 - [ ] T-534 Smarter enemies — teams that go round the player, rats, one helper at a time, areas instead of a crowd; open until the owner has played it, then tune (`js/core/squad.js`, `notes/enemies.md`)
 - [ ] T-535 Feel of ARC Raiders: look, camera, speeds, Anvil — everything is in and measured in the owner's recording; also a difficulty only the player changes, better aim, enemies that never get stuck; open until the owner has played it and heard the new Anvil. Not in the recording, so by eye: Anvil from the hip and crouched, aimed walk, roll on the spot. Known: with the back to a wall the hero fades, single jumps of the camera indoors, crouched camera lower than theirs because of the low cover (`notes/arc-raiders.md`, `notes/anvil.md`, `notes/people.md`, `notes/enemies.md`)
+- [ ] T-537 Third main map — Orrin Quay, a ferry terminal at sunrise: a hall of 40-50 m with a second tier, flanks round it, one team that roams the hall and the rooms next to it; 100 fps in 4K
+- [ ] T-538 Fourth main map, a dark one — a drained underground cistern with a pump station, few working lamps, the flashlight matters; after T-537
+- [ ] T-539 Skins for the hero — at least two more, chosen in the menu, on the figure of T-535; after the maps
 
 ## Next
 

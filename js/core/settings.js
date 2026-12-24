@@ -15,6 +15,7 @@ export const SETTINGS = [
   { id: 'deadLeft', name: 'Left stick dead zone', hint: 'The inner dead zone of ARC Raiders. Raise it if the character walks on its own.', min: 0, max: .9, step: .01, def: 0, show: v => `${Math.round(v * 100)}%` },
   { id: 'invertY', name: 'Invert vertical', bool: true, def: false },
   { id: 'bright', head: 'Picture', name: 'Brightness', hint: 'Raise it if you lose enemies in the dark.', min: .5, max: 2, step: .1, def: 1, show: v => `${Math.round(v * 100)}%` },
+  { id: 'marks', name: 'Enemy highlight', hint: 'A thin edge of light on enemies, and the reticle turns yellow on them. Off: only real light shows them, in the dark you can miss one.', bool: true, def: true },
   { id: 'detail', name: 'Light detail', hint: 'Lower it if the picture is not smooth.', min: 0, max: 2, step: 1, def: 2, show: v => ['low', 'medium', 'high'][Math.round(v)] },
   { id: 'volume', head: 'Sound and feel', name: 'Volume', min: 0, max: 1, step: .05, def: .5, show: v => v ? `${Math.round(v * 100)}%` : 'off' },
   { id: 'real', name: 'New sounds', hint: 'Guns, moves, grenades and hits from sound files. Off: the old synthesised ones.', bool: true, def: true },

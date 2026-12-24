@@ -149,11 +149,11 @@ export class Scene {
     this.r.frame({ eye: [cam.x + rx * sx, cam.y + sy, cam.z + rz * sx], f: [cam.f.x, cam.f.y, cam.f.z], up: [rx * tilt, 1, rz * tilt], fovY, focus: [p.x + cam.f.x * 8, p.y, p.z + cam.f.z * 8], items, people: this.people, rough: this.rough, light, flashes, haze: this.thrown.haze(m?.nades, p), powder: this.powder.step(dt, burning ? { from: this.fire.now, dir: this.fire.dir, size: this.fire.size, seed: this.fire.seed } : null, calm.matches ? .35 : 1), detail: eng.s.detail ?? 2, bright: eng.s.bright ?? 1, time: this.clock });
   }
   indoors(items, eng, p, cam, foes, dt, flashes) {
-    const P = eng.player, night = !!eng.level.zones, close = Math.hypot(cam.x - p.x, cam.z - p.z, Math.max(0, cam.y - p.y - 1.75)), k = P.down > 0 ? 1 : smooth(...NEAR, close), torch = night && P.down <= 0 && this.lamp; this.own = k; figure(P, p, dt, this.pose);
+    const P = eng.player, night = !!eng.level.zones, marks = eng.s.marks ?? true, edge = marks ? EDGE : null, close = Math.hypot(cam.x - p.x, cam.z - p.z, Math.max(0, cam.y - p.y - 1.75)), k = P.down > 0 ? 1 : smooth(...NEAR, close), torch = night && P.down <= 0 && this.lamp; this.own = k; figure(P, p, dt, this.pose);
     this.person('hero', P, p, this.pose, { own: true, alpha: k > .98 ? 1 : k > .02 ? k : 0, glow: night ? RIM : null, lamps: torch ? [Math.max(0, -this.pose.side), Math.max(0, this.pose.side)] : [0, 0] }, night && OWN_PARTS, RIM);
     eng.foes.forEach((f, n) => {
       let pose = this.poses.get(f); if (!pose) this.poses.set(f, pose = {}); const who = f.from || f, gone = f.dead > 0, at = foes[n], q = { x: at.x, y: at.y - (gone ? smooth(.45, 0, f.dead) : 0) * 1.4, z: at.z }; if (!this.looks.has(who)) this.looks.set(who, LOOKS[this.met++ % LOOKS.length]); figure(f, q, dt, pose);
-      this.person(this.looks.get(who), f, q, pose, { glow: f.flash > 0 ? [2.2, 2.1, 1.7, f.flash * .22] : night && !gone ? EDGE : null, visor: gone ? 0 : night ? 1 : .5 }, night && FOE_PARTS, gone ? null : EDGE);
+      this.person(this.looks.get(who), f, q, pose, { glow: f.flash > 0 ? [2.2, 2.1, 1.7, f.flash * .22] : night && !gone ? edge : null, visor: !marks ? -1 : gone ? 0 : night ? 1 : .5 }, night && FOE_PARTS, gone ? null : edge);   // -1: nothing on them shines by itself
       if (f.kick > .5 && !gone) { flashes.push({ at: pose.muzzle, dir: pose.dir, reach: 5, colour: [3.4 * f.kick, 1.7 * f.kick, .6 * f.kick] }); this.blaze(items, pose, .8 * f.kick); }
     });
     const T = performance.now() / 1000, c = Math.cos(T * 1.4), s = Math.sin(T * 1.4), block = (l, sx, sy, sz, y, tint, dy = 0) => items.push({ mesh: this.cap2, m: new Float32Array([c * sx, 0, s * sx, 0, 0, sy, 0, 0, -s * sz, 0, c * sz, 0, l.x, y + dy, l.z, 1]), size: [sx, sy, sz], tint });

@@ -1,6 +1,6 @@
 /* Runs in the page: how well can an enemy be seen at every hiding place of the factory? For each place a point is looked for from
    which a player would see it, 5 to 12 m away, with the flashlight turned aside. The picture is drawn with the enemy, without, and
-   with the enemy all white, which tells the pixels it covers. `look`: one of the looks of models.js, or they take turns. `far`: mean distance of the colours of those pixels from what is behind
+   with the enemy all white, which tells the pixels it covers. `look`: one of the looks of models.js, or they take turns. `marks`: the setting “Enemy highlight”; `every`: only each so many-th place. `far`: mean distance of the colours of those pixels from what is behind
    them, 0…1; `share`: how many of them differ clearly; `n`: how many there are. */
 import { Foe } from '../js/core/foe.js';
 import { close } from '../js/core/site.js';
@@ -18,9 +18,9 @@ function* views(at) {
     }
   }
 }
-export async function seen(app, { aside = 24, bright = 1, look: wear } = {}) {
+export async function seen(app, { aside = 24, bright = 1, look: wear, marks = true, every = 1 } = {}) {
   const { eng: e, scene } = app, m = e.mode, l = e.level, gl = scene.r.gl, P = e.player, out = [];
-  m.t = 1; m.step = () => {}; app.state = 'still'; e.s = { ...e.s, bright, detail: 2 }; l.loot = [];
+  m.t = 1; m.step = () => {}; app.state = 'still'; e.s = { ...e.s, bright, marks, detail: 2 }; l.loot = [];
   for (const g of l.gates) if (!['start', 'exit'].includes(g.id)) { g.open = true; g.k = 1; }
   close(l);
   const shot = () => { scene.r.size(W, H); scene.draw(e, 0); const a = new Uint8Array(W * H * 4); gl.readPixels(0, 0, W, H, gl.RGBA, gl.UNSIGNED_BYTE, a); return a; };
@@ -35,7 +35,8 @@ export async function seen(app, { aside = 24, bright = 1, look: wear } = {}) {
     }
     return { zone: z.id, at: [at.x, -at.z, at.y], from: [+from.x.toFixed(2), +(-from.z).toFixed(2), from.y], yaw: +(P.yaw * 180 / Math.PI).toFixed(0), n, far: n ? +(sum / n).toFixed(3) : 0, share: n ? +(good / n).toFixed(2) : 0 };
   };
-  for (const z of l.zones) for (const s of z.spots) {
+  let nth = 0; for (const z of l.zones) for (const s of z.spots) {
+    if (nth++ % every) continue;
     let best = null, left = 8;
     for (const from of views(s.out)) { const r = look(z, s, s.out, from); if (!best || r.n > best.n) best = r; if (r.n >= ENOUGH || !--left) break; }
     out.push(best?.n >= ENOUGH ? best : { zone: z.id, at: [s.out.x, -s.out.z, s.out.y], far: null });

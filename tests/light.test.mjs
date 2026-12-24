@@ -55,6 +55,15 @@ test(`${plan.id}: an enemy can be seen at every hiding place, the flashlight tur
   } finally { await c.close(); }
 });
 }
+test('without the highlight nothing on an enemy shines by itself, and in the dark one can be missed', { skip: !chrome && 'no Chrome here' }, async () => {
+  const c = await open(); try {
+    const p = await c.page({ w: 640, h: 360 }); await p.go(); await p.eval('__pad.on = true; 0'); await until(() => p.eval('!!trainer.input.raw'), 5000, 'the gamepad'); await p.eval(`trainer.start('rooms', 'factory'); 0`); await until(() => p.eval('trainer.lit'), 60000, 'the light');
+    const ask = marks => p.eval(`import('/tests/seen.mjs').then(m => m.seen(trainer, { marks: ${marks}, every: 5, look: '${LOOKS[0]}' }))`), on = await ask(true), off = await ask(false), both = on.map((q, i) => [q.far, off[i].far]).filter(q => q[0] !== null && q[1] !== null), mean = k => both.reduce((s, q) => s + q[k], 0) / both.length;
+    assert.ok(both.length > 5); assert.ok(mean(1) < mean(0) * .8, `${mean(0)} ${mean(1)}`); assert.ok(both.some(q => q[1] < .05), `nobody is hard to see: ${both.map(q => q[1])}`);
+    const own = await p.eval(`(async () => { const { Foe } = await import('/js/core/foe.js'), { scene: S, eng: e } = trainer, q = e.level.zones[0].spots[0].out, f = new Foe('camper', { ...q, out: q }, () => .3, e.player.p, 0); f.zone = e.level.zones[0]; e.foes = [f]; e.frame(1 / 60, { lx: 0, ly: 0, rx: 0, ry: 0, held: {}, pressed: [] }); return [true, false].map(marks => { e.s = { ...e.s, marks }; S.draw(e, 0); const who = S.people.find(p => p.look !== 'hero'), n = S.people.indexOf(who) + 1; return [!!who.glow, who.visor > 0, S.rough.some(r => r.who === n && r.glow)]; }); })()`);
+    assert.deepEqual(own, [[true, true, true], [false, false, false]]); assert.deepEqual(p.errors, []);
+  } finally { await c.close(); }
+});
 test('the flashlight goes off and on with its button, the glass on the strap too, and stays off in the next run', { skip: !chrome && 'no Chrome here' }, async () => {
   const c = await open(); try {
     const p = await c.page({ w: 640, h: 360 }); await p.go(); await p.eval('__pad.on = true; 0'); await until(() => p.eval('!!trainer.input.raw'), 5000, 'the gamepad'); const start = async () => { await p.eval(`trainer.start('rooms', 'factory'); 0`); await until(() => p.eval('trainer.scene.people?.length > 0'), 20000, 'a picture'); };
