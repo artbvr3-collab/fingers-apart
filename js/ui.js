@@ -10,6 +10,7 @@ import { deadzone, curve } from './core/stick.js';
 import { taxTable, MIN_PRESSES } from './core/tax.js';
 import { audible } from './audio.js';
 import { isFull, canFull, setFull } from './full.js';
+import { TROUBLE } from './together.js';
 
 export const MODE_NAME = { balls: 'Balls', turn: 'Turnaround', circuit: 'Circuit', range: 'Near and far', rooms: 'Rooms', track: 'Target and commands', duel: 'Duel on the move', hold: 'Pure tracking', precise: 'Precise shot', dodge: 'Dodging' };
 const TAXED = new Set(['track', 'duel', 'dodge']);   // where presses are part of the job
@@ -73,9 +74,18 @@ export class UI {
     const first = !store.checked && item('Gamepad check', () => this.check(), 'Start here: is the gamepad detected, does every button work'), wide = canFull() && item('', () => { const on = !isFull(); app.settings.full = app.wasFull = on; store.save(); setFull(on, true); }), name = () => { const t = isFull() ? 'Leave full screen' : 'Full screen'; if (wide && wide.firstChild.textContent !== t) wide.firstChild.textContent = t; };
     const d = SETTINGS.find(q => q.id === 'level'), out = h('output', {}, d.show(app.settings.level)), level = h('label.row', {}, h('span', {}, 'Difficulty'), h('input', { type: 'range', min: d.min, max: d.max, step: d.step, value: app.settings.level, oninput: e => { app.settings.level = +e.target.value; app.changed(); out.textContent = d.show(app.settings.level); } }), out);
     mark(); name();
-    this.show('menu', h('section.sign.menu', {}, h('h1', {}, 'Fingers apart'), first, h('.', {}, h('.maps', {}, maps), about), h('.list', {}, level, this.pick(SETTINGS.find(q => q.id === 'skin'))),
+    this.show('menu', h('section.sign.menu', {}, h('h1', {}, 'Fingers apart'), first, h('.', {}, h('.maps', {}, maps), about), h('.list', {}, h('button.go.small', { type: 'button', onclick: () => app.meet() }, h('b', {}, 'Play together'), h('em', {}, 'two players, no enemies yet')), level, this.pick(SETTINGS.find(q => q.id === 'skin'))),
       h('.', {}, row('.drills', 'Balls and other drills', ['balls', 'turn', 'circuit', 'range'].map(m => item(MODE_NAME[m], () => app.start(m))), item('Other modes', () => this.others())), app.old && row('.places', 'Eight rooms in a row, in one building', item(MODE_NAME.rooms, () => app.start('rooms', 'any')), PLACES.map(p => item(p.name, () => app.start('rooms', p.id)))),
         row('.foot', 'Everything else', item('Settings', () => this.settings()), item('Warm-up', () => app.start('free')), store.checked && item('Gamepad check', () => this.check()), store.runs.length > 0 && item('Past results', () => this.history()), wide)), pad.el), { tick: dt => { pad.tick(dt); name(); }, focus: first || maps[SITES.findIndex(s => s.id === app.pick)] || maps[0] });
+  }
+  /* two players: the host gets a link to send, the guest waits until both are there. main.js starts the run */
+  together(mates) {
+    const { app } = this, pad = this.padLine(), { host } = mates, line = h('p.lead', { role: 'status' }), note = h('p.lead', {}), link = h('input.link', { type: 'text', readOnly: true, 'aria-label': 'Link for your friend', onfocus: () => link.select() }), copy = btn('Copy the link', async () => { try { await navigator.clipboard.writeText(link.value); copy.textContent = 'Copied'; } catch { link.focus(); copy.textContent = 'Copy it by hand'; } setTimeout(() => { copy.textContent = 'Copy the link'; }, 1500); }), out = btn(host ? 'Cancel' : 'Main menu', () => app.quit(), true);
+    /* on this very computer the page has an address nobody else can open: tools/share.py gives it another one */
+    let asked = 0; const local = ['127.0.0.1', 'localhost', '[::1]'].includes(location.hostname), put = base => { const url = `${base}/?join=${mates.code}`; if (link.value !== url) link.value = url; }, address = async () => { try { const { url } = await (await fetch('/net')).json(); put(url || location.origin); note.textContent = url ? '' : 'This link works only on this computer. To let a friend in from outside, run “python3 tools/share.py” in the folder of the game and leave it running: the link changes by itself.'; } catch { put(location.origin); } }; put(location.origin);
+    this.show('together', h('section.sign.side', {}, h('h2', {}, 'Play together'), host && h('p.lead', {}, `${siteOf(mates.place).name}. Send the link to your friend, a gamepad is needed on both sides. It starts by itself as soon as both are there.`), host && link, line, host && note, pad.el, h('.bar', {}, host && copy, out)), { back: () => app.quit(), focus: host ? copy : out, tick: dt => {
+      pad.tick(dt); if (host && local && (asked -= dt) <= 0) { asked = 3; address(); } const said = mates.said && !(host && mates.said === 'nobody') ? host && mates.said === 'server' ? 'The server of the game does not answer. Trying again…' : TROUBLE[mates.said] : mates.ready ? app.input.raw ? 'Here we go' : 'Both are here. Press any button on your gamepad' : host ? 'Waiting for your friend…' : 'Looking for your friend…'; if (line.textContent !== said) line.textContent = said;
+    } });
   }
   others() {
     const { app } = this, lvl = m => store.last(m, 1).length ? `difficulty ${dec(store.levels[m] || 0)}` : '';
@@ -145,9 +155,9 @@ export class UI {
     this.turn = (by, onTab) => { const n = BLOCKS.findIndex(b => b[0] === this.block) + by; if (BLOCKS[n]) open(BLOCKS[n][0], onTab); }; open(BLOCKS.some(b => b[0] === this.block) ? this.block : BLOCKS[0][0]);
   }
 
-  pause(mode, why) {
+  pause(mode, why, duo = false) {
     const { app } = this, pad = this.padLine(), free = mode === 'free';
-    this.show('pause', h('section.sign.side', { style: 'margin:auto' }, h('h2', {}, 'Paused'), why && h('p.lead', {}, why), pad.el, h('.list', {}, h('button.go', { type: 'button', onclick: () => app.resume() }, h('b', {}, 'Resume')), h('button.go', { type: 'button', onclick: () => this.settings(() => this.pause(mode), true) }, h('b', {}, 'Settings')), !free && h('button.go', { type: 'button', onclick: () => app.start(mode) }, h('b', {}, 'Restart')), h('button.go', { type: 'button', onclick: () => app.quit() }, h('b', {}, 'Main menu'), !free && h('span', {}, 'This run won’t be saved')))), { tick: pad.tick, back: () => app.resume() });
+    this.show('pause', h('section.sign.side', { style: 'margin:auto' }, h('h2', {}, 'Paused'), why && h('p.lead', {}, why), duo && h('p.lead', {}, 'Your partner plays on.'), pad.el, h('.list', {}, h('button.go', { type: 'button', onclick: () => app.resume() }, h('b', {}, 'Resume')), h('button.go', { type: 'button', onclick: () => this.settings(() => this.pause(mode, '', duo), true) }, h('b', {}, 'Settings')), !free && !duo && h('button.go', { type: 'button', onclick: () => app.start(mode) }, h('b', {}, 'Restart')), h('button.go', { type: 'button', onclick: () => app.quit() }, h('b', {}, 'Main menu'), !free && h('span', {}, duo ? 'You leave your partner' : 'This run won’t be saved')))), { tick: pad.tick, back: () => app.resume() });
   }
 
   /* ---- results ---- */

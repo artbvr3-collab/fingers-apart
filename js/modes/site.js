@@ -22,7 +22,7 @@ const QUIET = [1, 2], LOOT = { quiet: [2, 3], other: .75, nade: .25 }, APART = 7
 export class Site extends Fight {
   constructor(eng, o) {
     super(eng, o); const plan = this.plan = siteOf(o?.place) || siteOf('factory'), level = this.level = site(plan, this.rand); eng.player.p = { ...plan.start }; eng.enter(level);
-    Object.assign(this, { nav: new Floors(level), cleared: 0, final: null, way: null, look: 0, idle: 0, inside: 0, next: null, nades: new Nades(eng, this.heal), blasted: 0 }); this.nades.blast = at => this.blast(at); this.fill(); this.crew = new Crew(level, this.nav, this.rand); this.people([]); this.save();
+    Object.assign(this, { nav: new Floors(level), cleared: 0, final: null, way: null, look: 0, idle: 0, inside: 0, next: null, nades: new Nades(eng, this.heal), blasted: 0 }); this.nades.blast = (at, n) => this.blast(at, n); this.fill(); this.crew = new Crew(level, this.nav, this.rand); this.people([]); this.save();
   }
   get items() { return ITEMS.length; }
   get loot() { return this.level.loot; }

@@ -36,7 +36,7 @@ const NEAR = [.4, .75];   // metres from the camera at which the figure is gone 
 const HITS = [C.red, C.white, C.sun], HEADS = [C.sun, C.white], SHARDS = [C.aqua, C.white], DUST = [C.white, C.tile, C.aqua], BRASS = [C.sun];
 
 export class Scene {
-  constructor(canvas) { this.canvas = canvas; this.r = new Renderer(canvas, markCanvas()); this.pool = this.r.mesh(pool()); this.cap = this.r.mesh(capsule()); this.flares = new Flares(this.cap); this.baton = new Baton(this.r, this.cap); this.r.capsules(this.cap, this.r.mesh(capsule(8, 2))); this.buoy = this.r.mesh(lathe(BUOY)); this.ball = this.r.mesh(lathe(BEACH, 20)); this.yellow = this.r.mesh(lathe(YELLOW, 20)); this.post = this.r.mesh(cube(C.aqua)); this.cap2 = this.r.mesh(cube(C.white)); this.shutter = this.r.mesh(cubeOf(11)); this.thrown = new Thrown(this.r, this.cap); this.powder = new Powder(this.r); this.rings = []; this.sites = {}; this.kin = null; this.looks = new WeakMap(); this.met = 0; this.reset(); }
+  constructor(canvas) { this.canvas = canvas; this.r = new Renderer(canvas, markCanvas()); this.pool = this.r.mesh(pool()); this.cap = this.r.mesh(capsule()); this.flares = new Flares(this.cap); this.baton = new Baton(this.r, this.cap); this.theirs = new Baton(this.r, this.cap); this.r.capsules(this.cap, this.r.mesh(capsule(8, 2))); this.buoy = this.r.mesh(lathe(BUOY)); this.ball = this.r.mesh(lathe(BEACH, 20)); this.yellow = this.r.mesh(lathe(YELLOW, 20)); this.post = this.r.mesh(cube(C.aqua)); this.cap2 = this.r.mesh(cube(C.white)); this.shutter = this.r.mesh(cubeOf(11)); this.thrown = new Thrown(this.r, this.cap); this.powder = new Powder(this.r); this.rings = []; this.sites = {}; this.kin = null; this.looks = new WeakMap(); this.met = 0; this.reset(); }
   /* the picture of a level is made once and kept until the next one; its bounced light is computed a little in every frame, the room of the player first */
   building(level, at) {
     if (this.shown !== level) { this.shown = level; const { data, parts, ink, inkParts } = house(level); this.house ??= this.r.mesh([]); this.ink ??= this.r.mesh([]); this.r.update(this.house, data); this.r.update(this.ink, ink); Object.assign(this, { parts, inkParts, grid: grid(level), lit: 0, baking: null, clock: 0 }); this.r.setGrid(this.grid.n, this.grid.sheets); }
@@ -82,7 +82,7 @@ export class Scene {
   /* LAMPS of its lamps throw the shadows of what moves, those that give most to what can be seen from here and have somebody near; they take turns softly */
   shine(level, cam, dt, eng, p) {
     const gates = level.gates.map(g => +(g.k > .3)).join(''); if (gates !== this.gatesWere) { this.gatesWere = gates; this.ranks.clear(); } const key = [cam.x, cam.y, cam.z].map(v => Math.round(v / SPOT)).join(), jump = !this.eye || Math.hypot(cam.x - this.eye.x, cam.y - this.eye.y, cam.z - this.eye.z) > 4 || this.clock < .1; this.eye = { x: cam.x, y: cam.y, z: cam.z };
-    let list = this.ranks.get(key); if (!list) this.ranks.set(key, list = works.rank(level, this.eye, cast, clear)); const moves = [p, ...eng.foes.map(f => f.p), ...level.gates.filter(g => g.k < 1 && Math.hypot(g.x - cam.x, g.z - cam.z) < 24).map(g => ({ x: g.x, y: g.y, z: g.z })), ...this.looseParts.map(q => ({ x: (q.x0 + q.x1) / 2, y: q.y0, z: (q.z0 + q.z1) / 2 }))], want = list.filter(([l, k]) => k > DIM && moves.some(q => q.y < l.y && Math.hypot(q.x - l.x, q.y - l.y, q.z - l.z) < l.reach)).slice(0, LAMPS).map(([l]) => l), slots = this.slots; if (jump) slots.fill(null);
+    let list = this.ranks.get(key); if (!list) this.ranks.set(key, list = works.rank(level, this.eye, cast, clear)); const moves = [p, ...(eng.mate?.here ? [eng.mate.p] : []), ...eng.foes.map(f => f.p), ...level.gates.filter(g => g.k < 1 && Math.hypot(g.x - cam.x, g.z - cam.z) < 24).map(g => ({ x: g.x, y: g.y, z: g.z })), ...this.looseParts.map(q => ({ x: (q.x0 + q.x1) / 2, y: q.y0, z: (q.z0 + q.z1) / 2 }))], want = list.filter(([l, k]) => k > DIM && moves.some(q => q.y < l.y && Math.hypot(q.x - l.x, q.y - l.y, q.z - l.z) < l.reach)).slice(0, LAMPS).map(([l]) => l), slots = this.slots; if (jump) slots.fill(null);
     slots.forEach((s, i) => { if (!s) return; s.k = clamp(s.k + (want.includes(s.l) ? dt : -dt) / FADE, 0, 1); if (!s.k) slots[i] = null; }); for (const l of want) if (!slots.some(s => s?.l === l)) { const i = slots.indexOf(null); if (i < 0) break; slots[i] = { l, id: level.lamps.indexOf(l), k: jump ? 1 : .01 }; }
     const { sky } = this.works; return { works: this.works.light, sun: sky.sun, sunny: sky.sunny, fog: sky.fog, now: level.lamps.map(l => l.dead ? 0 : calm.matches ? 1 : flicker(l, this.clock)), lamps: slots, airy: list.filter(([, k]) => k > DIM).map(([l]) => level.lamps.indexOf(l)), grid: this.grid, torch: null, focus: [p.x, p.y, p.z] };
   }
@@ -108,7 +108,7 @@ export class Scene {
     else if (l.kind === 'cage') { put(.34, .1, .34, .1, IRON); items.push({ mesh: this.cap, a: [x, y + .05, z], b: [x, y - .02, z], r: [.1, .1], glow: hot(7), noShadow: true }); }
     else { const bell = l.kind === 'bell', r = bell ? .3 : .13; items.push({ mesh: this.cap, a: [x, y + .3, z], b: [x, high, z], r: [.014, .014], tint: IRON, noShadow: true }); if (bell) { items.push({ mesh: this.cap, a: [x, y + .13, z], b: [x, y + .34, z], r: [r, .07], tint: IRON, noShadow: true }, { mesh: this.cap, a: [x, y + .02, z], b: [x, y + .021, z], r: [.15, .15], glow: hot(7), noShadow: true }); } else items.push({ mesh: this.cap, a: [x, y + .04, z], b: [x, y + .05, z], r: [r, r], glow: hot(4.5), noShadow: true }, { mesh: this.cap, a: [x, y + .19, z], b: [x, y + .28, z], r: [.06, .03], tint: IRON, noShadow: true }); }
   }
-  reset() { this.baton.reset(); this.thrown.reset(); this.flares.reset(); this.powder.reset(); this.pose = {}; this.poses = new WeakMap(); this.sparks = []; this.tracers = []; this.blasts = []; this.flash = 0; this.fx = { zoom: 0, roll: 0, shake: 0, t: 0, ring: 0, since: 9 }; }
+  reset() { this.baton.reset(); this.theirs.reset(); this.thrown.reset(); this.flares.reset(); this.powder.reset(); this.pose = {}; this.poses = new WeakMap(); this.sparks = []; this.tracers = []; this.blasts = []; this.flash = 0; this.fx = { zoom: 0, roll: 0, shake: 0, t: 0, ring: 0, since: 9 }; }
   event(e) {
     /* the camera is pushed along the look and tilted around it, never turned: the reticle stays where the aim is */
     if (e.name === 'shot' && this.pose.easy > .02) { this.pose.easy = this.pose.easyLead = 0; figure(this.pose.of, this.pose.at, 0, this.pose); }   // fired out of a hanging hand: the gun is up at once
@@ -119,6 +119,7 @@ export class Scene {
       if (m && this.big) { const [x, y, z] = this.pose.dir, l = Math.hypot(x, z) || 1; this.powder.shot(m, this.pose.dir, e.to); this.burst({ x: m[0], y: m[1], z: m[2] }, 1, 0, BRASS, .42); Object.assign(this.sparks.at(-1), { vx: -z / l * 3.5 + x * .8, vy: -.3, vz: x / l * 3.5 + z * .8 }); }   // the case leaves to the right
       else if (m) this.burst({ x: m[0], y: m[1], z: m[2] }, 1, 1.8, BRASS, .35);
     }
+    if (e.name === 'mateShot') { const m = this.poses.get(e.by)?.muzzle; if (m) { this.tracers.push({ a: [...m], to: e.to, t: 0, big: e.weapon ? 1 : .42 }); this.burst(e.to, 3, 2, DUST); } }
     if (e.name === 'kill') { const at = { x: e.at.x, y: e.at.y + 1, z: e.at.z }; this.burst(at, e.small ? 16 : 46, e.small ? 5 : 8.5, HITS); this.blasts.push({ ...at, r: e.small ? .6 : 1.7, t: 0, time: .16, c: [2.2, 1.7, .8] }); fx.zoom += e.small ? .012 : .035; if (!e.small) fx.shake += .35; }
     if (e.name === 'crack' && e.at) { const at = { x: e.at.x, y: e.at.y + 1.1, z: e.at.z }; this.burst(at, 26, 6, SHARDS); this.blasts.push({ ...at, r: 1.1, t: 0, time: .2, c: [.5, 2.1, 2.4] }); }
     if (e.name === 'swing') { fx.zoom += .008; fx.roll += (e.n % 2 ? 1 : -1) * .008; }
@@ -162,6 +163,7 @@ export class Scene {
   indoors(items, eng, p, cam, foes, dt, flashes) {
     const P = eng.player, night = !!eng.level.zones, marks = eng.s.marks ?? true, edge = marks ? EDGE : null, close = Math.hypot(cam.x - p.x, cam.z - p.z, Math.max(0, cam.y - p.y - 1.75)), k = P.down > 0 ? 1 : smooth(...NEAR, close), torch = night && P.down <= 0 && this.lamp; this.own = k; figure(P, p, dt, this.pose);
     this.person('hero', P, p, this.pose, { own: true, alpha: k > .98 ? 1 : k > .02 ? k : 0, glow: night ? RIM : null, lamps: torch ? [Math.max(0, -this.pose.side), Math.max(0, this.pose.side)] : [0, 0] }, night && OWN_PARTS[this.r.people.worn], RIM);
+    if (eng.mate?.here) this.mate(items, flashes, eng.mate, dt, night);
     eng.foes.forEach((f, n) => {
       let pose = this.poses.get(f); if (!pose) this.poses.set(f, pose = {}); const who = f.from || f, gone = f.dead > 0, at = foes[n], q = { x: at.x, y: at.y - (gone ? smooth(.45, 0, f.dead) : 0) * 1.4, z: at.z }; if (!this.looks.has(who)) this.looks.set(who, LOOKS[this.met++ % LOOKS.length]); figure(f, q, dt, pose);
       this.person(this.looks.get(who), f, q, pose, { glow: f.flash > 0 ? [2.2, 2.1, 1.7, f.flash * .22] : night && !gone ? edge : null, visor: !marks ? -1 : gone ? 0 : night ? 1 : .5 }, night && FOE_PARTS, gone ? null : edge);   // -1: nothing on them shines by itself
@@ -175,6 +177,17 @@ export class Scene {
     for (const d of eng.level.gates) if (d.k < 1) { const { x0, x1, z0, z1, y1 } = d.box, w = x1 - x0, shift = Math.sign(d.x) * w * smooth(0, 1, d.k), slab = (sx, sy, sz, y, tint) => items.push({ mesh: this.cap2, m: new Float32Array([sx, 0, 0, 0, 0, sy, 0, 0, 0, 0, sz, 0, (x0 + x1) / 2 + shift, y, (z0 + z1) / 2, 1]), size: [sx, sy, sz], tint }); slab(w, y1, z1 - z0, y1 / 2, doorColour(eng.level.place)); slab(w, .12, z1 - z0 + .02, SIZE.low + .25, C.white); }
     /* a strip over every door: red is shut, green is open */
     for (const d of eng.level.gates) if (d.box.y1 === SIZE.doorHigh) items.push({ mesh: this.cap2, m: new Float32Array([.7, 0, 0, 0, 0, .07, 0, 0, 0, 0, .56, 0, d.x, SIZE.doorHigh + .16, d.z, 1]), size: [.7, .07, .56], glow: d.open ? [.1, 2.6, .7, 1] : [3, .07, .03, 1], noShadow: true });
+  }
+  /* the other player: a figure like the own one, with everything in the hands and the light on the shoulder */
+  mate(items, flashes, M, dt, night) {
+    const { people } = this.r; people.befriend(M.skin); let pose = this.poses.get(M); if (!pose) this.poses.set(M, pose = {}); const skin = SKINS.find(s => s.id === people.theirs), lit = night && M.torch && !M.down, { p } = M; pose.manner = skin.manner; pose.sling = skin.sling; figure(M, p, dt, pose);
+    this.person('mate', M, p, pose, { glow: night ? RIM : null, lamps: lit ? [Math.max(0, -pose.side), Math.max(0, pose.side)] : [0, 0] }, night && OWN_PARTS[skin.id], RIM); this.thrown.held(items, M.nade, pose); this.theirs.draw(items, flashes, pose.rod, [], dt, 1, calm.matches, this.eye && [this.eye.x, this.eye.y, this.eye.z]);
+    if (M.flash > 0 && pose.muzzle) { const k = M.flash; flashes.push({ at: pose.muzzle, dir: pose.dir, reach: 5, colour: [3.4 * k, 1.7 * k, .6 * k] }); this.blaze(items, pose, (M.weapon ? 1.5 : .8) * k); }
+    if (lit) flashes.push(this.beam(M, pose));
+  }
+  /* the flashlight of the other one: there is one real beam, the own; theirs is a wide, weaker light from the same place on the shoulder */
+  beam(M, pose) {
+    const c = Math.cos(M.pitch), d = [Math.sin(M.yaw) * c, Math.sin(M.pitch), -Math.cos(M.yaw) * c], [tall, out, wide] = pose.lamp || [1.5, .1, .15], sx = Math.cos(M.yaw) * wide * M.side, sz = Math.sin(M.yaw) * wide * M.side; return { at: [M.p.x + sx + d[0] * (out + .12), M.p.y + tall, M.p.z + sz + d[2] * (out + .12)], dir: d, reach: 11, colour: BEAM.map(v => v * .3) };
   }
   /* one person for the renderer; parts: the colours of the capsules that stand for them in the mirrors on the floor */
   person(look, P, at, pose, more = {}, parts = null, edge = null) {

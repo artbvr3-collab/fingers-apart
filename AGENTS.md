@@ -7,6 +7,7 @@ Read `SOUL.md` first. Global rules are in the global instructions (`~/ai-kit/cor
 - After changing `serve.py`: `launchctl kill TERM gui/$(id -u)/com.pr1ce.fingers-apart` (the next request starts the new code). After editing the plist in `deploy/`: copy it to `~/Library/LaunchAgents/`, then `launchctl bootout gui/$(id -u)/com.pr1ce.fingers-apart; launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/com.pr1ce.fingers-apart.plist`.
 - Tests: `node --test tests/*.test.mjs` (the page tests need Chrome and take about seven minutes, the light tests about one a site; run files side by side, but not more than three with Chrome at once, or they time out).
 - A test or tool that is cut off (Ctrl+C, a timeout, `kill -9`) stops its own server and Chrome within a few seconds (`guard` in `tools/chrome.mjs`). Whatever starts a server or a browser goes through it.
+- Two players: `notes/together.md`; two pages in one Chrome: `tests/together.test.mjs`. `tools/share.py` makes the game public: only the owner starts it.
 - A test file can be split with `--test-name-pattern` and its parts run side by side.
 - Frame times: `node tools/measure.mjs track 15`. Never measure while tests run.
 - Views of a map: `node tools/look.mjs DIR institute`; one shot frame by frame: `node tools/strip.mjs OUT.png factory/dock aim=1`; how enemies behave: `node tools/foes.mjs factory 4 4`; loudness: `node tools/loud.mjs`.

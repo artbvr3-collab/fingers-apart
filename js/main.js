@@ -17,6 +17,8 @@ import { Site } from './modes/site.js';
 import { SITES, siteOf } from './core/sites.js';
 import { PLACES } from './core/plans.js';
 import { Free } from './modes/free.js';
+import { Duo } from './modes/duo.js';
+import { Together } from './together.js';
 import { UI } from './ui.js';
 import { Hud } from './hud.js';
 import { Scene } from './scene.js';
@@ -43,16 +45,26 @@ const app = {
   changed() { store.save(); scene.dress(this.settings.skin); if (this.settings.full !== this.wasFull) setFull(this.wasFull = this.settings.full, true); const m = this.eng?.mode; if (m?.id === 'rooms') m.diff.level = this.settings.level; setVolume(this.settings.volume); setReal(this.settings.real); if (this.state !== 'play') this.still = true; },
   /* place: a site or, with ?old, one of the older buildings or 'any' for a new one of them every time; left out, the last choice stays; what the menu does not offer becomes the first site */
   start(id, place) {
+    this.part();
     if (!this.input.raw) { ui.check(); return; } if (place) this.pick = place; if (id === 'rooms') { if (!this.offers(this.pick)) this.pick = SITES[0].id; const other = PLACES.filter(p => p.id !== this.place); this.place = this.pick !== 'any' ? this.pick : other[Math.floor(Math.random() * other.length)].id; }
     const runs = store.last('track', 6), counts = {}; for (const r of runs) for (const [a, v] of Object.entries(r.tax.acts)) counts[a] = (counts[a] || 0) + v.n;
     this.eng = new Engine(this.settings); new (id === 'rooms' && siteOf(this.place) ? Site : MODES[id])(this.eng, { level: id === 'rooms' ? this.settings.level : nextStart(store.levels[id] ?? (id === 'balls' ? store.levels.precise : ['turn', 'circuit', 'range'].includes(id) ? store.levels.balls : 0)), counts, place: this.place }); scene.reset(); this.go(); this.wait = 0;
   },
+  /* playing together: `code` comes with the link of a friend, without it a room is opened here */
+  mates: null,
+  meet(code) { if (!code) { this.part(); this.pick = siteOf(this.pick)?.id || SITES[0].id; } this.mates = new Together(this, { code, place: this.pick }); ui.together(this.mates); },
+  /* no longer together; the link is spent */
+  part() { this.mates?.close(); this.mates = null; if (this.eng) this.eng.mate = null; if (params.has('join')) { params.delete('join'); history.replaceState(null, '', `${location.pathname}${params.size ? `?${params}` : ''}`); } },
+  /* both are there: the run begins, or the guest is back in it */
+  both() {
+    const { place, seed, mate, host } = this.mates; this.mates.running = true; this.place = this.pick = place; this.eng = new Engine(this.settings); new Duo(this.eng, { place, seed, side: host ? -1 : 1, mate, level: this.settings.level, status: () => this.mates?.status() }); scene.reset(); this.go(); this.wait = 0;
+  },
   go() { scene.dress(this.settings.skin); scene.ready(); ui.hide(); goOn(); this.behind = null; document.body.classList.add('lit');   // whoever is still being made is waited for in frame()
     hudBox.hidden = false; document.body.classList.add('play'); this.state = 'play'; this.pace.start(this.eng.level ? 'rooms' : 'pool'); setPlace(this.eng.mode.id === 'rooms' ? this.place : 'pool'); },
   stop() { hudBox.hidden = true; document.body.classList.remove('play'); this.still = true; setPlace(null); },
-  pause(why) { if (this.state !== 'play') return; this.state = 'pause'; this.stop(); ui.pause(this.eng.mode.id, why); ui.settle(); },
+  pause(why) { if (this.state !== 'play') return; this.state = 'pause'; this.stop(); ui.pause(this.eng.mode.id, why, !!this.mates); ui.settle(); },
   resume() { if (!this.input.raw) return; this.eng.mode.heal?.relax(); this.go(); this.wait = 1; },
-  quit() { this.state = 'menu'; this.eng = null; this.stop(); document.body.classList.remove('lit'); ui.menu(); },
+  quit() { this.part(); this.state = 'menu'; this.eng = null; this.stop(); document.body.classList.remove('lit'); ui.menu(); },
   finish() { const m = this.eng.mode, run = { at: Date.now(), ...m.result() }; if (m.id !== 'rooms') store.levels[m.id] = m.diff.level; store.addRun(run); this.state = 'results'; this.stop(); play({ name: 'end' }); ui.results(run); ui.settle(); },
 };
 const ui = new UI(app), hud = new Hud(), stages = {}, back = document.getElementById('back');
@@ -81,18 +93,24 @@ const SOON = performance.now() + 350;   // the menu first, then the light of the
 let last = performance.now(); const steps = new Steps();
 function frame(now) {
   requestAnimationFrame(frame); const real = (now - last) / 1000, dt = Math.min(.1, Math.max(0, real)); last = now; app.input.poll(dt); const { input } = app; if (input.touched) { wake(); press(); }
+  if (app.mates) { const { mates } = app; if (mates.ready && !mates.running && input.raw) app.both(); done(mates.beat(mates.running ? app.eng : null, { torch: app.torch, still: app.state !== 'play' }), mates.mate); }
   if (app.state === 'play') {
     if (!input.raw) app.pause('Gamepad connection lost.'); else if (input.pressed.includes('pause')) app.pause();
     else if (!scene.ready()) hud.say('Getting ready', 'info', .1);   // started right after the page was opened: the countdown waits for a moment
     else {
       const { eng } = app; if (input.pressed.includes('light') && eng.level?.zones && eng.player.down <= 0) { app.torch = !app.torch; play({ name: 'light', on: app.torch }); }
       if (app.wait > 0) app.wait -= dt; else eng.frame(dt, { ...input.sticks, held: input.held, pressed: input.pressed.filter(a => a !== 'light') });
-      listen(eng.player.p, eng.player.yaw); for (const e of eng.events.splice(0)) { scene.event(e); hud.event(e, eng.mode); play(e); const r = app.settings.rumble && RUMBLE[e.name]?.(e); if (r) input.rumble(...r); }
+      listen(eng.player.p, eng.player.yaw); app.mates?.tell(eng.events); for (const e of eng.events.splice(0)) { scene.event(e); hud.event(e, eng.mode); play(e); const r = app.settings.rumble && RUMBLE[e.name]?.(e); if (r) input.rumble(...r); }
       if (eng.mode.over) app.finish(); else { size(); scene.draw(eng, dt, { torch: app.torch }); steps.after(eng, scene).forEach(play); hud.draw(eng, dt, input, app.wait); show(app.pace.play(real * 1000)); }
     }
   } else { if (scene && now > SOON && scene.wants(app.pick) && scene.prepare(app.pick)) app.still = true; if (scene && app.state === 'menu') behind(); app.pace.rest(real * 1000); ui.nav(input.nav, dt, input.navHeld); ui.tick?.(dt); if (app.still && scene && app.state !== 'play') { app.still = false; still(); } }
 }
+/* what the other player has done: a shot sounds like one of an enemy, from their side */
+function done(deeds, by) {
+  if (app.state !== 'play') return; const me = app.eng.player.p, at = { x: by.p.x, y: by.p.y + 1.4, z: by.p.z }, far = Math.hypot(at.x - me.x, at.y - me.y, at.z - me.z);
+  for (const d of deeds) { if (d.k === 'shot') { scene.event({ name: 'mateShot', by, to: d.to, weapon: d.weapon }); play({ name: 'foeShot', weapon: d.weapon, at, far }); } else if (d.k === 'reload') play({ name: 'foeReload', at, far }); else if (d.k === 'toss') app.eng.mode.lob(d); }
+}
 function show(r) { if (r && params.has('fps')) { fpsBox.hidden = false; fpsBox.textContent = `${Math.round(1000 / r.mid)} fps of ${Math.round(1000 / app.pace.turn)}, worst frame ${dec1(r.worst)} ms, missed ${r.missed}, sharpness ${Math.round(r.sharp * 100)}%`; } }
 const dec1 = v => v.toFixed(1);
-if (scene) { scene.dress(app.settings.skin); setVolume(app.settings.volume); setReal(app.settings.real); setFull(app.settings.full); ui.menu(); window.trainer = app; requestAnimationFrame(frame); }
+if (scene) { scene.dress(app.settings.skin); setVolume(app.settings.volume); setReal(app.settings.real); setFull(app.settings.full); window.trainer = app; if (/^[a-z0-9]{8,16}$/.test(params.get('join') || '')) app.meet(params.get('join')); else ui.menu(); requestAnimationFrame(frame); }
 else { const p = document.createElement('p'); p.className = 'sign side'; p.textContent = 'This browser has no WebGL2, and the arena needs it. Open the page in a recent Chrome, Firefox or Safari.'; document.getElementById('ui').append(p); }

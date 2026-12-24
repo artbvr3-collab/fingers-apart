@@ -34,10 +34,10 @@ export class Thrown {
   event(e, pose) { if (e.name === 'toss') this.from = pose.palm?.at || null; if (e.name === 'blast') this.boom(e.at); }
   draw(items, flashes, eng, pose, cam, dt, own) {   // own: how much of the player is to be seen, nothing with the camera at the back of the head
     const N = eng.mode.nades; if (!N) return; const { nade } = eng.player, eye = [cam.x, cam.y, cam.z];
-    if (pose.palm && nade && own > .05) { this.put(items, nade.i, pose.palm.at, pose.palm.up, 1.25, own); if (own > .9) this.lamp(items, nade.i, pose.palm.at, pose.palm.up, 1.25, 0); }
+    this.held(items, nade, pose, own);
     this.shown = nade && nade.t > .12 ? Math.min(1, this.shown + dt / .14) : 0; if (this.shown) this.arc(items, N.arc(nade.i), LINE[nade.i], this.shown, eye);
     for (const n of N.live) {
-      const p = N.at(n), k = n.t < .11 && this.from ? smooth(0, .11, n.t) : 1, at = k < 1 ? p.map((v, i) => lerp(this.from[i], v, k)) : p, flat = Math.hypot(n.v.x, n.v.z); if (flat > .05) n.way = [n.v.x / flat, n.v.z / flat]; const [x, z] = n.way || [1, 0], low = n.floor && Math.abs(n.v.y) < .6, a = 1.1 - n.t * 13, up = low ? [-z, .12, x] : [Math.cos(a) * x, Math.sin(a), Math.cos(a) * z];
+      const p = N.at(n), k = n.t < .11 && this.from && !n.mate ? smooth(0, .11, n.t) : 1, at = k < 1 ? p.map((v, i) => lerp(this.from[i], v, k)) : p, flat = Math.hypot(n.v.x, n.v.z); if (flat > .05) n.way = [n.v.x / flat, n.v.z / flat]; const [x, z] = n.way || [1, 0], low = n.floor && Math.abs(n.v.y) < .6, a = 1.1 - n.t * 13, up = low ? [-z, .12, x] : [Math.cos(a) * x, Math.sin(a), Math.cos(a) * z];
       const far = Math.hypot(at[0] - eye[0], at[1] - eye[1], at[2] - eye[2]), c = LINE[n.i], seen = smooth(.9, 1.7, far); if (seen < .05) continue;
       this.put(items, n.i, low ? [at[0], at[1] - FLY.r + .042, at[2]] : at, up, BIG, seen); if (seen < .9) continue; const on = this.lamp(items, n.i, at, up, BIG, n.t);
       if (!n.rest && n.was) { const v = Math.hypot(n.v.x, n.v.y, n.v.z), l = Math.min(n.t, .055), tail = at.map((q, i) => q - [n.v.x, n.v.y, n.v.z][i] * l); if (v > 2) items.push({ mesh: this.cap, a: tail, b: at, r: [.004, .012 + far * .0012], glow: [...c, 1], alpha: .34, noShadow: true }); }
@@ -45,6 +45,8 @@ export class Thrown {
     }
     this.fire(items, flashes, dt);
   }
+  /* one in a hand */
+  held(items, nade, pose, own = 1) { if (pose.palm && nade && own > .05) { this.put(items, nade.i, pose.palm.at, pose.palm.up, 1.25, own); if (own > .9) this.lamp(items, nade.i, pose.palm.at, pose.palm.up, 1.25, 0); } }
   /* dashes along the way, as thick on the screen near by as far away, and a ring where it ends */
   arc(items, { at, end }, c, k, eye) {
     let run = 0, dash = 0, from = null; const put = (a, b) => { const far = Math.hypot(b[0] - eye[0], b[1] - eye[1], b[2] - eye[2]), r = Math.min(.0035 + far * .0014, far * .0026); items.push({ mesh: this.cap, a, b, r: [r, r], glow: [...c, 1], alpha: .82 * k * smooth(.25, 1.1, run) * smooth(.7, 1.6, far) * (1 - .55 * clamp((run - 9) / 14, 0, 1)), noShadow: true }); };

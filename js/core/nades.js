@@ -59,7 +59,7 @@ export class Nades {
     n.was = { x: n.x, y: n.y, z: n.z }; const hit = fly(n), { p } = this.P, far = Math.hypot(n.x - p.x, n.y - p.y, n.z - p.z); if (n.y < this.floor) return false; if (hit && hit.v > .5) this.eng.emit('clink', { far, v: hit.v, item: n.i }); if (!due(n)) return true;
     this.burst(n, far); return false;
   }
-  burst(n, far) { const at = { x: n.x, y: n.y, z: n.z }; const hits = n.i === FRAG && this.blast?.(at) || 0; this.eng.emit(n.i === SMOKE ? 'hiss' : 'blast', { at, far, hits }); if (n.i === SMOKE) this.clouds.push(new Cloud(at)); }
+  burst(n, far) { const at = { x: n.x, y: n.y, z: n.z }; const hits = n.i === FRAG && this.blast?.(at, n) || 0; this.eng.emit(n.i === SMOKE ? 'hiss' : 'blast', { at, far, hits }); if (n.i === SMOKE) this.clouds.push(new Cloud(at)); }
   /* between two steps, for the picture */
   at(n) { const k = clamp((this.late + this.eng.left) / FLY.step, 0, 1), w = n.was || n; return [w.x + (n.x - w.x) * k, w.y + (n.y - w.y) * k, w.z + (n.z - w.z) * k]; }
 
@@ -74,7 +74,7 @@ export class Nades {
   }
   launch(i) {
     const { P, heal } = this; heal.stock[i]--; this.thrown++; if (!heal.stock[i]) heal.nade = [FRAG, SMOKE].find(q => heal.stock[q]) ?? i;
-    P.nade = null; P.toss = { i, t: 0 }; P.unready = Math.max(P.unready, AFTER); this.live.push({ ...this.aim(i), id: this.thrown }); this.eng.emit('toss', { item: i });
+    P.nade = null; P.toss = { i, t: 0 }; P.unready = Math.max(P.unready, AFTER); const n = { ...this.aim(i), id: this.thrown }; this.live.push(n); this.eng.emit('toss', { item: i, at: [n.x, n.y, n.z], v: [n.v.x, n.v.y, n.v.z] });
   }
 }
 export const isNade = i => !!ITEMS[i]?.nade;

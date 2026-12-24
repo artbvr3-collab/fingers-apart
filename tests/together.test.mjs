@@ -1,0 +1,26 @@
+/* node --test tests/together.test.mjs   two pages in a headless Chrome play together over a real line. About 40 s. */
+import test, { before, after } from 'node:test'; import assert from 'node:assert/strict'; import { open, chrome, sleep, until } from '../tools/chrome.mjs';
+const opt = { skip: !chrome && 'no Chrome here' }; let c, a, b, code;
+before(async () => { if (!chrome) return; c = await open({ flags: ['--autoplay-policy=no-user-gesture-required'] }); a = await c.page({ w: 900, h: 560 }); b = await c.page({ w: 900, h: 560 }); await a.go(); await a.eval('localStorage.clear(); 0'); await a.go(); }); after(() => c?.close());
+const text = p => p.eval('document.getElementById("ui").innerText'), hud = p => p.eval('trainer.eng.mode.score'), playing = p => until(() => p.eval('trainer.state === "play"'), 20000, 'run'), near = async (p, q) => { const [m, w] = [await p.eval('trainer.mates.mate.p'), await q.eval('trainer.eng.player.p')]; return Math.hypot(m.x - w.x, m.y - w.y, m.z - w.z) < .1; };
+const press = async (p, action, ms) => { const i = await p.eval(`trainer.input.profile.actions.${action}.i`); await p.eval(`__pad.b[${i}] = 1; 0`); await sleep(ms); await p.eval(`__pad.b[${i}] = 0; 0`); };
+
+test('the host gets a link, the friend opens it, and both are on the chosen site and see each other', opt, async () => {
+  await a.eval('trainer.pick = "institute"; [...document.querySelectorAll("#ui button")].find(b => b.innerText.includes("Play together")).click(); 0'); await until(async () => /Institute[^]*Waiting for your friend/.test(await text(a)), 3000, 'the room'); await until(async () => /only on this computer/.test(await text(a)), 5000, 'the hint about the address'); code = await a.eval('trainer.mates.code');
+  assert.equal(await a.eval('document.querySelector("#ui input.link").value'), `${await a.eval('location.origin')}/?join=${code}`); await b.go(`?join=${code}`); await until(async () => /Press any button/.test(await text(b)), 20000, 'line'); await a.eval('__pad.on = true; 0'); await b.eval('__pad.on = true; trainer.settings.skin = 1; trainer.changed(); 0'); await playing(a); await playing(b);
+  assert.deepEqual([await a.eval('trainer.eng.level.place'), await b.eval('trainer.eng.level.place')], ['institute', 'institute']); assert.equal(await a.eval('JSON.stringify(trainer.eng.level.solid) === 1 || trainer.eng.level.solid.length'), await b.eval('trainer.eng.level.solid.length')); await until(() => near(a, b), 5000, 'guest at the host'); await until(() => near(b, a), 5000, 'host at the guest'); assert.match(await hud(a), /^Together/); await until(() => a.eval('trainer.scene.r.people.theirs === "detective"'), 20000, 'their skin');
+  assert.ok(await a.eval('trainer.scene.r.people.worn === "hero" && trainer.scene.people.some(q => q.look === "mate")'), 'drawn'); assert.equal(await a.eval('trainer.eng.foes.length'), 0);
+});
+test('walking, shots and a grenade arrive', opt, async () => {
+  await until(() => b.eval('trainer.eng.mode.t > 0'), 8000, 'start'); const x = await a.eval('trainer.mates.mate.p.z'); await b.eval('__pad.a[1] = -1; 0'); await sleep(900); assert.ok(await a.eval('trainer.mates.mate.speed') > 1); await b.eval('__pad.a[1] = 0; 0'); await sleep(500); assert.ok(Math.abs(await a.eval('trainer.mates.mate.p.z') - x) > 1.5); assert.ok(await near(a, b));
+  await a.eval('window.__heard = []; { const f = trainer.scene.event.bind(trainer.scene); trainer.scene.event = e => { __heard.push(e.name); f(e); }; } 0'); const had = await b.eval('trainer.eng.player.ammo[0]'); await press(b, 'fire', 500); await sleep(300); const shots = had - await b.eval('trainer.eng.player.ammo[0]'); assert.ok(shots > 2); assert.equal(await a.eval('__heard.filter(n => n === "mateShot").length'), shots, 'every shot, once');
+  await b.eval(`__tap(${await b.eval('trainer.input.profile.actions.grenade.i')})`); await sleep(500); await press(b, 'fire', 600); await until(() => a.eval('trainer.eng.mode.nades.live.some(n => n.mate)'), 3000, 'grenade');
+});
+test('a pause does not stop the partner; a friend who reloads is back in the same run', opt, async () => {
+  await b.eval('trainer.pause("x"); 0'); assert.doesNotMatch(await text(b), /Restart/); assert.match(await text(b), /plays on/); await sleep(1800); assert.match(await hud(a), /^Together/); assert.equal(await a.eval('trainer.state'), 'play');
+  const seed = await a.eval('trainer.mates.seed'); await b.go(`?join=${code}`); await b.eval('__pad.on = true; 0'); await playing(b); assert.equal(await b.eval('trainer.mates.seed'), seed); await until(() => near(a, b), 8000, 'the guest again'); assert.match(await b.eval('location.search'), /join/);
+});
+test('who leaves is gone, and a second try finds nobody; nothing went wrong on either page', opt, async () => {
+  await b.eval('trainer.pause("x"); trainer.quit(); 0'); assert.equal(await b.eval('location.search'), ''); await until(async () => /has left/.test(await hud(a)), 3000, 'word of it'); assert.equal(await a.eval('trainer.mates.mate.here'), false); await a.eval('trainer.pause("x"); trainer.quit(); 0'); assert.equal(await a.eval('trainer.mates'), null); assert.match(await text(a), /Play together/);
+  assert.deepEqual([a.errors, b.errors], [[], []]); await b.go('?join=nobodyhere23'); await until(async () => /Nobody answers/.test(await text(b)), 15000, 'a plain word');
+});
