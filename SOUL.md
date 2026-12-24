@@ -26,7 +26,7 @@
 
 ## Picture and sound
 - Light: the reference is ARC Raiders; an enemy must be readable against the background at every hiding place (tested; on the dark map only with the highlight or the flashlight). The owner may switch that help off (setting “Enemy highlight”, 2026-12-24, T-536): then nothing on an enemy shines by itself, the reticle no longer turns yellow on one, and in the dark they can be missed. The owner wants a steady 100 fps (4K at 100 Hz, M5), so a frame has 10 ms and lit pixels are capped. No denoiser, nothing carried over from the last frame. Read `notes/light.md` before touching light, sharpness, canvas size or big CSS layers.
-- People: sculpted in code; looks never say anything about behaviour or weapon. The hero has four skins (`js/skins.js`), only looks, chosen in the menu, only the chosen one is made. `notes/people.md`.
+- People: sculpted in code; looks never say anything about behaviour or weapon. The hero has five skins (`js/skins.js`), only looks, no light on the edges (that is for enemies), chosen in the menu, only the chosen one is made. `notes/people.md`.
 - Sound: everything physical is sampled, made on this Mac by Stable Audio 3, signals are synthesised (the setting “New sounds” switches back to all synthesised). Three sets of hit and kill sounds on trial (“Hit sounds”), a signal rocket over whoever is shot down. Nobody has audible footsteps on purpose. `notes/sound.md`.
 
 ## Rules of the measuring

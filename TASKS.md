@@ -19,6 +19,7 @@
 - [ ] T-537 Third main map — Orrin Quay, a ferry terminal at sunrise, with a team that roams the great hall; everything is in, open until the owner has played it (`js/core/quay.js`, `js/core/roam.js`, `notes/sites.md`)
 - [ ] T-538 Fourth main map, the dark one — Kelder Cistern, a drained reservoir with a pump station; everything is in, open until the owner has played it: too dark or not (lamps and `fill` in `js/core/cistern.js`), hard at level 6 (`notes/sites.md`)
 - [ ] T-539 Skins for the hero — Lightkeeper, Night diver and Dune courier beside the Scavenger, chosen in the menu; open until the owner has seen them; the coat tail of the Lightkeeper is stiff in a sprint (`js/skins.js`)
+- [ ] T-540 Better looking people — the hero without the edge light and a fifth skin, the Operative, are in; open until the owner has seen them; next, if wanted: the enemies the same way (dark suit under red plates, looser clothes) or a trial with a finished model from outside (`notes/people.md`)
 
 ## Next
 

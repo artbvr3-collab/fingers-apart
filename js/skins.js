@@ -2,10 +2,10 @@
    comes near the red of the enemies. The names stand in core/settings.js, in the order of SKINS: a save keeps the number, so new
    ones go to the end. Notes: notes/people.md */
 import { egg, rod, brick, disc, hoop, half, join, both, cut, grow, pair, slab, block, tube } from './sculpt.js';
-import { BONE } from './bones.js';
+import { ARM, BONE } from './bones.js';
 import { hex } from './shapes.js';
 import { smooth } from './core/util.js';
-import { CLOTH, LEATHER, PAINT, STEEL, TAPE, RUBBER, SKIN, COLOURS, sculpt, hero, lamps, gloves, boots, knees, belt, cuff, folds, sleeve, trouser, trunk, chain, steps, alongArm, limbOf, armBox, both2, on, COAT, LEGS, WHOLE, PACK, BOX, H } from './models.js';
+import { CLOTH, LEATHER, PAINT, STEEL, TAPE, RUBBER, SKIN, COLOURS, sculpt, hero, lamps, gloves, boots, knees, belt, cuff, folds, sleeve, trouser, trunk, chain, steps, alongArm, limbOf, ap, armBox, both2, on, COAT, LEGS, WHOLE, PACK, BOX, H } from './models.js';
 
 const { pelvis, chest, neck, head, arm, leg } = BONE, { PI, abs, atan2, hypot, max, min, sin } = Math, TOP = H[1], FRONT = H[2];
 const collar = (a, b, c) => (x, y) => chain([chest, neck, head], steps(y, a, b, c)), HEADS = BOX.head;
@@ -105,6 +105,48 @@ function courier() {
     ...lamps() ];
 }
 
+/* An operative: a close dark suit with panels, a light plate carrier, guards on forearms, knees and shins, a flat hard pack, fair hair
+   tied high. A slimmer body than the others on the same bones: hands, height and lamps stay */
+const OPS = { suit: hex('#39434d'), panel: hex('#667784'), plate: hex('#b9bcb4'), dark: hex('#1f2327'), rig: hex('#35322c'), pack: hex('#737e84'), mark: hex('#c98a1e'), steel: hex('#8f989c'), hair: hex('#b99a68'), tie: hex('#1d2124'), skin: hex('#c4967a'), lips: hex('#8f5a50'), glass: hex('#16252c'), sole: hex('#141618'), tape: hex('#dfe8da') };
+const SLIM = join(.045, egg(0, 1.300, -.008, .138, .185, .098), egg(0, 1.115, -.002, .121, .160, .088), egg(0, .955, -.006, .146, .112, .106), pair(egg(.060, 1.292, .054, .062, .066, .048)), pair(egg(.066, .915, -.040, .074, .080, .060)), pair(rod([.045, 1.462, -.016], [.160, 1.430, -.004], .046, .051)));
+const LEAN = join(.03, SLIM, pair(join(.018, rod(ap(0), ap(ARM[0]), .052, .043), rod(ap(ARM[0] + .07), ap(ARM[0] + .08), .043, .042), rod(ap(ARM[0]), ap(.53), .042, .034))));
+const LIMBS = join(.022, egg(0, .915, -.010, .148, .092, .108), pair(join(.02, rod([.090, .87, -.008], [.101, .495, .002], .088, .058), rod([.101, .495, .002], [.1, .10, -.004], .056, .040), egg(.101, .365, -.018, .055, .105, .058))));
+const SHELL = brick(0, 1.245, -.158, .104, .130, .040, .026), TAIL = [[1.738, -.088, .017], [1.748, -.122, .022], [1.695, -.156, .027], [1.610, -.168, .026], [1.525, -.172, .019], [1.450, -.182, .005]];
+function operative() {
+  const c = OPS, band = (over, t, from, to) => both(.004, grow(over, t), slab(1, from, to)), arm3 = (from, to, t, k = .006) => both(k, grow(LEAN, t), (x, y, z) => { const [l, r] = alongArm(x, y, z); return max(from - l, l - to, r - .085); });
+  const holes = join(.02, egg(0, 1.515, 0, .088, .085, .11), pair(rod([.200, 1.42, 0], [.205, 1.2, 0], .058, .066))), carrier = cut(.010, both(.012, grow(SLIM, .017), slab(1, 1.105, 1.455)), holes);
+  const face = join(.022, egg(0, TOP - .024, FRONT + .002, .066, .100, .084), egg(0, TOP - .100, FRONT + .044, .030, .027, .030)), scalp = join(.03, egg(0, TOP - .003, FRONT - .012, .077, .1070, .098), egg(0, TOP + .042, FRONT - .085, .040, .036, .036)), combed = wavy(scalp, (x, y, z) => .0010 * sin(atan2(x, y - TOP + .01) * 34)), line = egg(0, TOP - .052, FRONT + .088, .066, .112, .078);
+  const tail = join(.022, ...TAIL.slice(1).map(([y, z, r], i) => rod([0, TAIL[i][0], TAIL[i][1]], [0, y, z], TAIL[i][2], r)));
+  return [
+    { f: folds(LEAN, .35), box: BOX.coat, cell: .0130, colour: c.suit, stuff: RUBBER, bones: sleeve }, { f: folds(LIMBS, .35), box: [-.22, .36, -.16, .22, 1.05, .16], cell: .0128, colour: c.suit, stuff: RUBBER, bones: trouser },
+    /* panels of a paler cloth: the shoulders, the flanks, the outside of the thighs */
+    { f: both(.004, grow(LEAN, .0055), (x, y) => 1.392 - abs(x) * .22 - y, (x, y, z) => alongArm(x, y, z)[0] - .215), box: [-.36, 1.22, -.16, .36, 1.54, .16], cell: .0112, colour: c.panel, stuff: CLOTH, bones: sleeve, under: LEAN },
+    { f: pair(both(.004, grow(LIMBS, .0055), (x, y) => .112 + (y - .70) * .10 - x, slab(1, .56, .90))), box: both2(.06, .54, -.14, .2, .92, .14), cell: .0112, colour: c.panel, stuff: CLOTH, bones: trouser, under: LIMBS },
+    { f: carrier, box: [-.2, 1.08, -.17, .2, 1.48, .17], cell: .0106, colour: c.plate, stuff: PAINT, bones: trunk, under: SLIM }, { f: both(.004, grow(carrier, .005), slab(1, 1.134, 1.152)), box: [-.2, 1.12, -.17, .2, 1.17, .17], cell: .0080, colour: c.dark, stuff: LEATHER, bones: trunk, under: carrier, small: true },
+    { f: join(.003, ...[-.058, 0, .058].map(x => brick(x, 1.190, .112, .024, .040, .020, .008))), box: [-.1, 1.13, .07, .1, 1.25, .15], cell: .0080, colour: c.rig, stuff: CLOTH, bones: on(chest) }, { hard: block([.030, 1.372, .078], [.074, 1.384, .1010], c.mark, PAINT, chest, { bevel: .002 }) },
+    { f: band(SLIM, .010, .955, .992), box: [-.19, .93, -.16, .19, 1.02, .16], cell: .0084, colour: c.dark, stuff: LEATHER, bones: trunk, under: SLIM }, { hard: block([-.020, .955, .098], [.020, .993, .1130], c.steel, STEEL, pelvis) },
+    { f: join(.004, brick(-.150, .958, -.045, .022, .036, .032, .010), brick(.150, .958, -.045, .022, .036, .032, .010), brick(0, .968, -.128, .056, .030, .020, .010)), box: [-.2, .90, -.17, .2, 1.02, .02], cell: .0084, colour: c.rig, stuff: CLOTH, bones: on(pelvis) },
+    { f: pair(both(.008, grow(join(.03, LIMBS, SLIM), .011), slab(1, .800, .945), half(-.94, .10, -.32, .016), half(0, 0, -1, .125))), box: both2(.02, .77, -.16, .22, .97, .16), cell: .0092, colour: c.rig, stuff: CLOTH, bones: limbOf(leg, 0), under: grow(LIMBS, -.01) },
+    /* the holster on the right thigh and its two straps, one strap on the other leg */
+    { f: join(.003, both(.003, grow(LIMBS, .006), join(.001, slab(1, .700, .722), slab(1, .775, .797)), half(-1, 0, 0, -.012))), box: [0, .68, -.12, .2, .82, .12], cell: .0074, colour: c.dark, stuff: LEATHER, bones: limbOf(leg, 1), under: LIMBS, small: true },
+    { f: both(.003, grow(LIMBS, .006), slab(1, .735, .757), half(1, 0, 0, -.012)), box: [-.2, .72, -.12, 0, .77, .12], cell: .0074, colour: c.dark, stuff: LEATHER, bones: limbOf(leg, 1), under: LIMBS, small: true },
+    { f: join(.006, brick(.192, .752, .004, .014, .066, .034, .010), brick(.196, .826, -.004, .011, .026, .017, .006)), box: [.16, .66, -.05, .23, .87, .06], cell: .0074, colour: c.rig, stuff: LEATHER, bones: limbOf(leg, 1) },
+    { f: pair(join(.006, both(.008, grow(LIMBS, .012), slab(1, .435, .560), half(0, 0, -1, -.018)), both(.008, grow(LIMBS, .020), slab(1, .462, .535), half(0, 0, -1, -.034)))), box: both2(.02, .40, 0, .19, .59, .12), cell: .0080, colour: c.plate, stuff: PAINT, bones: limbOf(leg, 2) },
+    { f: pair(both(.010, grow(LIMBS, .010), slab(1, .06, .405))), box: both2(.02, .04, -.12, .19, .43, .11), cell: .0116, colour: c.dark, stuff: LEATHER, bones: limbOf(leg, 3) }, { f: pair(both(.007, grow(LIMBS, .018), slab(1, .150, .385), half(0, 0, -1, -.012))), box: both2(.02, .13, 0, .19, .41, .11), cell: .0084, colour: c.plate, stuff: PAINT, bones: limbOf(leg, 3) },
+    ...boots(c.dark, c.sole).slice(1), ...gloves(c.dark, LEATHER),
+    { f: arm3(.345, .495, .011), box: armBox(.345, .495), cell: .0080, colour: c.plate, stuff: PAINT, bones: limbOf(arm, 3), under: LEAN }, { f: arm3(.495, .532, .010), box: armBox(.49, .535), cell: .0070, colour: c.dark, stuff: LEATHER, bones: sleeve, small: true }, { f: both(.010, arm3(ARM[0] - .045, ARM[0] + .045, .010, .012), half(0, 0, 1, -.004)), box: armBox(ARM[0] - .05, ARM[0] + .05), cell: .0070, colour: c.dark, stuff: RUBBER, bones: limbOf(arm, 2) },
+    { f: arm3(.150, .168, .0085, .004), box: armBox(.15, .168), cell: .0062, colour: c.tape, stuff: TAPE, bones: sleeve, under: LEAN, small: true },
+    { f: SHELL, box: [-.13, 1.09, -.22, .13, 1.40, -.09], cell: .0108, colour: c.pack, stuff: PAINT, bones: on(chest) }, { f: join(.004, brick(0, 1.285, -.196, .070, .062, .011, .008), brick(0, 1.165, -.196, .070, .032, .011, .008)), box: [-.09, 1.11, -.23, .09, 1.37, -.17], cell: .0084, colour: c.dark, stuff: RUBBER, bones: on(chest) },
+    { hard: block([-.046, 1.219, -.2050], [.046, 1.231, -.194], c.tape, TAPE, chest, { bevel: .002 }) }, { hard: block([-.012, 1.300, -.2125], [.012, 1.324, -.203], c.mark, PAINT, chest, { bevel: .002 }) }, { f: pair(rod([.117, 1.165, -.150], [.117, 1.305, -.150], .021)), box: [-.15, 1.12, -.19, .15, 1.35, -.12], cell: .0084, colour: c.dark, stuff: PAINT, bones: on(chest) },
+    { f: rod([0, 1.455, -.012], [0, 1.585, .004], .062, .053), box: [-.09, 1.42, -.09, .09, 1.63, .09], cell: .0094, colour: c.suit, stuff: RUBBER, bones: collar(1.47, 1.54, 1.60) }, { f: hoop([0, 1.572, .003], [0, .985, .17], .051, .0080), box: [-.08, 1.54, -.08, .08, 1.61, .08], cell: .0068, colour: c.panel, stuff: CLOTH, bones: collar(1.47, 1.54, 1.60), small: true },
+    { f: join(.010, face, rod([0, 1.56, .002], [0, 1.64, .010], .046, .046), rod([0, TOP - .010, FRONT + .084], [0, TOP - .046, FRONT + .094], .007, .0105), pair(egg(.069, TOP - .030, FRONT - .006, .009, .028, .017))), box: HEADS, cell: .0072, colour: c.skin, stuff: SKIN, bones: on(head) }, { f: rod([-.015, TOP - .074, FRONT + .0765], [.015, TOP - .074, FRONT + .0765], .0065), box: [-.04, TOP - .1, FRONT + .04, .04, TOP - .05, FRONT + .11], cell: .0050, colour: c.lips, stuff: SKIN, bones: on(head), under: face, small: true },
+    { f: both(.004, grow(face, .010), slab(1, TOP - .026, TOP + .012), half(0, 0, -1, -(FRONT + .004))), box: HEADS, cell: .0066, colour: c.glass, stuff: PAINT, bones: on(head), under: face },
+    { f: cut(.006, combed, line), box: HEADS, cell: .0072, colour: c.hair, stuff: RUBBER, bones: on(head) }, { f: hoop([0, 1.744, -.100], [0, .30, -.95], .021, .0075), box: [-.05, 1.70, -.14, .05, 1.79, -.06], cell: .0060, colour: c.tie, stuff: RUBBER, bones: on(head) },
+    { f: wavy(tail, (x, y, z) => .0011 * sin(x * 520 + sin(y * 26) * 1.1)), box: [-.05, 1.42, -.21, .05, 1.80, -.06], cell: .0070, colour: c.hair, stuff: RUBBER, bones: collar(1.40, 1.50, 1.62) },
+    { f: pair(disc([.080, TOP - .024, FRONT - .008], [1, 0, 0], .024, .011, .005)), box: [-.11, TOP - .06, -.04, .11, TOP + .02, .06], cell: .0066, colour: c.dark, stuff: RUBBER, bones: on(head) }, { f: join(.003, rod([-.084, TOP - .040, FRONT + .006], [-.060, TOP - .082, FRONT + .066], .0035), egg(-.054, TOP - .084, FRONT + .072, .008, .007, .009)), box: [-.11, TOP - .1, 0, -.03, TOP, .13], cell: .0052, colour: c.dark, stuff: RUBBER, bones: on(head), small: true },
+    straps(SLIM, .020, c.dark, 1.36), ...lamps() ];
+}
+
 /* parts: the figure; back: what stands out from the body, for its outline; tint: its colours for the capsules that stand for it in the mirrors on the floor */
 const tints = (suit, plate, pack, head, eyes, legs, boots) => ({ suit, plate, pack, head, eyes, legs, boots });
 export const SKINS = [
@@ -112,6 +154,7 @@ export const SKINS = [
   { id: 'keeper', parts: keeper, back: [both(.01, BELL, slab(1, .61, 1.0), (x, y, z) => min(z, FLAP(x, y))), BAG, across(TARP[0], TARP[1], .19, .05)], tint: tints(OIL.coat, OIL.deep, OIL.bag, OIL.coat, OIL.glass, OIL.trousers, OIL.boot) },
   { id: 'night', parts: diver, back: [BOTTLES], tint: tints(SEA.suit, SEA.teal, SEA.deep, SEA.teal, SEA.glass, SEA.suit, SEA.rubber) },
   { id: 'courier', parts: courier, back: [DRAPE, BASKET, PARCEL], tint: tints(DUNE.poncho, DUNE.poncho, DUNE.wicker, DUNE.scarf, DUNE.glass, DUNE.trousers, DUNE.boot) },
+  { id: 'operative', parts: operative, back: [SHELL], tint: tints(OPS.suit, OPS.plate, OPS.pack, OPS.hair, OPS.glass, OPS.suit, OPS.dark) },
 ];
 /* the player is always near the camera and needs all corners; made in small steps like the others */
 export const wear = s => sculpt(s.parts(), join(.03, WHOLE, ...s.back), true);

@@ -1,6 +1,6 @@
 /* Everything the player can tune. `show` turns the stored number into text; `pick`: one of a list, a number outside of it means the default. */
 export const COLOURS = [['White', '#ffffff'], ['Yellow', '#f7c22d'], ['Green', '#5dff7a'], ['Aqua', '#4df0ff'], ['Pink', '#ff6ad5'], ['Red', '#ff4a3a']];
-const SKINS = ['Scavenger', 'Lightkeeper', 'Night diver', 'Dune courier'];   // js/skins.js, in their order
+const SKINS = ['Scavenger', 'Lightkeeper', 'Night diver', 'Dune courier', 'Operative'];   // js/skins.js, in their order
 const HIT_SETS = ['Punch', 'Arcade', 'Signal'];   // the sets of js/hits.js, in their order
 /* degrees a second for 1 of sensitivity, measured in a video of ARC Raiders: 115 turns 287° a second, with a zoom multiplier of 25% 72° */
 export const UNIT = 2.5;
