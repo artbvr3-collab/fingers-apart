@@ -8,11 +8,11 @@ import { SKINS } from './skins.js';
 import { sculpting } from './maker.js';
 import { BONES } from './bones.js';
 
-export const CROWD = 16, SIZE = 1.35, FAR = 6;   // people in one picture at most; metres around the belt in which all of a person is; metres from which fewer corners are enough
+export const CROWD = 32, SIZE = 1.35, FAR = 6;   // people the sheet has room for at first, it grows with them; metres around the belt in which all of a person is; metres from which fewer corners are enough
 const SKIN = 15;   // the texture unit of a painted figure
 export class People {
   constructor(r) {
-    const gl = this.gl = r.gl; this.r = r; this.shade = r.program(VERT, SHADOW); this.data = new Float32Array(ROW * 4 * CROWD); this.sheet = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, this.sheet); gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA32F, ROW, CROWD); for (const k of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D, k, gl.NEAREST);
+    const gl = this.gl = r.gl; this.r = r; this.shade = r.program(VERT, SHADOW); this.room(CROWD);
     this.models = {}; this.works = {}; this.sent = new Set(); this.came = {}; this.slow = false; this.skin = this.worn = SKINS[0].id; this.guns = guns().map(g => this.load(g)); this.list = [];
     this.also = null; this.coats = {}; this.news = false; this.blank = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, this.blank); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4)); gl.bindTexture(gl.TEXTURE_2D, null);
   }
@@ -66,9 +66,13 @@ export class People {
     const vao = gl.createVertexArray(); gl.bindVertexArray(vao); gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, out, gl.STATIC_DRAW); this.slots.forEach(this.slot, this);
     gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, index, gl.STATIC_DRAW); gl.bindVertexArray(null); return { vao, n: index.length };
   }
+  /* a sheet of bones for n people. Nobody may be left out for want of room: whoever is not drawn still shoots */
+  room(n) {
+    const { gl } = this; if (this.sheet) gl.deleteTexture(this.sheet); this.rows = n; this.data = new Float32Array(ROW * 4 * n); this.sheet = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, this.sheet); gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA32F, ROW, n); for (const k of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D, k, gl.NEAREST); gl.bindTexture(gl.TEXTURE_2D, null);
+  }
   /* list: [{ look, gun, bones, at, glow [r, g, b, k], alpha, visor, lamps [left, right], own }] */
   take(list, eye) {
-    const { gl, data } = this; this.list = list.filter(p => this.model(p.look)).slice(0, CROWD); this.list.forEach((p, i) => { let o = i * ROW * 4; data.set(p.bones, o); o += BONES * 12; data.set(p.glow || [0, 0, 0, 0], o); data[o + 4] = p.alpha ?? 1; data[o + 5] = p.visor ?? 1; data[o + 6] = p.lamps?.[0] ?? 0; data[o + 7] = p.lamps?.[1] ?? 0; p.row = i; p.mesh = this.model(p.look); p.far = Math.hypot(...eye.map((v, k) => v - p.at[k])) > FAR; });
+    const { gl } = this; this.list = list.filter(p => this.model(p.look)); if (this.list.length > this.rows) this.room(this.list.length * 2); const { data } = this; this.list.forEach((p, i) => { let o = i * ROW * 4; data.set(p.bones, o); o += BONES * 12; data.set(p.glow || [0, 0, 0, 0], o); data[o + 4] = p.alpha ?? 1; data[o + 5] = p.visor ?? 1; data[o + 6] = p.lamps?.[0] ?? 0; data[o + 7] = p.lamps?.[1] ?? 0; p.row = i; p.mesh = this.model(p.look); p.far = Math.hypot(...eye.map((v, k) => v - p.at[k])) > FAR; });
     if (this.list.length) { gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, this.sheet); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, ROW, this.list.length, gl.RGBA, gl.FLOAT, data, 0); gl.bindTexture(gl.TEXTURE_2D, null); }
   }
   /* which: who is drawn; how: fine or coarse; at, reach: a lamp, which needs only those near it */

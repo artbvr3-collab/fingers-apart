@@ -66,6 +66,15 @@ test('without the highlight nothing on an enemy shines by itself, and in the dar
     assert.deepEqual(own, [[true, true, true], [false, false, false]]); assert.deepEqual(p.errors, []);
   } finally { await c.close(); }
 });
+/* a run has up to 25 enemies; there was room for 16 people, and the others fired unseen */
+test('nobody is left out of the picture or of the mirrors, however many there are', { skip: !chrome && 'no Chrome here' }, async () => {
+  const c = await open(); try {
+    const p = await c.page({ w: 640, h: 360 }); await p.go(); await p.eval('__pad.on = true; 0'); await until(() => p.eval('!!trainer.input.raw'), 5000, 'the gamepad'); await until(() => p.eval('trainer.scene.r.people.done'), 20000, 'the figures'); await p.eval(`trainer.start('rooms', 'institute'); 0`); await until(() => p.eval('trainer.lit'), 60000, 'the light');
+    const ask = crowd => p.eval(`import('/tests/seen.mjs').then(m => m.seen(trainer, { every: 9, look: '${LOOKS[0]}', crowd: ${crowd} }))`), alone = await ask(0), there = alone.filter(q => q.far !== null); assert.ok(there.length > 2, 'seen alone');
+    for (const crowd of [24, 45]) { const all = await ask(crowd); alone.forEach((q, i) => { if (q.far !== null) assert.ok(all[i].far !== null && Math.abs(all[i].far - q.far) < .05, `${crowd} others, ${q.zone}: ${all[i].far}, alone ${q.far}`); }); }
+    const [rough, room] = await p.eval(`import('/js/glsl-site.js').then(m => { const { scene: S, eng: e } = trainer, one = e.foes[0]; e.foes = Array.from({ length: 30 }, () => one); S.draw(e, 0); return [S.rough.length, m.LIMBS]; })`); assert.ok(rough > 400 && rough <= room, `${rough} capsules, room for ${room}`); assert.deepEqual(p.errors, []);
+  } finally { await c.close(); }
+});
 test('the flashlight goes off and on with its button, the glass on the strap too, and stays off in the next run', { skip: !chrome && 'no Chrome here' }, async () => {
   const c = await open(); try {
     const p = await c.page({ w: 640, h: 360 }); await p.go(); await p.eval('__pad.on = true; 0'); await until(() => p.eval('!!trainer.input.raw'), 5000, 'the gamepad'); await until(() => p.eval('trainer.scene.r.people.done'), 20000, 'the figures'); const start = async () => { await p.eval(`trainer.start('rooms', 'factory'); 0`); await until(() => p.eval('trainer.scene.people?.length > 0'), 20000, 'a picture'); };

@@ -6,7 +6,7 @@ import { HEAD, SKY, DEPTH, TOOLS, GGX, SURFACE } from './glsl.js';
 import { CELLS, NONE, MOON } from './core/site-trace.js';
 import { FOES } from './models.js';
 
-export const SHINES = 12, MANY = 64, SPOTS = 5, AIRY = 6, PEOPLE = 8, LIMBS = 256, SOLIDS = 6;   // floors that are mirrors; lamps; the flashlight, up to three shots, blasts or signal rockets, and the moon; lamps whose light hangs in the air; people, their capsules and loose boxes in a reflection
+export const SHINES = 12, MANY = 64, SPOTS = 5, AIRY = 6, PEOPLE = 8, LIMBS = 1024, SOLIDS = 6;   // floors that are mirrors; lamps; the flashlight, up to three shots, blasts or signal rockets, and the moon; lamps whose light hangs in the air; people in a reflection, the capsules of everybody on the map (17 each) and loose boxes in a reflection
 const f = v => { const s = String(v); return /[.e]/.test(s) ? s : s + '.'; }, vec = a => `vec3(${a.map(f)})`;
 /* per lamp: place, reach | size, half of the tube, brightness now (1 is full), layer of the moving shadows or −1 | light now, strength of those shadows */
 export const LAMP = `
