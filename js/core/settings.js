@@ -1,6 +1,6 @@
 /* Everything the player can tune. `show` turns the stored number into text; `pick`: one of a list, a number outside of it means the default. */
 export const COLOURS = [['White', '#ffffff'], ['Yellow', '#f7c22d'], ['Green', '#5dff7a'], ['Aqua', '#4df0ff'], ['Pink', '#ff6ad5'], ['Red', '#ff4a3a']];
-const SKINS = ['Scavenger', 'Lightkeeper', 'Night diver', 'Dune courier', 'Operative'];   // js/skins.js, in their order
+const SKINS = ['Scavenger', 'Lightkeeper', 'Night diver', 'Dune courier', 'Operative', 'Detective'];   // js/skins.js, in their order
 const HIT_SETS = ['Punch', 'Arcade', 'Signal'];   // the sets of js/hits.js, in their order
 /* degrees a second for 1 of sensitivity, measured in a video of ARC Raiders: 115 turns 287° a second, with a zoom multiplier of 25% 72° */
 export const UNIT = 2.5;
@@ -15,7 +15,7 @@ export const SETTINGS = [
   { id: 'deadRight', name: 'Right stick dead zone', hint: 'The inner dead zone of ARC Raiders. Raise it if your aim drifts.', min: 0, max: .9, step: .01, def: 0, show: v => `${Math.round(v * 100)}%` },
   { id: 'deadLeft', name: 'Left stick dead zone', hint: 'The inner dead zone of ARC Raiders. Raise it if the character walks on its own.', min: 0, max: .9, step: .01, def: 0, show: v => `${Math.round(v * 100)}%` },
   { id: 'invertY', name: 'Invert vertical', bool: true, def: false },
-  { id: 'skin', head: 'Picture', name: 'Skin', hint: 'What you wear. Only looks: size, speed and what can be hit stay the same.', pick: true, min: 0, max: SKINS.length - 1, step: 1, def: 0, show: v => SKINS[v] },
+  { id: 'skin', head: 'Picture', name: 'Skin', hint: 'What you wear. Only looks: size, speed and what can be hit stay the same. Detective: model by Nilo AI, CC BY 4.0.', pick: true, min: 0, max: SKINS.length - 1, step: 1, def: 0, show: v => SKINS[v] },
   { id: 'bright', name: 'Brightness', hint: 'Raise it if you lose enemies in the dark.', min: .5, max: 2, step: .1, def: 1, show: v => `${Math.round(v * 100)}%` },
   { id: 'marks', name: 'Enemy highlight', hint: 'A thin edge of light on enemies, and the reticle turns yellow on them. Off: only real light shows them, in the dark you can miss one.', bool: true, def: true },
   { id: 'detail', name: 'Light detail', hint: 'Lower it if the picture is not smooth.', min: 0, max: 2, step: 1, def: 2, show: v => ['low', 'medium', 'high'][Math.round(v)] },

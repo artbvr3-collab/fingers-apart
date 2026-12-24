@@ -69,8 +69,8 @@ export class Scene {
   ready() { this.r.people.make(); }
   dress(skin) { return this.r.people.dress(skin); }
   /* is there something left to do for this place? */
-  wants(place) { return !this.r.people.done || !!siteOf(place) && !this.traced(place); }
-  prepare(place) { if (!this.r.people.done) return this.r.people.make(REST); const w = this.raise(place, REST); if (w && w.light.ready < 1) { w.trace.step(REST, true); if (w.trace.done) w.light.take(w.trace, 1); } }
+  wants(place) { return this.r.people.news || !this.r.people.done || !!siteOf(place) && !this.traced(place); }
+  prepare(place) { if (this.r.people.news) { this.r.people.news = false; return true; } if (!this.r.people.done) return this.r.people.make(REST); const w = this.raise(place, REST); if (w && w.light.ready < 1) { w.trace.step(REST, true); if (w.trace.done) w.light.take(w.trace, 1); } }
   /* somebody is already in the site: a rough bounced light is computed first, some milliseconds of it in every frame, while the
      card traces the good one bit by bit; then that comes in softly */
   settle(first) {

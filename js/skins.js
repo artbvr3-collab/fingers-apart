@@ -155,6 +155,8 @@ export const SKINS = [
   { id: 'night', parts: diver, back: [BOTTLES], tint: tints(SEA.suit, SEA.teal, SEA.deep, SEA.teal, SEA.glass, SEA.suit, SEA.rubber) },
   { id: 'courier', parts: courier, back: [DRAPE, BASKET, PARCEL], tint: tints(DUNE.poncho, DUNE.poncho, DUNE.wicker, DUNE.scarf, DUNE.glass, DUNE.trousers, DUNE.boot) },
   { id: 'operative', parts: operative, back: [SHELL], tint: tints(OPS.suit, OPS.plate, OPS.pack, OPS.hair, OPS.glass, OPS.suit, OPS.dark) },
+  /* a figure from outside: `file` holds all of it but the hands, which have to close around our guns. No lamps: her shoulders are narrower than the place they hang at */
+  { id: 'detective', file: 'people/detective', parts: () => gloves(hex('#20262c'), RUBBER), back: [], tint: tints(hex('#b9b2a4'), hex('#b9b2a4'), hex('#2a323a'), hex('#c9a86a'), hex('#c8a390'), hex('#2a323a'), hex('#20262c')) },
 ];
 /* the player is always near the camera and needs all corners; made in small steps like the others */
 export const wear = s => sculpt(s.parts(), join(.03, WHOLE, ...s.back), true);

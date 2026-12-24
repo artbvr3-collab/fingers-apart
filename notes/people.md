@@ -21,9 +21,9 @@ now 2 to 3 cm larger than what is seen on each side.
 - To look at it: `node tools/strip.mjs OUT.png factory/dock fire=0 do=sprint step=48 n=11` (also `side`, `run`, `sprint+roll`).
 
 ## Skins of the hero (T-539, 2026-12-24)
-Five looks to choose from in the menu and in the settings (`skin`, a number): 0 Scavenger, the first one; 1 Lightkeeper, yellow oilskin coat with hood and cape, dry bag, rolled tarpaulin,
+Six looks to choose from in the menu and in the settings (`skin`, a number): 0 Scavenger, the first one; 1 Lightkeeper, yellow oilskin coat with hood and cape, dry bag, rolled tarpaulin,
 lantern and rope; 2 Night diver, black rubber and deep teal, sealed helmet, two slim bottles, bands that throw light back, made for the dark maps; 3 Dune courier, wound scarf, poncho with
-woven bands, basket with parcels; 4 Operative (T-540), the first woman: a close dark suit under a light plate carrier, flat hard pack, holster, fair hair tied high. All in `js/skins.js`, the first one still in `js/models.js`; the names stand in `js/core/settings.js` in the same order. New ones go to the end, a save keeps the number; a number that is not there means the first.
+woven bands, basket with parcels; 4 Operative (T-540), the first woman: a close dark suit under a light plate carrier, flat hard pack, holster, fair hair tied high; 5 Detective (T-540), a finished model, see below. The sculpted ones are all in `js/skins.js`, the first one still in `js/models.js`; the names stand in `js/core/settings.js` in the same order. New ones go to the end, a save keeps the number; a number that is not there means the first.
 - Only looks: body, height, hands and lamps come from the same parts, `models.test.mjs` checks that, the triangles (95 to 99 thousand each) and that nothing is as red as an enemy.
 - In the game the player is always the look `hero`; `People.model` says what that is. Only the chosen skin is made (`People.dress`); another one is made in small steps in the menu while the old one stays on,
   and `ready` finishes it before a run. What was made once stays on the card until the page is closed.
@@ -35,3 +35,16 @@ woven bands, basket with parcels; 4 Operative (T-540), the first woman: a close 
 - Tried and dropped (T-540): relief of cloth and metal in the shader. Free, but hardly to be seen at play distance; more triangles would not be seen either. Silhouette, contrast between parts and the missing edge light do the work.
 - Known: in a sprint the coat tail of the lifted leg goes up with the thigh like a stiff flap.
 - To look at one: `skin=2` for `strip.mjs`, `SKIN=2` for `look.mjs`.
+
+## Finished models (T-540, 2026-12-24)
+The owner saw the Operative and a sculpted pilot in anime style and called both “Minecraft”; the first finished model was taken into the game the same day. So: no more sculpting of people, take models by artists.
+- Detective: serious anime style, dark suit, pale coat with cyan lines; “Blonde-Bob Cyber Detective” by Nilo AI, CC BY 4.0, 12.4 thousand corners, 19 thousand triangles, one picture of 2048². The credit stands in the hint of the setting and in `people/CREDITS.md`. The GLB itself is not kept here (Sketchfab wants a login).
+- `tools/fit.mjs` does the work once: reads the GLB, moves every corner from the T-pose into the rest pose of `js/bones.js` (each limb stretched to the length of ours, total height 1.80 m), brings four weights down to two bones along the chain
+  (so the bones between two others keep the joints round), leaves out the hands and writes `people/NAME.bin` + pictures. Only the base colour is used; the normal and roughness maps are not.
+- Hands: the model has no finger bones, so ours are used (`gloves`), closed around the guns. No lamps: they would hang beside her shoulders; the flashlight still comes from that place.
+- In the shader material 9 is painted: colour from the picture (`uSkin`, unit 15), the bytes of the last normal hold the place in it, cyan parts give a little light. Corners stay 32 bytes.
+- Loaded when chosen (`People.fetch`), the skin before stays on until then; if the file cannot be had, the first skin is worn.
+- Cost: none against the Operative (4K, same views in turns, medians 5.2/6.7 against 5.5/6.8 ms; a second round on a warm machine was noisy). The shadow uses all her triangles.
+- Resolution: the cap at high detail went from 1.25 to 1.8 million pixels (`PIXELS` in `js/main.js`; 1789×1006 at 4K). In a fight of the bot at 4K, 16 s each, one run each: median 5.2 ms at 1.25, 6.0 at 1.8, 8.2 at 2.5; still views in the hall reached 9.4 at 2.5 on a warm machine, so no more than 1.8.
+- Known: a few tiny dark nicks on the back of the coat, seen in bright light; wide hair hides a little more on the left while aiming; crouched, the coat puffs up over the thighs; the enemies look plain beside her. A test cannot see how red her picture is; by eye there is none.
+- Licences seen on the way: models of known characters (Asuka, Rei) are somebody else's, not used.

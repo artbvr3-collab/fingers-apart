@@ -9,6 +9,7 @@ Read `SOUL.md` first. Global rules are in the global instructions (`~/ai-kit/cor
 - A test or tool that is cut off (Ctrl+C, a timeout, `kill -9`) stops its own server and Chrome within a few seconds (`guard` in `tools/chrome.mjs`). Whatever starts a server or a browser goes through it.
 - Frame times: `node tools/measure.mjs track 15`. Never measure while tests run.
 - Views of a map: `node tools/look.mjs DIR institute`; one shot frame by frame: `node tools/strip.mjs OUT.png factory/dock aim=1`; how enemies behave: `node tools/foes.mjs factory 4 4`; loudness: `node tools/loud.mjs`.
+- A finished figure (rigged GLB in T-pose, Mixamo-like names) becomes a skin: `node tools/fit.mjs MODEL.glb people/NAME`, then an entry in `js/skins.js` and `js/core/settings.js`, its author in `people/CREDITS.md`.
 - Sound files: `~/.local/share/stable-audio-3/optimized/mlx/.venv/bin/python tools/sounds.py make [name]` (`takes DIR [name]` for new takes to choose from).
 
 ## Conventions
