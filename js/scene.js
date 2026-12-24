@@ -25,7 +25,7 @@ import { verticalFov } from './core/settings.js';
 
 const WARN = { burst: hex('#ff4a22'), low: hex('#ffb400'), high: hex('#0d3fd0'), bomb: hex('#e0208a') }, RING = 72, MANY = 130, SLICE = 2, IRON = hex('#2b2f33'), SHUT = hex('#a86a24');   // SLICE: milliseconds of a frame for the bounced light
 const BEAM = [6.6, 7.0, 7.4], AIM = 9, LATE = 26;   // the flashlight: its light; metres at which it meets the look; how quickly it follows
-const EDGE = [.30, .58, .74, -.10], RIM = [.13, .20, .26, -.055];   // people in a site: the light on their edges and the share of their own colour that is always there, never brighter or darker; the enemies and the player
+const EDGE = [.30, .58, .74, -.10], RIM = [0, 0, 0, -.055];   // people in a site: the light on their edges and the share of their own colour that is always there, never brighter or darker; the enemies and the player
 /* the figures as the mirrors on the floor see them: a colour for every part of figure() */
 const FOE_PARTS = { suit: FOES.suit, plate: FOES.red, pack: FOES.dark, head: FOES.red, eyes: FOES.dark, gun: IRON, legs: FOES.suit, boots: FOES.dark }, OWN_PARTS = Object.fromEntries(SKINS.map(s => [s.id, { ...s.tint, gun: IRON }])), GLASS = [...FOES.visor, 1];
 const FADE = .3, SPOT = 1.6, DIM = .012, FIRST = 30, REST = 9, PLAY = 2, NEARLY = 160, COME = 1.6;   // a site: seconds in which a lamp takes the place of another; metres after which the choice is made anew; the least share of a lamp that counts; milliseconds of the first frame for the bounced light; of a frame for the traced light, in a menu and in play; what is left of it is done at once if it is less than that; seconds in which it comes in during play
