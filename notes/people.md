@@ -17,7 +17,9 @@ now 2 to 3 cm larger than what is seen on each side.
   Slide of a planted foot under 0.2 m/s (was 2.5), 2.9 steps a second in a jog, 3.0 in a sprint (at 2.85 and 5.3 m/s); `tests/gait.test.mjs`. The first version took long steps with
   the feet far apart, and the owner disliked it: now they land close under the body, with step width, landing and knees after four clips of the CMU motion capture
   library (free for any use; only numbers were taken). Strafing is by eye.
-- Known: going into a slide or a roll is still abrupt; on stairs the feet assume a flat floor.
+- Going into a slide or a roll gathers speed first and coming out brakes (`SOFT`, `turned` in `js/figure.js`, 2026-12-24): the peak of the acceleration of head and hips is about half of what it was. Only the picture: distance, time and the dodge of a roll are the same.
+- Known: on stairs the feet assume a flat floor.
+- The figures are made by workers (`js/maker.js`), one each, as soon as the page is open, about 1.1 s; a run that starts earlier waits with “Getting ready” instead of standing still for 1.6 s. Without workers `People.make` does it in the page.
 - To look at it: `node tools/strip.mjs OUT.png factory/dock fire=0 do=sprint step=48 n=11` (also `side`, `run`, `sprint+roll`).
 
 ## Skins of the hero (T-539, 2026-12-24)

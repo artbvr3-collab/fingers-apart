@@ -77,12 +77,18 @@ g.turn = by(0, .1, .08, .16); g.high = by(0, -.03, -.045, -.07) - go * beat * by
 /* `max` is never reached: the way there gets slower and slower */
 const soft = (v, max) => max * Math.tanh(v / max);
 
+const SOFT = [['slide', 15], ['roll', 26]];   // how quickly the pose follows, 1/s
+/* how much of a roll is done after the share t of its time: it gathers speed, turns evenly and brakes. In and out: shares of the time */
+const IN = .22, OUT = .16, turned = t => { const v = 1 / (1 - (IN + OUT) / 2); return t < IN ? v * t * t / (2 * IN) : t > 1 - OUT ? 1 - v * (1 - t) ** 2 / (2 * OUT) : v * (t - IN / 2); };
+
 /* pose keeps what goes on from frame to frame and takes the result: bones, muzzle and dir of the weapon, lamp (height and distance
    of the flashlight before the body), side of it, rough: capsules for the reflections */
 export function figure(P, pos, dt, pose) {
   const s = Math.sin(P.body), c = Math.cos(P.body), local = ([x, y, z]) => [x * c + z * s, y, x * s - z * c], world = ([r, u, f]) => [pos.x + c * r + s * f, pos.y + u, pos.z + s * r - c * f], turn = ([r, u, f]) => [c * r + s * f, u, s * r - c * f];
   const want = { spring: +(P.spring > 0), slide: +(P.state === 'slide'), roll: +(P.state === 'roll'), air: +!P.grounded, down: +(P.down > 0), run: +!!P.running, heal: +!!P.healing, nade: +!!(P.nade || P.toss && P.toss.t < AFTER * .62) };
-  for (const k in want) pose[k] = lerp(pose[k] ?? 0, want[k], 1 - Math.exp(-dt * (k === 'roll' ? 26 : k === 'nade' ? 18 : k === 'spring' ? 40 : 15)));
+  /* going down into a slide or a roll and coming out of it gathers speed first: the way there is itself followed by the pose, which takes as long as one step would */
+  for (const [k, rate] of SOFT) { const q = 1 - Math.exp(-dt * rate * 2), lead = pose[k + 'Lead'] = lerp(pose[k + 'Lead'] ?? 0, want[k], q); pose[k] = lerp(pose[k] ?? 0, lead, q); delete want[k]; }
+  for (const k in want) pose[k] = lerp(pose[k] ?? 0, want[k], 1 - Math.exp(-dt * (k === 'nade' ? 18 : k === 'spring' ? 40 : 15)));
   const { slide, air, down, roll } = pose, up = 1 - roll, crouch = (P.state === 'slide' ? 0 : smooth(0, 1, P.low) * (1 - slide)) + pose.spring * .45, dip = pose.dip = ease(pose.dip ?? 0, P.dip, 45, dt), G = gait(P, pos, dt, pose, crouch), walk = (1 - air) * up * (1 - slide) * (1 - down), sway = G.sway * walk, ahead = G.fore / FEEL.jog, still = (1 - G.go) * walk;
   /* the look up and down: about a third of it is the trunk, a little late; the shoulders carry the grip round, the gun itself looks exactly there at once */
   pose.pitch = ease(pose.pitch ?? P.pitch, P.pitch, 16, dt);
@@ -127,7 +133,7 @@ export function figure(P, pos, dt, pose) {
     carry(M, n + 1, g.up, Q.leg[0]); carry(M, n + 3, g.low, Q.leg[1]); carry(M, n + 4, ft, Q.leg[2]); between(M, n, BONE.pelvis, n + 1, Q.leg[0].o); between(M, n + 2, n + 1, n + 3, Q.leg[1].o); put(10 + i, g.up.o, g.low.o, .078, 'legs'); put(12 + i, g.low.o, g.end, .058, 'legs'); put(14 + i, spot(ft, 0, -.02, -.02), spot(ft, 0, -.025, .12), .048, 'boots');
   }
   /* a roll turns all of it over forwards; then into the world */
-  let ca = 1, sa = 0, drop = 0; if (P.state === 'roll') { const a = Math.min(1, P.time / (P.dir?.time ?? FEEL.roll)) * Math.PI * 2; ca = Math.cos(a); sa = Math.sin(a); drop = .12 * Math.sin(clamp((a - 2) / 3.6, 0, 1) * Math.PI); }   /* drop: down on the pack */ const spin = ([r, u, f]) => [r, .48 - drop + (u - .48) * ca - f * sa, f * ca + (u - .48) * sa], over2 = sa || ca < 1;
+  let ca = 1, sa = 0, drop = 0; if (P.state === 'roll') { const a = turned(Math.min(1, P.time / (P.dir?.time ?? FEEL.roll))) * Math.PI * 2; ca = Math.cos(a); sa = Math.sin(a); drop = .12 * Math.sin(clamp((a - 2) / 3.6, 0, 1) * Math.PI); }   /* drop: down on the pack */ const spin = ([r, u, f]) => [r, .48 - drop + (u - .48) * ca - f * sa, f * ca + (u - .48) * sa], over2 = sa || ca < 1;
   for (let b = 0; b < BONES; b++) { const k = b * 12; for (let j = 0; j < 4; j++) { let r = M[k + j], u = M[k + 4 + j], f = M[k + 8 + j]; if (over2) { const t = j === 3 ? .48 : 0, w = u - t; u = t + w * ca - f * sa - (j === 3 ? drop : 0); f = f * ca + w * sa; } M[k + j] = c * r + s * f + (j === 3 ? pos.x : 0); M[k + 4 + j] = u + (j === 3 ? pos.y : 0); M[k + 8 + j] = s * r - c * f + (j === 3 ? pos.z : 0); } }
   for (const q of rough) { q.a = world(over2 ? spin(q.a) : q.a); q.b = world(over2 ? spin(q.b) : q.b); }
   /* where the grenade is, and its own direction upwards */
