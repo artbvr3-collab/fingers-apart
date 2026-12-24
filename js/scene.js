@@ -65,8 +65,8 @@ export class Scene {
   /* is the light of a place as good as it gets? */
   traced(place) { return this.sites[place]?.done?.light.ready === 1; }
   /* in a menu there is time: the people are made, the site is built and its light traced before anybody goes there. After that
-     it costs nothing. True when there is something new to see. `ready`: a run starts, the people have to be there */
-  ready() { this.r.people.make(); }
+     it costs nothing. True when there is something new to see. `ready`: a run starts; are all the people there? */
+  ready() { const { people } = this.r; if (!people.done) people.make(); return people.done; }
   dress(skin) { return this.r.people.dress(skin); }
   /* is there something left to do for this place? */
   wants(place) { return this.r.people.news || !this.r.people.done || !!siteOf(place) && !this.traced(place); }

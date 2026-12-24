@@ -99,9 +99,9 @@ are `LID` in `js/shapes.js`.
 | highest 99% of a view | 4.7 ms | 5.7 ms |
 | bot runs, seeds 1-9, difficulty 3 | 210-433 s, 7-19 falls | 309-403 s, 7-13 falls |
 
-Known: a run started in the first second or so after the page has opened stops once for about 1.6 s (it did so before the
-second site too; probably the shaders are still being compiled). `measure.mjs … free` starts that early and shows it as
-"worst"; without the limit of a screen the pace also lowers the sharpness, which did not happen at 60 Hz.
+A run started in the first second after the page has opened used to stop for about 1.6 s: the figures were sculpted in one go
+(not the shaders, as was thought here). Workers do it since 2026-12-24 (`notes/people.md`). `measure.mjs … free` starts that early;
+without the limit of a screen the pace also lowers the sharpness, which did not happen at 60 Hz.
 
 Orrin Quay, 2026-12-24, same setting: median of the views 3.61 ms, slowest 4.36 ms (balcony, looking south), highest 99% 5.7 ms; the Institute on the
 same day 4.47 to 4.84 / 5.59 to 5.95 / 7.4 to 7.7. The Mac itself varies by up to 30% within hours: compare with a copy of the old code

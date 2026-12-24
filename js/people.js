@@ -3,8 +3,9 @@
 import { VERT, ROW } from './glsl-people.js';
 import { SHADOW } from './glsl.js';
 import { FLOATS } from './sculpt.js';
-import { ALL, guns, model } from './models.js';
-import { SKINS, wear } from './skins.js';
+import { ALL, guns } from './models.js';
+import { SKINS } from './skins.js';
+import { sculpting } from './maker.js';
 import { BONES } from './bones.js';
 
 export const CROWD = 16, SIZE = 1.35, FAR = 6;   // people in one picture at most; metres around the belt in which all of a person is; metres from which fewer corners are enough
@@ -12,15 +13,21 @@ const SKIN = 15;   // the texture unit of a painted figure
 export class People {
   constructor(r) {
     const gl = this.gl = r.gl; this.r = r; this.shade = r.program(VERT, SHADOW); this.data = new Float32Array(ROW * 4 * CROWD); this.sheet = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, this.sheet); gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA32F, ROW, CROWD); for (const k of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D, k, gl.NEAREST);
-    this.models = {}; this.works = {}; this.skin = this.worn = SKINS[0].id; this.guns = guns().map(g => this.load(g)); this.list = [];
+    this.models = {}; this.works = {}; this.sent = new Set(); this.came = {}; this.slow = false; this.skin = this.worn = SKINS[0].id; this.guns = guns().map(g => this.load(g)); this.list = [];
     this.coats = {}; this.news = false; this.blank = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, this.blank); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4)); gl.bindTexture(gl.TEXTURE_2D, null);
   }
-  /* makes the figures for at most `ms` milliseconds: in a menu a little in every frame, before a run all that is left, never in
-     the middle of one. True when another one is ready to be shown */
+  /* Every figure that is missing is made by a worker of its own (maker.js); here they are only taken in, one at a time. True when
+     another one is ready to be shown. Without workers they are made here, for at most `ms` milliseconds */
   make(ms = Infinity) {
-    const t = performance.now(); let shown = false; while (!this.done && performance.now() - t < ms) { const id = this.next, q = (this.works[id] ??= ALL[id] ? model(id) : wear(SKINS.find(s => s.id === id))).next(); if (q.done) { this.models[id] = this.load(q.value); delete this.works[id]; this.settle(); shown = true; } } return shown;
+    if (!this.slow) { for (const id of this.missing) this.order(id); const id = this.missing.find(k => this.came[k]); if (!id) return false; this.models[id] = this.load(this.came[id]); delete this.came[id]; this.settle(); return true; }
+    const t = performance.now(); let shown = false; while (!this.done && performance.now() - t < ms) { const id = this.next, q = (this.works[id] ??= sculpting(id)).next(); if (q.done) { this.models[id] = this.load(q.value); delete this.works[id]; this.settle(); shown = true; } } return shown;
   }
-  get next() { return [this.skin, ...Object.keys(ALL)].find(k => !this.models[k]); }
+  order(id) {
+    if (this.sent.has(id)) return; this.sent.add(id); const lost = e => { this.slow = true; console.info(`figures are made in the page: ${e?.message || 'no worker'}`); };
+    try { const w = new Worker(new URL('./maker.js', import.meta.url), { type: 'module' }); w.onmessage = ({ data }) => { this.came[data.id] = data.model; w.terminate(); }; w.onerror = e => { w.terminate(); lost(e); }; w.postMessage({ id }); } catch (e) { lost(e); }
+  }
+  get missing() { return [this.skin, ...Object.keys(ALL)].filter(k => !this.models[k]); }
+  get next() { return this.missing[0]; }
   /* the skin of the player, by its number: only the chosen one is made, the last one stays on until it is there. True when it has changed */
   dress(n) { let s = SKINS[n] || SKINS[0]; if (this.coats[s.id] === false) s = SKINS[0]; if (s.id === this.skin) return false; this.skin = s.id; if (s.file && !(s.id in this.coats)) this.fetch(s); this.settle(); return true; }
   /* puts the chosen skin on as soon as all of it is there */
