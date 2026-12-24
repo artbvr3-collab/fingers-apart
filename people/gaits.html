@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <base href="../">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Manners of moving</title>
+<title>How the player moves</title>
 <style>
   * { box-sizing: border-box; } html, body { margin: 0; height: 100%; overflow: hidden; background: #0b1c2a; color: #eef4f6; font: 600 16px/1.3 system-ui, sans-serif; }
   canvas { position: fixed; inset: 0; width: 100%; height: 100%; }
@@ -15,41 +15,41 @@
 </style>
 </head>
 <body>
-<canvas id="view" aria-label="The same character five times, each with another manner of running"></canvas>
+<canvas id="view" aria-label="The same character five times: standing, walking, jogging, sprinting, crouched"></canvas>
 <div id="names"></div>
 <div id="bar"></div>
 <script type="module">
-/* The Detective five times on an endless floor, each with another manner of js/moves.js; the first moves as before. Nothing of the game runs here but
-   the player's own steps and the drawing. URL: ?view=side&speed=sprint&gun=0&slow=1 */
+/* The player five times on an endless floor, each at another pace. Nothing of the game runs here but the player's own steps and
+   the drawing. URL: ?view=side&skin=hero&gun=ready&slow=1 */
 import { Scene } from './js/scene.js';
 import { Player } from './js/core/player.js';
 import { setLevel } from './js/core/world.js';
 import { figure } from './js/figure.js';
-import { MANNERS } from './js/moves.js';
 import { SKINS } from './js/skins.js';
+import { BONES } from './js/bones.js';
 import { DAY } from './js/gl.js';
 
 const q = new URLSearchParams(location.search), H = 1 / 240, canvas = document.getElementById('view'), scene = new Scene(canvas), names = document.getElementById('names');
-const CHOICES = { view: [['back', 'From behind'], ['side', 'From the side'], ['front', 'From the front']], speed: [['walk', 'Walk'], ['jog', 'Jog'], ['sprint', 'Sprint']], gun: [['0', 'Gun away'], ['1', 'Gun in hands']], slow: [['0', 'Full speed'], ['1', 'Slow']] }, now = Object.fromEntries(Object.entries({ view: 'back', speed: 'jog', gun: '0', slow: '0' }).map(([k, v]) => [k, CHOICES[k].some(c => c[0] === q.get(k)) ? q.get(k) : v]));
+const CHOICES = { view: [['back', 'From behind'], ['side', 'From the side'], ['front', 'From the front']], skin: [['detective', 'Detective'], ['hero', 'Scavenger']], gun: [['ready', 'Ready'], ['easy', 'One hand'], ['smg', 'Stitcher'], ['away', 'Gun away']], slow: [['0', 'Full speed'], ['1', 'Slow']] }, now = Object.fromEntries(Object.entries({ view: 'back', skin: 'detective', gun: 'easy', slow: '0' }).map(([k, v]) => [k, CHOICES[k].some(c => c[0] === q.get(k)) ? q.get(k) : v]));
 for (const [k, list] of Object.entries(CHOICES)) { const box = document.createElement('div'); for (const [id, text] of list) { const b = document.createElement('button'); b.type = 'button'; b.textContent = text; b.setAttribute('aria-pressed', now[k] === id); b.onclick = () => { now[k] = id; for (const o of box.children) o.setAttribute('aria-pressed', o === b); }; box.append(b); } document.getElementById('bar').append(box); }
-setLevel(null); scene.dress(SKINS.findIndex(s => s.id === 'detective'));
-const all = [null, ...MANNERS].map((m, i) => { const P = new Player(0, 14), label = document.createElement('b'); P.manner = m; label.textContent = m ? `${i} ${m.name}` : 'Now'; names.append(label); return { P, home: { ...P.p }, pose: {}, z: 0, label }; });
+setLevel(null);
+const all = [['Stand', 0], ['Walk', -.5], ['Jog', -1], ['Sprint', -1], ['Crouch', -1]].map(([name, y], i) => { const P = new Player(0, 14), label = document.createElement('b'); label.textContent = name; names.append(label); return { P, y, fast: i === 3, low: i === 4, home: { ...P.p }, pose: {}, z: 0, label }; });
 let last = performance.now(), left = 0;
 function step() {
   for (const a of all) {
-    const { P } = a, fast = now.speed === 'sprint'; if (!fast) P.sprint = false; P.bare = now.gun === '0'; P.step(H, { x: 0, y: now.speed === 'walk' ? -.5 : -1, held: {}, pressed: fast && !P.sprint ? ['sprint'] : [] }, () => {}); a.z += P.v.z * H; Object.assign(P.p, a.home); P.v.x = P.v.y = 0; P.grounded = true;
+    const { P } = a; P.weapon = now.gun === 'smg' ? 0 : 1; P.bare = now.gun === 'away'; P.step(H, { x: 0, y: a.y, held: {}, pressed: a.fast && !P.sprint ? ['sprint'] : a.low && !P.want ? ['slide'] : [] }, () => {}); if (now.gun !== 'easy') P.quiet = 0; a.z += P.v.z * H; Object.assign(P.p, a.home); P.v.x = P.v.y = 0; P.grounded = true;
   }
 }
 const FOV = 34 * Math.PI / 180;
-window.gaits = { all, now, ready: () => scene.r.people.worn === 'detective' && scene.r.people.done, hold: false, run(dt) { draw(dt); } };
+window.gaits = { all, now, ready: () => scene.r.people.worn === now.skin && scene.r.people.done, hold: false, run(dt) { draw(dt); } };
 function draw(dt) {
-  scene.ready(); const k = Math.min(devicePixelRatio || 1, 2, Math.sqrt(2.6e6 / (innerWidth * innerHeight))); scene.r.size(innerWidth * k, innerHeight * k, 1);
+  scene.dress(SKINS.findIndex(s => s.id === now.skin)); scene.ready(); const k = Math.min(devicePixelRatio || 1, 2, Math.sqrt(2.6e6 / (innerWidth * innerHeight))); scene.r.size(innerWidth * k, innerHeight * k, 1);
   left += now.slow === '1' ? dt / 5 : dt; const n = Math.floor(left / H); left -= n * H; for (let i = 0; i < n; i++) step();
-  const wide = innerWidth / innerHeight, side = now.view === 'side', gap = side ? 1.75 : 1.25, z0 = all.reduce((s, a) => s + a.z, 0) / all.length, span = gap * 4 + 1.6, far = Math.max(4.2, span / 2 / Math.tan(FOV / 2) / wide), tall = side ? .95 : 1.25; scene.people = []; scene.rough = [];
-  /* they really run on, so planted feet stay where they are; the camera goes along and the floor is laid anew around it, by whole pairs of tiles */
-  const base = Math.round(z0 / 4) * 4, places = all.map((a, i) => { const s = (i - 2) * gap, p = side ? { x: 0, y: 0, z: a.z - s } : { x: now.view === 'front' ? -s : s, y: 0, z: a.z }; figure(a.P, p, Math.max(dt / (now.slow === '1' ? 5 : 1), 1e-4), a.pose); scene.person('hero', a.P, p, a.pose); return p; });
-  const c = z0, eye = side ? [far, 1.15, c] : [0, tall + .35, c + (now.view === 'front' ? -far : far)], to = [0, .88, c], d = to.map((v, i) => v - eye[i]), l = Math.hypot(...d), f = d.map(v => v / l), items = [], tile = (x, z, w, t) => items.push({ mesh: scene.cap2, m: new Float32Array([w, 0, 0, 0, 0, .2, 0, 0, 0, 0, w, 0, x, -.1, base + z, 1]), size: [w, .2, w], tint: t });
-  for (let x = -9; x <= 9; x++) for (let z = -9; z <= 9; z++) tile(x * 2, z * 2, 1.985, (x + z) & 1 ? [.20, .25, .28] : [.26, .32, .35]);
+  const wide = innerWidth / innerHeight, side = now.view === 'side', gap = side ? 1.75 : 1.25, span = gap * 4 + 1.6, far = Math.max(4.2, span / 2 / Math.tan(FOV / 2) / wide), tall = side ? .95 : 1.25; scene.people = []; scene.rough = [];
+  /* each really runs on, so planted feet stay where they are; only the picture is moved back, with a strip of floor of their own under it (from the side a plain one) */
+  const front = now.view === 'front', places = all.map((a, i) => { const s = (i - 2) * gap * (front ? -1 : 1), on = { x: side ? 0 : s, y: 0, z: a.z }, z = side ? -s : 0; figure(a.P, on, Math.max(dt / (now.slow === '1' ? 5 : 1), 1e-4), Object.assign(a.pose, { manner: SKINS.find(s => s.id === now.skin).manner })); for (let b = 0; b < BONES; b++) a.pose.bones[b * 12 + 11] += z - a.z; const p = { ...on, z }; scene.person('hero', a.P, p, a.pose); return p; });
+  const eye = side ? [far, 1.15, 0] : [0, tall + .35, front ? -far : far], to = [0, .88, 0], d = to.map((v, i) => v - eye[i]), l = Math.hypot(...d), f = d.map(v => v / l), items = [], tile = (x, z, w, h, t) => items.push({ mesh: scene.cap2, m: new Float32Array([w, 0, 0, 0, 0, .2, 0, 0, 0, 0, h, 0, x, -.1, z, 1]), size: [w, .2, h], tint: t });
+  if (side) tile(0, 0, 40, 40, [.23, .28, .31]); else all.forEach((a, i) => { const at = a.z / 2 - Math.floor(a.z / 2); for (let k = -10; k <= 10; k++) tile(places[i].x, k * 2 - at * 2, gap - .015, .985, [.20, .25, .28]), tile(places[i].x, k * 2 - at * 2 + 1, gap - .015, .985, [.26, .32, .35]); });
   scene.clock = (scene.clock || 0) + dt; scene.r.frame({ eye, f, up: [0, 1, 0], fovY: FOV, focus: to, items, people: scene.people, rough: scene.rough, light: DAY, flashes: [], haze: scene.thrown.haze(undefined, places[2]), powder: scene.powder.step(dt, null, 1), detail: 2, bright: 1, time: scene.clock });
   places.forEach((p, i) => { const v = [p.x - eye[0], 0, p.z - eye[2]], r = side ? -v[2] : now.view === 'front' ? -v[0] : v[0], ahead = side ? far : Math.abs(v[2]); all[i].label.style.left = `${50 + r / ahead / Math.tan(FOV / 2) / wide * 50}%`; });
 }

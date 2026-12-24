@@ -28,6 +28,7 @@ export const FEEL = {
   aimIn: .38,                                 // the camera goes to the shoulder and back, gently at both ends
   eye: 1.575, eyeLow: 1.12, eyeSlide: .85, eyeRoll: 1.25,   // height the camera turns around: standing, crouched (low cover, 1.2, still hides), sliding, rolling
   shoulder: .24,                              // the camera crosses to the other shoulder
+  quiet: 2.5, quietRun: .5,                   // seconds without aiming or firing until the pistol hangs in one hand; in a sprint. Only the picture: the first shot is as quick as ever
   raise: .16,                                 // the weapon comes up after a sprint or a roll
 };
 export const WEAPONS = [
@@ -57,6 +58,7 @@ export class Player {
     this.sprint = false; this.rush = 0; this.zoom = 0; this.ads = 0; this.eye = FEEL.eye; this.dip = 0; this.stride = 0; this.lean = 0;
     this.shoulder = 1; this.side = 1; this.spring = 0; this.heavy = 0; this.unready = 0;
     this.arms = WEAPONS; this.strict = false;                     // strict: nothing reloads by itself, and a full magazine is left alone
+    this.quiet = 0;                                               // seconds since the gun was last needed: the picture lowers it then (figure.js)
     this.dry = this.reloads = this.quicks = 0; this.heat = 0; this.mend = 15;   // mend: health that comes back by itself, per second
     this.healing = null; this.lock = false;                       // an item being used; the wheel of items is open, so no shooting
     this.nade = null; this.toss = null;                           // a grenade in the hand; the arm that has just thrown one (nades.js)
@@ -157,7 +159,7 @@ export class Player {
     if (this.grounded) { if (p.y - ground > .32) { this.grounded = false; this.airTime = 0; v.y = 0; } else p.y = ground; }
     else if (v.y <= 0 && p.y <= ground) { this.dip = Math.min(.2, -v.y * .024); if (v.y < -4) this.heavy = F.landing; p.y = ground; v.y = 0; this.grounded = true; this.airTime = 0; emit('land'); }
 
-    const shot = this.hands(h, held, pressed, emit); this.progress(h, shot);
+    const shot = this.hands(h, held, pressed, emit); this.progress(h, shot); this.quiet = shot || aiming || held.fire || this.reload || this.swap || this.healing || this.nade || this.toss || this.down > 0 ? 0 : this.quiet + h * (this.running ? F.quiet / F.quietRun : 1);
 
     /* what the camera and the figure follow */
     this.zoom = clamp(this.zoom + (aiming ? h : -h) / F.aimIn, 0, 1); this.ads = smooth(0, 1, this.zoom);

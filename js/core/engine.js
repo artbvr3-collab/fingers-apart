@@ -40,7 +40,7 @@ export class Engine {
     if (P.side !== side) { this.focus ||= Math.max(2, this.depth() - this.cam.far); this.shift -= (P.side - side) * (this.level ? this.level.camera.shoulder : OUT) * (P.reach?.side ?? 1) / this.focus; } else this.focus = 0;
     if (this.flock) for (const e of this.flock) e.step(h, this.mode.tune, this.player.p); else if (this.enemy && !this.foes) this.enemy.step(h, this.mode.tune, this.player.p);
     const room = this.level?.camera; if (room) follow(P, cast, room, h);
-    this.cam = cameraOf(this.player, cast, room); this.foes ? this.lookAll() : this.flock ? this.lookFlock() : this.look();
+    this.cam = cameraOf(this.player, cast, room); this.foes ? this.lookAll() : this.flock ? this.lookFlock() : this.look(); if (this.on && !this.level) P.quiet = 0;   // on a target the gun stays up; not in a building, where that would tell of somebody unseen
     if (shot) { this.shoot(); P.recoil(); }
     this.mode?.step(h, alive ? P.heard : []);   // a double press of crouch arrives as `roll`
   }

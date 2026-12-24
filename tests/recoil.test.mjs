@@ -21,7 +21,7 @@ const POSES = { still: {}, left: { side: -1 }, aimed: { held: { aim: true } }, l
 
 /* one shot in this pose; what every step shows */
 function shot({ side, low, jump, pitch = 0, ...input }, gun = ANVIL) {
-  const e = fresh(), P = e.player, pose = {}, on = { ...idle, ...input }; e.foes = []; e.mode.step = () => {}; P.weapon = gun; P.pitch = pitch; const step = (more = {}) => { e.frame(H, { ...on, ...more }); P.pitch = pitch; figure(P, P.p, H, pose); };   // the look stands still: only what the gun does against it counts
+  const e = fresh(), P = e.player, pose = {}, on = { ...idle, ...input }; e.foes = []; e.mode.step = () => {}; P.weapon = gun; P.pitch = pitch; const step = (more = {}) => { P.quiet = 0; e.frame(H, { ...on, ...more }); P.pitch = pitch; figure(P, P.p, H, pose); };   // the look stands still: only what the gun does against it counts
   if (side) step({ pressed: ['shoulder'] }); if (low) step({ pressed: ['slide'] }); for (let i = 0; i < 150; i++) step(); if (jump) { step({ pressed: ['jump'] }); for (let i = 0; i < 50; i++) step(); }
   const look = () => ({ M: [...pose.bones], muzzle: pose.muzzle.map((v, i) => v - [P.p.x, P.p.y, P.p.z][i]), r: recoilOf(P), cool: P.cool }), rest = look(), all = []; step({ pressed: ['fire'] }); assert.equal(P.shots, 1); all.push(look()); while (P.cool > 0) { step(); all.push(look()); } return { rest, all, P };
 }

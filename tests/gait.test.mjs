@@ -5,7 +5,8 @@ import { Player, FEEL } from '../js/core/player.js';
 import { figure } from '../js/figure.js';
 import { BONE, REST, HEAD } from '../js/bones.js';
 import { RAD } from '../js/core/util.js';
-import { MANNERS } from '../js/moves.js';
+import { TROT } from '../js/moves.js';
+import { readFileSync } from 'node:fs';
 
 const H = 1 / 240, idle = { x: 0, y: 0, held: {}, pressed: [] }, AIM = { held: { aim: true } };
 const place = (M, b, [x, y, z]) => [0, 1, 2].map(r => M[b * 12 + r * 4] * x + M[b * 12 + r * 4 + 1] * y + M[b * 12 + r * 4 + 2] * z + M[b * 12 + r * 4 + 3]), apart = (a, b) => Math.hypot(...a.map((v, i) => v - b[i]));
@@ -55,11 +56,32 @@ test('hands stay on the gun, the gun looks where the player does and the trunk g
 
 test('a manner changes the body, not the step: planted feet stay, nothing jumps, feet go lower than without it', () => {
   const run = (manner, bare, press) => {
-    const w = walker(); w.P.manner = manner; w.P.bare = bare; let last = null, slide = 0, n = 0, top = 0, jerk = 0; const hand = M => [0, 1].map(k => place(M, BONE.arm[k] + 4, REST.limbs[k].arm[2].o));
+    const w = walker(); w.pose.manner = manner; w.P.bare = bare; let last = null, slide = 0, n = 0, top = 0, jerk = 0; const hand = M => [0, 1].map(k => place(M, BONE.arm[k] + 4, REST.limbs[k].arm[2].o));
     for (let i = 0; i < 1200; i++) {
       w.step({ y: -1, pressed: i || !press ? [] : [press] }); const M = w.pose.bones; assert.ok(M.every(Number.isFinite)); const now = { f: [0, 1].map(k => foot(M, k)), h: hand(M) }; if (last && i > 400) { now.f.forEach((f, k) => { top = Math.max(top, f.at[2][1]); if (!w.pose.gait.feet[k].down) return; const p = last.f[k].at[f.low], q = f.at[f.low]; slide += Math.hypot(q[0] - p[0], q[2] - p[2]) / H; n++; }); now.h.forEach((q, k) => { jerk = Math.max(jerk, apart([q[0] - w.P.v.x * H, q[1], q[2] - w.P.v.z * H], last.h[k]) / H); }); } last = now;
     }
     return { slide: slide / n, top, jerk };
   };
-  for (const press of [null, 'sprint']) { const plain = run(null, false, press); for (const m of MANNERS) for (const bare of [false, true]) { const r = run(m, bare, press), text = `${m.id} ${press || 'jog'} ${bare ? 'without' : 'with'} a gun: ${JSON.stringify(r)}`; if (process.env.SHOW) console.log(text); assert.ok(r.slide < .35, text); assert.ok(r.top < plain.top, text); assert.ok(r.jerk < 6, text); } }
+  for (const press of [null, 'sprint']) { const plain = run(null, false, press); for (const m of [TROT]) for (const bare of [false, true]) { const r = run(m, bare, press), text = `trot ${press || 'jog'} ${bare ? 'without' : 'with'} a gun: ${JSON.stringify(r)}`; if (process.env.SHOW) console.log(text); assert.ok(r.slide < .35, text); assert.ok(r.top < plain.top, text); assert.ok(r.jerk < 6, text); } }
+});
+
+/* where a hand sits as seen from the gun: does not change while it holds it */
+const held = (M, i) => { const q = place(M, BONE.arm[i] + 4, REST.limbs[i].arm[2].o), G = BONE.gun * 12, d = q.map((v, r) => v - M[G + r * 4 + 3]); return Math.hypot(...[0, 1, 2].map(c => d[0] * M[G + c] + d[1] * M[G + 4 + c] + d[2] * M[G + 8 + c])); };
+test('without shooting the pistol goes down into one hand, aiming and firing bring it back, the Stitcher stays in both', () => {
+  const go = (w, secs, input = {}, press) => { let jump = 0, last = null; for (let i = 0; i < secs / H; i++) { w.step({ ...input, pressed: i || !press ? [] : [press] }); const M = w.pose.bones, now = [0, 1].map(k => place(M, BONE.arm[k] + 4, REST.limbs[k].arm[2].o)); if (last) now.forEach((q, k) => { jump = Math.max(jump, Math.hypot(q[0] - last[k][0] - w.P.v.x * H, q[1] - last[k][1], q[2] - last[k][2] - w.P.v.z * H) / H); }); last = now; } return jump; };
+  for (const side of [1, -1]) for (const way of [{}, { y: -1 }]) {
+    const w = walker(), one = side > 0 ? 0 : 1, text = `side ${side}, ${way.y ? 'running' : 'standing'}`; Object.assign(w.P, { weapon: 1, side, shoulder: side }); go(w, 1, way); const both = [0, 1].map(k => held(w.pose.bones, k));
+    assert.ok(go(w, 3, way) < 6, `${text}: a hand is thrown down`); const M = w.pose.bones; assert.ok(Math.abs(held(M, one) - both[one]) < .02, `${text}: the hand with the gun lost it`); assert.ok(held(M, 1 - one) > both[1 - one] + .12, `${text}: the other hand is still there`); assert.ok(w.pose.dir[1] < -.05, `${text}: looks up, ${w.pose.dir}`);
+    go(w, .2, { ...way, ...AIM }); assert.ok(Math.abs(held(w.pose.bones, 1 - one) - both[1 - one]) < .03, `${text}: not up again after .2 s of aiming`);
+  }
+  const s = walker(); s.P.weapon = 1; go(s, .9, { y: -1 }, 'sprint'); assert.ok(s.P.quiet > FEEL.quiet, 'sooner in a sprint'); const m = walker(); m.P.weapon = 0; go(m, 4); assert.ok(m.pose.easy < .001);
+  const f = walker(); f.P.weapon = 1; go(f, 4); f.step({ pressed: ['fire'] }); assert.equal(f.P.shots, 1, 'the first shot waits for nothing'); assert.equal(f.P.quiet, 0);
+});
+test('the coat of the Detective does not tear while she moves', () => {
+  const b = readFileSync(new URL('../people/detective.bin', import.meta.url)), n = b.readUInt32LE(0), D = JSON.parse(b.subarray(4, 4 + n)), at = 4 + n, V = Array.from({ length: D.corners }, (_, i) => { const o = at + i * 32; return { p: [0, 4, 8].map(k => b.readFloatLE(o + k)), w: b[o + 23] / 255, a: b[o + 24], b: b[o + 25] }; }), edges = [];
+  for (let i = 0; i < D.index; i += 3) { const t = [0, 1, 2].map(k => b.readUInt32LE(at + D.corners * 32 + (i + k) * 4)); for (let k = 0; k < 3; k++) { const p = V[t[k]], q = V[t[(k + 1) % 3]]; if ([p, q].some(v => BONE.coat.includes(v.a)) && p.p[1] < .95 && q.p[1] < .95) edges.push([p, q, apart(p.p, q.p)]); } } assert.ok(edges.length > 1000);
+  for (const [name, input, press] of [['jog', { y: -1 }], ['sprint', { y: -1 }, 'sprint'], ['back', { y: 1 }], ['sideways', { x: 1 }], ['crouched', { y: -1 }, 'slide']]) {
+    const w = walker(); w.pose.manner = TROT; let worst = 0; for (let i = 0; i < 480; i++) { w.step({ ...input, pressed: i || !press ? [] : [press] }); if (i < 240 || i % 12) continue; const M = w.pose.bones, put = v => { const p = place(M, v.a, v.p); if (!v.w) return p; const q = place(M, v.b, v.p); return p.map((x, k) => x + (q[k] - x) * v.w); }; for (const [p, q, l] of edges) worst = Math.max(worst, apart(put(p), put(q)) - l); }
+    if (process.env.SHOW) console.log(name, 'stretched by', worst); assert.ok(worst < .12, `${name}: an edge is ${worst} m longer`);
+  }
 });

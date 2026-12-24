@@ -6,12 +6,12 @@ export const frame = (o, along, bend) => { const y = unit(along), z = unit(add(b
 export const spot = (f, x, y, z) => [0, 1, 2].map(i => f.o[i] + f.x[i] * x + f.y[i] * y + f.z[i] * z);
 
 /* arms and legs: the right one first; in each the places of its bones: the joint at the body, upper, middle joint, lower, hand or foot */
-export const BONE = { pelvis: 0, spine: 1, chest: 2, neck: 3, head: 4, arm: [5, 10], leg: [15, 20], gun: 25, mag: 26 }, BONES = 27;
+export const BONE = { pelvis: 0, spine: 1, chest: 2, neck: 3, head: 4, arm: [5, 10], leg: [15, 20], gun: 25, mag: 26, coat: [27, 28, 29] }, BONES = 30;   // coat: what hangs from the belt behind and beside the legs: right, left, back
 export const ARM = [.29, .27], LEG = [.435, .435];
 /* standing straight, arms a little away from the body */
 export const SLOPE = [.64, -.768, 0], SHOULDER = [.18, 1.42, 0], HIP = [.1, .93, 0], HEAD = [0, 1.67, .03], CHEST = 1.36, NECK = 1.52;
 const side = e => { const d = [e * SLOPE[0], SLOPE[1], 0], s = [e * SHOULDER[0], SHOULDER[1], 0], el = add(s, d, ARM[0]), w = add(el, d, ARM[1]), h = [e * HIP[0], HIP[1], 0], k = add(h, [0, -1, 0], LEG[0]), a = add(k, [0, -1, 0], LEG[1]), fwd = [0, 0, 1], back = [0, 0, -1], down = [0, -1, 0]; return { arm: [frame(s, d, fwd), frame(el, d, fwd), frame(w, d, fwd)], leg: [frame(h, down, back), frame(k, down, back), frame(a, [0, 1, 0], fwd)] }; };
-export const REST = { pelvis: frame([0, HIP[1], 0], [0, 1, 0], [0, 0, 1]), chest: frame([0, CHEST, 0], [0, 1, 0], [0, 0, 1]), head: frame(HEAD, [0, 1, 0], [0, 0, 1]), limbs: [side(1), side(-1)], gun: frame([0, 0, 0], [0, 1, 0], [0, 0, 1]) };
+export const REST = { pelvis: frame([0, HIP[1], 0], [0, 1, 0], [0, 0, 1]), chest: frame([0, CHEST, 0], [0, 1, 0], [0, 0, 1]), head: frame(HEAD, [0, 1, 0], [0, 0, 1]), limbs: [side(1), side(-1)], gun: frame([0, 0, 0], [0, 1, 0], [0, 0, 1]), coat: [[.17, 0], [-.17, 0], [0, -.15]].map(([x, z]) => frame([x, HIP[1], z], [0, -1, 0], [0, 0, 1])) };
 
 /* the way from a frame at rest to where it is now: three rows of four numbers, written into `out` */
 export function carry(out, bone, now, rest) {

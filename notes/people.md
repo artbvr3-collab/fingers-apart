@@ -50,8 +50,15 @@ The owner: her legs kick about; wants a light, feminine trot, from ready-made mo
 - `js/moves.js`: a manner is hips, shoulders and free arms out of a recording, laid over our gait; with it the feet go lower (ankle at most .29 to .34 m up in a jog, .39 without) and closer to one line.
   Speeds, the lock of a planted foot and the aim of the gun stay ours. Only forwards; sideways, backwards and crouched nothing changes. With a gun in the hands less than half of the shoulders shows.
 - `tools/moves.mjs` makes `js/strides.js` from BVH files or clips of a GLB: straight strides found by the feet standing still, left laid over right, the mean kept as six waves.
-- Compare: http://127.0.0.1:8819/people/gaits.html (`?view=side&speed=sprint&gun=1&slow=1`), in the game `?manner=1…4`. Nothing is on by default until the owner has chosen.
+- The owner chose the light trot ("1 easy trot"), 2026-12-24: it is the Detective's own (`manner` in `js/skins.js`), the other three are gone (commit f838a3e has them). The Scavenger and the enemies run as before.
+- To look at: http://127.0.0.1:8819/people/gaits.html shows either character standing, walking, jogging, sprinting and crouched (`?view=side&skin=hero&gun=ready&slow=1`).
 - Sources: 100STYLE (CC BY 4.0, one actor, running at 1.2 to 1.6 m/s in a small room, so the arms are swung a little wider here); no style is called feminine there.
   Quaternius 1 and 2 (CC0) were looked at: the jog is a cartoon with wide leaps, more kicking than ours, not used; good for strikes. Bandai Namco has a feminine style, but not for commercial use. Mixamo needs the owner's Adobe login.
 - 100STYLE is 1.5 GB: single files can be read out of the ZIP on Zenodo with range requests.
-- Known: the back of the Detective's coat tears between the legs while running, with and without a manner.
+- The coat: `bind` in `tools/fit.mjs` gives every corner to one leg, so the back tore between them. `tools/coat.mjs people/NAME`, run once after fit.mjs, gives what hangs below the belt to three bones of its own (`BONE.coat`); `skirts` in `js/figure.js` lets them hang, trail and be pushed by the legs. A test looks for torn edges.
+
+## The pistol in one hand (2026-12-24)
+The owner: as in ARC Raiders, one hand when there has been no shooting for a while.
+- After 2.5 s without aiming, firing, reloading, changing guns, healing or throwing (.5 s in a sprint: `quiet`, `quietRun` in `FEEL`) the pistol hangs in the hand of the shoulder the camera is on, the other arm swings free. Both characters; the Stitcher stays in both hands.
+- Only a picture: the first shot is as quick and goes to the same place as ever. Fired out of the hanging hand, the gun is up with the same frame (`shot` in `js/scene.js`); aiming brings it up in about .2 s.
+- In the drills it stays up while the reticle is on a target; not in the buildings, where that would tell of somebody unseen.
