@@ -23,6 +23,9 @@ test('without news it goes on for a moment, stands, and counts as away; a leap i
 test('the time there and back is measured, however long the other side holds a packet', () => {
   const A = new Mate(), P = player(); for (let n = 0, t = 50; n < 100; n++, t += 1 / 60) A.take(wire(pack(P, 900 + t, { echo: t - .09, held: .03 })), t); assert.ok(Math.abs(A.ping - .06) < .002, String(A.ping));
 });
+test('the gun on the body comes along too, and one that does not exist is no packet', () => {
+  const P = player(), M = new Mate(); Object.assign(P, { slots: [3, 2], weapon: 3 }); let t = 5; for (let n = 0; n < 30; n++, t += 1 / 60) { M.take(wire(pack(P, t)), t); M.step(1 / 60, t); } assert.deepEqual([M.weapon, M.other], [3, 2]); P.slots = [3, 9]; assert.equal(M.take(wire(pack(P, t)), t), false);
+});
 test('a shot is shown when the figure gets there, once', () => {
   const P = player(), M = new Mate(); let got = 0, t = 5; for (let n = 0; n < 60; n++, t += 1 / 60) { M.take(wire(pack(P, t)), t); if (n === 30) assert.ok(M.hear({ k: 'shot', t, weapon: 1, to: [1, 2, 3] })); const due = M.step(1 / 60, t); if (due.length) { got += due.length; assert.ok(n > 30 && n < 36, `frame ${n}`); assert.deepEqual(due[0].to, { x: 1, y: 2, z: 3 }); assert.equal(M.flash, 1); } } assert.equal(got, 1);
 });

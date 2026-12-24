@@ -6,7 +6,7 @@ export const frame = (o, along, bend) => { const y = unit(along), z = unit(add(b
 export const spot = (f, x, y, z) => [0, 1, 2].map(i => f.o[i] + f.x[i] * x + f.y[i] * y + f.z[i] * z);
 
 /* arms and legs: the right one first; in each the places of its bones: the joint at the body, upper, middle joint, lower, hand or foot */
-export const BONE = { pelvis: 0, spine: 1, chest: 2, neck: 3, head: 4, arm: [5, 10], leg: [15, 20], gun: 25, mag: 26, coat: [27, 28, 29] }, BONES = 30;   // coat: what hangs from the belt behind and beside the legs: right, left, back
+export const BONE = { pelvis: 0, spine: 1, chest: 2, neck: 3, head: 4, arm: [5, 10], leg: [15, 20], gun: 25, mag: 26, coat: [27, 28, 29], spare: 30 }, BONES = 32;   // coat: what hangs from the belt behind and beside the legs: right, left, back; spare: gun and mag of the second gun, on the body
 export const ARM = [.29, .27], LEG = [.435, .435];
 /* standing straight, arms a little away from the body */
 export const SLOPE = [.64, -.768, 0], SHOULDER = [.18, 1.42, 0], HIP = [.1, .93, 0], HEAD = [0, 1.67, .03], CHEST = 1.36, NECK = 1.52;

@@ -77,7 +77,7 @@ The owner: as in ARC Raiders, one hand when there has been no shooting for a whi
 - Only a picture: the first shot is as quick and goes to the same place as ever. Fired out of the hanging hand, the gun is up with the same frame (`shot` in `js/scene.js`); aiming brings it up in about .2 s.
 - In the drills it stays up while the reticle is on a target; not in the buildings, where that would tell of somebody unseen.
 
-- In a walk it hangs close to the body, the barrel down beside the leg (`near` in `LADEN`; owner, 2026-12-25: running it is right far away, walking it has to be closer). It goes over between 1.6 and 2.6 m/s; crouched it is held out as before, else it would be in the knee.
+- In a walk it hangs close to the body, the barrel down beside the leg (`near` in `LADEN`; owner, 2026-12-25: running it is right far away, walking it has to be closer). It goes over between 1.6 and 2.6 m/s; crouched too it hangs close now (`low`; the owner, the same day: “crouched the pistol is too far to the side”), .39 m from the middle at its muzzle, clear of knee and floor.
 
 ## The men's gait (2026-12-25)
 The owner wanted one of their own for the men: the Scavenger and Andromeda (`STRIDE` in `js/moves.js`); the women keep the trot, the enemies their `MARCH`.

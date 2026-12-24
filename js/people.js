@@ -6,7 +6,7 @@ import { FLOATS } from './sculpt.js';
 import { ALL, guns } from './models.js';
 import { SKINS } from './skins.js';
 import { sculpting } from './maker.js';
-import { BONES } from './bones.js';
+import { BONE, BONES } from './bones.js';
 
 export const CROWD = 32, SIZE = 1.35, FAR = 6;   // people the sheet has room for at first, it grows with them; metres around the belt in which all of a person is; metres from which fewer corners are enough
 const SKIN = 15;   // the texture unit of a painted figure
@@ -79,8 +79,8 @@ export class People {
   draw({ p, u }, VP, which, how, only) {
     const { gl } = this; let on = false; for (const q of this.list) {
       if (!which(q)) continue; const [x, y, z] = q.at; if (only) { if (Math.hypot(x - only.at[0], y - only.at[1], z - only.at[2]) > only.reach + SIZE) continue; } else if (!inside(VP, x, y, z)) continue;
-      if (!on) { on = true; gl.useProgram(p); gl.uniformMatrix4fv(u.uVP, false, VP); this.r.bind(this.unit, gl.TEXTURE_2D, this.sheet, u.uBones); if (u.uSkin) this.r.bind(SKIN, gl.TEXTURE_2D, this.blank, u.uSkin); } gl.uniform1i(u.uRow, q.row); const size = how === 'fine' && q.far ? 'far' : how; for (const m of [q.mesh[size], this.guns[q.gun][size]]) { gl.bindVertexArray(m.vao); gl.drawElements(gl.TRIANGLES, m.n, gl.UNSIGNED_INT, 0); }
-      const coat = this.coats[this.skinOf(q.look)]; if (coat) { gl.bindVertexArray(coat.vao); for (const g of coat.groups) { if (u.uSkin) this.r.bind(SKIN, gl.TEXTURE_2D, g.look); gl.drawElements(gl.TRIANGLES, g.n, gl.UNSIGNED_INT, g.from * 4); } }
+      if (!on) { on = true; gl.useProgram(p); gl.uniformMatrix4fv(u.uVP, false, VP); this.r.bind(this.unit, gl.TEXTURE_2D, this.sheet, u.uBones); if (u.uSkin) this.r.bind(SKIN, gl.TEXTURE_2D, this.blank, u.uSkin); } gl.uniform1i(u.uRow, q.row); const size = how === 'fine' && q.far ? 'far' : how; for (const [m, on] of [[q.mesh[size], 0], [this.guns[q.gun][size], 0], ...(q.spare == null ? [] : [[this.guns[q.spare][size], BONE.spare - BONE.gun]])]) { gl.uniform1i(u.uOn, on); gl.bindVertexArray(m.vao); gl.drawElements(gl.TRIANGLES, m.n, gl.UNSIGNED_INT, 0); }
+      const coat = this.coats[this.skinOf(q.look)]; if (coat) { gl.uniform1i(u.uOn, 0); gl.bindVertexArray(coat.vao); for (const g of coat.groups) { if (u.uSkin) this.r.bind(SKIN, gl.TEXTURE_2D, g.look); gl.drawElements(gl.TRIANGLES, g.n, gl.UNSIGNED_INT, g.from * 4); } }
     }
   }
   unit = 8;
