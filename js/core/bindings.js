@@ -25,7 +25,7 @@ const b = i => ({ k: 'b', i });
 /* the roll has no button of its own: a quick double press of crouch does it (player.js) */
 export const defaults = () => ({
   sticks: { lx: { i: 0, s: 1 }, ly: { i: 1, s: 1 }, rx: { i: 2, s: 1 }, ry: { i: 3, s: 1 } },
-  actions: { aim: b(6), fire: b(7), jump: b(0), slide: b(1), roll: null, reload: b(2), swap: b(3), sprint: b(10), shoulder: b(15), light: b(11), heal: b(4), grenade: b(12), pause: b(9) },
+  actions: { aim: b(6), fire: b(7), jump: b(0), slide: b(1), roll: null, reload: b(2), swap: b(3), sprint: b(10), shoulder: b(11), light: b(15), heal: b(4), grenade: b(12), pause: b(9) },
 });
 
 const STANDARD = ['A', 'B', 'X', 'Y', 'LB', 'RB', 'LT', 'RT', 'View', 'Menu', 'L3', 'R3', 'D-pad up', 'D-pad down', 'D-pad left', 'D-pad right', 'Xbox'];
@@ -37,11 +37,11 @@ export const bindingName = (bind, standard) => !bind ? 'not assigned' : bind.k =
 
 /* what to press for an action, in words */
 export const pressName = (actions, id, standard) => id === 'roll' && !actions?.roll && actions?.slide ? `${bindingName(actions.slide, standard)} twice` : bindingName(actions?.[id], standard);
-/* Layouts saved before the flashlight: the shoulder leaves R3 for D-pad right if that is free, the roll leaves RB. A button chosen for anything else stays;
-   the flashlight itself gets R3 in store.js, like every new action, if nobody has it by then */
-export function moved(actions) {
+/* Layouts of older versions `v`. Before 3 the roll sat on RB. Version 3 had shoulder and flashlight the other way round for some hours.
+   A button chosen for anything else stays; a new action gets its usual button in store.js if nobody has it by then */
+export function moved(actions, v) {
   const on = (id, i) => actions[id]?.k === 'b' && actions[id].i === i, out = { ...actions };
-  if (on('shoulder', 11) && !Object.keys(actions).some(id => on(id, 15))) out.shoulder = b(15); if (on('roll', 5)) out.roll = null; return out;
+  if (v === 3) { if (on('shoulder', 15) && on('light', 11)) { out.shoulder = b(11); out.light = b(15); } } else if (on('roll', 5)) out.roll = null; return out;
 }
 
 /* How far a control is pressed, 0..1. */

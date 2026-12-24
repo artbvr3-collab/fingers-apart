@@ -50,9 +50,9 @@ test('rebinding swaps instead of leaving an action without a button', () => {
   assert.equal(assign(defaults().actions, 'roll', { k: 'b', i: 5 }).swapped, null);
 });
 test('every button does one thing, and the roll says that it is crouch twice', () => {
-  const a = defaults().actions, used = Object.values(a).filter(Boolean).map(q => q.i); assert.equal(new Set(used).size, used.length); assert.deepEqual([a.shoulder.i, a.light.i, a.roll], [15, 11, null]);
-  assert.equal(pressName(a, 'roll', 'xbox'), 'B twice'); assert.equal(pressName({ ...a, roll: { k: 'b', i: 5 } }, 'roll', 'xbox'), 'RB'); assert.equal(pressName({ ...a, slide: null }, 'roll', 'xbox'), 'not assigned'); assert.equal(pressName(a, 'light', 'xbox'), 'R3'); assert.equal(pressName(undefined, 'roll', 'xbox'), 'not assigned');
-  const axis = { k: 'a', i: 11, rest: -1, peak: 1 }; assert.deepEqual(moved({ shoulder: axis, roll: { k: 'a', i: 5, rest: 0, peak: 1 } }).shoulder, axis);
+  const a = defaults().actions, used = Object.values(a).filter(Boolean).map(q => q.i); assert.equal(new Set(used).size, used.length); assert.deepEqual([a.shoulder.i, a.light.i, a.roll], [11, 15, null]);
+  assert.equal(pressName(a, 'roll', 'xbox'), 'B twice'); assert.equal(pressName({ ...a, roll: { k: 'b', i: 5 } }, 'roll', 'xbox'), 'RB'); assert.equal(pressName({ ...a, slide: null }, 'roll', 'xbox'), 'not assigned'); assert.equal(pressName(a, 'light', 'xbox'), 'D-pad right'); assert.equal(pressName(undefined, 'roll', 'xbox'), 'not assigned');
+  const axis = { k: 'a', i: 11, rest: -1, peak: 1 }; assert.deepEqual(moved({ shoulder: axis, roll: { k: 'a', i: 5, rest: 0, peak: 1 } }, 2).shoulder, axis);
 });
 test('capture ignores a button held since before', () => {
   const c = new Capture(pad([0]));

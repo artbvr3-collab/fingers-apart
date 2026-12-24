@@ -3,11 +3,11 @@ import { cleanSettings, upgrade } from './core/settings.js';
 import { defaults, moved } from './core/bindings.js';
 const KEY = 'gamepad-trainer-v1', KEEP = 200;
 let data; try { data = JSON.parse(localStorage.getItem(KEY)) || {}; } catch { data = {}; }
-/* version 3: settings in the units of ARC Raiders, the flashlight on R3 */
-const old = !(data.v >= 3), layouts = data.pads || {}; if (old) for (const p of Object.values(layouts)) if (p?.actions) p.actions = moved(p.actions);
+/* version 3: settings in the units of ARC Raiders; 4: its usual buttons, shoulder on R3 and flashlight on D-pad right */
+const old = !(data.v >= 3), layouts = data.pads || {}; if (!(data.v >= 4)) for (const p of Object.values(layouts)) if (p?.actions) p.actions = moved(p.actions, data.v);
 export const store = {
   settings: cleanSettings(old ? upgrade(data.settings) : data.settings), pads: layouts, levels: data.levels || {}, runs: Array.isArray(data.runs) ? data.runs.filter(r => r?.tax?.base && r.tax.acts) : [], checked: !!data.checked,
-  save() { try { localStorage.setItem(KEY, JSON.stringify({ v: 3, settings: this.settings, pads: this.pads, levels: this.levels, runs: this.runs, checked: this.checked })); } catch { /* private window: the game works, nothing is kept */ } },
+  save() { try { localStorage.setItem(KEY, JSON.stringify({ v: 4, settings: this.settings, pads: this.pads, levels: this.levels, runs: this.runs, checked: this.checked })); } catch { /* private window: the game works, nothing is kept */ } },
   /* an action added after the player had made a layout gets its usual button only if that button is still free */
   profile(id) {
     const p = this.pads[id], d = defaults(); if (!p?.actions || !p.sticks) return d; const taken = Object.values(p.actions).filter(Boolean).map(b => b.k + b.i);
