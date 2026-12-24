@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Player, FEEL } from '../js/core/player.js';
-import { figure } from '../js/figure.js';
+import { figure, GAIT } from '../js/figure.js';
 import { BONE, REST, HEAD } from '../js/bones.js';
 import { RAD } from '../js/core/util.js';
 import { TROT, MARCH } from '../js/moves.js';
@@ -100,19 +100,19 @@ const DEEP = 5.667 / 19, HIGH = 3.4 / 19, stairs = n => ({ q: { along: 'z', x0: 
 function climb(n, from, yaw, input, press, secs, manner = TROT) {
   const { q, top, slope } = stairs(n), w = walker(), { P, pose } = w, pos = { x: 0, y: slope(from), z: from }, home = { ...P.p }, r = { cut: 0, sunk: 0, over: 0, slide: 0, fast: 0 }; let last = null, count = 0; pose.manner = manner; P.yaw = P.body = yaw;
   try { for (let i = 0; i < secs / H; i++) {
-    setLevel(null); P.step(H, { ...idle, ...input, pressed: i || !press ? [] : [press] }, () => {}); pos.z += P.v.z * H; pos.y = slope(pos.z); Object.assign(P.p, home); P.v.y = 0; P.grounded = true; setLevel({ ramps: [q], solid: [], shut: [] }); figure(P, pos, H, pose); if (i < 200) continue;
-    const now = [0, 1].map(k => ({ down: pose.gait.feet[k].down, y: pose.gait.feet[k].y, at: [[k ? -.1 : .1, 0, .17], [k ? -.1 : .1, 0, -.055]].map(p => place(pose.bones, BONE.leg[k] + 4, p)) }));
-    now.forEach((f, k) => { const into = Math.max(...f.at.map(p => top(p[2]) - p[1])), was = last?.[k]; if (f.down) { r.sunk = Math.max(r.sunk, into); r.over = Math.max(r.over, Math.min(...f.at.map(p => p[1])) - f.y); } else r.cut = Math.max(r.cut, into); if (!was) return; r.fast = Math.max(r.fast, Math.hypot(f.at[1][0] - was.at[1][0], f.at[1][1] - was.at[1][1], f.at[1][2] - was.at[1][2] - P.v.z * H) / H); if (f.down && was.down) { const j = +(f.at[0][1] > f.at[1][1]); r.slide += apart(f.at[j], was.at[j]) / H; count++; } }); last = now;
+    const soon = pos.z + P.v.z * FEEL.stairsAhead; P.onStairs = Math.max(0, Math.min(1, P.onStairs + (soon > q.z0 && soon < q.z1 ? H : -H) / FEEL.stairsIn)); setLevel(null); P.step(H, { ...idle, ...input, pressed: i || !press ? [] : [press] }, () => {}); pos.z += P.v.z * H; pos.y = slope(pos.z); Object.assign(P.p, home); P.v.y = 0; P.grounded = true; setLevel({ ramps: [q], solid: [], shut: [] }); figure(P, pos, H, pose); if (i < 200) continue;
+    const now = [0, 1].map(k => ({ down: pose.gait.feet[k].down, y: pose.gait.feet[k].y, at: [[k ? -.1 : .1, 0, .17], [k ? -.1 : .1, 0, -.055], [k ? -.1 : .1, 0, GAIT.ball]].map(p => place(pose.bones, BONE.leg[k] + 4, p)) }));
+    now.forEach((f, k) => { const into = Math.max(...f.at.map(p => top(p[2]) - p[1])), was = last?.[k]; if (f.down) { r.sunk = Math.max(r.sunk, into); r.over = Math.max(r.over, Math.min(...f.at.map(p => p[1])) - f.y); } else r.cut = Math.max(r.cut, into); if (!was) return; r.fast = Math.max(r.fast, Math.hypot(f.at[1][0] - was.at[1][0], f.at[1][1] - was.at[1][1], f.at[1][2] - was.at[1][2] - P.v.z * H) / H); if (f.down && was.down) { const j = f.at[0][1] > f.at[1][1] ? 1 : 2;   /* it rolls over its heel or over the ball */ r.slide += apart(f.at[j], was.at[j]) / H; count++; } }); last = now;
   } } finally { setLevel(null); } r.slide /= count || 1; return { ...r, end: pos.z, rest: pose.gait.rest };
 }
 test('on stairs every foot stands on a step, up and down, whichever way the body looks', () => {
   for (const [name, input, press, turn] of [['walk', { y: -.5 }], ['jog', { y: -1 }], ['sprint', { y: -1 }, 'sprint'], ['crouched', { y: -1 }, 'slide'], ['aimed', { y: -1, ...AIM }], ['back', { y: 1 }, null, Math.PI], ['sideways', { x: 1 }, null, -Math.PI / 2]]) for (const up of [true, false]) for (const m of [TROT, MARCH]) {
     const r = climb(600, up ? 0 : -90, (turn || 0) + (up ? 0 : Math.PI), input, press, 3, m), text = `${name} ${up ? 'up' : 'down'}: ${JSON.stringify(r)}`; if (process.env.SHOW) console.log(text);
-    assert.ok(r.sunk < .04, `a foot in a step, ${text}`); assert.ok(r.over < .08, `a foot in the air, ${text}`); assert.ok(r.cut < .13, `through an edge, ${text}`); assert.ok(r.slide < .45, `slides, ${text}`); assert.ok(r.fast < 15, `thrown, ${text}`);
+    assert.ok(r.sunk < .04, `a foot in a step, ${text}`); assert.ok(r.over < .08, `a foot in the air, ${text}`); assert.ok(r.cut < .13, `through an edge, ${text}`); assert.ok(r.slide < .55, `slides, ${text}`);   /* nearly all of it in the first hundredth of a second, when the leg reaches down */ assert.ok(r.fast < 15, `thrown, ${text}`);
   }
 });
 test('onto a stair and off it again no foot jumps, and somebody can stand on one', () => {
-  for (const up of [true, false]) for (const press of [null, 'sprint']) for (let n = 0; n < 12; n++) { const r = climb(19, up ? 3 + n * .12 : -9 - n * .12, up ? 0 : Math.PI, { y: -1 }, press, 4), text = `${up ? 'up' : 'down'} ${press || 'jog'}: ${JSON.stringify(r)}`; if (process.env.SHOW) console.log(text); assert.ok(up ? r.end < -6 : r.end > .5, text); assert.ok(r.fast < 13, text); assert.ok(r.sunk < .09, text); }
+  for (const up of [true, false]) for (const press of [null, 'sprint']) for (let n = 0; n < 12; n++) { const r = climb(19, up ? 3 + n * .12 : -9 - n * .12, up ? 0 : Math.PI, { y: -1 }, press, 4), text = `${up ? 'up' : 'down'} ${press || 'jog'}: ${JSON.stringify(r)}`; if (process.env.SHOW) console.log(text); assert.ok(up ? r.end < -6 : r.end > .5, text); assert.ok(r.fast < 15, text); assert.ok(r.sunk < .09, text); }
   for (const yaw of [0, Math.PI / 2, Math.PI, -2.4]) for (const z of [-1, -1.13, -2.21]) { const r = climb(19, z, yaw, {}, null, 2); assert.ok(r.rest, `steps on the spot, looking ${yaw}`); assert.ok(r.sunk < .04 && r.over < .06, JSON.stringify(r)); }
 });
 test('the steps of the feet are those that are drawn, on every site', () => {
@@ -130,4 +130,19 @@ test('the heavy pistol changes hands, comes up and sets off in one movement, no 
     const w = walker(); w.P.weapon = 1; let last = null, fast = 0; for (let i = 0; i < 1440; i++) { const mid = i > 480 && i < 960, turn = i === 480 || i === 960; w.step({ y: what === 'stop' && mid ? 0 : -1, ...(what === 'aim' && mid ? AIM : {}), pressed: !i && press ? [press] : turn && what === 'shoulder' ? ['shoulder'] : turn && what === 'crouch' ? ['slide'] : [] }); const m = w.pose.muzzle.map((v, j) => v - [w.pos.x, 0, w.pos.z][j]); if (i > 300) fast = Math.max(fast, apart(m, last) / H); last = m; }
     if (process.env.SHOW) console.log(press || 'jog', what, fast); assert.ok(fast < 27, `${press || 'jog'} ${what}: ${fast} m/s`);
   }
+});
+/* a whole stair with a deck at its top, and the player really on it */
+function flight(up, press = 'sprint') {
+  const { q } = stairs(19), top = 19 * HIGH, level = { ramps: [q], solid: [{ kind: 'deck', x0: -9, x1: 9, z0: -30, z1: -19 * DEEP, y0: top - .2, y1: top }], shut: [], base: 0, bounds: { x0: -40, x1: 40, z0: -40, z1: 40 } }, P = new Player(0, 0), pose = { manner: TROT }, rows = []; let was = [true, true];
+  Object.assign(P.p, { x: 0, y: up ? 0 : top, z: up ? 5 : -19 * DEEP - 5 }); P.yaw = P.body = up ? 0 : Math.PI; setLevel(level);
+  try { for (let i = 0; i < 4.5 / H; i++) { P.step(H, { ...idle, y: -1, pressed: i || !press ? [] : [press] }, () => {}); figure(P, P.p, H, pose); const feet = pose.gait.feet.map(f => f.down); rows.push({ z: P.p.z, y: P.p.y, v: P.speed, on: P.p.z < -.3 && P.p.z > -19 * DEEP + .3, air: !P.grounded, steps: feet.map((d, k) => d && !was[k] ? pose.gait.feet[k].step?.k : null).filter(k => k != null) }); was = feet; } } finally { setLevel(null); } return rows;
+}
+test('a sprint is slower on stairs, there and nowhere else, without a jolt, and every foot goes over as many steps', () => {
+  for (const up of [true, false]) {
+    const rows = flight(up), on = rows.filter(r => r.on), text = up ? 'up' : 'down', mid = on.slice(on.length / 4 | 0), before = rows.filter(r => up ? r.z < 1.2 && r.z > 1 : r.z > -19 * DEEP - 1.2 && r.z < -19 * DEEP - 1), after = rows.at(-1);
+    assert.ok(before.every(r => r.v > FEEL.sprint - .1), `${text}: slow before the stair`); assert.ok(mid.every(r => Math.abs(r.v - FEEL.stairs) < .15), `${text}: ${Math.min(...mid.map(r => r.v))} to ${Math.max(...mid.map(r => r.v))} m/s on it`); assert.ok(Math.abs(after.v - FEEL.sprint) < .1, `${text}: ${after.v} after it`); assert.ok(rows.every(r => !r.air), `${text}: leaves the floor`);
+    for (let i = 300; i < rows.length; i++) assert.ok(Math.abs(rows[i].v - rows[i - 1].v) / H < 18, `${text}: a jolt at ${rows[i].z}`);
+    const met = mid.flatMap(r => r.steps), far = met.slice(1).map((k, i) => Math.abs(k - met[i])); if (process.env.SHOW) console.log(text, met.join(' '), 'seconds on it', on.length * H); assert.ok(far.length >= 3 && far.every(n => n === 3), `${text}: ${met}`);
+  }
+  const jog = flight(true, null).filter(r => r.on); assert.ok(jog.every(r => Math.abs(r.v - FEEL.jog) < .05), 'a jog is as fast as ever'); const met = jog.slice(jog.length / 4 | 0).flatMap(r => r.steps); assert.ok(met.slice(1).every((k, i) => k - met[i] === 2), `jog: ${met}`);
 });

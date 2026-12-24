@@ -23,7 +23,7 @@
 - [ ] T-544 Footsteps — the player and the enemies, five floors, heard 20 m away as in Counter-Strike, silent when slow, crouched or aiming; open until the owner has heard them (loudness: `tread` in `js/audio.js`, reach: `STEP` in `js/steps.js`, `notes/sound.md`)
 - [ ] T-545 Two players on one map — step 1 is in: a link from the menu, both see and hear each other on an empty site; the owner has tried it from Thailand to Ukraine, the delay is fine; open: the Ultra level on the friend's card, then step 2: common enemies, damage, items, doors, knockdowns (`notes/together.md`)
 - [ ] T-547 Weapons: Stitcher weaker far away, Il Toro and Ferro — four guns, two are chosen in the menu; crouching is a little more exact; open until the owner has played and heard them (cones and fall-off are our estimates: `notes/weapons.md`)
-- [ ] T-548 Better movement — built, open until the owner has seen it: feet on the steps of stairs, a recorded manner of running for the enemies, the step to the side, the coat of the Detective when crouched, the Anvil carried heavy in one hand on the way (`js/figure.js`, `js/moves.js`, `notes/people.md`)
+- [ ] T-548 Better movement — built, open until the owner has seen the second version of running on stairs (slower sprint, feet locked to the steps): feet on the steps of stairs, a recorded manner of running for the enemies, the step to the side, the coat of the Detective when crouched, the Anvil carried heavy in one hand on the way (`js/figure.js`, `js/moves.js`, `notes/people.md`)
 
 ## Next
 

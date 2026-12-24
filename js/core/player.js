@@ -3,7 +3,7 @@
    Rule of the feel: the look and the trigger answer at once, the body has weight. A stance change,
    once begun, is finished before the next one starts; a press made meanwhile waits for its turn. */
 import { ease, lerp, smooth, wrap, clamp } from './util.js';
-import { slope, support, resolve, floor, headroom, RISE } from './world.js';
+import { slope, support, resolve, floor, headroom, stairAt, RISE } from './world.js';
 import { BATON } from './melee.js';
 
 /* Speeds, slide, roll and camera follow the owner's recording of ARC Raiders (notes/arc-raiders.md), in metres of a person 1.8 tall */
@@ -12,6 +12,7 @@ export const FEEL = {
   jog: 2.85, sprint: 5.3, aiming: 2.1, crouch: 1.65, healing: 1.6,   // every direction of a jog is as fast
   accel: 42, brake: 40, air: 10,              // m/s²: a jog is reached in 0.07 s, a full turn-round takes 0.14 s
   sprintIn: .45, sprintOut: .14,              // from a jog to a full sprint and back
+  stairs: 3.5, stairsIn: .22, stairsAhead: .14,   // a sprint on stairs, three steps at a time; seconds until it is that slow or fast again, and how long before a stair or its end that begins; ours (owner: slower there, so that the feet meet the steps)
   bare: 1.12,                                 // times as fast in a jog and a sprint with the gun on the back; ours
   stow: .42, unstow: .38,                     // seconds the swap button is held until the gun goes on the back; from there until it can shoot
   crouchIn: .26, crouchOut: .32,              // going down and standing up
@@ -58,7 +59,7 @@ export class Player {
     this.yaw = 0; this.pitch = 0; this.body = 0; this.punch = { x: 0, y: 0 }; this.climb = this.lift = 0;        // recoil: added to the aim, returns by itself
     this.grounded = true; this.state = 'run'; this.time = 0;       // time spent in the state
     this.want = 0; this.goal = 0; this.low = 0;                    // crouch: asked for, being done now, how far it is (0 stands, 1 is down)
-    this.sprint = false; this.rush = 0; this.zoom = 0; this.ads = 0; this.eye = FEEL.eye; this.dip = 0; this.stride = 0; this.lean = 0;
+    this.sprint = false; this.rush = this.onStairs = 0; this.zoom = 0; this.ads = 0; this.eye = FEEL.eye; this.dip = 0; this.stride = 0; this.lean = 0;
     this.shoulder = 1; this.side = 1; this.spring = 0; this.heavy = 0; this.unready = 0;
     this.arms = WEAPONS; this.slots = [0, 1]; this.strict = false;                     // strict: nothing reloads by itself, and a full magazine is left alone
     this.quiet = 0;                                               // seconds since the gun was last needed: the picture lowers it then (figure.js)
@@ -122,6 +123,8 @@ export class Player {
     this.running = this.sprint && !busy && this.state === 'run' && (this.low < .35 || this.flow);
     this.rush = clamp(this.rush + (this.running ? h / F.sprintIn : -h / F.sprintOut), 0, 1);
 
+    const ahead = this.grounded ? F.stairsAhead : 0; this.onStairs = clamp(this.onStairs + (stairAt(p.x + v.x * ahead, p.z + v.z * ahead, p.y) ? h : -h) / F.stairsIn, 0, 1);
+
     /* what starts now */
     const free = this.state === 'run' || this.state === 'slide', ready = free && !this.heavy && !this.spring, roof = headroom(p.x, p.z, p.y, F.radius + .03);   // under something low nobody jumps or stands up
     if (roof < F.tall + F.jump) buf.jump = 0;
@@ -130,7 +133,7 @@ export class Player {
     } else if (buf.jump && ready && (this.grounded || this.airTime < F.coyote)) {
       this.spring = this.low > .5 ? F.windupLow : F.windup; this.want = this.goal = 0; buf.jump = 0; emit('spring');
     } else if (buf.slide && this.grounded && this.state === 'run' && !this.spring) {
-      if (this.sprint && this.speed > F.slideFrom) {
+      if (this.sprint && this.speed > lerp(F.slideFrom, F.jog + .2, this.onStairs)) {
         const k = Math.max(this.speed, F.slide) / this.speed; v.x *= k; v.z *= k; buf.slide = 0; this.go('slide'); emit('slide');
       } else { buf.slide = 0; this.want = 1 - this.want; if (this.want) this.sprint = false; }
     } else if (buf.slide && this.state === 'slide' && pressed.includes('slide')) { buf.slide = 0; this.time = F.slideTime; }   // a second press gets up early
@@ -155,7 +158,7 @@ export class Player {
       const sp = this.speed; if (m && sp > .1) { v.x += wx * F.slideSteer * m * h * 4; v.z += wz * F.slideSteer * m * h * 4; const n = this.speed; if (n > sp) { v.x *= sp / n; v.z *= sp / n; } }
       if (this.speed < F.slideMin || this.time > F.slideTime) { this.settle(1, 1); this.want = held.slide ? 1 : 0; }   // stays down only while the button is held
     } else {
-      const slow = this.heavy > 0 ? F.landingSlow : 1, top = Math.min(this.healing ? F.healing : 99, slow * lerp(aiming ? F.aiming : lerp(F.jog, F.sprint, this.rush) * (this.bare ? F.bare : 1), F.crouch, this.flow ? 0 : smooth(0, 1, this.low))), tx = wx * m * top, tz = wz * m * top;
+      const slow = this.heavy > 0 ? F.landingSlow : 1, top = Math.min(this.healing ? F.healing : 99, slow * lerp(aiming ? F.aiming : lerp(F.jog, lerp(F.sprint, F.stairs, smooth(0, 1, this.onStairs)), this.rush) * (this.bare ? F.bare : 1), F.crouch, this.flow ? 0 : smooth(0, 1, this.low))), tx = wx * m * top, tz = wz * m * top;
       const dx = tx - v.x, dz = tz - v.z, d = Math.hypot(dx, dz), a = (this.grounded ? push ? F.accel : F.brake : push ? F.air : 0) * h;
       const { leap, t } = this.melee || {}; if (leap && t < BATON.hit && this.grounded) { v.x = leap.x; v.z = leap.z; } else if (d > 0) { const k = Math.min(1, a / d); v.x += dx * k; v.z += dz * k; }   // the step before a blow
     }

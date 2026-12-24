@@ -67,12 +67,14 @@ The owner: as in ARC Raiders, one hand when there has been no shooting for a whi
 - In the drills it stays up while the reticle is on a target; not in the buildings, where that would tell of somebody unseen.
 
 ## Stairs, enemies, the step to the side, the heavy Anvil (T-548, 2026-12-25)
-Only the picture: speeds, hit shapes, aim and what enemies hear are the same. The owner has not seen it yet.
+Only the picture: hit shapes, aim and what enemies hear are the same, speeds too but for a sprint on stairs.
 - Stairs: the body goes along the ramp as before, the feet stand on the steps (`stairAt`, `stepMid` in `js/core/world.js`, `footing` and `STAIRS` in `js/figure.js`). Shorter and quicker steps, the trunk leans in upwards.
   The gait begins to change .12 s before the stair or its end (`AHEAD`): without it a foot in the air had to change its landing late and jumped. A foot keeps to the step it has chosen, in the last 15 % of its way almost always.
-  Measured over 30 starts each: a planted foot sinks at most about 3 cm into a step (8 in a sprint where the stair begins or ends), no foot faster than 10.5 m/s. A swinging one may cut an edge by up to 13 cm for a moment.
+  Measured over 30 starts each: a planted foot sinks at most about 3 cm into a step (8 in a sprint where the stair begins or ends), no foot faster than 14 m/s. A swinging one may cut an edge by up to 13 cm for a moment.
+- The owner on the first version: walking on stairs so so, running up them disgusting; sprint slower there, so that the feet meet the steps. At 5.3 m/s a foot flew over five steps, and never the same way twice.
+  So a sprint on stairs is 3.5 m/s, up and down (`stairs`, `stairsIn`, `stairsAhead` in `FEEL`; 1.45 s for a whole stair instead of about 1); a jog, aiming, crouching and the enemies are as fast as before. Crouch in a sprint still slides there.
+  And the cadence is locked to the steps (`treads` in `js/figure.js`): every foot goes over a whole number of them, two in a walk and a jog, three in a sprint. The trunk leans less in a sprint on stairs.
 - Enemies: `MARCH` in `js/moves.js`, broad shoulders at work, feet wider; out of “SwingShoulders” of 100STYLE. The same for every look, so it says nothing about how one fights. `sway` keeps hips and shoulders where hits count.
 - The step to the side: the trunk leans into the way, the hips go over the leg that carries (`ASIDE`). By eye: there is no recording of it here. 100STYLE has some (`Neutral_SR`, `Neutral_SW`, about 1.1 and 1.9 MB packed), to be fetched if the owner wants more.
 - The Anvil on the way (the owner: as in ARC Raiders, one feels its weight, low, a little to the side and back): `LADEN`, `laden`, `lag`. The arm is nearly straight and lags behind the body like a weight on a spring; it fades out while the gun goes from hand to hand. Raising it takes a little longer than before, a shot does not wait for it.
 - The coat: crouched it folds up near the floor and no longer stands out as a bell; on the way down a stair the back of it is lifted by the leg behind, at most .85 (`HIGH`).
-- Known: down a stair in a sprint the coat still flies up with every step.
