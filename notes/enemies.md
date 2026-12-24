@@ -58,7 +58,7 @@ factory 40 / 69 / 79 → 32 / 72 / 85, institute 48 / 74 / 88 → 43 / 65 / 83. 
 
 ## The team that roams (T-537, 2026-12-24)
 A plan may say `roam: { from, rooms }`: the enemies of the area `from` are then one team, never rats, and all the rooms named are their ground
-(`js/core/roam.js`). Only Orrin Quay has it. Without the field no line of it runs and no dice are drawn: twelve runs of the two older maps
+(`js/core/roam.js`). Orrin Quay and Kelder Cistern have it. Without the field no line of it runs and no dice are drawn: twelve runs of the two older maps
 gave the same positions step by step before and after.
 - Calm: 3 s after the start and then every 7 to 15 s they walk to another room together, not back to the last one. Where somebody lives
   already only as many go in as fit (`MOST`, three), the others wait in the hall beside the way in.

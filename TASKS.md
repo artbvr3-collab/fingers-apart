@@ -17,8 +17,8 @@
 - [ ] T-534 Smarter enemies — teams that go round the player, rats, one helper at a time, areas instead of a crowd; open until the owner has played it, then tune (`js/core/squad.js`, `notes/enemies.md`)
 - [ ] T-535 Feel of ARC Raiders: look, camera, speeds, Anvil — everything is in and measured in the owner's recording; also a difficulty only the player changes, better aim, enemies that never get stuck; open until the owner has played it and heard the new Anvil. Not in the recording, so by eye: Anvil from the hip and crouched, aimed walk, roll on the spot. Known: with the back to a wall the hero fades, single jumps of the camera indoors, crouched camera lower than theirs because of the low cover (`notes/arc-raiders.md`, `notes/anvil.md`, `notes/people.md`, `notes/enemies.md`)
 - [ ] T-537 Third main map — Orrin Quay, a ferry terminal at sunrise, with a team that roams the great hall; everything is in, open until the owner has played it (`js/core/quay.js`, `js/core/roam.js`, `notes/sites.md`)
-- [ ] T-538 Fourth main map, a dark one — a drained underground cistern with a pump station, few working lamps, the flashlight matters; after T-537
-- [ ] T-539 Skins for the hero — at least two more, chosen in the menu, on the figure of T-535; after the maps
+- [ ] T-538 Fourth main map, the dark one — Kelder Cistern, a drained reservoir with a pump station; everything is in, open until the owner has played it: too dark or not (lamps and `fill` in `js/core/cistern.js`), hard at level 6 (`notes/sites.md`)
+- [ ] T-539 Skins for the hero — Lightkeeper, Night diver and Dune courier beside the Scavenger, chosen in the menu; open until the owner has seen them; the coat tail of the Lightkeeper is stiff in a sprint (`js/skins.js`)
 
 ## Next
 

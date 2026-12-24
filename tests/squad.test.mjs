@@ -40,7 +40,7 @@ for (const { id } of SITES) test(`${id}: never a crowd: at most one enemy of the
 });
 
 /* areas of both maps, and a place in them where the player stands */
-const FIGHTS = { factory: [['hall', [3.6, 16.2]], ['packing', [15.6, 19]], ['foundry', [6, 37]]], institute: [['clean', [-15.4, 10.6]], ['chamber', [3, 39]], ['deck', [2, 39.4, 6.8]]], quay: [['concourse', [1.4, 22]], ['cafe', [18.4, 29.6]], ['offices', [-15.4, 24.4, 3.4]]] };
+const FIGHTS = { factory: [['hall', [3.6, 16.2]], ['packing', [15.6, 19]], ['foundry', [6, 37]]], institute: [['clean', [-15.4, 10.6]], ['chamber', [3, 39]], ['deck', [2, 39.4, 6.8]]], quay: [['concourse', [1.4, 22]], ['cafe', [18.4, 29.6]], ['offices', [-15.4, 24.4, 3.4]]], cistern: [['forest', [-6.6, 23.4]], ['valves', [14.6, 40]], ['gauges', [-3.2, 8.6, 3.4]]] };
 for (const { id } of SITES) test(`${id}: a team of three gets around the player: two see him from different sides`, () => {
   let good = 0, all = 0; for (const [area, at] of FIGHTS[id]) for (let seed = 1; seed < 5; seed++) {
     const s = stage(id, at, seed, 9), z = s.zone(area), { p } = s.e.player; assert.equal(zoneAt(s.m.level.zones, p), area); z.team = true; const r = rng(seed * 7), start = z.spots.filter(q => q.y === z.y && Math.hypot(q.x - p.x, q.z - p.z) > 6), side = start.sort((a, b) => a.x - b.x || a.z - b.z).slice(0, 5); for (const kind of ['camper', 'runner', 'pusher']) put(s, z, kind, side.splice(Math.floor(r() * side.length), 1)[0], seed);
@@ -106,6 +106,7 @@ test('shots at one wake the room: loners too, not in the same moment, and one of
 });
 
 /* the team that roams (js/core/roam.js), on every map that has one */
+const ASIDE = { quay: [[-13.2, 31.7, -3.4], [-16, 2]], cistern: [[-11.8, 7.6], [-11.8, 7.6]] };   // where the player is out of everybody's way: while the team walks, and after it fell back
 const ROAM = SITES.filter(p => p.roam), alive = f => f.dead <= 0 && !f.down;
 /* the areas of the enemies as they count, and as they stand */
 const crowds = m => { const own = {}, there = {}; for (const f of m.eng.foes) if (alive(f) && f !== m.crew.out?.f) { const z = m.crew.roams(f) ? f.task?.room || (f.task?.spot || f.spot).zone : f.zone.id, p = m.at(f.p); own[z] = (own[z] || 0) + 1; there[p] = (there[p] || 0) + 1; } return [own, there].map(o => Math.max(0, ...Object.values(o))); };
@@ -113,12 +114,12 @@ const band = (s, plan, kinds = ['camper', 'runner', 'pusher']) => { const z = s.
 
 for (const plan of ROAM) test(`${plan.id}: the team walks from the hall through the rooms next to it and back, together, and leaves rooms alone that are full`, () => {
   for (const seed of [1, 2]) {
-    const s = stage(plan.id, [-13.2, 31.7, -3.4], seed, 5), { crew } = s.m, men = band(s, plan), full = s.zone(plan.roam.rooms[0]), seen = new Map(), start = { ...s.e.player.p }; full.spots.slice(0, 3).forEach(q => put(s, full, 'camper', q)); let apart = 0, n = 0, turns = 0, last = null;
+    const s = stage(plan.id, ASIDE[plan.id][0], seed, 5), { crew } = s.m, men = band(s, plan), full = s.zone(plan.roam.rooms[0]), seen = new Map(), start = { ...s.e.player.p }; full.spots.slice(0, 3).forEach(q => put(s, full, 'camper', q)); let apart = 0, n = 0, turns = 0, last = null;
     for (let i = 0; i < 60 * 240; i++) {
       go(s.e); s.e.player.p = { ...start }; if (i % 6) continue; n++; const at = men.map(f => s.m.at(f.p)), room = at.every(a => a === at[0]) ? at[0] : null; if (room) { seen.set(room, (seen.get(room) || 0) + 1); if (room !== last) { turns++; last = room; } }
-      if (Math.max(...men.map(f => Math.hypot(f.p.x - men[0].p.x, f.p.z - men[0].p.z))) > 24) apart++; assert.ok(crowds(s.m)[0] <= MOST); assert.ok(men.every(f => crew.roam.where(f.p) || !f.task || f.task.why === 'walk'), at.join());
+      if (Math.max(...men.map(f => Math.hypot(f.p.x - men[0].p.x, f.p.z - men[0].p.z))) > 24) apart++; assert.ok(crowds(s.m)[0] <= MOST); assert.ok(men.every(f => f.task?.why !== 'walk' || s.m.at(f.spot) !== full.id), 'nobody goes there to stay; the way to another room may lead through it'); assert.ok(men.every(f => crew.roam.where(f.p) || !f.task || f.task.why === 'walk'), at.join());
     }
-    assert.ok(seen.size >= 4 && seen.has(plan.roam.from), [...seen.keys()].join()); assert.ok(!seen.has(full.id)); assert.ok(turns >= 6, `${turns} times all in another room`); assert.ok(apart / n < .15, `far from each other ${(apart / n).toFixed(2)}`); assert.ok(crew.roam.count.walk >= 6);
+    assert.ok(seen.size >= 4 && seen.has(plan.roam.from), [...seen.keys()].join()); assert.ok((seen.get(full.id) || 0) < n * .01, `${seen.get(full.id)} of ${n} in the full room`); assert.ok(turns >= 6, `${turns} times all in another room`); assert.ok(apart / n < .15, `far from each other ${(apart / n).toFixed(2)}`); assert.ok(crew.roam.count.walk >= 6);
   }
 });
 
@@ -126,7 +127,7 @@ for (const plan of ROAM) test(`${plan.id}: hit hard, the team falls back out of 
   let hid = 0, side = 0, all = 0, rooms = 0; for (let seed = 1; seed <= 8; seed++) {
     const s = stage(plan.id, FIGHTS[plan.id][0][1], seed, 6), { roam } = s.m.crew, men = band(s, plan), { p } = s.e.player; for (const f of men) f.hear(p); for (let i = 0; i < 60 * 5; i++) go(s.e); const f = men.find(q => q.see) || men[0], was = { ...p }; f.shield = 0; f.hear(p); for (let i = 0; i < 60 && !roam.back; i++) go(s.e); if (!roam.back) continue; all++;
     const base = roam.back.side; let out = false; for (let i = 0; i < 60 * 16 && roam.back && roam.back.state !== 'come'; i++) { go(s.e); if (roam.back?.state === 'wait' && !men.some(q => q.see)) out = true; } if (out) hid++; if (men.some(q => s.m.at(q.p) !== s.m.at(was))) rooms++;
-    const from = { ...p }; move(s.e, [-16, 2]); let turned = 0; for (let i = 0; i < 60 * 14 && roam.back; i++) { go(s.e); for (const q of men) { if (q.at) assert.ok(Math.hypot(q.at.x - from.x, q.at.z - from.z) < 1, 'only where somebody saw the player last'); if (q.task?.why === 'again') turned = Math.max(turned, Math.abs(wrap(Math.atan2(q.task.spot.out.x - from.x, from.z - q.task.spot.out.z) - base))); } } if (turned > 35 * DEG) side++;
+    const from = { ...p }; move(s.e, ASIDE[plan.id][1]); let turned = 0; for (let i = 0; i < 60 * 14 && roam.back; i++) { go(s.e); for (const q of men) { if (q.at) assert.ok(Math.hypot(q.at.x - from.x, q.at.z - from.z) < 1, 'only where somebody saw the player last'); if (q.task?.why === 'again') turned = Math.max(turned, Math.abs(wrap(Math.atan2(q.task.spot.out.x - from.x, from.z - q.task.spot.out.z) - base))); } } if (turned > 35 * DEG) side++;
   } const o = `${all} fell back, ${hid} out of sight, ${rooms} into another room, ${side} came from another side`; console.log(o); assert.ok(all >= 7 && hid >= all * .7 && rooms >= all * .5 && side >= all * .7, o);
 });
 

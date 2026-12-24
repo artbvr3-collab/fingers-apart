@@ -1,6 +1,6 @@
 /* node --test tests/site.test.mjs   the sites: can everything be reached and left, who climbs
    where, what the camera does, the light, whole runs. Every name begins with the site, so that they can run at the same time:
-   --test-name-pattern='^factory', '^institute', '^quay' */
+   --test-name-pattern='^factory', '^institute', '^quay', '^cistern' */
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Engine } from '../js/core/engine.js';
@@ -25,7 +25,8 @@ const CLIMBS = {
   factory: [[{ x: 0, y: 0, z: -16.2 }, { x: -9.8, y: UP, z: -23 }], [{ x: 0, y: 0, z: -30 }, { x: -3.5, y: BASE, z: -20 }], [{ x: -14, y: 0, z: -21.6 }, { x: -14, y: UP, z: -12 }], [{ x: 15, y: 0, z: -10 }, { x: 16.4, y: UP, z: -32 }], [{ x: 8.4, y: 0, z: -41.5 }, { x: 3, y: UP, z: -36 }], [{ x: -9.8, y: UP, z: -23 }, { x: 14, y: BASE, z: -25.8 }], [{ x: 13.9, y: BASE, z: -25.7 }, { x: 0, y: UP, z: -32.8 }]],
   institute: [[{ x: 0, y: 0, z: -12.6 }, { x: 7.4, y: UP, z: -21 }], [{ x: 7.6, y: 0, z: -31 }, { x: 4, y: BASE, z: -19.8 }], [{ x: 7.4, y: UP, z: -20 }, { x: 0, y: 6.8, z: -18.7 }], [{ x: 0, y: 6.8, z: -12.6 }, { x: 0, y: BASE, z: -20 }], [{ x: -19, y: 0, z: -28 }, { x: -14, y: UP, z: -21 }], [{ x: 12, y: 0, z: -30 }, { x: 20, y: UP, z: -29 }], [{ x: 10, y: 0, z: -37 }, { x: 6, y: 6.8, z: -41 }], [{ x: -14, y: BASE, z: -28.7 }, { x: -20, y: 0, z: -25 }]],
   quay: [[{ x: 1, y: 0, z: -9.4 }, { x: 12.7, y: UP, z: -8 }], [{ x: -5, y: 0, z: -36.4 }, { x: 3, y: UP, z: -43.6 }], [{ x: -12, y: 0, z: -6.6 }, { x: -11.6, y: UP, z: -14.4 }], [{ x: -11.6, y: 0, z: -40.2 }, { x: -12.2, y: UP, z: -32.6 }], [{ x: 9.4, y: 0, z: -31 }, { x: 3, y: BASE, z: -27.6 }], [{ x: -12.4, y: 0, z: -28.4 }, { x: -1.8, y: BASE, z: -30.4 }], [{ x: 18.6, y: 0, z: -11.4 }, { x: 0, y: BASE, z: -18.4 }], [{ x: 3, y: BASE, z: -27.6 }, { x: 12.7, y: UP, z: -34.4 }]],
-}, SHOT = { factory: ['dock', 'hall', 'foundry'], institute: ['arrivals', 'ring', 'deck'], quay: ['landing', 'concourse', 'cafe'] };   // a cleared area beside the one of the fall, and a far one
+  cistern: [[{ x: 2.4, y: 0, z: -19 }, { x: -6.6, y: UP, z: -27 }], [{ x: -15.4, y: 0, z: -37.6 }, { x: -13.6, y: UP, z: -34.4 }], [{ x: -13, y: 0, z: -6.6 }, { x: -8.6, y: UP, z: -5.4 }], [{ x: -15.4, y: 0, z: -21 }, { x: -1.8, y: BASE, z: -29.4 }], [{ x: 9.6, y: 0, z: -28.2 }, { x: 5.6, y: BASE, z: -23.2 }], [{ x: 12.7, y: 0, z: -14 }, { x: 14.7, y: BASE, z: -6.6 }], [{ x: 13.2, y: 0, z: -39 }, { x: 14.4, y: UP, z: -33.1 }], [{ x: 17, y: BASE, z: -4.1 }, { x: 21.2, y: UP, z: -13.9 }], [{ x: 3.7, y: 0, z: -44.6 }, { x: -5.2, y: UP, z: -43.4 }]],
+}, SHOT = { factory: ['dock', 'hall', 'foundry'], institute: ['arrivals', 'ring', 'deck'], quay: ['landing', 'concourse', 'cafe'], cistern: ['porch', 'forest', 'overflow'] };   // a cleared area beside the one of the fall, and a far one
 for (const plan of SITES) {
 const { id, optional: OPTIONAL, shelves: SHELVES, start: START, yard: YARD, zones: ZONES, floors = [BASE, 0, UP] } = plan, top = Math.max(...floors), build = rand => site(plan, rand), run = (e, o) => new Site(e, { ...o, place: id });
 test(`${id}: every hiding place, thing, door and checkpoint can be reached and left, whatever is shut and wherever loose cover stands`, () => {
@@ -40,7 +41,7 @@ test(`${id}: every hiding place, thing, door and checkpoint can be reached and l
 test(`${id}: the four shut gates change from run to run and leave every area enough ways in`, () => {
   const met = new Set(), sets = new Set(); for (let seed = 0; seed < 200; seed++) {
     const l = build(rng(seed)), shut = l.gates.filter(g => !g.open && !['start', 'exit'].includes(g.id)); assert.equal(shut.length, 4); shut.forEach(g => met.add(g.id)); sets.add(shut.map(g => g.id).sort().join());
-    for (const z of ZONES) { const ways = l.holes.filter(h => (h.from === z.id || h.to === z.id) && !shut.some(g => g.id === h.id)).length; assert.ok(ways >= (['tunnels', 'drill', 'pumps'].includes(z.id) ? 0 : 2), `${seed} ${z.id}: ${ways}`); }
+    for (const z of ZONES) { const ways = l.holes.filter(h => (h.from === z.id || h.to === z.id) && !shut.some(g => g.id === h.id)).length; assert.ok(ways >= (['tunnels', 'drill', 'pumps', 'channel'].includes(z.id) ? 0 : 2), `${seed} ${z.id}: ${ways}`); }
   } assert.equal(met.size, OPTIONAL.length); assert.ok(sets.size > 100); assert.ok(WAYS >= 3);
 });
 test(`${id}: things on top of machines: one gets up by jumping, and down again`, () => {
@@ -88,6 +89,7 @@ for (const [seed, level] of [[2, 3], [7, 3], [5, 0], [9, 7]]) test(`${id}: a who
 }
 
 /* the maps with a team that roams are open: nothing on them is safe from all sides or hangs on one door */
+const LONG = { quay: 35, cistern: 25 };   // the hall of the Quay is 44 m long, the forest of columns 31; between its rows more of them see each other, but in the dark
 for (const plan of SITES.filter(p => p.roam)) {
   const { id } = plan, l = opened(site(plan)), n = new Floors(l), home = n.cell(plan.start.x, plan.start.z), all = flood(n, home), node = k => ({ x: n.X[k], y: n.Y[k], z: n.Z[k] });
   const doors = l.holes.filter(h => h.from && h.to && h.kind !== 'window').map(h => { const [axis, w] = h.wall.split(' '), c = axis === 'v' ? -w : +w, box = axis === 'v' ? { x0: h.a, x1: h.b, z0: c - .5, z1: c + .5 } : { x0: c - .5, x1: c + .5, z0: -h.b, z1: -h.a }; return { name: h.id, to: [h.from, h.to], ...box, y0: h.y - .3, y1: h.y + 1 }; });
@@ -106,8 +108,8 @@ for (const plan of SITES.filter(p => p.roam)) {
       assert.ok(a.length > 3, at(s)); let gap = a[0] + 2 * Math.PI - a.at(-1); for (let i = 1; i < a.length; i++) gap = Math.max(gap, a[i] - a[i - 1]); assert.ok(2 * Math.PI - gap >= Math.PI / 3, `${z.id} ${at(s)}: seen from one side only`);
     }
   });
-  test(`${id}: no long line of sight through the big hall without cover: beyond 35 m there are only slits`, () => {
+  test(`${id}: no long line of sight through the big hall without cover: beyond ${LONG[id]} m there are only slits`, () => {
     setLevel(l); const floor = all.q.filter(k => Math.abs(n.Y[k]) < .1 && zoneAt(l.zones, node(k)) === plan.roam.from).filter((_, i) => i % 7 === 0).map(node); let far = 0, open = 0;
-    for (const a of floor) for (const b of floor) if (Math.hypot(a.x - b.x, a.z - b.z) > 35) { far++; if (clear({ ...a, y: 1 }, { ...b, y: 1 })) open++; } console.log(`${id}: ${(open / far * 100).toFixed(1)} % of the pairs beyond 35 m see each other`); assert.ok(far > 500 && open / far < .02, `${open} of ${far}`);
+    for (const a of floor) for (const b of floor) if (Math.hypot(a.x - b.x, a.z - b.z) > LONG[id]) { far++; if (clear({ ...a, y: 1 }, { ...b, y: 1 })) open++; } console.log(`${id}: ${(open / far * 100).toFixed(1)} % of the pairs beyond ${LONG[id]} m see each other`); assert.ok(far > 500 && open / far < (plan.dark ? .05 : .02), `${open} of ${far}`);
   });
 }

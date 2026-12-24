@@ -1,4 +1,4 @@
-/* [MARKS=0] node tools/look.mjs DIR|'' [factory|institute|quay][/names,…] [WxH] [dpr] [detail] [seconds]
+/* [MARKS=0] node tools/look.mjs DIR|'' [factory|institute|quay|cistern][/names,…] [WxH] [dpr] [detail] [seconds]
    MARKS=0: without the enemy highlight.
    A site from fixed places in all its areas, with enemies near and far: a screenshot of each into DIR, and how long a
    frame takes there without waiting for the screen (mean, 99%). A name with ~8 has a cloud of smoke 8 m ahead, ~8~3 two, ~0 one around the player, ~b a blast 6 m ahead, again and again, ~f the trigger held. The same places every time, to compare before and after. */
@@ -36,6 +36,15 @@ export const VIEWS = { factory: {
   promenade: [15.4, 1.4, 0, 18, 2, [18.6, 7.2, 0], [21, 9.4, 0]], promenadeN: [21, 22.2, 0, 200, 2, [19.2, 14.2, 0], [15.6, 16, 0]], cafe: [15.2, 24.2, 0, 28, 0, [18.4, 31.8, 0], [18.6, 26.4, 0]], cafeS: [21, 35.4, 0, 215, 0, [18.6, 28.2, 0], [15.4, 28.4, 0]], kitchen: [15.4, 40.4, 0, 42, 0, [20.4, 42.6, 0], [17.6, 43.2, 0]],
   pumps: [-5.8, 18.4, -3.4, 38, 4, [-2.2, 24.4, -3.4], [4, 27, -3.4]], pumpsN: [7.8, 32.2, -3.4, 230, 4, [-1.6, 27.4, -3.4], [3.4, 25, -3.4]], passage: [-14.4, 31.8, -3.4, 90, 0, [-9, 31.4, -3.4], [-3.4, 31.4, -3.4]],
   exit: [4.6, 44.4, 0, 178, 0, [4.4, 37, 0]], quayside: [4.6, 47.2, 0, 40, 2],
+}, cistern: {
+  start: [-16.6, -1.6, 0, 0, 0, [-16.6, 9, 0]], porch: [-20, 1.2, 0, 32, 5, [-14, 7.6, 0], [-18, 11.5, 0]], porchUp: [-12, 13.6, 3.4, 215, -14, [-16.3, 6.8, 0], [-19, 13, 3.4]],
+  mess: [-1.6, 1.2, 0, -30, 0, [-5.3, 5.2, 0], [-8.4, 3.6, 0]], messN: [1.4, 14.4, 0, 222, 0, [-3, 9, 0], [-7.8, 9.4, 0]], control: [-9.6, 8.8, 3.4, 105, 0, [-1.4, 7.8, 3.4], [-2.7, 4, 3.4]], controlOut: [-2.4, 8.4, 3.4, 90, -8, [8.4, 5.2, -3.4], [15, 14, 3.4]],
+  forest: [-18.4, 16.6, 0, 22, 4, [-13.4, 23.4, 0], [-10.8, 24.6, 0]], forestE: [7, 17.2, 0, -50, 4, [-1, 21.2, 0], [-4.4, 24, 0]], forestN: [-20.6, 39.6, 0, 145, 3, [-15.4, 35, 0], [-10.8, 34.4, 0]], aisle: [-20.8, 23, 0, 88, 3, [-13.4, 23.4, 0], [-8.4, 22, 0]], bridge: [2.2, 24, 0, 0, 4, [2.2, 29.6, 0], [4.4, 32.4, 0]], shaft: [-6.6, 22.8, 0, -40, 8, [-11, 25.2, 0], [-15.4, 28, 0]], shaftUp: [-11, 25, 0, 0, 50],
+  walk: [-6.6, 16.2, 3.4, 0, -3, [-7.2, 24.4, 3.4], [-6.4, 30, 3.4]], walkN: [-6.6, 39.8, 3.4, 180, -4, [-6.6, 32, 3.4], [-10.4, 33, 3.4]], walkE: [7.8, 33.4, 3.4, 270, -4, [1.4, 32.2, 3.4], [-4.4, 34, 3.4]],
+  channel: [4.2, 28.4, -3.4, 270, 3, [-1.8, 28, -3.4], [-6, 27.2, -3.4]], channelW: [-9.2, 26.8, -3.4, 270, 3, [-15, 29.4, -3.4], [-20, 28.4, -3.4]], tunnel: [7, 24.6, -3.4, 180, 2, [6, 19.6, -3.4], [7, 13, -3.4]],
+  pumps: [3.4, 13.8, 0, 130, -4, [12.7, 9, 0], [8.4, 5.2, -3.4]], pit: [6.2, 12.4, -3.4, 128, 12, [12.7, 9.2, -3.4], [14.6, 6.6, -3.4]], pitE: [19, 3.2, -3.4, 305, 14, [14.6, 6.6, -3.4], [10.4, 12.4, -3.4]], catwalk: [21, 14.4, 3.4, 238, -16, [13.2, 14, 3.4], [12.7, 8, 0]],
+  filters: [10, 16.6, 0, 30, 2, [15.2, 22.8, 0], [12.5, 22.8, 0]], filtersN: [20.6, 27, 0, 215, 2, [15.2, 22.8, 0], [17.9, 22.6, 0]], valves: [10, 45, 0, 145, 4, [13.2, 39.2, 0], [16, 41, 0]], valvesS: [18.4, 32, 0, -25, 4, [17.2, 36.4, 0], [13.2, 39.2, 0]],
+  overflow: [7.6, 42, 0, 280, 2, [-.4, 43.4, 0], [-6.4, 41.6, 0]], overflowW: [-20.8, 41.8, 0, 78, 2, [-12.2, 45, 0], [-9.4, 44.6, 0]], exit: [-17.4, 41.4, 0, 12, 2, [-15.8, 45, 0]], yard: [-15.8, 47, 0, 20, 25],
 } };
 if (process.argv[1]?.endsWith('look.mjs')) {
   const [dir = '', what = 'factory', size = '1920x1080', dpr = '1', detail = '2', sec = '0'] = process.argv.slice(2), [place, names] = what.split('/'), views = VIEWS[place], [w, h] = size.split('x').map(Number), c = await open({ flags: +sec ? ['--disable-gpu-vsync', '--disable-frame-rate-limit'] : [] }); if (dir) fs.mkdirSync(dir, { recursive: true });

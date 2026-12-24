@@ -2,4 +2,5 @@
 import { FACTORY } from './factory.js';
 import { INSTITUTE } from './institute.js';
 import { QUAY } from './quay.js';
-export const SITES = [FACTORY, INSTITUTE, QUAY], siteOf = id => SITES.find(s => s.id === id);
+import { CISTERN } from './cistern.js';
+export const SITES = [FACTORY, INSTITUTE, QUAY, CISTERN], siteOf = id => SITES.find(s => s.id === id);

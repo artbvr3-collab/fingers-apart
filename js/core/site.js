@@ -20,6 +20,7 @@
      layered: floors lie over and under each other nearly everywhere: whoever steps off a crate looks for the floor beside it more carefully
        (the factory does without, its ways are tuned as they are)
      loud: areas that are never quiet; crew: who comes in through the exit at the end: into which area, where they stand (x), where they look
+     dark: black between the lamps; only tests ask for it: they allow less light and want places where nobody is noticed without the highlight and the flashlight
      roam: { from, rooms }: the enemies of this area are one team that also walks through these rooms, falls back into them and comes from there (roam.js) */
 import { Index } from './world.js';
 import { CAMERA, SIZE } from './rooms.js';

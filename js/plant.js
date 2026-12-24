@@ -11,8 +11,9 @@ import { DRAW, pipe, disc } from './house.js';
 import { factoryDress } from './dress-factory.js';
 import { instituteDress } from './dress-institute.js';
 import { quayDress } from './dress-quay.js';
+import { cisternDress } from './dress-cistern.js';
 
-const DRESS = { factory: factoryDress, institute: instituteDress, quay: quayDress };
+const DRESS = { factory: factoryDress, institute: instituteDress, quay: quayDress, cistern: cisternDress };
 export const dressOf = place => DRESS[place];
 const SQUARE = 11, EDGE = 1.1, FEET = 1.2;
 const dark = hex('#24282b'), iron = hex('#4a5157'), grey = hex('#8d8a82');

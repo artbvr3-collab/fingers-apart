@@ -19,6 +19,8 @@ const glows = b => {
   if (b.kind === 'ladle') put(x - .8, y1, z - .8, x + .8, y1 + out, z + .8, [5, 1.5, .24]);
   if (b.kind === 'mould') put(x0 + .1, y1, z0 + .12, x1 - .1, y1 + out, z1 - .12, [4.4, 1.3, .2]);
   if (b.kind === 'console') for (const [p, q] of [[z0 - out, z0], [z1, z1 + out]]) put(x0 + .1, y0 + .7, p, x1 - .1, y0 + .98, q, [.10, .34, .40]);
+  if (b.kind === 'dials') for (const [p, q] of [[x0 - out, x0], [x1, x1 + out]]) put(p, y0 + .72, z0 + .15, q, y0 + 1, z1 - .15, [.10, .46, .20]);
+  if (b.kind === 'heater') for (const [p, q] of [[x0 - out, x0], [x1, x1 + out]]) put(p, y0 + .6, z - .24, q, y0 + .72, z + .24, [2.2, .8, .16]);
   if (b.kind === 'rack') for (const [p, q] of [[x0 - out, x0], [x1, x1 + out]]) put(p, y0 + .2, z0 + .06, q, y1 - .1, z1 - .06, [.02, .07, .14]);
   if (b.kind === 'growrack') for (const [p, q] of [[x0 - out, x0], [x1, x1 + out]]) for (const y of [.3, 1.0, 1.68]) put(p, y0 + y, z0 + .1, q, y0 + y + .3, z1 - .1, [.62, .13, .52]);
   if (b.kind === 'reactor') { const h = y1 - y0; for (const [p, q] of [[z0 - out, z0], [z1, z1 + out]]) put(x - 1.2, y0 + 1, p, x + 1.2, y1 - 1.2, q, [.10, .62, .60]); for (const [p, q] of [[x0 - out, x0], [x1, x1 + out]]) put(p, y0 + 1, z - 1.2, q, y0 + h - 1.2, z + 1.2, [.10, .62, .60]); }
