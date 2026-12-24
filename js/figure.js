@@ -24,7 +24,7 @@ function limb(a, b, l1, l2, pole) {
 }
 /* a leg whose knee would go into what she climbs: it turns outwards (e) around the line from hip to ankle, as far as it has to. top, edge: metres to it; k: how much; least: radians it turns anyway, before the shin comes to the edge */
 function kneeling(hip, foot, way, e, top, edge, k, least) {
-  const u = unit(add(foot, hip, -1)), s = unit(add(way, u, -dot(way, u))), out = cross(s, u), side = out[0] * e < 0 ? -1 : 1, at = a => add(s.map(v => v * Math.cos(a)), out, side * Math.sin(a)), over = a => { const q = limb(hip, foot, ...LEG, at(a)).low.o; return q[2] - edge - 5 * smooth(top - .02, top + .14, q[1]); };
+  const u = unit(add(foot, hip, -1)), s = unit(add(way, u, -dot(way, u))), out = cross(s, u), side = out[0] * e < 0 ? -1 : 1, at = a => add(s.map(v => v * Math.cos(a)), out, side * Math.sin(a)), over = a => { const kn = limb(hip, foot, ...LEG, at(a)).low.o; let worst = -Infinity; for (const [q, r] of [[mix(hip, kn, .5), .078], [kn, .065], [mix(kn, foot, .5), .058]]) worst = Math.max(worst, q[2] + r - edge - 5 * smooth(top - .02, top + .14, q[1])); return worst; };
   if (k <= 0) return way; if (over(least) <= 0) return at(least * k); let lo = least, hi = 1.75; for (let i = 0; i < 9; i++) { const m = (lo + hi) / 2; if (over(m) > 0) lo = m; else hi = m; } return at(hi * k);
 }
 /* a knee or an elbow never flips over: during a move the way it bends turns round the line from joint to end by TURNS radians a second at most. was: what is kept */
