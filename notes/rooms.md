@@ -4,3 +4,10 @@ Second main mode since 2026-12-23: `rooms`: 8 rooms of one building, 2 or 3 of t
 
 ## Older buildings
 Older buildings (hidden 2026-12-23 at the owner's wish, not deleted): Baths, Station, Lab, Depot. The page with `?old` puts them back into the menu (a random one, never the last one again, or a chosen one, which then stays); without it a choice of one becomes the factory. Plans are data in `js/core/plans.js` (30 plans; a building mixes its own with a few of the baths'), looks and furniture in `js/house.js`. A new plan needs only a line there; `tests/places.test.mjs` walks it, checks the hiding places and the light. Big rooms may get one more enemy (`crowd`).
+
+## Single jumps of the camera (T-535, 2026-12-24)
+
+Single jumps had two causes. A ceiling touched only with the shoulder pushed the camera down by .7 m and let it go again (`TOUCH`); and the look
+ahead of `follow()` knew walking but not turning, and looked at too few moments. Now walk and turn are looked at together (`AHEAD`, `SPIN`), and a
+corner that is only grazed pulls the camera in softly (`GRAZE`). Steps of more than 6 cm in 100 s of the pretend player: 60 before, 18 now
+over the four sites. What is left are turns that begin right beside a wall: there is no time to be early.
