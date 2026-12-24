@@ -113,7 +113,7 @@ const SKY = [[.6, 2.7, 3.2, 5.4], [1.4, 18.1, 5.2, 21.5], [5.6, 26.9, 8.2, 30.2]
 const START = { x: 0, y: 0, z: 2.8 }, YARD = { x: 10, y: 0, z: -48.6 };
 
 export const FACTORY = {
-  id: 'factory', name: 'Factory', text: 'Nine areas on three levels, cleared in any order, about six minutes', goal: 'Nine areas on three levels, in any order',
+  id: 'factory', name: 'Factory', text: 'Nine areas on three levels, about six minutes', goal: 'Nine areas on three levels, in any order',
   zones: ZONES, holes: HOLES, links: LINKS, optional: OPTIONAL, shut: 4, walls: WALLS, roofs: ROOFS, ground: GROUND, dug: DUG, open: OPEN, decks: DECKS, gaps: [HOLE], stairs: STAIRS, rails: RAILS, things: THINGS, loose: LOOSE,
   shelves: SHELVES, checkpoints: CHECKPOINTS, start: START, yard: YARD, high: HIGH, bounds: { x0: -22.4, x1: 22.4, z0: -51, z1: 4.8 },
   loud: ['dock', 'hall'], crew: { zone: 'foundry', at: [8.2, 11.8, 10], watch: { x: 10, y: 0, z: -40 } },

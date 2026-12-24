@@ -151,7 +151,7 @@ const LAMPS = [
 const SKY = [[-1.1, 7.2, 5.5, 10.2], [-1.1, 34, 5.5, 37]];
 
 export const QUAY = {
-  id: 'quay', name: 'Orrin Quay', text: 'Ten areas around the great hall of a ferry terminal, cleared in any order, about six minutes', goal: 'Ten areas on three levels, in any order',
+  id: 'quay', name: 'Orrin Quay', text: 'Ten areas around a ferry hall, about six minutes', goal: 'Ten areas on three levels, in any order',
   zones: ZONES, holes: HOLES, links: LINKS, optional: OPTIONAL, shut: 4, walls: WALLS, roofs: ROOFS, ground: GROUND, dug: DUG, open: OPEN, decks: DECKS, gaps: [], stairs: STAIRS, rails: RAILS, panes: PANES, things: THINGS, loose: LOOSE,
   shelves: SHELVES, checkpoints: CHECKPOINTS, start: { x: -16, y: 0, z: 2.8 }, yard: { x: 4.6, y: 0, z: -48.6 }, high: HIGH, bounds: { x0: -22.4, x1: 22.4, z0: -51, z1: 4.8 },
   layered: true, loud: ['landing', 'concourse'], crew: { zone: 'concourse', at: [3, 6.6, 4.6], watch: { x: 4.6, y: 0, z: -40 } }, roam: { from: 'concourse', rooms: ['customs', 'luggage', 'slip', 'promenade', 'cafe', 'balcony'] },

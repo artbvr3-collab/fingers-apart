@@ -1,5 +1,5 @@
 /* [MARKS=0] [SKIN=2] node tools/look.mjs DIR|'' [factory|institute|quay|cistern][/names,…] [WxH] [dpr] [detail] [seconds]
-   MARKS=0: without the enemy highlight. SKIN: the number of the skin (js/skins.js).
+   Pictures only at dpr 1: with 2 the shot can hang in headless Chrome. MARKS=0: without the enemy highlight. SKIN: the number of the skin (js/skins.js).
    A site from fixed places in all its areas, with enemies near and far: a screenshot of each into DIR, and how long a
    frame takes there without waiting for the screen (mean, 99%). A name with ~8 has a cloud of smoke 8 m ahead, ~8~3 two, ~0 one around the player, ~b a blast 6 m ahead, again and again, ~f the trigger held. The same places every time, to compare before and after. */
 import fs from 'node:fs';

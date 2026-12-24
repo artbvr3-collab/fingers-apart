@@ -151,7 +151,7 @@ const LAMPS = [
 ];
 
 export const CISTERN = {
-  id: 'cistern', name: 'Kelder Cistern', text: 'Ten areas in a drained reservoir and its pump station, dark: the flashlight matters; about six minutes', goal: 'Ten areas on three levels, in any order',
+  id: 'cistern', name: 'Kelder Cistern', text: 'Ten dark areas, bring the flashlight, six minutes', goal: 'Ten areas on three levels, in any order',
   zones: ZONES, holes: HOLES, links: LINKS, optional: OPTIONAL, shut: 4, walls: WALLS, roofs: ROOFS, ground: GROUND, dug: DUG, open: OPEN, decks: DECKS, gaps: [], stairs: STAIRS, rails: RAILS, panes: [], things: THINGS, loose: LOOSE,
   shelves: SHELVES, checkpoints: CHECKPOINTS, start: { x: -16.6, y: 0, z: 2.8 }, yard: { x: -15.8, y: 0, z: -48.6 }, high: HIGH, bounds: { x0: -22.4, x1: 22.4, z0: -51, z1: 4.8 },
   layered: true, dark: true, loud: ['porch', 'forest'], crew: { zone: 'overflow', at: [-17.4, -15.8, -14.2], watch: { x: -15.8, y: 0, z: -40 } }, roam: { from: 'forest', rooms: ['mess', 'filters', 'valves', 'overflow', 'pumphall', 'vaults'] },

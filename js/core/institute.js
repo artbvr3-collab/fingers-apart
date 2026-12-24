@@ -163,7 +163,7 @@ const LAMPS = [
 const SKY = [[-2.2, 20.4, 4.4, 28.4], [-17.6, 7.4, -15.4, 10.2], [15.8, 21.6, 18.2, 24.4], [4, 38.4, 7.4, 41.4]];
 
 export const INSTITUTE = {
-  id: 'institute', name: 'Institute', text: 'Ten areas on four levels around a shaft in the ice, cleared in any order, about six minutes', goal: 'Ten areas on four levels, in any order',
+  id: 'institute', name: 'Institute', text: 'Ten areas around a shaft in the ice, about six minutes', goal: 'Ten areas on four levels, in any order',
   zones: ZONES, holes: HOLES, links: LINKS, optional: OPTIONAL, shut: 4, walls: WALLS, roofs: ROOFS, ground: GROUND, dug: DUG, open: OPEN, floors: [BASE, 0, UP, PEAK], decks: DECKS, gaps: [HOLE, RISE], stairs: STAIRS, rails: RAILS, panes: PANES, things: THINGS, loose: LOOSE,
   shelves: SHELVES, checkpoints: CHECKPOINTS, start: { x: 0, y: 0, z: 2.8 }, yard: { x: 10, y: PEAK, z: -48.6 }, high: HIGH, bounds: { x0: -22.4, x1: 22.4, z0: -51, z1: 4.8 },
   layered: true, loud: ['arrivals', 'ring'], crew: { zone: 'deck', at: [8.2, 11.8, 10], watch: { x: 10, y: PEAK, z: -40 } },
