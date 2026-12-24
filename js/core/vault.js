@@ -10,6 +10,8 @@
    `drift` along the face (metres in the time that takes), and has bent into the straight one at the share `turn`.
    The same way up: { climb: true, dir: straight at the face, from, to, wall: metres to where the body stands before it, way, time, pace, high, e,
    hand: the middle of the edge, near: metres from there to each hand, sideways, far: metres from the edge to where she stands in the end }
+   Caught in the air (caught()) there are two more: air: m/s she went up or down when her hands got there, begin: the share of the time at which she comes in,
+   because she need not jump to the edge any more
    A pull-up at a rail and over it: the same with over: true and rise: metres from the edge she holds up to the rail, 0 if she holds the rail itself; it ends on the floor behind */
 import { FEEL } from './player.js';
 import { hits, support, zones } from './world.js';
@@ -27,6 +29,7 @@ const GRIP = [.22, .13], SIDE = [.36, .26, .18], EDGE = .45, LEDGE = .6, HANG = 
 const LOW = { at: .20, up: .70, in: .46 }, TALL = { at: .18, up: .78, in: .58 }, OVER_IT = { at: .18, up: .62, in: .45 }, NEARLY = .24, CREEP = .03;
 const partsOf = m => m.over ? OVER_IT : m.high > FEEL.vaultTo ? TALL : LOW;
 const LAND = .3, BEHIND = 1.3, BEND = .6;   // metres: the landing behind a rail may be so much farther than right behind it; behind a tall one she falls from so far under its top, if the floor is lower; the share of the time in which a way over bends
+const COMES = .12, BENDS = .16, SPENT = .25;   // caught in the air: the share of the time that is left out, crouching and the jump to the edge; the share in which her speed along the face runs out; metres under a top from which a jump gets her onto it without hands
 const whole = t => Math.round(t * 240) / 240;   // seconds, in whole steps of the game: the last one is as long as the others
 const isRail = b => b.thin && (b.kind === 'rail' || b.kind === 'banister');
 
@@ -50,12 +53,25 @@ export function ahead(p, dir, speed, e = -1, still = false, v = { x: dir.x * spe
   if (!m && nextTo(p, n, speed)) for (const w of LINE) if ((m = bent((q, way) => rail(q, n, speed, e, still, way), p, n, v, BEND, w) || bent(tall, p, n, v, OVER_IT.at, w))) break; return m;   // past the end of another rail or a column beside the way
 }
 const LINE = [.12, -.12, .24, -.24, .36, -.36];   // metres she goes to a side for that at most
+/* What she takes hold of by herself in the air, with the feet at p, the stick along dir (of length 1) and the speed v: over a rail, up onto everything
+   else, always square to the face. Null: she flies on */
+export function caught(p, dir, v, e = -1) {
+  const n = square(dir), F = FEEL, speed = Math.max(0, v.x * n.x + v.z * n.z), s = F.radius + reachIn(speed); if (!zones() || !hits(p.x + n.x * s / 2, p.z + n.z * s / 2, p.y, F.catchTo + .1, s / 2 + .1).length) return null;
+  const air = v.y; return bent((q, way) => rail(q, n, speed, e, false, way, air) || pull(q, n, speed, e, false, way, air) || up(q, n, speed, e, way, air), p, n, v, 0, 0, true);
+}
+const reachIn = speed => FEEL.catchReach + FEEL.catchRun * speed;
+/* seconds until she no longer falls or flies up by herself, and the metres that takes */
+const spent = v => clamp(Math.abs(v) / FEEL.catchDrag, .03, .12), sinks = v => v * spent(v) / 2;
+/* the hands get to something `high` over the feet and stay there while the arms take the fall; a jump that gets on top of it anyway is left alone; the floor is not in the way */
+const holdable = (p, high, top, air) => (air > 0 ? air * air / 2 / FEEL.gravity < top - SPENT : high - sinks(air) <= FEEL.catchTo) && high <= FEEL.catchTo && support(p.x, p.z, p.y, FEEL.radius * .5) <= p.y + Math.min(0, sinks(air));
+/* what a way up that begins in the air has besides */
+const midair = (time, air) => air === null ? {} : { air, begin: whole(COMES * time) / time };
 /* A way square to the face for somebody who comes in at an angle: what she has of speed along the face runs out while the way bends. Without room for that it
    begins where she is. to: instead of that so many metres to the right */
-function bent(plan, p, n, v, turn, to = 0) {
-  const m = to ? null : plan(p, {}), along = v.x * n.x + v.z * n.z, side = { x: v.x - n.x * along, z: v.z - n.z * along }, long = (m?.time ?? .7) * turn, x = to ? -n.z * to : side.x * long / 3, z = to ? n.x * to : side.z * long / 3; if (Math.hypot(x, z) < .01) return m;
-  const base = { x: p.x + x, y: p.y, z: p.z + z }; if (Math.abs(support(base.x, base.z, p.y, FEEL.radius * .5) - p.y) > .2) return m; for (let k = .25; k <= 1; k += .25) if (hits(lerp(p.x, base.x, k), lerp(p.z, base.z, k), p.y, STAND, FEEL.radius - SKIN).length) return m;
-  return plan(base, { pace: Math.max(0, along), from: { ...p }, base, aside: { x: -x, z: -z }, drift: { x: side.x * long, z: side.z * long }, turn }) || m;
+function bent(plan, p, n, v, turn, to = 0, flies = false) {
+  const m = to ? null : plan(p, {}), begin = m?.begin || 0; if (flies) { if (!m) return null; turn = m.climb ? begin + BENDS : BEND; } const along = v.x * n.x + v.z * n.z, side = { x: v.x - n.x * along, z: v.z - n.z * along }, long = (m?.time ?? .7) * (turn - begin), x = to ? -n.z * to : side.x * long / 3, z = to ? n.x * to : side.z * long / 3; if (Math.hypot(x, z) < .01) return m;
+  const base = { x: p.x + x, y: p.y, z: p.z + z }; if (!flies && Math.abs(support(base.x, base.z, p.y, FEEL.radius * .5) - p.y) > .2) return m; for (let k = .25; k <= 1; k += .25) if (hits(lerp(p.x, base.x, k), lerp(p.z, base.z, k), p.y, STAND, FEEL.radius - SKIN).length) return m;
+  const q = plan(base, { pace: Math.max(0, along), from: { ...p }, base, aside: { x: -x, z: -z }, drift: { x: side.x * long, z: side.z * long }, turn }); return q && !(flies && q.climb !== m.climb) ? q : m;
 }
 /* nothing but the rail b is in the body's way; along its line the rail may go on */
 const passes = (m, b, axis) => { for (let k = 0; k <= 1.001; k += .04) { const q = wayOf(m, k * m.time), tall = m.climb && k < .62 ? FEEL.tall : FEEL.vaultTall; if (hits(q.x, q.z, q.y, tall, FEEL.radius - .02).some(c => !(isRail(c) && c[axis + '0'] < b[axis + '1'] + .01 && c[axis + '1'] > b[axis + '0'] - .01))) return false; } return true; };
@@ -70,24 +86,24 @@ function behind(at, s, top, y0, least) {
   const F = FEEL, R = F.radius - SKIN, q = at(s), y = support(q.x, q.z, top - UNDER - .3, F.radius * .5), to = { ...q, y: Math.max(y, y0 - DROP) }; return y >= least && !hits(q.x, q.z, y, F.tall, R).length && !hits(q.x, q.z, to.y, F.tall, R).length && zoneAt(zones(), { ...q, y: y + .3 }) ? { to, drops: to.y - y > .01 } : null;
 }
 /* over a rail no higher than a vault goes: of a balcony or a stair, from either side of it */
-function rail(p, d, speed, e, still, extra = {}) {
-  const F = FEEL, R = F.radius - SKIN, at = from(p, d), met = s => { const q = at(s); return hits(q.x, q.z, p.y, STAND, R); }, reach = Math.max(still ? F.climbReach : 0, F.vaultReach + F.vaultRun * speed); let start = 0, m; while (!(m = met(start)).length) if ((start += GRAIN) > reach) return null;
-  const n = nextRail(m, p, d); if (!n || Math.abs(d[n[2]]) < F.vaultTurn) return null; const [edge, end, axis, b, top] = n, high = top - p.y; if (high < F.vaultFrom || high > F.vaultTo) return null;
+function rail(p, d, speed, e, still, extra = {}, air = null) {
+  const F = FEEL, R = F.radius - SKIN, at = from(p, d), met = s => { const q = at(s); return hits(q.x, q.z, p.y, STAND, R); }, reach = air === null ? Math.max(still ? F.climbReach : 0, F.vaultReach + F.vaultRun * speed) : reachIn(speed); let start = 0, m; while (!(m = met(start)).length) if ((start += GRAIN) > reach) return null;
+  const n = nextRail(m, p, d); if (!n || Math.abs(d[n[2]]) < F.vaultTurn) return null; const [edge, end, axis, b, top] = n, high = top - p.y; if (high < F.vaultFrom || high > F.vaultTo || air !== null && !holdable(p, high, high, air)) return null;
   const c = at(edge + .01), side = axis === 'x' ? 'z' : 'x', row = hits(c.x, c.z, p.y, STAND, .6).filter(q => isRail(q) && q[axis + '0'] < b[axis + '1'] && q[axis + '1'] > b[axis + '0']), holds = (q, w = 0) => row.find(r => q[side] + w > r[side + '0'] - SKIN && q[side] + w < r[side + '1'] + SKIN); if (!holds(c, SPARE) || !holds(c, -SPARE)) return null;
   const least = still ? p.y - F.railDown : -Infinity, first = end + (F.radius + .001) / Math.abs(d[axis]), ways = []; let s = first, land; while (!(land = behind(at, s, top, p.y, least))) if ((s += GRAIN) > first + LAND) return null; ways.push([s, land]);
   while ((s += GRAIN) < Math.min(first + F.vaultFar, speed * F.vaultLeast) && (land = behind(at, s, top, p.y, least))) ways[1] = [s, land];   // quick: as far as the speed goes
   for (const [way, { to, drops }] of ways.reverse()) {
-    const lines = [-.3, 0, .3].map(w => across(b, at(0, w), d) || n), time = whole(clamp(way / Math.max(speed, F.vaultPace), F.vaultLeast, F.vaultMost)), move = settled({ dir: d, from: { ...p }, to, drops, way, time, high: high + .03, pace: speed, out: Math.max(speed, F.jog), rush: 0, e, fall: FALL, tilt: tiltOf(b, d), ...extra }, Math.max(...lines.map(l => l[1])));
+    const lines = [-.3, 0, .3].map(w => across(b, at(0, w), d) || n), time = whole(clamp(way / Math.max(speed, F.vaultPace), F.vaultLeast, F.vaultMost)), move = settled({ dir: d, from: { ...p }, to, drops, way, time, high: high + .03, pace: speed, out: Math.max(speed, F.jog), rush: 0, e, fall: FALL, tilt: tiltOf(b, d), ...air === null ? {} : { air }, ...extra }, Math.max(...lines.map(l => l[1])));
     if (!passes(move, b, axis)) continue; for (const w of PLANT) { const l = across({ ...b, [side + '0']: -1e3, [side + '1']: 1e3 }, at(0, w * e), d), s = (l[0] + l[1]) / 2, q = at(s, w * e), r = holds(q); if (r) return { ...move, hand: { ...q, y: topAt(r, q) }, near: s - Math.min(...lines.map(l => l[0])), far: Math.max(...lines.map(l => l[1])) - s }; }
   } return null;
 }
 /* A rail that is taller than that: both hands at it, or at the edge of the floor it stands on, a pull, and over it onto what is behind */
-function pull(p, d, speed, e, still, extra) {
-  const F = FEEL, R = F.radius - SKIN, at = from(p, d), meets = (s, tall) => { const q = at(s); return hits(q.x, q.z, p.y, tall, R); }, reach = Math.max(F.climbReach, F.vaultReach + F.vaultRun * speed); let start = 0, m; while (!(m = meets(start, F.climbTo + .2)).length) if ((start += GRAIN) > reach) return null;
-  const n = nextRail(m, p, d); if (!n || !start) return null; const [edge, end, axis, b, top] = n, full = top - p.y; if (full <= F.vaultTo) return null; const high = full <= F.climbTo ? full : b.y0 - p.y; if (high > F.climbTo || high < F.vaultTo) return null;
+function pull(p, d, speed, e, still, extra, air = null) {
+  const F = FEEL, R = F.radius - SKIN, at = from(p, d), meets = (s, tall) => { const q = at(s); return hits(q.x, q.z, p.y, tall, R); }, most = air === null ? F.climbTo : F.catchTo, reach = air === null ? Math.max(F.climbReach, F.vaultReach + F.vaultRun * speed) : reachIn(speed); let start = 0, m; while (!(m = meets(start, F.climbTo + .2)).length) if ((start += GRAIN) > reach) return null;
+  const n = nextRail(m, p, d); if (!n || !start) return null; const [edge, end, axis, b, top] = n, full = top - p.y; if (full <= F.vaultTo) return null; const high = full <= most ? full : b.y0 - p.y; if (high > most || high < F.vaultTo || air !== null && !holdable(p, high, full, air)) return null;
   const goes = (s, w) => { const q = at(s, w), i = at(s + .12, w); return hits(q.x, q.z, p.y, F.climbTo + .2, SKIN).some(isRail) && (high === full || Math.abs(support(i.x, i.z, b.y0) - b.y0) < .01); }, near = GRIP.find(w => goes((edge + end) / 2, w) && goes((edge + end) / 2, -w)); if (!near) return null;
   const wall = start - GRAIN; if (meets(wall, full + F.vaultRoom).length) return null; const first = end + F.radius + .001; let s = first, land; while (!(land = behind(at, s, top, top - BEHIND + DROP, still ? p.y - F.railDown : -Infinity))) if ((s += GRAIN) > first + LAND) return null;
-  const tilt = high === full ? tiltOf(b, d) : 0, move = { climb: true, over: true, rise: full - high, tilt, dir: d, from: { ...p }, to: land.to, drops: land.drops, wall, way: s, time: whole(F.climbTime + F.climbMore * full), high, pace: Math.max(0, speed), out: 0, rush: 0, e: Math.sign(tilt) || e /* on a stair the upper hand stays, the legs go over where it is lower */, fall: 0, hand: { ...at((edge + end) / 2), y: p.y + high }, near, far: s - (edge + end) / 2, ...extra }; return passes(move, b, axis) ? move : null;
+  const tilt = high === full ? tiltOf(b, d) : 0, time = whole(F.climbTime + F.climbMore * full), move = { climb: true, over: true, rise: full - high, tilt, dir: d, from: { ...p }, to: land.to, drops: land.drops, wall, way: s, time, high, pace: Math.max(0, speed), out: 0, rush: 0, e: Math.sign(tilt) || e /* on a stair the upper hand stays, the legs go over where it is lower */, fall: 0, hand: { ...at((edge + end) / 2), y: p.y + high }, near, far: s - (edge + end) / 2, ...midair(time, air), ...extra }; return passes(move, b, axis) ? move : null;
 }
 /* the hips are not let down onto the far edge, `last` metres on: going down begins later */
 function settled(m, last) { let gone = 0; while (gone < 1 && placeOf(m, gone) < last + .05) gone += .01; while (m.fall < LATEST && liftOf(m, gone) < Math.min(m.high - FEEL.vaultLow, m.high + OVER - HIPS) - 2 * CREST) m.fall += .01; return m; }
@@ -117,15 +133,15 @@ function over(p, dir, speed, e, extra = {}) {
 
 /* the way up onto what stands before p along dir, low or tall, or null */
 export function onto(p, dir, speed, e = -1, v = { x: dir.x * speed, z: dir.z * speed }) { const n = square(dir); return !zones() || dir.x * n.x + dir.z * n.z < FEEL.climbTurn ? null : bent((q, way) => up(q, n, speed, e, way), p, n, v, LOW.at); }
-function up(p, n, speed, e, extra) {
+function up(p, n, speed, e, extra, air = null) {
   const F = FEEL, all = zones(), R = F.radius - SKIN, at = from(p, n), meets = (s, y, tall) => { const q = at(s); return hits(q.x, q.z, y, tall, R); };
-  const reach = Math.max(F.climbReach, F.vaultReach + F.vaultRun * speed); let start = 0, m; while (!(m = meets(start, p.y, STAND)).length) if ((start += GRAIN) > reach) return null;
-  const b = m.map(b => [...across(b, p, n) || [Infinity], b]).sort((a, b) => a[0] - b[0])[0]; if (b.length < 4 || b[3].thin || NEVER.has(b[3].kind) || BARE.has(b[3].kind)) return null; const [edge, , , { y1: top }] = b, high = top - p.y; if (high < F.vaultFrom || high > F.climbTo) return null;
+  const reach = air === null ? Math.max(F.climbReach, F.vaultReach + F.vaultRun * speed) : reachIn(speed), tall = air === null ? STAND : F.catchTo + .1; let start = 0, m; while (!(m = meets(start, p.y, tall)).length) if ((start += GRAIN) > reach) return null;
+  const b = m.map(b => [...across(b, p, n) || [Infinity], b]).sort((a, b) => a[0] - b[0])[0]; if (b.length < 4 || b[3].thin || NEVER.has(b[3].kind) || BARE.has(b[3].kind)) return null; const [edge, , , { y1: top }] = b, high = top - p.y; if (high < F.vaultFrom || high > F.climbTo || air !== null && !holdable(p, high, high, air)) return null;
   /* deep enough to stand on, room for the body before it and on it */
   const holds = (s, w = 0, r = 0) => { const q = at(s, w); return Math.abs(support(q.x, q.z, top, r) - top) < .01; }; let deep = 0; while (deep < 2 * EDGE && holds(edge + deep + .05)) deep += .05; if (deep < LEDGE) return null;
-  const wall = Math.max(0, start - GRAIN), far = Math.min(EDGE, deep / 2), way = edge + far; if (meets(wall, p.y, high + F.vaultRoom).length) return null; for (let s = wall; s <= way + GRAIN; s += GRAIN) if (meets(Math.min(s, way), top, F.climbRoom).length) return null;
+  const wall = Math.max(0, start - GRAIN), far = Math.min(EDGE, deep / 2), way = edge + far; const low = air === null ? 0 : Math.min(0, sinks(air)); if (meets(wall, p.y + low, high - low + F.vaultRoom).length || low && meets(0, p.y + low, STAND).length) return null; for (let s = wall; s <= way + GRAIN; s += GRAIN) if (meets(Math.min(s, way), top, F.climbRoom).length) return null;
   const to = { ...at(way), y: top }; if (!holds(way, 0, F.radius * .5) || !zoneAt(all, { ...to, y: top + .3 })) return null; const near = (high > F.vaultTo ? GRIP : SIDE).find(w => holds(edge + .06, w) && holds(edge + .06, -w)); if (!near) return null;
-  return { climb: true, dir: n, from: { ...p }, to, wall, way, time: whole(F.climbTime + F.climbMore * high), high, pace: Math.max(0, speed), out: 0, rush: 0, e, fall: 0, drops: false, hand: { ...at(edge), y: top }, near, far, ...extra };
+  const time = whole(F.climbTime + F.climbMore * high); return { climb: true, dir: n, from: { ...p }, to, wall, way, time, high, pace: Math.max(0, speed), out: 0, rush: 0, e, fall: 0, drops: false, hand: { ...at(edge), y: top }, near, far, ...midair(time, air), ...extra };
 }
 /* the share of the time from which a body that lets go stands on top instead of falling */
 export const inOf = m => partsOf(m).in;
@@ -133,13 +149,13 @@ export const inOf = m => partsOf(m).in;
 /* metres along the way at the share k of the time: even, or gathering speed where she had none. Upwards: to the wall, and later onto the top. It begins and ends with the speed she has then */
 export const placeOf = (m, k) => {
   const { way, time, pace, out, wall } = m; if (!m.climb) return way * k * k * (3 - 2 * k) + time * (pace * k * (1 - k) ** 2 - out * k * k * (1 - k));
-  const C = partsOf(m); return through([[0, 0], [C.at, wall - Math.min(CREEP, wall / 2)], [C.in, wall], ...m.over ? [[C.up, lerp(wall, way, .3)]] : [], [1, way]], k, pace * time, out * time);
+  const C = partsOf(m), b = m.begin || 0, at = m.begin ? b + clamp(1.5 * wall / Math.max(pace, 2), .05, .8 * (C.in - b) * time) / time : C.at; return through([[b, 0], [at, wall - Math.min(CREEP, wall / 2)], [C.in, wall], ...m.over ? [[C.up, lerp(wall, way, .3)]] : [], [1, way]], k, pace * time, out * time);
 };
 /* metres the feet are over where they began: up, and down again until the end; into a fall it is one already */
 export function liftOf(m, k) {
-  const { high, from, to, fall, drops, rise = 0 } = m, F = FEEL, down = to.y - from.y; if (!m.climb) { const up = Math.max(.1, high - F.vaultLow); return through([[0, 0], [UP, up - 2 * CREST], [(UP + fall) / 2, up], [fall, up - 2 * CREST], [1, down]], k, 0, drops ? 2 * (down - up) / (1 - fall) : 0); }
-  const C = partsOf(m), hop = high > F.vaultTo ? Math.max(0, high - HANG) : 0, top = m.over ? high + rise - F.vaultLow : high, hangs = [[0, 0], [.04, 0], [C.at, hop]];
-  return through(m.over ? [...hangs, [C.in, top - .12], [C.up, top], [.72, top - .03], [1, down]] : [...high > F.vaultTo ? hangs : [[0, 0], [.09, .01]], [C.in, high - NEARLY], [C.up, high], [1, high]], k, 0, m.over && drops ? 2 * (down - top) / .28 : 0);
+  const { high, from, to, fall, drops, rise = 0 } = m, F = FEEL, down = to.y - from.y; if (!m.climb) { const flown = m.air === undefined ? 0 : sinks(m.air), up = Math.max(.1, high - F.vaultLow, flown + 3 * CREST); return through([[0, 0], ...m.air === undefined ? [] : [[spent(m.air) / m.time, flown]], [UP, up - 2 * CREST], [(UP + fall) / 2, up], [fall, up - 2 * CREST], [1, down]], k, (m.air || 0) * m.time, drops ? 2 * (down - up) / (1 - fall) : 0); }
+  const C = partsOf(m), hop = high > F.vaultTo ? Math.max(0, high - HANG) : 0, top = m.over ? high + rise - F.vaultLow : high, flies = m.begin !== undefined, hangs = flies ? [[m.begin, 0], [m.begin + spent(m.air) / m.time, sinks(m.air)]] : [[0, 0], [.04, 0], [C.at, hop]];
+  return through(m.over ? [...hangs, [C.in, top - .12], [C.up, top], [.72, top - .03], [1, down]] : [...high > F.vaultTo || flies ? hangs : [[0, 0], [.09, .01]], [C.in, high - NEARLY], [C.up, high], [1, high]], k, (m.air || 0) * m.time, m.over && drops ? 2 * (down - top) / .28 : 0);
 }
 /* A number that goes through [share of the time, value], …: its speed never jumps and it never goes beyond two neighbours, so it only rests where it turns round
    (monotone cubic pieces, Fritsch and Butland). v0, v1: its speed at both ends, for a whole time */
@@ -165,5 +181,5 @@ export function headOf(m, t) { const { hip, lean } = bodyOf(m, clamp(t / m.time,
 /* where the feet are t seconds into the move */
 export function wayOf(m, t) {
   const k = clamp(t / m.time, 0, 1), s = placeOf(m, k), b = m.base || m.from, q = { x: b.x + m.dir.x * s, y: m.from.y + liftOf(m, k), z: b.z + m.dir.z * s };
-  if (m.aside && k < m.turn) { const w = k / m.turn, u = 1 - w, a = u * u * (1 + 2 * w), d = w * u * u; q.x += m.aside.x * a + m.drift.x * d; q.z += m.aside.z * a + m.drift.z * d; } return q;
+  if (m.aside && k < m.turn) { const b = m.begin || 0, w = Math.max(0, k - b) / (m.turn - b), u = 1 - w, a = u * u * (1 + 2 * w), d = w * u * u; q.x += m.aside.x * a + m.drift.x * d; q.z += m.aside.z * a + m.drift.z * d; } return q;
 }

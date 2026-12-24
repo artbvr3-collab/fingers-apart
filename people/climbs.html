@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<base href="../">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Climb viewer</title>
+<link rel="icon" href="icon.png">
+<style>
+  * { box-sizing: border-box; } html, body { margin: 0; height: 100%; overflow: hidden; background: #0b1c2a; color: #eef4f6; font: 600 16px/1.35 system-ui, sans-serif; }
+  canvas { position: fixed; inset: 0; width: 100%; height: 100%; }
+  #time { position: fixed; top: 20px; left: 24px; padding: 10px 16px; border-radius: 10px; background: #0b1c2ae0; font-size: 28px; font-variant-numeric: tabular-nums; } #time small { display: block; font-size: 15px; opacity: .75; }
+  #marks { position: fixed; top: 20px; right: 24px; width: min(340px, 45vw); padding: 14px 16px; border-radius: 10px; background: #0b1c2ae0; } #marks p { margin: 0 0 10px; font-weight: 500; } #marks textarea { width: 100%; height: 110px; resize: none; font: 500 14px/1.4 ui-monospace, monospace; color: inherit; background: #ffffff12; border: 1px solid #ffffff40; border-radius: 6px; padding: 8px; }
+  #bar { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); width: min(1100px, 96vw); padding: 14px 18px; border-radius: 12px; background: #0b1c2ae0; } #line { width: 100%; margin: 0 0 12px; accent-color: #f2b632; height: 24px; display: block; }
+  #rows { display: flex; flex-wrap: wrap; gap: 10px 26px; justify-content: center; } #rows div { display: flex; flex-wrap: wrap; gap: 6px; }
+  button { font: inherit; color: inherit; padding: .45em .85em; border: 1px solid #ffffff40; border-radius: 7px; background: none; cursor: pointer; } button[aria-pressed=true], #weird { background: #f2b632; border-color: #f2b632; color: #0b1c2a; } button:focus-visible, input:focus-visible, textarea:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+  @media (max-width: 800px) { html, body { font-size: 13px; } #marks { top: 90px; } }
+</style>
+</head>
+<body>
+<canvas id="view" aria-label="One climbing move, again and again"></canvas>
+<div id="time"></div>
+<div id="marks"><p>Pause where she looks weird and press the yellow button. Then copy this into the chat.</p><textarea id="list" aria-label="Weird moments"></textarea><div style="display:flex;gap:8px;margin-top:8px"><button id="weird" type="button">Weird here</button><button id="copy" type="button">Copy</button></div></div>
+<div id="bar"><input id="line" type="range" min="0" max="1000" value="0" aria-label="Moment of the move"><div id="rows"></div></div>
+<script type="module">
+/* One move at a time, worked out once with the game's own rules and figure and then shown like a film: slowly, frame by frame, from any side.
+   URL: ?move=climb&view=side&skin=hero&speed=0.25 */
+import { Scene } from './js/scene.js';
+import { Player } from './js/core/player.js';
+import { setLevel } from './js/core/world.js';
+import { figure } from './js/figure.js';
+import { SKINS } from './js/skins.js';
+import { DAY } from './js/gl.js';
+
+const H = 1 / 240, FPS = 120, $ = id => document.getElementById(id), canvas = $('view'), scene = new Scene(canvas), q = new URLSearchParams(location.search);
+const box = (kind, z0, z1, y0, y1, more = {}) => ({ kind, x0: -2, x1: 2, z0, z1, y0, y1, ...more }), rail = (z, floor) => box('rail', z - .04, z + .04, floor, floor + 1.1, { thin: true });
+/* what stands there; the near side of everything is at z = 0 and she comes from +z. press: metres before it */
+const MOVES = {
+  crate: { name: 'Up on a crate', solid: [box('crate', -1.4, 0, 0, 1.2)], press: .75 }, climb: { name: 'Pull-up', solid: [box('stack', -1.6, 0, 0, 2.4)], press: .65 }, vault: { name: 'Vault', solid: [box('crate', -1.2, 0, 0, 1.2)], press: .95, sprint: true },
+  catch: { name: 'Catch in the air', solid: [box('stack', -1.6, 0, 0, 2.9)], press: 1.2 }, low: { name: 'Low rail', solid: [rail(-.04, 0)], press: .75 }, high: { name: 'High rail', solid: [box('deck', -6, 0, 0, 1), rail(-.04, 1)], press: .65 },
+};
+const CHOICES = { move: Object.entries(MOVES).map(([k, m]) => [k, m.name]), view: [['side', 'Side'], ['other', 'Other side'], ['back', 'Behind'], ['front', 'Front']], skin: [['detective', 'Detective'], ['hero', 'Scavenger']], speed: [['1', 'Full speed'], ['0.25', 'Slow'], ['0.1', 'Very slow']] };
+const now = Object.fromEntries(Object.entries(CHOICES).map(([k, c]) => [k, c.some(o => o[0] === q.get(k)) ? q.get(k) : k === 'speed' ? '0.25' : c[0][0]])); let film = null, at = 0, playing = true;
+for (const [k, list] of [...Object.entries(CHOICES), ['play', [['play', 'Pause'], ['less', '◀ Frame'], ['more', 'Frame ▶']]]]) {
+  const row = document.createElement('div'); for (const [id, text] of list) { const b = document.createElement('button'); b.type = 'button'; b.textContent = text; b.id = `${k}-${id}`;
+    if (k === 'play') b.onclick = () => { if (id === 'play') play(!playing); else { play(false); at = Math.max(0, Math.min(film.length - 1, Math.floor(at) + (id === 'more' ? 2 : -2))); } }; else { b.setAttribute('aria-pressed', now[k] === id); b.onclick = () => { now[k] = id; for (const o of row.children) o.setAttribute('aria-pressed', o === b); if (k === 'move' || k === 'skin') { film = null; } }; } row.append(b); } $('rows').append(row);
+}
+const play = on => { playing = on; $('play-play').textContent = on ? 'Pause' : 'Play'; };
+$('line').oninput = e => { play(false); if (film) at = e.target.value / 1000 * (film.length - 1); };
+addEventListener('keydown', e => { if (e.target.id === 'list') return; if (e.key === ' ') { e.preventDefault(); play(!playing); } if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { e.preventDefault(); play(false); at = Math.max(0, Math.min(film.length - 1, Math.floor(at) + (e.key === 'ArrowRight' ? 2 : -2))); } });
+const label = () => `${MOVES[now.move].name}, ${film[Math.floor(at)].t.toFixed(2)} s, from the ${now.view}, ${now.skin}`;
+$('weird').onclick = () => { if (!film) return; play(false); const t = $('list'); t.value += (t.value && !t.value.endsWith('\n') ? '\n' : '') + label() + ': '; t.focus(); t.scrollTop = 1e6; };
+$('copy').onclick = async () => { try { await navigator.clipboard.writeText($('list').value); } catch { $('list').select(); document.execCommand('copy'); } $('copy').textContent = 'Copied'; setTimeout(() => { $('copy').textContent = 'Copy'; }, 1500); };
+
+/* the whole move, once: her own steps, the pose of every picture kept */
+function shoot() {
+  const M = MOVES[now.move], worn = SKINS.find(s => s.id === now.skin), P = new Player(0, 4), pose = {}, out = []; setLevel({ solid: M.solid, shut: [], ramps: [], base: 0, zones: [{ id: 'all', rect: [-50, -50, 50, 50, -10, 50] }] }); P.p = { x: 0, y: 0, z: M.sprint ? 4.6 : 2.6 }; P.yaw = P.body = 0; P.weapon = 1; let pressed = M.sprint ? ['sprint'] : [], done = false, begun = null, end = null;
+  for (let i = 0; i < 240 * 6; i++) {
+    if (!done && P.p.z <= M.press) { pressed = ['jump']; done = true; } const free = end !== null && i > end + (M.solid.length === 1 && M.solid[0].thin || M.sprint || now.move === 'high' ? 1e9 : 0);
+    P.step(H, { x: 0, y: free ? 0 : -1, held: {}, pressed }, () => {}); pressed = []; if (P.state !== 'run' && begun === null) begun = i; if (begun !== null && end === null && P.state === 'run') end = i;
+    if (i % 2 === 0) { figure(P, { ...P.p }, 2 * H, Object.assign(pose, { manner: worn.manner, sling: worn.sling })); if (begun !== null ? true : done || P.p.z < M.press + .9) out.push({ i, p: { ...P.p }, P: Object.assign(Object.create(Player.prototype), P, { p: { ...P.p }, v: { ...P.v } }), pose: { ...pose, bones: pose.bones.slice(), rough: pose.rough?.map(r => r && { ...r }) } }); }
+    if (end !== null && i > end + 150) break;
+  }
+  setLevel(null); const zero = begun ?? out[0].i; for (const f of out) f.t = (f.i - zero) * H; out.length_ = end === null || begun === null ? null : (end - begun) * H; return out;
+}
+const FOV = 30 * Math.PI / 180; let last = performance.now();
+function draw(dt) {
+  scene.dress(SKINS.findIndex(s => s.id === now.skin)); if (!scene.ready() || scene.r.people.worn !== now.skin) { $('time').textContent = 'Loading…'; return; } if (!film) { film = shoot(); at = Math.min(at, film.length - 1); }
+  if (playing) { at += dt * FPS * +now.speed; if (at >= film.length - 1) at = 0; } const f = film[Math.floor(at)]; $('line').value = at / (film.length - 1) * 1000; $('time').innerHTML = `${f.t.toFixed(2)} s<small>${film.length_ ? `the move takes ${film.length_.toFixed(2)} s` : 'no move: a plain jump'}</small>`;
+  const k = Math.min(devicePixelRatio || 1, 2, Math.sqrt(3.2e6 / (innerWidth * innerHeight))); scene.r.size(innerWidth * k, innerHeight * k, 1); scene.people = []; scene.rough = []; scene.person('hero', f.P, f.p, f.pose);
+  const high = Math.max(...MOVES[now.move].solid.map(b => b.y1)), mid = [0, .55 + high * .38, -.3], far = 5.6 + high * .8, dir = { side: [far, .4, 0], other: [-far, .4, 0], back: [1.1, .9, far], front: [-1.1, .9, -far] }[now.view], eye = mid.map((v, i) => v + dir[i]), d = mid.map((v, i) => v - eye[i]), l = Math.hypot(...d), items = [], cube = (x, y, z, w, h, e, t) => items.push({ mesh: scene.cap2, m: new Float32Array([w, 0, 0, 0, 0, h, 0, 0, 0, 0, e, 0, x, y, z, 1]), size: [w, h, e], tint: t });
+  for (let i = -8; i < 8; i++) cube(0, -.1, i + .5, 14, .2, .985, i & 1 ? [.20, .25, .28] : [.26, .32, .35]);
+  const near = now.view === 'side' ? -1 : now.view === 'other' ? 1 : 0;   // from the side the thing ends in the middle, so that it hides no leg
+  for (const b of MOVES[now.move].solid) { const x0 = near < 0 ? -1.6 : near ? -.02 : -1.6, x1 = near < 0 ? .02 : 1.6, w = x1 - x0, x = (x0 + x1) / 2; if (b.thin) { cube(x, b.y1 - .03, (b.z0 + b.z1) / 2, w, .06, .06, [.75, .55, .1]); for (let i = 0; i <= 4; i++) cube(x0 + .03 + (w - .06) * i / 4, (b.y0 + b.y1) / 2, (b.z0 + b.z1) / 2, .04, b.y1 - b.y0, .04, [.3, .3, .32]); } else cube(x, (b.y0 + b.y1) / 2, (b.z0 + b.z1) / 2, w, b.y1 - b.y0, b.z1 - b.z0, [.22, .36, .5]); }
+  scene.clock = (scene.clock || 0) + dt; scene.r.frame({ eye, f: d.map(v => v / l), up: [0, 1, 0], fovY: FOV, focus: mid, items, people: scene.people, rough: scene.rough, light: DAY, flashes: [], detail: 2, bright: 1, time: scene.clock });
+}
+window.climbs = { now, get film() { return film; }, set(k, v) { $(`${k}-${v}`).click(); }, at(t) { play(false); at = film.findIndex(f => f.t >= t); }, draw };
+function frame(t) { requestAnimationFrame(frame); const dt = Math.min(.05, Math.max(0, (t - last) / 1000)); last = t; if (!document.hidden) draw(dt); }
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>

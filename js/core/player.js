@@ -5,7 +5,7 @@
 import { ease, lerp, smooth, wrap, clamp } from './util.js';
 import { slope, support, resolve, hits, floor, headroom, stairAt, RISE } from './world.js';
 import { BATON } from './melee.js';
-import { ahead as overIt, onto, inOf, bodyOf, wayOf, PALM } from './vault.js';
+import { ahead as overIt, onto, caught, inOf, bodyOf, wayOf, PALM } from './vault.js';
 
 /* Speeds, slide, roll and camera follow the owner's recording of ARC Raiders (notes/arc-raiders.md), in metres of a person 1.8 tall */
 export const FEEL = {
@@ -36,6 +36,9 @@ export const FEEL = {
   /* only out of a sprint: slower than `vaultFast` she gets up onto it, if it can be stood on. A way up: metres high at most, from how far away, how straight
      (as vaultTurn), room over the top; seconds, and more for every metre; the share of the hips' way down that the camera takes */
   vaultFast: 3.4, climbTo: 2.5, climbReach: .45, climbTurn: .766, climbRoom: 1.85, climbTime: .48, climbMore: .28, eyeClimb: .9,
+  /* in the air her hands take what comes within reach, if Jump took her there or is held (vault.js, caught()). Metres: from the feet up to the hands at most, vaultFrom at least;
+     from how far away, and more for every m/s; m/s²: how quickly the arms take a fall; seconds until she takes the same edge again after letting go; the stick is pulled back so far */
+  catchTo: 2, catchReach: .2, catchRun: .06, catchDrag: 40, catchAgain: .4, pullBack: .5,
   railDown: 1.3,                              // over a rail only by looking at it: the floor behind is no more metres down. Pushed over it she goes, however deep
   letGo: .1,                                  // the stick is let go; between this and `push` it is on its way
   edge: .5,                                   // up on top, the push that brought her there ends so many metres before a drop
@@ -82,7 +85,7 @@ export class Player {
     this.melee = null;                                            // a blow with the baton: { t, n: which one in a row, e: the hand, leap }, see melee.js
     this.weapon = 0; this.ammo = WEAPONS.map(w => w.mag); this.reload = 0; this.swap = 0; this.cool = 0; this.kick = 0; this.shots = 0; this.load = null;
     this.buf = { jump: 0, roll: 0, slide: 0, fire: 0, swap: 0, reload: 0, melee: 0 }; this.tap = { left: 0, speed: 0, sprint: false }; this.heard = []; this.from = this.rest = 0; this.flow = false;   // the last press of crouch; the speed before a double press; what was pressed, a double press as a roll; the pause after a roll; running on out of one
-    this.move = null; this.stay = null;                                             // the way over something low (vault.js); `back`: a gate has closed where it ends
+    this.move = null; this.stay = null; this.leapt = false; this.loose = null;                                             // the way over something low (vault.js); `back`: a gate has closed where it ends; leapt: Jump brought her into the air; loose: the edge she has let go, { hand, dir, left: seconds }
     this.airTime = 0; this.hp = 100; this.shield = 0; this.hurt = 9; this.down = 0;
   }
   get tall() { const F = FEEL; return this.state === 'roll' ? F.low : this.move ? this.move.climb && (this.time < this.move.time * .62 || this.time > this.move.time * .9) ? F.tall : F.vaultTall : this.state === 'slide' ? lerp(F.tall, F.low, Math.min(1, this.time / F.slideIn)) : lerp(F.tall, F.squat, smooth(0, 1, this.low)); }
@@ -118,10 +121,10 @@ export class Player {
      top is the stick's (x, z, in the world) until the body moves in. Before it does, crouch, a knockdown and a gate that closes up there make her let go */
   carried(h, emit, x, z) {
     const F = FEEL, { p, v, move: m } = this; if (m.back) this.time -= 2 * h; else if (hits(m.to.x, m.to.z, m.to.y, F.tall, F.radius - .02).length) { if (!m.climb) m.back = true; else if (this.time < m.time * inOf(m)) return this.drop(emit); }
-    if (m.climb && (this.buf.slide || this.down > 0) && this.time < m.time * inOf(m)) { this.buf.slide = 0; return this.drop(emit); }
+    if (m.climb && (this.buf.slide || this.down > 0 || x * m.dir.x + z * m.dir.z < -F.pullBack) && this.time < m.time * inOf(m)) { this.buf.slide = 0; return this.drop(emit); }
     if (m.climb && this.time < m.time * inOf(m)) m.out = F.jog * Math.max(0, x * m.dir.x + z * m.dir.z); const q = wayOf(m, this.time); v.x = (q.x - p.x) / h; v.y = (q.y - p.y) / h; v.z = (q.z - p.z) / h; Object.assign(p, q); if (!m.back && this.time - h < m.time * PALM && this.time >= m.time * PALM) emit('palm');
     if (m.back ? this.time > 0 : this.time < m.time - 1e-6) return;
-    const on = m.back ? 0 : m.out; v.x = m.dir.x * on; v.z = m.dir.z * on; if (m.back || !m.drops) { v.y = 0; emit('land'); } else { this.grounded = false; this.airTime = 9; }
+    const on = m.back ? 0 : m.out; v.x = m.dir.x * on; v.z = m.dir.z * on; if (m.back && m.air !== undefined) { v.y = 0; this.grounded = false; this.airTime = 9; } else if (m.back || !m.drops) { v.y = 0; emit('land'); } else { this.grounded = false; this.airTime = 9; this.leapt = true; }
     this.go('run'); if (m.climb && !m.over && !m.back) this.stay = { dir: m.dir, stick: null }; this.unready = F.raise; if (this.buf.fire) this.buf.fire = F.raise + F.buffer; return on;
   }
   /* Up on top she stays: the push that brought her there takes her to the edge, not over it, wherever she looks and also along a wall she is pushed against.
@@ -132,7 +135,12 @@ export class Player {
     stay.on = true; if (m <= F.push) return true; const drops = (a, b) => support(p.x + a * F.edge, p.z + b * F.edge, p.y, 0) < p.y - .4, q = { x: p.x + X * .02, y: p.y, z: p.z + Z * .02 }; resolve(q, { x: 0, y: 0, z: 0 }, F.radius, this.tall);
     const a = q.x - p.x, b = q.z - p.z, far = Math.hypot(a, b), sp = this.speed; return drops(X, Z) || far > 1e-4 && drops(a / far, b / far) || sp > .5 && drops(v.x / sp, v.z / sp);   // where the stick points, where a wall sends her, where she still goes
   }
-  drop(emit) { this.go('run'); this.v.x = this.v.y = this.v.z = 0; this.grounded = false; this.airTime = 9; this.unready = FEEL.raise; emit('drop'); }
+  /* in the air: what her hands get hold of, if she wants to go there; x, z: where the stick points, of length 1 */
+  grabs(x, z, held) {
+    const { buf, loose: l } = this; if (!(this.leapt || held.jump || buf.jump) || held.slide || buf.slide) return null; const m = caught(this.p, { x, z }, this.v, -this.shoulder);
+    return m && l && m.dir.x * l.dir.x + m.dir.z * l.dir.z > .9 && Math.abs(m.hand.y - l.hand.y) < .05 && Math.abs((m.hand.x - l.hand.x) * l.dir.x + (m.hand.z - l.hand.z) * l.dir.z) < .1 ? null : m;
+  }
+  drop(emit) { this.loose = { hand: this.move.hand, dir: this.move.dir, left: FEEL.catchAgain }; this.leapt = false; this.go('run'); this.v.x = this.v.y = this.v.z = 0; this.grounded = false; this.airTime = 9; this.unready = FEEL.raise; emit('drop'); }
 
   /* in: { x, y (−1..1, up on the stick is −1), held: {}, pressed: [] }; emit(name, data) tells sound and picture */
   step(h, input, emit) {
@@ -151,7 +159,7 @@ export class Player {
       if (a === 'sprint' && !this.healing) { this.sprint = true; this.want = 0; }
       if (a === 'shoulder') { this.shoulder = -this.shoulder; emit('shoulder'); }
     }
-    this.time += h; this.heavy = Math.max(0, this.heavy - h);
+    this.time += h; this.heavy = Math.max(0, this.heavy - h); if (this.loose && (this.loose.left -= h) <= 0) this.loose = null;
 
     const m = Math.min(1, Math.hypot(x, y)), s = Math.sin(this.yaw), c = Math.cos(this.yaw);
     const wx = m ? (x * c - y * s) / Math.hypot(x, y) : 0, wz = m ? (x * s + y * c) / Math.hypot(x, y) : 0, push = m > F.push;   // where the stick points in the world
@@ -167,12 +175,12 @@ export class Player {
     const free = this.state === 'run' || this.state === 'slide', ready = free && !this.heavy && !this.spring, roof = headroom(p.x, p.z, p.y, F.radius + .03);   // under something low nobody jumps or stands up
     let over = null; if (buf.jump && ready && this.grounded && this.state === 'run') {   // over it in a sprint, else up onto it; what nobody can stand on is vaulted by whoever moves, a rail also by who stands before it. Without the stick the look says where
       const to = push ? { x: wx, z: wz } : { x: s, z: -c }, args = [p, to, Math.max(0, v.x * to.x + v.z * to.z), -this.shoulder], vaults = () => overIt(...args, !push, v), climbs = () => onto(...args, v); over = this.running && this.speed > F.vaultFast ? vaults() || climbs() : climbs() || vaults();
-    }   // before the next line: it needs less room above than a jump
+    } else if (push && !this.grounded && !this.spring && this.state === 'run') over = this.grabs(wx, wz, held);   // before the next line: it needs less room above than a jump
     if (roof < F.tall + F.jump && !this.move) buf.jump = 0;
     if (buf.roll && this.grounded && ready && !this.rest) {
       this.dir = push ? this.rolling(wx, wz) : this.rolling(s, -c); buf.roll = buf.slide = 0; this.go('roll'); emit('roll');
     } else if (over) {
-      over.rush = this.rush; buf.jump = buf.slide = 0; this.want = this.goal = 0; this.go(over.climb ? 'climb' : 'vault', over); this.time = h; emit(this.state, { time: over.time, tall: over.high > F.vaultTo });
+      over.rush = this.rush; buf.jump = buf.slide = 0; this.want = this.goal = 0; this.go(over.climb ? 'climb' : 'vault', over); this.time = (over.begin || 0) * over.time + h; this.grounded = true; emit(this.state, { time: over.time, tall: over.high > F.vaultTo });
     } else if (buf.jump && ready && (this.grounded || this.airTime < F.coyote)) {
       this.spring = this.low > .5 ? F.windupLow : F.windup; this.want = this.goal = 0; buf.jump = 0; emit('spring');
     } else if (buf.slide && this.grounded && this.state === 'run' && !this.spring) {
@@ -181,7 +189,7 @@ export class Player {
       } else { buf.slide = 0; this.want = 1 - this.want; if (this.want) this.sprint = false; }
     } else if (buf.slide && this.state === 'slide' && pressed.includes('slide')) { buf.slide = 0; this.time = F.slideTime; }   // a second press gets up early
     if (this.spring > 0 && (this.spring -= h) <= 0) {
-      this.spring = 0; v.y = Math.sqrt(2 * F.gravity * F.jump); this.grounded = false; this.airTime = 9; if (this.state === 'slide') this.settle(.6, 0); emit('jump');
+      this.spring = 0; v.y = Math.sqrt(2 * F.gravity * F.jump); this.grounded = false; this.leapt = true; this.airTime = 9; if (this.state === 'slide') this.settle(.6, 0); emit('jump');
     }
     if (this.low === this.goal && this.want !== this.goal && this.state === 'run' && (this.want || roof >= F.tall)) { this.goal = this.want; emit(this.goal ? 'crouch' : 'stand'); }
     if (!this.goal && this.low && roof < lerp(F.tall, F.squat, smooth(0, 1, this.low)) + .06) this.goal = 1;   // on the way up it met a ceiling: down again, `want` stands up behind it
@@ -214,7 +222,7 @@ export class Player {
       if (!this.grounded) { const g = v.y > 0 ? F.gravity : F.fall; p.y += v.y * h - g * h * h / 2; v.y -= g * h; this.airTime += h; }
       p.x += v.x * h; p.z += v.z * h; resolve(p, v, F.radius, this.tall);
       const ground = support(p.x, p.z, p.y, F.radius * .5);
-      if (this.grounded) { if (p.y - ground > .32) { this.grounded = false; this.airTime = 0; v.y = 0; } else p.y = ground; }
+      if (this.grounded) { if (p.y - ground > .32) { this.grounded = this.leapt = false; this.airTime = 0; v.y = 0; } else p.y = ground; }
       else if (v.y <= 0 && p.y <= ground) { this.dip = Math.min(.2, -v.y * .024); if (v.y < -4) this.heavy = F.landing; p.y = ground; v.y = 0; this.grounded = true; this.airTime = 0; emit('land'); }
     }
 
