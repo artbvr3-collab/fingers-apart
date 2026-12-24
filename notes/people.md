@@ -22,21 +22,15 @@ now 2 to 3 cm larger than what is seen on each side.
 - The figures are made by workers (`js/maker.js`), one each, as soon as the page is open, about 1.1 s; a run that starts earlier waits with “Getting ready” instead of standing still for 1.6 s. Without workers `People.make` does it in the page.
 - To look at it: `node tools/strip.mjs OUT.png factory/dock fire=0 do=sprint step=48 n=11` (also `side`, `run`, `sprint+roll`).
 
-## Skins of the hero (T-539, 2026-12-24)
-Six looks to choose from in the menu and in the settings (`skin`, a number): 0 Scavenger, the first one; 1 Lightkeeper, yellow oilskin coat with hood and cape, dry bag, rolled tarpaulin,
-lantern and rope; 2 Night diver, black rubber and deep teal, sealed helmet, two slim bottles, bands that throw light back, made for the dark maps; 3 Dune courier, wound scarf, poncho with
-woven bands, basket with parcels; 4 Operative (T-540), the first woman: a close dark suit under a light plate carrier, flat hard pack, holster, fair hair tied high; 5 Detective (T-540), a finished model, see below. The sculpted ones are all in `js/skins.js`, the first one still in `js/models.js`; the names stand in `js/core/settings.js` in the same order. New ones go to the end, a save keeps the number; a number that is not there means the first.
-- Only looks: body, height, hands and lamps come from the same parts, `models.test.mjs` checks that, the triangles (95 to 99 thousand each) and that nothing is as red as an enemy.
-- In the game the player is always the look `hero`; `People.model` says what that is. Only the chosen skin is made (`People.dress`); another one is made in small steps in the menu while the old one stays on,
-  and `ready` finishes it before a run. What was made once stays on the card until the page is closed.
-- `back` of a skin has to hold everything that stands out from the body (coat, poncho, pack), else a pale patch of edge light lies on it in the dark. `tint` are the colours in the mirrors on the floor.
-- The skirt of the coat follows the thighs (slits before and behind), the poncho follows the arms with wider shares than a sleeve; under the arm it is filled up, else its hem tears. A thin shell needs walls of
-  two cells or it gets pimples. Straps need the shape they really lie on as `under`, else their edges float.
-- The operative has a body of her own (`SLIM`, `LEAN`, `LIMBS`) on the same bones, so everything that lies on her is grown from those shapes, never from `COAT` or `LEGS`. Sporty and covered on purpose: carrier, flaps and pouches lie over the suit.
-- The player has no light on the edges any more, with any skin (owner, 2026-12-24, T-540: `RIM` in `js/scene.js` is black, only the small share of the own colour stays, so that nobody is lost in the dark). It made everybody look like plastic. Enemies keep theirs.
-- Tried and dropped (T-540): relief of cloth and metal in the shader. Free, but hardly to be seen at play distance; more triangles would not be seen either. Silhouette, contrast between parts and the missing edge light do the work.
-- Known: in a sprint the coat tail of the lifted leg goes up with the thigh like a stiff flap.
-- To look at one: `skin=2` for `strip.mjs`, `SKIN=2` for `look.mjs`.
+## Characters of the player (T-539, T-540, 2026-12-24)
+Two, chosen in the menu and in the settings (`skin`, a number): 0 Scavenger, the first one, sculpted in `js/models.js`; 1 Detective, a finished model, see below. The list is in `js/skins.js`, the names in
+`js/core/settings.js` in the same order. Lightkeeper, Night diver, Dune courier and Operative were taken out at the owner's wish on 2026-12-24 (they are in the history before that day); `recast` turns the number of an older save into the new one.
+- Only looks: body, height and hands come from the same parts, `models.test.mjs` checks that and that nothing is as red as an enemy.
+- In the game the player is always the look `hero`; `People.model` says what that is. Only the chosen one is made (`People.dress`), the old one stays on until the new one is there.
+- `back` has to hold everything that stands out from the body (pack), else a pale patch of edge light lies on it in the dark. `tint` are the colours in the mirrors on the floor.
+- The player has no light on the edges (owner, 2026-12-24, T-540: `RIM` in `js/scene.js` is black, only the small share of the own colour stays, so that nobody is lost in the dark). It made everybody look like plastic. Enemies keep theirs.
+- Tried and dropped (T-540): relief of cloth and metal in the shader. Free, but hardly to be seen at play distance; more triangles would not be seen either.
+- To look at the Detective: `skin=1` for `strip.mjs`, `SKIN=1` for `look.mjs`.
 
 ## Finished models (T-540, 2026-12-24)
 The owner saw the Operative and a sculpted pilot in anime style and called both “Minecraft”; the first finished model was taken into the game the same day. So: no more sculpting of people, take models by artists.

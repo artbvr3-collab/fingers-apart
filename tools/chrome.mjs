@@ -1,5 +1,6 @@
 /* A headless Chrome with a pretend gamepad: node only, nothing to install.
      const c = await open(); const p = await c.page(); await p.go(); await p.eval('...'); await p.shot('a.png'); await c.close();
+   p.key('ArrowDown') is a real press of a key: the browser lets the page do what needs one.
    In the page: __pad.on = true connects the pad, __pad.b[i] / __pad.a[i] are its buttons and axes,
    __bot(options) lets tests/bot.mjs play through that pad, __times collects frame times. */
 import { spawn } from 'node:child_process';
@@ -50,7 +51,7 @@ export async function open({ show = false, flags = [] } = {}) {
       hear.add(d => { if (d.sessionId !== sessionId) return; if (d.method === 'Page.loadEventFired') loaded?.(); if (d.method === 'Runtime.exceptionThrown') errors.push(d.params.exceptionDetails.exception?.description || d.params.exceptionDetails.text); if (d.method === 'Runtime.consoleAPICalled' && ['error', 'warning'].includes(d.params.type)) errors.push(d.params.args.map(a => a.value ?? a.description).join(' ')); if (d.method === 'Log.entryAdded' && d.params.entry.level === 'error') errors.push(d.params.entry.text); });
       for (const x of ['Page', 'Runtime', 'Log']) await cmd(x + '.enable'); const size = (w, h, dpr = 1) => cmd('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: dpr, mobile: false }); await size(w, h, dpr); await cmd('Emulation.setFocusEmulationEnabled', { enabled: true }); await cmd('Page.addScriptToEvaluateOnNewDocument', { source: PAD });
       const evaluate = async code => { const r = await cmd('Runtime.evaluate', { expression: code, awaitPromise: true, returnByValue: true }); if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description || r.exceptionDetails.text); return r.result.value; };
-      return { errors, size, eval: evaluate, async go(q = '') { const done = new Promise(r => { loaded = r; }); await cmd('Page.navigate', { url: `http://127.0.0.1:${port}/${q}` }); await done; await until(() => evaluate('!!window.trainer'), 10000, 'page').catch(e => { throw new Error(`${e.message}: ${errors.join('\n')}`); }); await sleep(200); },
+      return { errors, size, eval: evaluate, async key(key) { for (const type of ['keyDown', 'keyUp']) await cmd('Input.dispatchKeyEvent', { type, key, code: key, windowsVirtualKeyCode: { ArrowDown: 40, Escape: 27 }[key] || 0 }); }, async go(q = '') { const done = new Promise(r => { loaded = r; }); await cmd('Page.navigate', { url: `http://127.0.0.1:${port}/${q}` }); await done; await until(() => evaluate('!!window.trainer'), 10000, 'page').catch(e => { throw new Error(`${e.message}: ${errors.join('\n')}`); }); await sleep(200); },
         async shot(file) { const { data } = await cmd('Page.captureScreenshot', { format: 'png' }); fs.writeFileSync(file, Buffer.from(data, 'base64')); } };
     }
     return { page, close, dir, pids: [web.pid, app.pid] };

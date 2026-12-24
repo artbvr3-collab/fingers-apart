@@ -18,8 +18,8 @@
 - [ ] T-535 Feel of ARC Raiders: look, camera, speeds, Anvil — everything is in and measured in the owner's recording; also a difficulty only the player changes, better aim, enemies that never get stuck; open until the owner has played it and heard the new Anvil. Not in the recording, so by eye: Anvil from the hip and crouched, aimed walk, roll on the spot. Known: with the back to a wall the hero fades, crouched camera lower than theirs because of the low cover (`notes/arc-raiders.md`, `notes/anvil.md`, `notes/people.md`, `notes/enemies.md`)
 - [ ] T-537 Third main map — Orrin Quay, a ferry terminal at sunrise, with a team that roams the great hall; everything is in, open until the owner has played it (`js/core/quay.js`, `js/core/roam.js`, `notes/sites.md`)
 - [ ] T-538 Fourth main map, the dark one — Kelder Cistern, a drained reservoir with a pump station; everything is in, open until the owner has played it: too dark or not (lamps and `fill` in `js/core/cistern.js`), hard at level 6 (`notes/sites.md`)
-- [ ] T-539 Skins for the hero — Lightkeeper, Night diver and Dune courier beside the Scavenger, chosen in the menu; open until the owner has seen them; the coat tail of the Lightkeeper is stiff in a sprint (`js/skins.js`)
-- [ ] T-540 Better looking people — the hero without the edge light, the Operative and the Detective (a finished model) are in, the picture is sharper; open until the owner has played with her; next, if wanted: finished models for the enemies (`notes/people.md`)
+- [ ] T-540 Better looking people — the hero without the edge light, the Detective (a finished model) beside the Scavenger, the other four are out, the picture is sharper; open until the owner has played with her; next, if wanted: finished models for the enemies (`notes/people.md`)
+- [ ] T-541 New menu, full screen, sound without a click — the chosen building with the player behind the menu, settings in blocks, full screen and sound with the first press; open until the owner has tried it with a real pad in their browser (`notes/menu.md`)
 
 ## Next
 

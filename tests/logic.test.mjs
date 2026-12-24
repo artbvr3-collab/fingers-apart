@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { deadzone, curve, lookRate } from '../js/core/stick.js';
 import { family, buttonName, Buttons, Capture, assign, defaults, moved, pressName, pressure, pushedAxis } from '../js/core/bindings.js';
-import { UNIT, SETTINGS, cleanSettings, defaultSettings, upgrade, verticalFov } from '../js/core/settings.js';
+import { UNIT, SETTINGS, cleanSettings, defaultSettings, upgrade, recast, BLOCKS, verticalFov } from '../js/core/settings.js';
 import { Judge } from '../js/core/judge.js';
 import { TaxMeter, taxTable, MIN_PRESSES } from '../js/core/tax.js';
 import { Difficulty, nextStart, tune, commandSet, unlocked, PER_RUN, MAX } from '../js/core/difficulty.js';
@@ -30,8 +30,9 @@ test('look: separate axes, aiming multiplier, inverted Y', () => {
 });
 
 test('a skin that is not there, or an old save without one, is the first skin', () => {
-  assert.equal(cleanSettings({}).skin, 0); assert.equal(cleanSettings({ skin: 2 }).skin, 2); for (const skin of [-1, 99, 1.5, '1', null, NaN]) assert.equal(cleanSettings({ skin }).skin, 0, `${skin}`);
+  assert.equal(cleanSettings({}).skin, 0); assert.equal(cleanSettings({ skin: 1 }).skin, 1); assert.deepEqual([0, 1, 4, 5].map(skin => recast({ skin }).skin), [0, 0, 0, 1], 'saves from the time of six'); for (const skin of [-1, 2, 99, 1.5, '1', null, NaN]) assert.equal(cleanSettings({ skin }).skin, 0, `${skin}`);
 });
+test('every setting stands in a block, and every block has some', () => { for (const s of SETTINGS) assert.ok(BLOCKS.some(b => b[0] === s.block), s.id); for (const [id] of BLOCKS) assert.ok(SETTINGS.some(s => s.block === id), id); });
 test('the settings of ARC Raiders: 115 turns 287° a second, aiming a quarter of it; no dead zone, and still nothing at rest', () => {
   const s = defaultSettings(), deg = 180 / Math.PI; near(lookRate(1, 0, s).yaw * deg, 287.5); near(lookRate(0, 1, s).pitch * deg, -287.5); near(lookRate(1, 0, s, 1).yaw * deg, 71.875); near(lookRate(.485, 0, s).yaw * deg, 143.75);
   for (const ads of [0, 1]) for (const [x, y] of [[0, 0], [-0, 0], [NaN, 0]]) { const r = lookRate(x, y, s, ads); assert.ok(r.yaw === 0 && r.pitch === 0); } const least = lookRate(1e-300, 0, s); assert.ok(Number.isFinite(least.yaw) && least.yaw >= 0);

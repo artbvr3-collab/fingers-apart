@@ -1,6 +1,6 @@
 /* Screens around the game. Every screen is a function that fills #ui; nothing here knows the engine. */
 import { store } from './store.js';
-import { SETTINGS, UNIT, defaultSettings } from './core/settings.js';
+import { SETTINGS, BLOCKS, UNIT } from './core/settings.js';
 import { ACTIONS, ACTION_NAME, bindingName, pressName, buttonName, pressure, assign, Capture, pushedAxis } from './core/bindings.js';
 import { makeReticle, drawReticle, conePixels } from './reticle.js';
 import { PLACES } from './core/plans.js';
@@ -9,6 +9,7 @@ import { KIT } from './modes/balls.js';
 import { deadzone, curve } from './core/stick.js';
 import { taxTable, MIN_PRESSES } from './core/tax.js';
 import { audible } from './audio.js';
+import { isFull, canFull, setFull } from './full.js';
 
 export const MODE_NAME = { balls: 'Balls', turn: 'Turnaround', circuit: 'Circuit', range: 'Near and far', rooms: 'Rooms', track: 'Target and commands', duel: 'Duel on the move', hold: 'Pure tracking', precise: 'Precise shot', dodge: 'Dodging' };
 const TAXED = new Set(['track', 'duel', 'dodge']);   // where presses are part of the job
@@ -23,11 +24,17 @@ const NS = 'http://www.w3.org/2000/svg', svg = (t, a = {}, ...kids) => { const e
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 export const dec = v => v.toFixed(1);
 const clock = s => `${Math.floor(Math.round(s) / 60)}:${String(Math.round(s) % 60).padStart(2, '0')}`;
+/* where the pad goes from here: up and down to the nearest row and the nearest thing in it, left and right along the row */
+function beside(all, from, k) {
+  const box = e => { const r = (e.closest('.row') || e).getBoundingClientRect(); return { e, l: r.left, r: r.right, x: (r.left + r.right) / 2, y: (r.top + r.bottom) / 2, h: r.height }; }, a = box(from), s = k === 'up' || k === 'left' ? -1 : 1, rest = all.filter(e => e !== from).map(box);
+  if (k === 'left' || k === 'right') return rest.filter(q => Math.abs(q.y - a.y) < Math.max(q.h, a.h) / 2 && s * (q.x - a.x) > 1).sort((p, q) => s * (p.x - q.x))[0]?.e;
+  const ahead = rest.filter(q => s * (q.y - a.y) > 6), row = Math.min(...ahead.map(q => s * (q.y - a.y))), off = q => Math.max(0, q.l - a.l, a.l - q.r); return ahead.filter(q => s * (q.y - a.y) < row + 10).sort((p, q) => off(p) - off(q) || p.l - q.l)[0]?.e;
+}
 const btn = (text, onclick, plain) => h(plain ? 'button.btn.plain' : 'button.btn', { type: 'button', onclick }, text);
 
 export class UI {
   constructor(app) { this.app = app; this.tick = null; this.back = null; this.name = ''; }
-  show(name, el, { tick = null, back = null, lock = false, focus } = {}) { this.name = name; this.tick = tick; this.back = back; this.lock = lock; root.replaceChildren(el); (focus || el.querySelector('button, input'))?.focus({ preventScroll: true }); if (name === 'check') tick(0); }
+  show(name, el, { tick = null, back = null, lock = false, focus } = {}) { this.name = name; this.tick = tick; this.back = back; this.lock = lock; this.turn = null; root.replaceChildren(el); (focus || el.querySelector('button, input'))?.focus({ preventScroll: true }); if (name === 'check') tick(0); }
   /* a run ends or breaks off with sticks tilted and buttons being hammered: 
      presses are ignored for a moment, and what is held counts only after it was let go */
   settle() { this.calm = .7; this.stale = new Set(['up', 'down', 'left', 'right', 'ok', 'back', 'menu']); }
@@ -42,24 +49,33 @@ export class UI {
       const e = document.activeElement, range = e?.type === 'range';
       if (k === 'ok') { if (at >= 0 && !range) { e.click(); return; } } else if (k === 'back') { this.back?.(); return; }
       else if ((k === 'left' || k === 'right') && range) { k === 'left' ? e.stepDown() : e.stepUp(); e.dispatchEvent(new Event('input')); }
-      else if (k !== 'menu') { const to = all[at < 0 ? 0 : Math.max(0, Math.min(all.length - 1, at + (k === 'up' || k === 'left' ? -1 : 1)))]; to?.focus(); to?.scrollIntoView({ block: 'nearest' }); }
+      else if (k === 'prev' || k === 'next' || (k === 'left' || k === 'right') && e?.role === 'tab') { this.turn?.(k === 'prev' || k === 'left' ? -1 : 1, e?.role === 'tab'); return; }
+      else if ((k === 'left' || k === 'right') && e?.type === 'checkbox') { if (e.checked !== (k === 'right')) e.click(); }
+      else if (k !== 'menu') { const to = at < 0 ? all[0] : beside(all, e, k); to?.focus({ preventScroll: true }); (to?.closest('.row') || to)?.scrollIntoView({ block: 'nearest' }); }
     }
   }
-  padLine() { const el = h('p.pad', { role: 'status' }); let was; const tick = () => { const i = this.app.input, now = i.raw ? i.raw.id : ''; if (now === was) return; was = now; el.classList.toggle('on', !!now); el.textContent = now ? `Gamepad detected: ${now.replace(/\s*\(.*$/, '') || now}` : 'No gamepad detected. Connect one and press any button on it'; }; tick(); return { el, tick }; }
+  /* which pad there is; if a browser still keeps the sound back although buttons are pressed, what to do about it */
+  padLine() {
+    const el = h('p.pad', { role: 'status' }); let was, mute = 0; const tick = (dt = 0) => {
+      const { input, settings } = this.app; if (audible() || !settings.volume) mute = 0; else if (input.touched || mute) mute += dt || .001; const now = input.raw ? mute > .8 ? 'mute' : input.raw.id || 'Unnamed gamepad' : ''; if (now === was) return; was = now; el.classList.toggle('on', !!now);
+      el.textContent = now === 'mute' ? 'Click once with the mouse to turn the sound on' : now ? now.replace(/\s*\(.*$/, '') || now : 'No gamepad detected. Connect one and press any button on it';
+    }; tick(); return { el, tick };
+  }
 
   /* one of a list: its name between two arrows. For the pad and the keyboard it is a slider without its track, the arrows are for the mouse */
-  pick(d, hint) {
+  pick(d) {
     const { app } = this, inp = h('input', { type: 'range', min: d.min, max: d.max, step: 1, value: app.settings[d.id], oninput: () => { app.settings[d.id] = +inp.value; app.changed(); show(); } }), out = h('output'), turn = by => h('button', { type: 'button', tabIndex: -1, 'aria-label': by < 0 ? 'Previous' : 'Next', onclick: () => { by < 0 ? inp.stepDown() : inp.stepUp(); inp.dispatchEvent(new Event('input')); inp.focus(); } }, by < 0 ? '‹' : '›'), prev = turn(-1), next = turn(1), show = () => { const v = app.settings[d.id]; out.textContent = d.show(v); inp.setAttribute('aria-valuetext', d.show(v)); prev.disabled = v <= d.min; next.disabled = v >= d.max; };
-    show(); return h('label.row.pick', {}, h('span', {}, d.name), h('.', {}, prev, inp, out, next), hint && d.hint && h('small', {}, d.hint));
+    show(); return h('label.row.pick', {}, h('span', {}, d.name), h('.', {}, prev, inp, out, next));
   }
   menu() {
-    const { app } = this, pad = this.padLine(), item = (title, text, go, note, small) => h(small ? 'button.go.small' : 'button.go', { type: 'button', onclick: go }, h('b', {}, title), note && h('em', {}, note), text && h('span', {}, text));
-    const lvl = m => store.last(m, 1).length ? `difficulty ${dec(store.levels[m] || 0)}` : '';
-    const test = item('Gamepad check', store.checked ? 'Sticks, buttons, layout' : 'Start here: is the gamepad detected, does every button work', () => this.check()), balls = item(MODE_NAME.balls, 'Two weapons, small magazines, balls behind pillars, 90 seconds', () => app.start('balls'), lvl('balls')), drills = h('.list.across.drills', { role: 'group', 'aria-label': 'Balls on several sides' }, ['turn', 'circuit', 'range'].map(m => item(MODE_NAME[m], '', () => app.start(m), '', true)), item('Other modes', '', () => this.others(), '', true)), sites = SITES.map(s => { const b = item(s.name, s.text, () => app.start('rooms', s.id)); b.addEventListener('focus', () => { app.pick = s.id; }); return b; }), places = app.old && h('.list.across.places', { role: 'group', 'aria-label': 'Eight rooms in a row, in one building' }, item(MODE_NAME.rooms, '', () => app.start('rooms', 'any'), '', true), PLACES.map(p => item(p.name, '', () => app.start('rooms', p.id), '', true)));
+    const { app } = this, pad = this.padLine(), item = (title, go, text) => h(text ? 'button.go' : 'button.go.small', { type: 'button', onclick: go }, h('b', {}, title), text && h('span', {}, text)), row = (cls, label, ...kids) => h(`.list.across${cls}`, { role: 'group', 'aria-label': label }, kids.flat());
+    const about = h('p.lead', {}), maps = SITES.map(s => { const b = h('button.map', { type: 'button', onclick: () => app.start('rooms', s.id), onfocus: () => { app.pick = s.id; mark(); } }, s.name); return b; }), mark = () => SITES.forEach((s, i) => { const on = s.id === app.pick; maps[i].classList.toggle('picked', on); if (on) about.textContent = s.text; });
+    const first = !store.checked && item('Gamepad check', () => this.check(), 'Start here: is the gamepad detected, does every button work'), wide = canFull() && item('', () => { const on = !isFull(); app.settings.full = app.wasFull = on; store.save(); setFull(on, true); }), name = () => { const t = isFull() ? 'Leave full screen' : 'Full screen'; if (wide && wide.firstChild.textContent !== t) wide.firstChild.textContent = t; };
     const d = SETTINGS.find(q => q.id === 'level'), out = h('output', {}, d.show(app.settings.level)), level = h('label.row', {}, h('span', {}, 'Difficulty'), h('input', { type: 'range', min: d.min, max: d.max, step: d.step, value: app.settings.level, oninput: e => { app.settings.level = +e.target.value; app.changed(); out.textContent = d.show(app.settings.level); } }), out);
-    this.show('menu', h('section.sign.side', {}, h('h1', {}, 'Fingers apart'), h('p.lead', {}, 'Reload, swap weapons and switch shoulders between shots until your fingers do it by themselves.'), pad.el,
-      h('.list', {}, test, sites, level, this.pick(SETTINGS.find(q => q.id === 'skin')), balls, drills, places),
-      h('.list.across', {}, item('Settings', '', () => this.settings(), '', true), item('Warm-up', '', () => app.start('free'), '', true), store.runs.length ? item('Past results', '', () => this.history(), '', true) : null)), { tick: pad.tick, focus: store.checked ? sites[SITES.findIndex(s => s.id === app.pick)] || sites[0] : test });
+    mark(); name();
+    this.show('menu', h('section.sign.menu', {}, h('h1', {}, 'Fingers apart'), first, h('.', {}, h('.maps', {}, maps), about), h('.list', {}, level, this.pick(SETTINGS.find(q => q.id === 'skin'))),
+      h('.', {}, row('.drills', 'Balls and other drills', ['balls', 'turn', 'circuit', 'range'].map(m => item(MODE_NAME[m], () => app.start(m))), item('Other modes', () => this.others())), app.old && row('.places', 'Eight rooms in a row, in one building', item(MODE_NAME.rooms, () => app.start('rooms', 'any')), PLACES.map(p => item(p.name, () => app.start('rooms', p.id)))),
+        row('.foot', 'Everything else', item('Settings', () => this.settings()), item('Warm-up', () => app.start('free')), store.checked && item('Gamepad check', () => this.check()), store.runs.length > 0 && item('Past results', () => this.history()), wide)), pad.el), { tick: dt => { pad.tick(dt); name(); }, focus: first || maps[SITES.findIndex(s => s.id === app.pick)] || maps[0] });
   }
   others() {
     const { app } = this, lvl = m => store.last(m, 1).length ? `difficulty ${dec(store.levels[m] || 0)}` : '';
@@ -73,7 +89,7 @@ export class UI {
     const tip = h('p.lead', {}), el = h('section.sign.wide', {}, h('h2', {}, 'Gamepad check'), body, tip, h('.bar', {}, toBind, out));
     const none = () => h('.', {}, h('p.pad', {}, 'The browser can’t see a gamepad yet'), h('ol.lead', { style: 'padding-left:1.2em;margin-top:1rem;display:grid;gap:.4rem' }, h('li', {}, 'Press any button on the gamepad: the browser hides it until the first press.'), h('li', {}, 'Try another connection: cable, dongle or Bluetooth. On a Mac some gamepads show up over only one of them.'), h('li', {}, 'Try another gamepad mode (Xbox, Switch, Android) and another browser: Chrome, Firefox, Safari.'), h('li', {}, 'Still nothing? Open this page on a Windows computer.')));
     const build = pad => {
-      const st = input.standard, ring = k => { const raw = svg('circle', { r: 5, fill: '#cf2f1b' }), use = svg('circle', { r: 9, fill: 'none', stroke: '#12345b', 'stroke-width': 3 }), dead = svg('circle', { r: 0, fill: '#b9d3d2' }); return { k, raw, use, dead, el: h('figure', {}, svg('svg', { viewBox: '-112 -112 224 224' }, svg('circle', { r: 104, fill: '#dcebea' }), dead, svg('path', { d: 'M-104 0H104M0-104V104', stroke: '#b9d3d2' }), use, raw), h('figcaption')) }; };
+      const st = input.standard, ring = k => { const raw = svg('circle', { r: 5, fill: '#ff5a3c' }), use = svg('circle', { r: 9, fill: 'none', stroke: '#eef6f4', 'stroke-width': 3 }), dead = svg('circle', { r: 0, fill: '#31536b' }); return { k, raw, use, dead, el: h('figure', {}, svg('svg', { viewBox: '-112 -112 224 224' }, svg('circle', { r: 104, fill: '#16344a' }), dead, svg('path', { d: 'M-104 0H104M0-104V104', stroke: '#31536b' }), use, raw), h('figcaption')) }; };
       const L = ring('l'), R = ring('r'), trig = ['aim', 'fire'].map(a => ({ a, bar: h('u'), num: h('span'), name: ACTION_NAME[a] })), cells = pad.buttons.map((_, i) => h('span', {}, buttonName(i, st))), axes = pad.axes.map(() => ({ bar: h('u'), num: h('span') })), does = ACTIONS.map(a => ({ a: a.id, el: h('li', {}, h('span', {}, a.name), h('b', {}, pressName(input.profile.actions, a.id, st))) }));
       body.replaceChildren(h('.check', {}, h('.', { style: 'display:grid;gap:1.4rem;align-content:start' }, h('p.pad.on', {}, pad.id || 'Unnamed gamepad'), !st && h('p.lead', {}, 'The browser doesn’t recognize this gamepad’s layout. Set up its sticks and buttons on the next screen.'), h('.sticks', {}, L.el, R.el), h('.trig', {}, trig.flatMap(t => [h('span', {}, t.name), h('.gauge', {}, t.bar), t.num]))),
         h('.', { style: 'display:grid;gap:1.4rem;align-content:start' }, h('.', {}, h('h3', { style: 'margin-bottom:.5rem' }, 'Everything the browser reports'), h('.cells', {}, cells)), !st && h('.trig', {}, axes.flatMap((a, i) => [h('span', {}, `Axis ${i}`), h('.gauge', {}, a.bar), a.num])), h('.', {}, h('h3', { style: 'margin-bottom:.3rem' }, 'What it does in the game'), h('ul.does', {}, does.map(d => d.el))))));
@@ -111,22 +127,27 @@ export class UI {
 
   /* ---- settings ---- */
   settings(from = () => this.menu(), inGame = false) {
-    const { app } = this, s = app.settings, plot = h('canvas', { width: 340, height: 340, role: 'img', 'aria-label': 'Graph: right stick tilt against turn speed' }), read = h('p.lead', {});
-    const rows = SETTINGS.map(d => { if (d.pick) return [d.head && h('h3', {}, d.head), this.pick(d, true)]; const out = h('output'), show = () => { out.textContent = d.bool ? (s[d.id] ? 'on' : 'off') : d.show(s[d.id]); }, set = v => { s[d.id] = v; app.changed(); show(); };
-      const inp = d.bool ? h('input', { type: 'checkbox', checked: s[d.id], onchange: e => set(e.target.checked) }) : h('input', { type: 'range', min: d.min, max: d.max, step: d.step, value: s[d.id], oninput: e => set(+(+e.target.value).toFixed(2)) }); show(); const row = h('label.row', {}, h('span', {}, d.name), inp, out, d.hint && h('small', {}, d.hint)); return d.head ? [h('h3', {}, d.head), row] : row; });
+    const { app } = this, s = app.settings, plot = h('canvas', { width: 340, height: 340, role: 'img', 'aria-label': 'Graph: right stick tilt against turn speed' }), read = h('p.lead', {}), hint = h('p.hint', { role: 'status' });
+    const line = d => {
+      const tell = el => { el.addEventListener('focusin', () => { hint.textContent = d.hint || ''; }); return el; }; if (d.pick) return tell(this.pick(d)); const out = h('output'), show = () => { out.textContent = d.bool ? (s[d.id] ? 'On' : 'Off') : d.show(s[d.id]); }, set = v => { s[d.id] = v; app.changed(); show(); };
+      const inp = d.bool ? h('input', { type: 'checkbox', checked: s[d.id], onchange: e => set(e.target.checked) }) : h('input', { type: 'range', min: d.min, max: d.max, step: d.step, value: s[d.id], oninput: e => set(+(+e.target.value).toFixed(2)) }); show(); return tell(h('label.row', {}, h('span', {}, d.name), inp, out));
+    };
     const sample = text => { const el = svg('svg', { viewBox: '-68 -85 136 170' }); return { g: makeReticle(el), el: h('figure', {}, el, h('figcaption', {}, text)) }; }, hip = sample('From the hip'), zoomed = sample('Aimed');
-    const el = h('section.sign.wide', {}, h('h2', {}, 'Settings'), h('.tune', {}, h('.rows', {}, rows.flat()), h('.', { style: 'display:grid;gap:.8rem;position:sticky;top:0' }, h('h3', {}, 'Reticle'), h('.preview', { role: 'img', 'aria-label': 'The reticle from the hip and aimed' }, hip.el, zoomed.el), h('h3', {}, 'Right stick response'), plot, read)),
-      h('.bar', {}, inGame ? btn('Back', from) : btn('Try it in the arena', () => app.start('free')), !inGame && btn('Main menu', from, true), btn('Reset to defaults', () => { Object.assign(s, defaultSettings()); app.changed(); this.settings(from, inGame); }, true)));
+    const rows = h('.rows', {}), side = { aim: [h('h3', {}, 'Right stick response'), plot, read], reticle: [h('.preview', { role: 'img', 'aria-label': 'The reticle from the hip and aimed' }, hip.el, zoomed.el)] }, aside = h('.aside', {}), reset = btn('Reset to defaults', () => { for (const d of SETTINGS) if (d.block === this.block) s[d.id] = d.def; app.changed(); open(this.block); }, true);
+    const tabs = BLOCKS.map(([id, name]) => h('button.tab', { type: 'button', role: 'tab', id: 'tab-' + id, onclick: () => open(id) }, name)), open = (id, onTab) => { this.block = id; BLOCKS.forEach(([b], i) => { tabs[i].setAttribute('aria-selected', b === id); tabs[i].tabIndex = b === id ? 0 : -1; }); hint.textContent = ''; rows.replaceChildren(...SETTINGS.filter(d => d.block === id && (d.id !== 'full' || canFull())).map(line)); rows.setAttribute('aria-labelledby', 'tab-' + id); aside.replaceChildren(...side[id] || [], hint); el.scrollTop = 0; (onTab ? tabs[BLOCKS.findIndex(b => b[0] === id)] : rows.querySelector('input')).focus({ preventScroll: true }); };
+    const el = h('section.sign.panel', {}, h('h2', {}, 'Settings'), h('.tabs', { role: 'tablist' }, app.input.standard && h('kbd', {}, buttonName(4, app.input.standard)), tabs, app.input.standard && h('kbd', {}, buttonName(5, app.input.standard))), h('.tune', { role: 'tabpanel' }, rows, aside),
+      h('.bar', {}, btn(inGame ? 'Back' : 'Main menu', from), !inGame && btn('Try it in the warm-up', () => app.start('free'), true), reset));
     const g = plot.getContext('2d'); let last = ''; this.show('settings', el, { back: from, tick: () => {
       drawReticle(hip.g, s, { radius: Math.min(60, conePixels(KIT[0].hip, s, 0, innerHeight)) }); drawReticle(zoomed.g, s, { radius: conePixels(KIT[0].aimed, s, 1, innerHeight) });
       const { rx, ry } = app.input.sticks, m = Math.min(1, Math.hypot(rx, ry)), key = [m.toFixed(3), s.curve, s.deadRight, s.sensX].join(); if (key === last) return; last = key; const W = 340, X = v => 20 + v * 300, Y = v => 320 - v * 300, f = v => curve(deadzone(v, 0, s.deadRight).m, s.curve);
-      g.clearRect(0, 0, W, W); g.fillStyle = '#b9d3d2'; g.fillRect(X(0), Y(1), 300 * s.deadRight, 300); g.strokeStyle = '#b9d3d2'; g.lineWidth = 2; g.strokeRect(20, 20, 300, 300); g.beginPath(); g.moveTo(X(0), Y(0)); g.lineTo(X(1), Y(1)); g.stroke(); g.strokeStyle = '#12345b'; g.lineWidth = 5; g.lineJoin = 'round'; g.beginPath(); for (let v = 0; v <= 1.001; v += .01) g.lineTo(X(v), Y(f(v))); g.stroke();
-      g.fillStyle = '#cf2f1b'; g.beginPath(); g.arc(X(m), Y(f(m)), 10, 0, 7); g.fill(); read.textContent = `Stick ${Math.round(m * 100)}%, turn ${Math.round(f(m) * s.sensX * UNIT)}°/s`; } });
+      g.clearRect(0, 0, W, W); g.fillStyle = '#31536b'; g.fillRect(X(0), Y(1), 300 * s.deadRight, 300); g.strokeStyle = '#31536b'; g.lineWidth = 2; g.strokeRect(20, 20, 300, 300); g.beginPath(); g.moveTo(X(0), Y(0)); g.lineTo(X(1), Y(1)); g.stroke(); g.strokeStyle = '#eef6f4'; g.lineWidth = 5; g.lineJoin = 'round'; g.beginPath(); for (let v = 0; v <= 1.001; v += .01) g.lineTo(X(v), Y(f(v))); g.stroke();
+      g.fillStyle = '#ff5a3c'; g.beginPath(); g.arc(X(m), Y(f(m)), 10, 0, 7); g.fill(); read.textContent = `Stick ${Math.round(m * 100)}%, turn ${Math.round(f(m) * s.sensX * UNIT)}°/s`; } });
+    this.turn = (by, onTab) => { const n = BLOCKS.findIndex(b => b[0] === this.block) + by; if (BLOCKS[n]) open(BLOCKS[n][0], onTab); }; open(BLOCKS.some(b => b[0] === this.block) ? this.block : BLOCKS[0][0]);
   }
 
   pause(mode, why) {
-    const { app } = this, pad = this.padLine(), free = mode === 'free', sound = !audible() && app.settings.volume > 0;
-    this.show('pause', h('section.sign.side', { style: 'margin:auto' }, h('h2', {}, 'Paused'), why && h('p.lead', {}, why), pad.el, h('.list', {}, h('button.go', { type: 'button', onclick: () => app.resume() }, h('b', {}, 'Resume')), h('button.go', { type: 'button', onclick: () => this.settings(() => this.pause(mode), true) }, h('b', {}, 'Settings')), !free && h('button.go', { type: 'button', onclick: () => app.start(mode) }, h('b', {}, 'Restart')), h('button.go', { type: 'button', onclick: () => app.quit() }, h('b', {}, 'Main menu'), !free && h('span', {}, 'This run won’t be saved'))), sound && h('p.lead', {}, 'Click the page with the mouse to turn the sound on: the browser may not allow it from a gamepad press.')), { tick: pad.tick, back: () => app.resume() });
+    const { app } = this, pad = this.padLine(), free = mode === 'free';
+    this.show('pause', h('section.sign.side', { style: 'margin:auto' }, h('h2', {}, 'Paused'), why && h('p.lead', {}, why), pad.el, h('.list', {}, h('button.go', { type: 'button', onclick: () => app.resume() }, h('b', {}, 'Resume')), h('button.go', { type: 'button', onclick: () => this.settings(() => this.pause(mode), true) }, h('b', {}, 'Settings')), !free && h('button.go', { type: 'button', onclick: () => app.start(mode) }, h('b', {}, 'Restart')), h('button.go', { type: 'button', onclick: () => app.quit() }, h('b', {}, 'Main menu'), !free && h('span', {}, 'This run won’t be saved')))), { tick: pad.tick, back: () => app.resume() });
   }
 
   /* ---- results ---- */

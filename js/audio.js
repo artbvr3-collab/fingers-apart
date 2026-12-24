@@ -1,6 +1,7 @@
 /* Short sounds: synthesised here, and everything physical (guns, moves, grenades, wounds, the hall of the factory) also from
-   files (samples.js), which the setting “New sounds” turns on. Browsers allow sound only after a click or a key,
-   so the context is made at the first of them; a pad alone may leave the game silent. */
+   files (samples.js), which the setting “New sounds” turns on. Browsers allow sound only after a click, a key or
+   (Chrome) a button of the pad: the context is made at once, so everything is loaded, and every press tries to start it. In an installed
+   page, or where the player has allowed it, it starts by itself. */
 import { Samples } from './samples.js';
 import { Ears } from './ears.js';
 import { leave } from './core/flare.js';
@@ -11,8 +12,8 @@ export const setVolume = v => { volume = v; if (out) { out.gain.value = v * v; l
 const BOOST = 1.7;
 /* the last thing on the way: up to .7 nothing changes, louder is bent softly under 1 instead of crackling */
 const ROOF = Float32Array.from({ length: 4097 }, (_, i) => { const x = (i / 2048 - 1) * 4, a = Math.abs(x); return a < .7 ? x : Math.sign(x) * (.7 + .29 * Math.tanh((a - .7) / .29)); });
-function wake() {
-  if (ctx) { if (ctx.state === 'suspended') ctx.resume().catch(() => {}); return; }
+export function wake() {
+  if (ctx) { if (ctx.state !== 'running' && ctx.state !== 'closed') ctx.resume().catch(() => {}); return; }
   try { ctx = new AudioContext({ latencyHint: 'interactive' }); } catch { return; }
   const roof = ctx.createGain(), soft = ctx.createWaveShaper(); roof.gain.value = .25; soft.curve = ROOF; roof.connect(soft).connect(ctx.destination);
   out = ctx.createGain(); const press = ctx.createDynamicsCompressor(); press.threshold.value = -14; press.ratio.value = 5; press.attack.value = .002; press.release.value = .09; out.connect(press).connect(roof);
@@ -93,3 +94,4 @@ export function setPlace(at) { place = at; surround(); if (!at) files?.cut(); }
 /* files or not; a change is heard at once, with a shot of the Anvil */
 export function setReal(on) { const was = real; real = on; surround(); if (was !== null && was !== on) play({ name: 'shot', weapon: 1, every: 1.5 }); }
 export const samples = () => files;   // for the tests
+wake();   // at last: everything above is there

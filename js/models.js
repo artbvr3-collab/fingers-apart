@@ -149,5 +149,5 @@ const WHOLE = join(.10, COAT, LEGS, egg(0, HEAD[1] + .01, HEAD[2] - .01, .115, .
 export function* sculpt(all, whole, own = false) { const parts = k => all.map(p => p.cell > .0071 ? { ...p, cell: p.cell * k * (p.stuff === CLOTH ? 1.2 : 1) } : p), fine = yield* carving(parts(own ? 1.2 : 1.4), 0, whole); return { fine, far: own ? fine : yield* carving(parts(2.2), 0, whole), coarse: yield* carving(parts(1.2), .026) }; }
 export const model = id => sculpt(ALL[id](), WHOLE);
 export const guns = () => [smg(), anvil()].map(list => { const q = carve(list.map(hard => ({ hard }))); return { fine: q, far: q, coarse: q }; });
-/* what the skins of the player are made of (skins.js) */
-export { hero, lamps, gloves, boots, knees, plated, belt, cuff, folds, sleeve, trouser, trunk, chain, steps, alongArm, limbOf, ap, armBox, both2, on, COAT, JACKET, LEGS, TORSO, WHOLE, PACK, BOX, H };
+/* what the player can wear is put together in skins.js */
+export { hero, gloves, WHOLE, PACK };

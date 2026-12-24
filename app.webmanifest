@@ -1,0 +1,10 @@
+{
+  "name": "Fingers apart",
+  "short_name": "Fingers apart",
+  "description": "Gamepad trainer",
+  "start_url": "/",
+  "display": "fullscreen",
+  "background_color": "#0b1c2a",
+  "theme_color": "#0b1c2a",
+  "icons": [{ "src": "icon.png", "sizes": "512x512", "type": "image/png", "purpose": "any" }]
+}
