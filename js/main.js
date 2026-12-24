@@ -60,7 +60,7 @@ function poster() {
 }
 /* how many pixels are lit at most: a big screen gets a coarser picture, the letters over it stay sharp.
    Meant for 100 frames a second on a 4K screen with an M5: a frame has 10 ms, and nearly all of it goes by the pixel */
-const PIXELS = { rooms: [.85e6, 1.05e6, 1.25e6], pool: [1.5e6, 2e6, 2.6e6] };
+const PIXELS = { rooms: [.85e6, 1.05e6, 1.8e6], pool: [1.5e6, 2e6, 2.6e6] };
 function size() { if (scene) { const most = PIXELS[app.eng?.level ? 'rooms' : 'pool'][app.settings.detail], k = Math.min(devicePixelRatio || 1, 2, Math.sqrt(most / (innerWidth * innerHeight))); scene.r.size(innerWidth * k, innerHeight * k, app.sharp); } }
 addEventListener('resize', () => { app.still = true; }); document.addEventListener('visibilitychange', () => { if (document.hidden) app.pause('The tab was hidden.'); app.still = true; }); addEventListener('blur', () => app.pause('The window lost focus, and the browser only reads the gamepad in a focused window.'));
 canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); app.pause('The graphics card reset the picture.'); }); canvas.addEventListener('webglcontextrestored', () => { scene = new Scene(canvas); scene.dress(app.settings.skin); app.still = true; });
