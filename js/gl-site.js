@@ -10,6 +10,7 @@ import * as folk from './glsl-people.js';
 import { lookAlong, perspective, mul, lampView, LENS } from './gl.js';
 import { CELLS } from './core/site-trace.js';
 import { AIRY as POINTS } from './bake.js';
+import { chosen } from './flares.js';
 
 const STILL = 768, MOVE = 512, LIVE = 1024, MOONLIT = 2048, TORCH = perspective(80 * Math.PI / 180, 1, .1, 40), AROUND = 9;   // sizes of the shadow maps; what the flashlight sees; metres around the player in which people throw a shadow in the moonlight
 const AT = [...POINTS.zero, 0, ...POINTS.n.map((n, i) => (n - 1) * POINTS.step[i]), 0];   // where the traced points in the air lie
@@ -70,7 +71,7 @@ export class Works {
     const { gl, r, table: T, level } = this; level.lamps.forEach((l, i) => { const o = i * 12, k = light.now[i]; T[o] = l.x; T[o + 1] = l.y - .06; T[o + 2] = l.z; T[o + 3] = l.reach; T[o + 4] = l.half[0]; T[o + 5] = l.half[2]; T[o + 6] = k; T[o + 7] = -1; T[o + 8] = l.colour[0] * l.power * k; T[o + 9] = l.colour[1] * l.power * k; T[o + 10] = l.colour[2] * l.power * k; T[o + 11] = 0; });
     light.lamps.forEach((s, i) => { if (!s) return; const l = level.lamps[s.id], at = [l.x, l.y - .06, l.z]; T[s.id * 12 + 7] = i; T[s.id * 12 + 11] = s.k; this.into(this.move, i); const V = lampView(at), near = { at, reach: l.reach }; r.draw(r.dark, V, casters, lot, 'coarse', near); crowd.dark(V, () => true, 'coarse', near); }); gl.bindBuffer(gl.UNIFORM_BUFFER, this.ubo); gl.bufferSubData(gl.UNIFORM_BUFFER, 0, T); gl.bindBufferBase(gl.UNIFORM_BUFFER, 1, this.ubo);
     const all = [this.house, ...casters], { torch: t, focus: c } = light; this.spots = new Float32Array(16 * SPOTS); const put = (i, M, items, things, who) => { this.spots.set(M, i * 16); this.into(this.live, i); r.draw(r.dark, M, items, things, 'coarse'); if (who) crowd.dark(M, who, 'coarse'); };
-    if (t) put(0, mul(TORCH, lookAlong(t.at, t.dir)), all, lot, q => !q.own); this.flashes = flashes.slice(0, SPOTS - 2); this.flashes.forEach((q, i) => put(i + 1, mul(LENS, lookAlong(q.at, q.dir, Math.abs(q.dir[1]) > .99 ? [0, 0, 1] : undefined)), q.big ? all : all.slice(0, 1), q.big ? lot : { n: 0 }, q.big && (() => true)));   // a blast throws the shadows of everybody
+    if (t) put(0, mul(TORCH, lookAlong(t.at, t.dir)), all, lot, q => !q.own); this.flashes = chosen(flashes, SPOTS - 2); this.flashes.forEach((q, i) => put(i + 1, mul(LENS, lookAlong(q.at, q.dir, Math.abs(q.dir[1]) > .99 ? [0, 0, 1] : undefined)), q.big ? all : all.slice(0, 1), q.big ? lot : { n: 0 }, q.big && (() => true)));   // a blast throws the shadows of everybody
     const V = this.view, e = [0, 1, 2].map(k => V[k] * c[0] + V[4 + k] * c[1] + V[8 + k] * c[2]); put(SPOTS - 1, mul(new Float32Array([1 / AROUND, 0, 0, 0, 0, 1 / AROUND, 0, 0, 0, 0, -1 / 20, 0, -e[0] / AROUND, -e[1] / AROUND, e[2] / 20, 1]), V), casters, lot, () => true);
   }
   /* the tones of the last pass */
@@ -82,7 +83,7 @@ export class Works {
     gl.uniformMatrix4fv(u.uMoonM, false, this.moonM); gl.uniform3fv(u.uSun, light.sun); gl.uniform3fv(u.uSunC, light.sunny); const g = light.grid; gl.uniform4fv(u.uGrid, this.field?.box || [g.x, g.y, g.z, 0, ...g.size, 0]); gl.uniformMatrix4fv(u.uSpotM, false, this.spots);
     const t = light.torch; gl.uniform3fv(u.uTP, t ? t.at : [0, 99, 0]); gl.uniform3fv(u.uTD, t ? t.dir : [0, 1, 0]); gl.uniform3fv(u.uTC, t ? t.colour : [0, 0, 0]); if (u.uBounce) { gl.uniform4fv(u.uBounce, t ? [...t.hit, .35] : [0, 99, 0, 1]); gl.uniform4fv(u.uBounceC, t ? [...t.back, 0] : [0, 0, 0, 0]); }
     if (u.uShine) { gl.uniform1i(u.uShines, this.shineY.length / 2); gl.uniform4fv(u.uShine, this.shine); gl.uniform2fv(u.uShineY, this.shineY); }
-    const fl = this.flashes; gl.uniform1i(u.uFN, fl.length); if (fl.length) { gl.uniform4fv(u.uFP, fl.flatMap(q => [...q.at, q.reach])); gl.uniform4fv(u.uFC, fl.flatMap(q => [...q.colour, 0])); }
+    const fl = this.flashes; gl.uniform1i(u.uFN, fl.length); if (fl.length) { gl.uniform4fv(u.uFP, fl.flatMap(q => [...q.at, q.reach])); gl.uniform4fv(u.uFC, fl.flatMap(q => [...q.colour, q.soft || 0])); }
     if (u.uNear) { gl.uniform1iv(u.uNear, [...light.airy, ...Array(AIRY).fill(0)].slice(0, AIRY)); gl.uniform1i(u.uNN, Math.min(AIRY, light.airy.length)); }
   }
 }

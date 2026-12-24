@@ -33,7 +33,7 @@ void main(){
     for (int k = 0; k < 3; k++) { if (k >= uNN) break; int id = uNear[k]; vec4 a0 = uL[id * 3], a2 = uL[id * 3 + 2]; vec3 L = a0.xyz - p; float r = length(L); if (r > a0.w) continue; float c = cone(L.y / r); if (c <= 0.) continue; vec3 w = lens(-L); e += a2.rgb * c * reach(r, a0.w) * (.08 + .34 * up) * texture(uStill, vec4(w.xy, float(id), w.z - .0003)); }
     { vec3 w = (uMoonM * vec4(p, 1)).xyz * .5 + .5; e += uSunC * .22 * up * texture(uMoon, vec3(w.xy, w.z - .001)); }
     { vec3 L = uTP - p; float r = length(L), k = torch(L, r); if (k > .001) { vec3 z = spotUV(0, p); e += uTC * k * .16 * smoothstep(.2, 2.2, r) * texture(uLive, vec4(z.xy, 0., z.z - .0004)) * exp(-1.3 * (uSN > 0 ? cloud(q0 + L / r * .5) : 0.)); } }   // close to the lamp it would only dazzle
-    for (int k = 0; k < ${SPOTS - 1}; k++) { if (k >= uFN) break; vec3 L = uFP[k].xyz - p; float r2 = dot(L, L), r = sqrt(r2); if (r < uFP[k].w) e += uFC[k].rgb * .22 * pow(1. - r / uFP[k].w, 2.) / (r2 + .8); }
+    for (int k = 0; k < ${SPOTS - 1}; k++) { if (k >= uFN) break; vec3 L = uFP[k].xyz - p; float r2 = dot(L, L), r = sqrt(r2); if (r < uFP[k].w) e += uFC[k].rgb * .22 * pow(1. - r / uFP[k].w, 2.) / (r2 + .8 + uFC[k].a); }
     e = e / (1. + max(e.r, max(e.g, e.b)) * .35); vec3 tone = mix(vec3(.80, .85, .88), vec3(.20, .175, .16), soot / all); light += T * cut * (e * tone * mix(.42, 1.35, fold) * (.75 + .5 * g) + vec3(9., 3.4, .7) * fire * fire + vec3(3.4, .55, .05) * fire); T *= 1. - cut; t += st;
   }
   T = max(0., (T - .02) / .98); o = vec4(min(light, vec3(20.)), T);
