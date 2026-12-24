@@ -1,15 +1,18 @@
 /* A player made of arithmetic: aims with the right stick through the same dead zone and curve as a person. */
 import { wrap, clamp } from '../js/core/util.js';
+import { UNIT } from '../js/core/settings.js';
 import { clear, headroom } from '../js/core/world.js';
 
 export class Bot {
   constructor({ skill = 1, obey = true, move = true, dodge = true, shoot = true, buttons = true, nades = false, slip = {} } = {}) { Object.assign(this, { skill, obey, move, dodge, shoot, buttons, nades, slip }); this.t = 0; this.held = {}; this.side = 1; this.slipUntil = -1; this.plan = null; }
   input(eng, dt) {
-    this.t += dt; const P = eng.player, e = eng.enemy, c = eng.cam, m = eng.mode, s = eng.s, pressed = [], press = a => { pressed.push(a); if (this.slip[a]) this.slipUntil = this.t + this.slip[a]; };
+    this.t += dt; const P = eng.player, e = eng.enemy, c = eng.cam, m = eng.mode, s = eng.s, pressed = [], press = a => { if (a === 'roll') { pressed.push('slide'); this.again = this.t + .15; } else pressed.push(a);   // a roll has no button of its own: crouch twice
+      if (this.slip[a]) this.slipUntil = this.t + this.slip[a]; };
+    if (this.t >= this.again) { this.again = Infinity; pressed.push('slide'); }
     let rx = 0, ry = 0, lx = 0, ly = 0;
     if (e && c && this.t > this.slipUntil) {
       const lead = .07 * this.skill, ex = e.p.x + (e.v.x - P.v.x) * lead - c.x, high = m.id === 'rooms' && !clear(c, { x: e.p.x, y: e.p.y + (e.shape.from + e.shape.to) / 2, z: e.p.z }) ? e.shape.to + .1 : (e.shape.from + e.shape.to) / 2, ey = e.p.y + high - c.y, ez = e.p.z + (e.v.z - P.v.z) * lead - c.z;
-      const want = (err, sens) => { const k = clamp(err * 9 * this.skill / (sens * Math.PI / 180), -1, 1), p = Math.pow(Math.abs(k), 1 / s.curve); return p < .01 ? 0 : Math.sign(k) * (s.deadRight + p * (.97 - s.deadRight)); };
+      const want = (err, sens) => { const k = clamp(err * 9 * this.skill / (sens * (1 + (s.sensAds - 1) * P.ads) * UNIT * Math.PI / 180), -1, 1), p = Math.pow(Math.abs(k), 1 / s.curve); return p < .01 ? 0 : Math.sign(k) * (s.deadRight + p * (.97 - s.deadRight)); };
       rx = want(wrap(Math.atan2(ex, -ez) - P.yaw - P.punch.x), s.sensX); ry = -want(Math.atan2(ey, Math.hypot(ex, ez)) - P.pitch - P.punch.y, s.sensY);
     }
     if (this.move) { if (Math.floor(this.t / 1.7) % 2) this.side = -1; else this.side = 1; lx = this.side; const d = e ? Math.hypot(e.p.x - P.p.x, e.p.z - P.p.z) : 9; ly = d > 9 ? -.7 : .1; }
@@ -48,7 +51,7 @@ Bot.prototype.explore = function (eng, dt, press, s) {
   const H = m.heal, need = P.hp < 60 ? [2, 0, 1].find(i => H.stock[i]) : undefined, item = need ?? (P.shield + H.charge <= 35 && H.stock[3] ? 3 : undefined);
   if (item !== undefined && !eng.valid && !P.healing && !P.reload && this.t > (this.sip || 0)) { H.last = item; press('heal'); this.sip = this.t + 1; }
   const q = m.nav.ahead(m.nav.field(goal.x, goal.z, goal.y), P.p.x, P.p.z, P.p.y) || goal, dx = q.x - P.p.x, dz = q.z - P.p.z, d = Math.hypot(dx, dz) || 1, c = Math.cos(P.yaw), n = Math.sin(P.yaw), run = busy ? 0 : 1; let { lx, ly, rx, ry } = s;
-  const under = [0, .4, .8].some(k => headroom(P.p.x + dx / d * k, P.p.z + dz / d * k, P.p.y, .45) < 1.8); if (under !== !!P.want && this.t > (this.bow || 0)) { press('slide'); this.bow = this.t + .3; }
+  const under = [0, .4, .8].some(k => headroom(P.p.x + dx / d * k, P.p.z + dz / d * k, P.p.y, .45) < 1.8); if (under !== !!P.want && this.t > (this.bow || 0)) { press('slide'); this.bow = this.t + .4; }
   if (!busy) { rx = clamp(wrap(Math.atan2(dx, -dz) - P.yaw) * 1.5, -1, 1); ry = clamp(P.pitch * 3, -1, 1); }
   return { lx: run ? (dx * c + dz * n) / d : lx * .8, ly: run ? (-dx * n + dz * c) / d : 0, rx, ry };
 };

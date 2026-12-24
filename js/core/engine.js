@@ -41,7 +41,7 @@ export class Engine {
     const room = this.level?.camera; if (room) follow(P, cast, room, h);
     this.cam = cameraOf(this.player, cast, room); this.foes ? this.lookAll() : this.look();
     if (shot) { this.shoot(); P.recoil(); }
-    this.mode?.step(h, alive ? input.pressed : []);
+    this.mode?.step(h, alive ? P.heard : []);   // a double press of crouch arrives as `roll`
   }
   depth() { const c = this.cam, e = this.enemy; if (this.valid && this.gap < 3) return Math.max(3, Math.hypot(e.p.x - c.x, e.p.z - c.z)); return clamp(cast(c.x, c.y, c.z, c.f.x, c.f.y, c.f.z, 14), 3, 14); }
   /* is the reticle on the target? `tolerance` metres of forgiveness around the body */

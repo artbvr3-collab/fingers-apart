@@ -17,7 +17,7 @@ import { Foe, foeTune } from '../js/core/foe.js';
 import { Free } from '../js/modes/free.js';
 import { FEEL, SWAP, QUICK, HIP } from '../js/core/player.js';
 import { floor, BLOCKS, HALF_X, HALF_Z, cast, clear } from '../js/core/world.js';
-import { defaultSettings, cleanSettings, upgrade, verticalFov } from '../js/core/settings.js';
+import { UNIT, defaultSettings, cleanSettings, upgrade, verticalFov } from '../js/core/settings.js';
 import { taxTable } from '../js/core/tax.js';
 import { rng } from '../js/core/util.js';
 import { Bot, play } from './bot.mjs';
@@ -32,14 +32,14 @@ test('movement and look are the same at 30, 60, 144 and 500 frames a second', ()
   const want = at(240); for (const fps of [30, 60, 144, 500]) at(fps).forEach((v, i) => assert.ok(Math.abs(v - want[i]) < (fps === 30 ? .25 : .13), `${fps} fps, ${i}: ${v} vs ${want[i]}`));
 });
 test('look speed is what the settings say', () => {
-  const S = defaultSettings(), e = fresh(); go(e, .5, { rx: 1 }); assert.ok(Math.abs(e.player.yaw - Math.PI * S.sensX * .5 / 180) < .01);
-  const f = fresh(); go(f, 1, { held: { aim: true } }); const y = f.player.yaw; go(f, .5, { rx: 1, held: { aim: true } }); assert.ok(Math.abs(f.player.yaw - y - Math.PI * S.sensX * S.sensAds * .5 / 180) < .01);
+  const S = defaultSettings(), e = fresh(); go(e, .5, { rx: 1 }); assert.ok(Math.abs(e.player.yaw - Math.PI * S.sensX * UNIT * .5 / 180) < .01);
+  const f = fresh(); go(f, 1, { held: { aim: true } }); const y = f.player.yaw; go(f, .5, { rx: 1, held: { aim: true } }); assert.ok(Math.abs(f.player.yaw - y - Math.PI * S.sensX * UNIT * S.sensAds * .5 / 180) < .01);
 });
 test('jump, sprint, slide, roll do what they promise', () => {
   const e = fresh(), P = e.player, y = P.p.y; let top = 0; e.frame(1 / 240, { ...idle, pressed: ['jump'] }); for (let i = 0; i < 240; i++) { e.frame(1 / 240, idle); top = Math.max(top, P.p.y - y); } assert.ok(Math.abs(top - FEEL.jump) < .03, `${top}`); assert.ok(P.grounded);
   go(e, .6, { lx: 1 }); assert.ok(Math.abs(P.speed - FEEL.jog) < .05); const s = fresh(); go(s, .6, { ly: -1, pressed: ['sprint'] }); assert.ok(Math.abs(s.player.speed - FEEL.sprint) < .05, `${s.player.speed}`);
   go(s, .1, { ly: -1, pressed: ['slide'] }); assert.equal(s.player.state, 'slide'); assert.ok(s.player.speed > FEEL.sprint); go(s, 1.2, { ly: -1 }); assert.equal(s.player.state, 'run');
-  const r = fresh(), x = r.player.p.x; go(r, .2, { lx: 1, pressed: ['roll'] }); assert.ok(r.player.dodging); go(r, .5); const d = r.player.p.x - x; assert.ok(d > 3.5 && d < 5.5, `${d}`);
+  const r = fresh(), x = r.player.p.x; go(r, .2, { lx: 1, pressed: ['roll'] }); assert.ok(r.player.dodging); go(r, .5); const d = r.player.p.x - x; assert.ok(d > 3 && d < 3.5, `${d}`);
 });
 test('a press in the air is kept for the landing', () => { const e = fresh(); go(e, .6, { ly: -1, pressed: ['sprint'] }); go(e, .6, { ly: -1, pressed: ['jump'] }); assert.ok(!e.player.grounded); go(e, .25, { ly: -1, pressed: ['slide'] }); assert.equal(e.player.state, 'slide'); });
 test('the crouch button slides only out of a sprint, otherwise it crouches and stands up', () => {
@@ -47,7 +47,33 @@ test('the crouch button slides only out of a sprint, otherwise it crouches and s
   const e = fresh(), P = e.player; go(e, .6, { ly: -1, pressed: ['sprint'] }); go(e, .1, { ly: -1, pressed: ['slide'] }); assert.equal(P.state, 'slide'); go(e, 1.1, { ly: -1 }); assert.equal(P.state, 'run'); assert.ok(P.low > .5, 'gets up, not at once'); go(e, .6, { ly: -1 }); assert.equal(P.low, 0); assert.ok(P.speed > FEEL.jog, 'and runs on');
 });
 test('a stance change is finished before the next: down, then up, in the time of both', () => {
-  const e = fresh(), P = e.player; go(e, .05, { pressed: ['slide'] }); go(e, .1, { pressed: ['slide'] }); assert.ok(P.low > .4, 'still going down after the second press'); let top = 0, t = .15; for (; P.low > 0 && t < 2; t += 1 / 120) { e.frame(1 / 120, idle); top = Math.max(top, P.low); } assert.ok(top > .95); assert.ok(Math.abs(t - FEEL.crouchIn - FEEL.crouchOut) < .04, `${t}`);
+  const e = fresh(), P = e.player; go(e, .5, { pressed: ['slide'] }); go(e, .1, { pressed: ['slide'] }); assert.ok(P.low > .4 && P.low < 1, 'getting up'); go(e, .21); let t = .31; go(e, 1 / 120, { pressed: ['slide'] }); assert.equal(P.state, 'run'); let least = 1;
+  for (; P.low < 1 && t < 2; t += 1 / 120) { e.frame(1 / 120, idle); least = Math.min(least, P.low); } assert.ok(least < .05, 'all the way up first'); assert.ok(Math.abs(t - FEEL.crouchIn - FEEL.crouchOut) < .04, `${t}`);
+});
+/* a double press `gap` seconds apart, then to the end of the roll: metres and seconds of it */
+const twice = (e, i = {}, gap = .15, after = i) => { const P = e.player; go(e, gap, { ...i, pressed: ['slide'] }); e.frame(1 / 240, { ...idle, ...i, pressed: ['slide'] }); const at = { ...P.p }; let t = 0; for (; P.state === 'roll' && t < 2; t += 1 / 240) e.frame(1 / 240, { ...idle, ...after }); return { far: Math.hypot(P.p.x - at.x, P.p.z - at.z), t }; };
+test('a quick second press of crouch rolls: as far as the speed before it and the direction say', () => {
+  const roll = (i, sprint, gap, back = i) => { const e = fresh(); if (i.ly > 0) e.player.p.z = 4; go(e, .6, { ...i, pressed: sprint ? ['sprint'] : [] }); const r = twice(e, back, gap); assert.ok(r.t > .5, 'rolled'); return { ...r, P: e.player, e }; }, F = { ly: -1 };
+  const stand = roll({}), jog = roll(F), run = roll(F, true), side = roll({ lx: 1 }), back = roll({ ly: 1 }); if (process.env.SHOW) console.log(Object.entries({ stand, jog, run, side, back }).map(([k, r]) => `${k} ${r.far.toFixed(2)} m ${r.t.toFixed(2)} s, ends at ${r.P.speed.toFixed(1)}`).join('\n'));
+  for (const r of [stand, jog]) { assert.ok(r.far > 3.25 && r.far < 3.85, `${r.far}`); assert.ok(Math.abs(r.t - FEEL.roll) < .02); } assert.ok(run.far > 4.9 && run.far < 5.5, `${run.far}`); assert.ok(Math.abs(run.t - FEEL.rollLong) < .03, `${run.t}`);
+  assert.ok(Math.abs(side.far / jog.far - .9) < .03 && Math.abs(back.far / jog.far - .8) < .03, `${side.far} ${back.far}`);
+  const { e, P } = run; let slow = 9; for (let i = 0; i < 60; i++) { e.frame(1 / 240, { ...idle, ...F }); slow = Math.min(slow, P.speed); } assert.ok(slow > 6 && P.speed > FEEL.sprint - .1 && P.running, `the sprint goes on: ${slow}, ${P.speed}`);
+  slow = 9; for (let i = 0; i < 90; i++) { jog.e.frame(1 / 240, { ...idle, ...F }); slow = Math.min(slow, jog.P.speed); } assert.ok(slow > 3.3 && slow < 4, `${slow}`); assert.equal(jog.P.low, 0);
+});
+test('after a double press one stands, unless crouch is held or the ceiling is low', () => {
+  const e = fresh(), P = e.player; go(e, .3); const z = P.p.z; twice(e, { lx: .1 }); assert.ok(P.p.z < z - 3 && Math.abs(P.p.x) < .2, 'a drifting stick does not aim it'); go(e, .4); assert.deepEqual([P.low, P.want], [0, 0]); go(e, .5, { pressed: ['slide'] }); assert.equal(P.low, 1); twice(e); go(e, .4); assert.deepEqual([P.low, P.want], [0, 0], 'out of a crouch as well');
+  go(e, .4); twice(e, {}, .15, { held: { slide: true } }); go(e, .4, { held: { slide: true } }); go(e, .4); assert.deepEqual([P.low, P.want], [1, 1]);
+  const r = bare(inside(), [{ x0: -9, x1: 9, z0: -99, z1: -91.5, y0: SIZE.under, y1: 4 }]), Q = r.player; go(r, .5, { ly: -1 }); twice(r, { ly: -1 }); assert.ok(Q.p.z < -92, `${Q.p.z}`); for (let i = 0; i < 120; i++) { go(r, 1 / 60); assert.ok(Q.tall < SIZE.under); }
+});
+test('one press after the time is up is no roll; between two rolls there is a pause, and the press waits', () => {
+  const e = fresh(), P = e.player; go(e, FEEL.double + .02, { pressed: ['slide'] }); go(e, .1, { pressed: ['slide'] }); assert.equal(P.state, 'run'); assert.equal(P.want, 0); go(e, 1); twice(e); assert.equal(P.state, 'run'); go(e, .05, { pressed: ['slide'] }); go(e, .05, { pressed: ['slide'] }); assert.equal(P.state, 'run'); let t = .1; for (; P.state === 'run' && t < 1; t += 1 / 240) e.frame(1 / 240, idle); assert.ok(Math.abs(t - FEEL.rollPause) < .02, `${t}`);
+  /* rolling all the time is no faster than running */
+  const way = (sprint, rolls) => { const e = fresh(), P = e.player; go(e, .4, { ly: -1, pressed: sprint ? ['sprint'] : [] }); let d = 0; for (let i = 0; i < 480; i++) { P.p.z = 14; const z = P.p.z; e.frame(1 / 240, { ...idle, ly: -1, pressed: rolls ? ['roll'] : [] }); d += z - P.p.z; } return d / 2; }; if (process.env.SHOW) console.log('m/s', way(true), way(true, true), way(false), way(false, true)); assert.ok(way(true, true) < way(true) * 1.01);
+  const air = fresh(), Q = air.player; go(air, .5, { pressed: ['jump'] }); assert.ok(!Q.grounded); for (; Q.v.y > -5;) air.frame(1 / 240, idle); go(air, .06, { pressed: ['slide'] }); go(air, .05, { pressed: ['slide'] }); go(air, .3); assert.equal(Q.state, 'roll', 'pressed twice before the landing');
+});
+test('commands: the double press answers “roll” and is measured as one press, a single one is a mistake, “crouch” takes both', () => {
+  const ask = (action, gaps) => { const e = fresh(Track), m = e.mode; go(e, 3.5); m.next = 99; m.judge.call(action, m.t, 2); go(e, .3); for (const g of gaps) go(e, g, { pressed: ['slide'] }); const n = m.judge.open; go(e, 1); return [m.verdict?.kind === 'aim' ? 'ok' : m.verdict?.kind, n, Object.fromEntries(Object.entries(m.meter.finish().acts).map(([k, a]) => [k, a.moved + a.n > 0 || a.n]))]; };
+  const [a, , metered] = ask('roll', [.15, .1]); assert.equal(a, 'ok'); assert.deepEqual(Object.keys(metered), ['roll']); const [b, open] = ask('roll', [.1]); assert.equal(b, 'wrong'); assert.ok(open, 'waits for the second'); assert.equal(ask('slide', [.1])[0], 'ok'); assert.equal(ask('slide', [.15, .1])[0], 'ok'); assert.equal(ask('reload', [.05])[0], 'wrong');
 });
 test('nothing heavy is instant: jump, landing, swap, shot after a sprint', () => {
   const at = (e, input, done) => { let t = 0; for (; t < 3; t += 1 / 240) { e.frame(1 / 240, { ...idle, ...input, pressed: t ? [] : input.pressed || [] }); if (done(e.player)) return t; } return Infinity; };
@@ -147,8 +173,8 @@ test('a shell hurts inside its circle only, and a roll goes through', () => {
 });
 test('rays and settings', () => {
   assert.ok(Math.abs(cast(0, 1, 11, 1, 0, 0, 99) - 12.5) < 9); assert.ok(Math.abs(cast(0, .5, 11, 1, 0, 0, 99) - 5.9) < 1e-6);
-  const s = cleanSettings({ fov: 999, sensX: 'x', invertY: true, junk: 1 }); assert.equal(s.fov, 110); assert.equal(s.sensX, defaultSettings().sensX); assert.deepEqual(upgrade({ sensX: 200, sensY: 90 }), { sensY: 90 }); assert.equal(s.invertY, true); assert.equal('junk' in s, false); assert.deepEqual(cleanSettings(null), defaultSettings());
-  assert.ok(Math.abs(verticalFov(90) * 180 / Math.PI - 58.7) < .1);
+  const s = cleanSettings({ fov: 999, sensX: 'x', invertY: true, junk: 1 }); assert.equal(s.fov, 80); assert.equal(s.sensX, defaultSettings().sensX); assert.deepEqual(upgrade({ sensX: 200, shake: .5 }), { shake: .5 }); assert.equal(s.invertY, true); assert.equal('junk' in s, false); assert.deepEqual(cleanSettings(null), defaultSettings());
+  assert.ok(Math.abs(verticalFov(80) * 180 / Math.PI - 80) < .1);
 });
 
 /* a run with the first room open; then alone with whoever the test puts there */
@@ -194,7 +220,7 @@ test('rooms: higher levels are harder without more damage or health, and the poo
 
 const MED = 0, STIM = 1, BAND = 2, CELL = 3, bare = (e, solid = []) => { const m = e.mode; m.window = m.progress = m.collect = () => {}; m.level.solid = [{ x0: -9, x1: 9, z0: -110, z1: -109, y0: -1, y1: 4 }, ...solid]; e.foes = []; e.player.p = { x: 0, y: 0, z: -90 }; e.face(0); go(e, .1); return e; };
 test('spread: hip shots scatter, aimed ones do not, moving and long bursts are worse, other modes stay exact', () => {
-  const share = (far, aim, head = false, seed = 7) => { const e = bare(inside({ rand: rng(seed) })), P = e.player, f = new Foe('camper', { x: .4, z: -90 - far, out: { x: .4, z: -90 - far } }, rng(1), { x: 0, z: -90 }); f.step = () => {}; f.hp = 1e9; e.foes = [f]; go(e, .6, { held: { aim: aim } }); let n = 0; for (let i = 0; i < 200; i++) { P.heat = 0; P.punch = { x: 0, y: 0 }; P.pitch = Math.atan2((head ? f.skull.y : 1.1) - 1.64, far + 2.3); e.cam = cameraOf(P, cast, e.level.camera); e.lookAll(); f.flash = 0; const was = e.mode.heads; e.shoot(); n += head ? e.mode.heads - was : f.flash ? 1 : 0; } return n / 200; };
+  const share = (far, aim, head = false, seed = 7) => { const e = bare(inside({ rand: rng(seed) })), P = e.player, f = new Foe('camper', { x: .4, z: -90 - far, out: { x: .4, z: -90 - far } }, rng(1), { x: 0, z: -90 }); f.step = () => {}; f.hp = 1e9; e.foes = [f]; go(e, .6, { held: { aim: aim } }); let n = 0; for (let i = 0; i < 200; i++) { P.heat = 0; P.punch = { x: 0, y: 0 }; P.pitch = Math.atan2((head ? f.skull.y : 1.1) - e.cam.y, e.cam.z - f.p.z); e.cam = cameraOf(P, cast, e.level.camera); e.lookAll(); f.flash = 0; const was = e.mode.heads; e.shoot(); n += head ? e.mode.heads - was : f.flash ? 1 : 0; } return n / 200; };
   assert.ok(share(7, false) > .95, `${share(7, false)}`); const wide = share(17, false); assert.ok(wide < 1 && wide > .7, `${wide}`); assert.ok(share(12, false, true) < .4 && share(12, true, true) > .95, `heads ${share(12, false, true)} ${share(12, true, true)}`); assert.ok(share(17, true) > .99); assert.ok(share(6, true) > .99); assert.ok(share(12, true) > .99); assert.equal(share(17, false), wide, 'repeats with the seed');
   const e = bare(inside()), P = e.player, at = i => { go(e, .5, i); return spreadOf(P); }, still = at({}); assert.ok(Math.abs(still - HIP.smg) < 1e-9); assert.ok(at({ lx: 1 }) > still * 1.3); assert.ok(at({ held: { aim: true } }) < still * .15); go(e, .5); Object.assign(P, { heat: 1, grounded: false }); P.v.x = 9; assert.ok(Math.abs(spreadOf(P) - .038) < .001, 'the most there is'); Object.assign(P, { grounded: true }); P.v.x = 0; P.heat = 1; assert.ok(spreadOf(P) > 0); go(e, 1); go(e, .5, { pressed: ['slide'] }); assert.ok(spreadOf(P) < still); assert.equal(spreadOf(fresh(Duel).player), 0);
 });

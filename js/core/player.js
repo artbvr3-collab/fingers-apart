@@ -7,15 +7,22 @@ import { slope, support, resolve, floor, headroom, RISE } from './world.js';
 
 export const FEEL = {
   radius: .35, tall: 1.8, low: .9, squat: 1.1,
-  jog: 4.5, sprint: 7, aiming: 2.9, crouch: 2.2, healing: 2,
-  accel: 42, brake: 40, air: 10,              // m/s²: a jog is reached in 0.11 s, a full turn-round takes 0.21 s
+  jog: 3.9, sprint: 7.5, aiming: 2.9, crouch: 2.2, healing: 2,
+  accel: 42, brake: 40, air: 10,              // m/s²: a jog is reached in 0.09 s, a full turn-round takes 0.19 s
   sprintIn: .22, sprintOut: .14,              // from a jog to a full sprint and back
   crouchIn: .26, crouchOut: .32,              // going down and standing up
   windup: .075, windupLow: .2,                // knees bend before a jump; longer from a crouch
   landing: .16, landingSlow: .72,             // after a jump: no new jump or roll, and slower legs
   jump: 1.15, gravity: 21, fall: 27,          // metres up; heavier on the way down
-  slideFrom: 5.4, slide: 8.8, slideIn: .1, slideMin: 3, slideDrag: 5.6, slideTime: 1.05, slideSteer: 1.6,
-  roll: .62, rollIn: .06, rollFast: 9.6, rollSlow: 4.2, dodgeFrom: .04, dodgeTo: .44,
+  slideFrom: 5.2, slide: 9.4, slideIn: .1, slideMin: 3, slideDrag: 5.6, slideTime: 1.05, slideSteer: 1.6,
+  /* a roll: seconds and metres, by the speed before it; sideways and backwards a share of that. Estimates: nobody gives numbers of ARC Raiders */
+  double: .3,                                 // a second press of crouch within this rolls
+  roll: .6, rollLong: .7,                     // from standing or a jog; out of a sprint
+  rollStand: 3.4, rollJog: 3.7, rollSprint: 5.2, rollSide: .9, rollBack: .8,
+  rollIn: .06, rollEnd: .88,                  // until it is at full speed; the speed it ends with, as a share of the run after it
+  rollPause: .35,                             // before the next one, or rolling would beat running
+  dodgeFrom: .04, dodgeTo: .34,
+  push: .2,                                   // the stick is meant, not drifting: the dead zone may be 0
   buffer: .2, coyote: .1, slideBuffer: .35,
   aimIn: 15,                                  // how fast the camera goes to the shoulder
   shoulder: .24,                              // the camera crosses to the other shoulder
@@ -52,7 +59,8 @@ export class Player {
     this.healing = null; this.lock = false;                       // an item being used; the wheel of items is open, so no shooting
     this.nade = null; this.toss = null;                           // a grenade in the hand; the arm that has just thrown one (nades.js)
     this.weapon = 0; this.ammo = WEAPONS.map(w => w.mag); this.reload = 0; this.swap = 0; this.cool = 0; this.kick = 0; this.shots = 0; this.load = null;
-    this.buf = { jump: 0, roll: 0, slide: 0, fire: 0, swap: 0, reload: 0 }; this.airTime = 0; this.hp = 100; this.shield = 0; this.hurt = 9; this.down = 0;
+    this.buf = { jump: 0, roll: 0, slide: 0, fire: 0, swap: 0, reload: 0 }; this.tap = { left: 0, speed: 0, sprint: false }; this.heard = []; this.from = this.rest = 0; this.flow = false;   // the last press of crouch; the speed before a double press; what was pressed, a double press as a roll; the pause after a roll; running on out of one
+    this.airTime = 0; this.hp = 100; this.shield = 0; this.hurt = 9; this.down = 0;
   }
   get tall() { const F = FEEL; return this.state === 'roll' ? F.low : this.state === 'slide' ? lerp(F.tall, F.low, Math.min(1, this.time / F.slideIn)) : lerp(F.tall, F.squat, smooth(0, 1, this.low)); }
   get crouched() { return this.low > .5; }
@@ -61,15 +69,32 @@ export class Player {
   go(state) { this.state = state; this.time = 0; }
   settle(low, want) { this.go('run'); this.low = low; this.want = this.goal = want; }   // out of a roll or a slide: getting up takes its time
 
+  /* The second quick press of crouch is a roll. The first has been answered already, and the roll starts from what was before it */
+  twice(pressed) {
+    if (!pressed.includes('slide')) return pressed; const { tap } = this;
+    return pressed.map(a => {
+      if (a !== 'slide') return a; if (tap.left <= 0) { Object.assign(tap, { left: FEEL.double, speed: this.speed, sprint: this.sprint }); return a; }
+      tap.left = 0; this.buf.slide = 0; this.buf.roll = FEEL.slideBuffer; this.sprint ||= tap.sprint; this.from = Math.max(tap.speed, this.speed); return 'roll';
+    });
+  }
+  /* metres and seconds of a roll along (x, z), and from them its speeds: even braking from `fast` to `end` */
+  rolling(x, z) {
+    const F = FEEL, from = this.from || this.speed, rush = clamp((from - F.jog) / (F.sprint - F.jog), 0, 1), ahead = x * Math.sin(this.yaw) - z * Math.cos(this.yaw), way = lerp(F.rollSide, ahead > 0 ? 1 : F.rollBack, Math.abs(ahead));
+    const time = lerp(F.roll, F.rollLong, rush), far = lerp(lerp(F.rollStand, F.rollJog, Math.min(1, from / F.jog)), F.rollSprint, rush) * way, end = lerp(F.jog, F.sprint, rush) * F.rollEnd * way, { v } = this; this.from = 0;
+    /* what the first moments take away: they blend from the speed before */
+    const fast = (far - end * time / 2 - (v.x * x + v.z * z) * F.rollIn / 2) / ((time - F.rollIn) / 2); return { x, z, time, rush, fast, end, vx: v.x, vz: v.z };
+  }
+
   /* in: { x, y (−1..1, up on the stick is −1), held: {}, pressed: [] }; emit(name, data) tells sound and picture */
   step(h, input, emit) {
     const F = FEEL, { p, v, buf } = this;
     let { x, y, held, pressed } = input;
     if (this.down > 0) { this.down -= h; x = y = 0; held = {}; pressed = []; }
+    if (!buf.roll) this.from = 0; pressed = this.heard = this.twice(pressed); this.tap.left -= h; if (this.state !== 'roll') this.rest = Math.max(0, this.rest - h);
     if (this.lock || this.nade) { held = { ...held, fire: false }; pressed = pressed.filter(a => a !== 'fire' && !(this.nade && (a === 'swap' || a === 'reload'))); buf.fire = 0; }   // with a grenade in the hand these three belong to it
-    for (const k in buf) buf[k] = Math.max(0, buf[k] - h);
+    for (const k in buf) if (k !== 'roll' || (!this.rest && !this.heavy)) buf[k] = Math.max(0, buf[k] - h);   // a roll waits for the legs
     for (const a of pressed) {
-      if (a === 'jump' || a === 'roll' || a === 'fire') buf[a] = F.buffer;
+      if (a === 'jump' || a === 'roll' || a === 'fire') buf[a] = Math.max(buf[a], F.buffer);
       if (a === 'swap' || a === 'reload') buf[a] = SWAP;
       if (a === 'slide') buf.slide = F.slideBuffer;
       if (a === 'sprint' && !this.healing) { this.sprint = true; this.want = 0; }
@@ -78,17 +103,18 @@ export class Player {
     this.time += h; this.heavy = Math.max(0, this.heavy - h);
 
     const m = Math.min(1, Math.hypot(x, y)), s = Math.sin(this.yaw), c = Math.cos(this.yaw);
-    const wx = m ? (x * c - y * s) / Math.hypot(x, y) : 0, wz = m ? (x * s + y * c) / Math.hypot(x, y) : 0;   // where the stick points in the world
+    const wx = m ? (x * c - y * s) / Math.hypot(x, y) : 0, wz = m ? (x * s + y * c) / Math.hypot(x, y) : 0, push = m > F.push;   // where the stick points in the world
     if (m < .5 || Math.atan2(Math.abs(x), -y) > 1.4) this.sprint = false;     // sprint ends when the stick is let go or pulled back
     const aiming = !!held.aim && this.state !== 'roll' && !this.healing, busy = aiming || held.fire || !!this.nade?.armed;
-    this.running = this.sprint && !busy && this.state === 'run' && this.low < .35;
+    if (this.goal || !this.low || this.state !== 'run') this.flow = false;
+    this.running = this.sprint && !busy && this.state === 'run' && (this.low < .35 || this.flow);
     this.rush = clamp(this.rush + (this.running ? h / F.sprintIn : -h / F.sprintOut), 0, 1);
 
     /* what starts now */
     const free = this.state === 'run' || this.state === 'slide', ready = free && !this.heavy && !this.spring, roof = headroom(p.x, p.z, p.y, F.radius + .03);   // under something low nobody jumps or stands up
     if (roof < F.tall + F.jump) buf.jump = 0;
-    if (buf.roll && this.grounded && ready) {
-      const d = m ? [wx, wz] : [s, -c]; this.dir = { x: d[0], z: d[1], from: this.speed }; buf.roll = buf.slide = 0; this.go('roll'); emit('roll');
+    if (buf.roll && this.grounded && ready && !this.rest) {
+      this.dir = push ? this.rolling(wx, wz) : this.rolling(s, -c); buf.roll = buf.slide = 0; this.go('roll'); emit('roll');
     } else if (buf.jump && ready && (this.grounded || this.airTime < F.coyote)) {
       this.spring = this.low > .5 ? F.windupLow : F.windup; this.want = this.goal = 0; buf.jump = 0; emit('spring');
     } else if (buf.slide && this.grounded && this.state === 'run' && !this.spring) {
@@ -105,8 +131,10 @@ export class Player {
 
     /* horizontal speed */
     if (this.state === 'roll') {
-      const k = Math.min(1, this.time / F.roll), sp = lerp(Math.min(this.dir.from, F.rollFast), F.rollFast + (F.rollSlow - F.rollFast) * k * k, Math.min(1, this.time / F.rollIn)); v.x = this.dir.x * sp; v.z = this.dir.z * sp;
-      if (this.time >= F.roll) { this.settle(.75, 0); this.unready = F.raise; }
+      const d = this.dir, k = Math.min(1, this.time / F.rollIn), sp = lerp(d.fast, d.end, Math.min(1, this.time / d.time)); v.x = lerp(d.vx, d.x * sp, k); v.z = lerp(d.vz, d.z * sp, k);
+      if (this.time >= d.time) {   // up and on: the legs run at once while the body comes up, held crouch stays down
+        const low = held.slide ? 1 : 0; this.settle(.75, low); if (low) buf.slide = 0; else this.flow = true; this.unready = F.raise; this.rest = F.rollPause; if (this.sprint && !low && !held.aim && !held.fire) this.rush = d.rush; else if (low) this.sprint = false;
+      }
     } else if (this.state === 'slide') {
       if (this.grounded) {
         const sp = this.speed || 1e-6, left = Math.max(0, sp - F.slideDrag * h) / sp; v.x *= left; v.z *= left;
@@ -115,8 +143,8 @@ export class Player {
       const sp = this.speed; if (m && sp > .1) { v.x += wx * F.slideSteer * m * h * 4; v.z += wz * F.slideSteer * m * h * 4; const n = this.speed; if (n > sp) { v.x *= sp / n; v.z *= sp / n; } }
       if (this.speed < F.slideMin || this.time > F.slideTime) { this.settle(1, 1); this.want = held.slide ? 1 : 0; }   // stays down only while the button is held
     } else {
-      const slow = this.heavy > 0 ? F.landingSlow : 1, top = Math.min(this.healing ? F.healing : 99, slow * lerp(aiming ? F.aiming : lerp(F.jog, F.sprint, this.rush), F.crouch, smooth(0, 1, this.low))), tx = wx * m * top, tz = wz * m * top;
-      const dx = tx - v.x, dz = tz - v.z, d = Math.hypot(dx, dz), a = (this.grounded ? m ? F.accel : F.brake : m ? F.air : 0) * h;
+      const slow = this.heavy > 0 ? F.landingSlow : 1, top = Math.min(this.healing ? F.healing : 99, slow * lerp(aiming ? F.aiming : lerp(F.jog, F.sprint, this.rush), F.crouch, this.flow ? 0 : smooth(0, 1, this.low))), tx = wx * m * top, tz = wz * m * top;
+      const dx = tx - v.x, dz = tz - v.z, d = Math.hypot(dx, dz), a = (this.grounded ? push ? F.accel : F.brake : push ? F.air : 0) * h;
       if (d > 0) { const k = Math.min(1, a / d); v.x += dx * k; v.z += dz * k; }
     }
 
@@ -134,7 +162,7 @@ export class Player {
     this.side += clamp(this.shoulder - this.side, -2 * h / F.shoulder, 2 * h / F.shoulder);
     this.eye = ease(this.eye, this.state === 'roll' ? 1 : this.state === 'slide' ? .95 : lerp(1.5, 1, smooth(0, 1, this.low)) - (this.spring ? .1 : 0), 18, h);
     this.dip = ease(this.dip, 0, 9, h); this.stride += this.speed * h;
-    const face = this.state === 'roll' || this.state === 'slide' || (this.running && m) ? Math.atan2(v.x, -v.z) : this.yaw;
+    const face = this.state === 'roll' ? Math.atan2(this.dir.x, -this.dir.z) : this.state === 'slide' || (this.running && m) ? Math.atan2(v.x, -v.z) : this.yaw;
     this.body = wrap(this.body + wrap(face - this.body) * (1 - Math.exp(-18 * h)));
     this.lean = ease(this.lean, clamp((v.x * c + v.z * s) / F.sprint, -1, 1), 11, h);
     this.hurt += h; if (this.hurt > 4 && this.down <= 0) this.hp = Math.min(100, this.hp + this.mend * h);
@@ -160,7 +188,7 @@ export class Player {
      slows down and still arrives with the shot; it never goes back. A sprint has none: there it ends with the magazine */
   progress(h, shot) {
     const F = FEEL, L = this.load = loadOf(this); if (!L) return; if (L.part >= 1) { if ((L.since += h) > READY) this.load = null; return; }
-    const left = shot ? 0 : Math.max(this.reload, this.cool, this.down, this.state === 'roll' ? F.roll - this.time + F.raise : this.running ? 0 : this.unready); L.part = left > 0 ? Math.min(.9999, L.part + (1 - L.part) * h / (left + h)) : 1;
+    const left = shot ? 0 : Math.max(this.reload, this.cool, this.down, this.state === 'roll' ? this.dir.time - this.time + F.raise : this.running ? 0 : this.unready); L.part = left > 0 ? Math.min(.9999, L.part + (1 - L.part) * h / (left + h)) : 1;
   }
   /* after the bullet has left: it goes where the reticle was */
   recoil() { const w = this.arms[this.weapon], k = this.crouched ? .7 : 1; this.punch.y += w.kick * k; this.punch.x += w.side * k * Math.sin(this.shots * 2.4); this.heat = Math.min(1, this.heat + (w.heat || 0)); }
@@ -169,10 +197,10 @@ export class Player {
 
 /* Over the shoulder (`side` 1 is the right one, −1 the left); closer when aiming. Never goes through a wall.
    `room` holds the numbers for indoors (CAMERA in rooms.js); there `p.reach` says how far out the camera may be now. */
-export const OUT = .56;
+export const OUT = .49;
 export function cameraOf(p, cast, room = null) {
   const s = Math.sin(p.yaw + p.punch.x), c = Math.cos(p.yaw + p.punch.x), pitch = p.pitch + p.punch.y, cp = Math.cos(pitch), sp = Math.sin(pitch), a = p.ads;
-  const f = { x: s * cp, y: sp, z: -c * cp }, side = (room ? room.shoulder : OUT) * Math.abs(p.side), to = p.side < 0 ? -1 : 1, back = room ? room.back - room.closer * a : 3 - 1.0 * a, up = .16 - .02 * a;
+  const f = { x: s * cp, y: sp, z: -c * cp }, side = (room ? room.shoulder : OUT) * Math.abs(p.side), to = p.side < 0 ? -1 : 1, back = room ? room.back - room.closer * a : 1.9 - .44 * a, up = .025;
   let x = p.p.x, y = p.p.y + p.eye + up - p.dip, z = p.p.z;
   if (room) return indoors(p, cast, room, { x, y, z }, f, { x: c * to, z: s * to }, side, back);
   const out = Math.max(0, Math.min(side, cast(x, y, z, c * to, 0, s * to, side + .2, .05) - .2)) * to; x += c * out; z += s * out;
