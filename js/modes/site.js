@@ -114,7 +114,7 @@ export class Site extends Fight {
     this.alarm(at); this.blasted += hits; return hits;
   }
   /* a shot is heard near by, not in the whole building, and by whoever it was meant for */
-  alarm(p = this.eng.player.p) { const here = this.at(p); for (const f of this.eng.foes) if (f.dead <= 0 && (p === this.eng.player.p && f === this.eng.enemy || Math.hypot(f.p.x - p.x, (f.p.y - p.y) * 1.5, f.p.z - p.z) < HEARD[+(f.zone.id !== here)])) f.hear(p, false, true); }
+  alarm(p = this.eng.player.p) { const here = this.at(p); for (const f of this.eng.foes) if (f.dead <= 0 && (p === this.eng.player.p && f === this.eng.enemy || Math.hypot(f.p.x - p.x, (f.p.y - p.y) * 1.5, f.p.z - p.z) < HEARD[+((this.crew.roams(f) ? this.at(f.p) : f.zone.id) !== here)])) f.hear(p, false, true); }
   get score() { return this.final ? 'All clear, get out' : `${this.cleared} of ${this.level.zones.length} areas clear`; }
   result() { return { ...super.result(), place: this.plan.id, thrown: this.nades.thrown, blasted: this.blasted, rooms: this.cleared, of: this.level.zones.length }; }
 }

@@ -11,7 +11,7 @@ import { rng } from '../js/core/util.js';
 import { Bot } from './bot.mjs';
 
 const TIME = 220, SAME = .5, LEFT = .9, LONG = 3;   // seconds of a run; metres that count as the same place; metres still to go; seconds
-const RUNS = { factory: [[103, 3], [107, 6], [109, 0]], institute: [[101, 0], [101, 6], [107, 6], [110, 6], [120, 0]] };   // [seed, level]
+const RUNS = { factory: [[103, 3], [107, 6], [109, 0]], institute: [[101, 0], [101, 6], [107, 6], [110, 6], [120, 0]], quay: [[101, 0], [102, 3], [103, 6], [107, 6]] };   // [seed, level]
 for (const { id } of SITES) test(`${id}: no enemy that wants to move stands wedged for more than ${LONG} seconds`, () => {
   for (const [seed, level] of RUNS[id]) {
     const e = new Engine(defaultSettings()), m = new Site(e, { rand: rng(seed), level, place: id }), bot = new Bot({ skill: .8 }), at = new Map(); let went = 0;

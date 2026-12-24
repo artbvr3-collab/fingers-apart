@@ -29,10 +29,10 @@ test('who is what: teams only where there are two, rats, and the same seed gives
 });
 
 for (const { id } of SITES) test(`${id}: never a crowd: at most one enemy of the building has business outside the own area, in whole runs`, () => {
-  let helps = 0, rounds = 0, far = 0, all = 0; for (const seed of id === 'institute' ? [21, 22, 23, 24, 25, 26] : [21, 22]) {   // one run alone says little: in the Institute the ways between the floors of an area lead through others, 0 to 6 % of a run
+  let helps = 0, rounds = 0, far = 0, all = 0; for (const seed of id === 'factory' ? [21, 22] : [21, 22, 23, 24, 25, 26]) {   // one run alone says little: in the Institute the ways between the floors of an area, on the Quay those round the balcony lead through others, 0 to 12 % of a run
     const e = new Engine(defaultSettings()), m = new Site(e, { rand: rng(seed), level: 6, place: id }), bot = new Bot({ skill: .8 });
     for (let i = 0; !m.over && !m.final && i < 60 * 600; i++) {
-      e.frame(1 / 60, bot.input(e, 1 / 60)); e.events.length = 0; const own = e.foes.filter(f => !f.down && !f.hunt && f !== m.crew.out?.f); all++;
+      e.frame(1 / 60, bot.input(e, 1 / 60)); e.events.length = 0; const own = e.foes.filter(f => !f.down && !f.hunt && f !== m.crew.out?.f && !m.crew.roams(f)); all++;
       for (const f of own) { assert.equal(f.spot.zone, f.zone.id, `${f.kind} of ${f.zone.id}, ${f.task?.why}`); if (f.task?.at) assert.ok(within(f.zone, f.task.at, 4), `${f.task.why} of ${f.zone.id}`); } if (own.some(f => !within(f.zone, f.p, 6))) far++;
     }
     helps += m.crew.count.help; rounds += m.crew.count.flank;
@@ -40,7 +40,7 @@ for (const { id } of SITES) test(`${id}: never a crowd: at most one enemy of the
 });
 
 /* areas of both maps, and a place in them where the player stands */
-const FIGHTS = { factory: [['hall', [3.6, 16.2]], ['packing', [15.6, 19]], ['foundry', [6, 37]]], institute: [['clean', [-15.4, 10.6]], ['chamber', [3, 39]], ['deck', [2, 39.4, 6.8]]] };
+const FIGHTS = { factory: [['hall', [3.6, 16.2]], ['packing', [15.6, 19]], ['foundry', [6, 37]]], institute: [['clean', [-15.4, 10.6]], ['chamber', [3, 39]], ['deck', [2, 39.4, 6.8]]], quay: [['concourse', [1.4, 22]], ['cafe', [18.4, 29.6]], ['offices', [-15.4, 24.4, 3.4]]] };
 for (const { id } of SITES) test(`${id}: a team of three gets around the player: two see him from different sides`, () => {
   let good = 0, all = 0; for (const [area, at] of FIGHTS[id]) for (let seed = 1; seed < 5; seed++) {
     const s = stage(id, at, seed, 9), z = s.zone(area), { p } = s.e.player; assert.equal(zoneAt(s.m.level.zones, p), area); z.team = true; const r = rng(seed * 7), start = z.spots.filter(q => q.y === z.y && Math.hypot(q.x - p.x, q.z - p.z) > 6), side = start.sort((a, b) => a.x - b.x || a.z - b.z).slice(0, 5); for (const kind of ['camper', 'runner', 'pusher']) put(s, z, kind, side.splice(Math.floor(r() * side.length), 1)[0], seed);
@@ -103,4 +103,36 @@ test('shots at one wake the room: loners too, not in the same moment, and one of
     let near = Infinity; for (let i = 0; i < 60 * 8; i++) { if (i < 180 && i % 6 === 0) { first.hit(); first.hear(p, false, true); } go(s.e); for (const f of foes.slice(1)) { if (f.task?.late > 0) late.add(f.task.late.toFixed(2)); near = Math.min(near, Math.hypot(f.p.x - p.x, f.p.z - p.z) - start[foes.indexOf(f)]); } }
     assert.ok(foes.every(f => f.alert && f.task), `seed ${seed}: ${foes.map(f => f.kind + f.alert + f.task?.why)}`); if (near < -3) came++;
   } assert.ok(came >= 7, `${came} of 10`);
+});
+
+/* the team that roams (js/core/roam.js), on every map that has one */
+const ROAM = SITES.filter(p => p.roam), alive = f => f.dead <= 0 && !f.down;
+/* the areas of the enemies as they count, and as they stand */
+const crowds = m => { const own = {}, there = {}; for (const f of m.eng.foes) if (alive(f) && f !== m.crew.out?.f) { const z = m.crew.roams(f) ? f.task?.room || (f.task?.spot || f.spot).zone : f.zone.id, p = m.at(f.p); own[z] = (own[z] || 0) + 1; there[p] = (there[p] || 0) + 1; } return [own, there].map(o => Math.max(0, ...Object.values(o))); };
+const band = (s, plan, kinds = ['camper', 'runner', 'pusher']) => { const z = s.zone(plan.roam.from); return kinds.map((k, i) => put(s, z, k, z.spots.filter(q => q.y === z.y)[i * 2], 5 + i)); };
+
+for (const plan of ROAM) test(`${plan.id}: the team walks from the hall through the rooms next to it and back, together, and leaves rooms alone that are full`, () => {
+  for (const seed of [1, 2]) {
+    const s = stage(plan.id, [-13.2, 31.7, -3.4], seed, 5), { crew } = s.m, men = band(s, plan), full = s.zone(plan.roam.rooms[0]), seen = new Map(), start = { ...s.e.player.p }; full.spots.slice(0, 3).forEach(q => put(s, full, 'camper', q)); let apart = 0, n = 0, turns = 0, last = null;
+    for (let i = 0; i < 60 * 240; i++) {
+      go(s.e); s.e.player.p = { ...start }; if (i % 6) continue; n++; const at = men.map(f => s.m.at(f.p)), room = at.every(a => a === at[0]) ? at[0] : null; if (room) { seen.set(room, (seen.get(room) || 0) + 1); if (room !== last) { turns++; last = room; } }
+      if (Math.max(...men.map(f => Math.hypot(f.p.x - men[0].p.x, f.p.z - men[0].p.z))) > 24) apart++; assert.ok(crowds(s.m)[0] <= MOST); assert.ok(men.every(f => crew.roam.where(f.p) || !f.task || f.task.why === 'walk'), at.join());
+    }
+    assert.ok(seen.size >= 4 && seen.has(plan.roam.from), [...seen.keys()].join()); assert.ok(!seen.has(full.id)); assert.ok(turns >= 6, `${turns} times all in another room`); assert.ok(apart / n < .15, `far from each other ${(apart / n).toFixed(2)}`); assert.ok(crew.roam.count.walk >= 6);
+  }
+});
+
+for (const plan of ROAM) test(`${plan.id}: hit hard, the team falls back out of sight and comes again from another side, and knows no more than it saw or heard`, () => {
+  let hid = 0, side = 0, all = 0, rooms = 0; for (let seed = 1; seed <= 8; seed++) {
+    const s = stage(plan.id, FIGHTS[plan.id][0][1], seed, 6), { roam } = s.m.crew, men = band(s, plan), { p } = s.e.player; for (const f of men) f.hear(p); for (let i = 0; i < 60 * 5; i++) go(s.e); const f = men.find(q => q.see) || men[0], was = { ...p }; f.shield = 0; f.hear(p); for (let i = 0; i < 60 && !roam.back; i++) go(s.e); if (!roam.back) continue; all++;
+    const base = roam.back.side; let out = false; for (let i = 0; i < 60 * 16 && roam.back && roam.back.state !== 'come'; i++) { go(s.e); if (roam.back?.state === 'wait' && !men.some(q => q.see)) out = true; } if (out) hid++; if (men.some(q => s.m.at(q.p) !== s.m.at(was))) rooms++;
+    const from = { ...p }; move(s.e, [-16, 2]); let turned = 0; for (let i = 0; i < 60 * 14 && roam.back; i++) { go(s.e); for (const q of men) { if (q.at) assert.ok(Math.hypot(q.at.x - from.x, q.at.z - from.z) < 1, 'only where somebody saw the player last'); if (q.task?.why === 'again') turned = Math.max(turned, Math.abs(wrap(Math.atan2(q.task.spot.out.x - from.x, from.z - q.task.spot.out.z) - base))); } } if (turned > 35 * DEG) side++;
+  } const o = `${all} fell back, ${hid} out of sight, ${rooms} into another room, ${side} came from another side`; console.log(o); assert.ok(all >= 7 && hid >= all * .7 && rooms >= all * .5 && side >= all * .7, o);
+});
+
+for (const plan of ROAM) test(`${plan.id}: never more than three together in whole runs, the roaming team too`, () => {
+  let all = 0, packed = 0, back = 0; for (const [seed, level] of [[31, 3], [32, 6], [33, 9]]) {
+    const e = new Engine(defaultSettings()), m = new Site(e, { rand: rng(seed), level, place: plan.id }), bot = new Bot({ skill: .8 }); let last = 0;
+    for (let i = 0; !m.over && !m.final && i < 60 * 600; i++) { e.frame(1 / 60, bot.input(e, 1 / 60)); e.events.length = 0; const [own, there] = crowds(m); assert.ok(own <= MOST, `${own} in an area`); all++; if (there > MOST) packed++; const n = m.crew.roam.count.back; if (n > last) back++; last = n; }
+  } assert.ok(packed / all < .03, `more than three passing through: ${packed} of ${all}`); assert.ok(back > 1, `${back}`);
 });

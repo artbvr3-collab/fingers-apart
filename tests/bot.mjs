@@ -47,8 +47,8 @@ Bot.prototype.lob = function (eng, dt, press, s) {
 Bot.prototype.explore = function (eng, dt, press, s) {
   const P = eng.player, m = eng.mode, e = eng.enemy, other = 1 - P.weapon; if (eng.valid && !P.reload && !P.swap && !P.healing && P.ammo[P.weapon] < 1 && P.ammo[other] > 0 && this.t > (this.free || 0)) { press('swap'); this.free = this.t + .3; }   // nobody reloads in front of an enemy with another loaded gun at hand
   if (!P.reload && !P.swap && (P.ammo[P.weapon] <= 1 || (!e && P.ammo[P.weapon] < P.arms[P.weapon].mag * .6)) && this.t > (this.free || 0)) { press('reload'); this.free = this.t + .3; }
-  /* somebody in sight it cannot hit, and who does not come: after a while it walks on, as a person would */
-  this.stare = eng.valid && m.fired === this.count ? (this.stare || 0) + dt : 0; this.count = m.fired; if (this.stare > 6) { this.stare = 0; this.bored = this.t + 3; } const busy = eng.valid && !(this.t < this.bored);
+  /* somebody in sight it cannot hit, and who does not come: after a while it walks on, as a person would, and farther when a minute has gone by without a shot */
+  this.stare = eng.valid && m.fired === this.count ? (this.stare || 0) + dt : 0; this.dull = m.fired === this.count && m.cleared === this.rid ? (this.dull || 0) + dt : 0; this.count = m.fired; this.rid = m.cleared; if (this.stare > 6) { this.stare = 0; this.bored = this.t + 3; } if (this.dull > 60) { this.dull = 40; this.bored = this.t + 12; } const busy = eng.valid && !(this.t < this.bored);
   const H = m.heal, need = P.hp < 60 ? [2, 0, 1].find(i => H.stock[i]) : undefined, item = need ?? (P.shield + H.charge <= 35 && H.stock[3] ? 3 : undefined);
   /* hurt or without a loaded gun, and somebody sees it: out of sight first, still facing the enemy */
   const flee = busy && (P.reload || item !== undefined && P.hp + P.shield < 70) ? this.shelter(eng) : null, goal = flee || (m.level.zones ? this.roam(eng) : this.chain(eng));

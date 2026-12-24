@@ -75,6 +75,14 @@ const vec2 DISC[9] = vec2[9](vec2(0), vec2(.53,.14), vec2(-.41,.38), vec2(.07,-.
   }
   if (m == 16) { vec2 w = u * 9., i = floor(w); w = fract(w) - .5; w = mod(i.x + i.y, 2.) > .5 ? w : w.yx; float d = smoothstep(.12, .04, abs(w.x)) * smoothstep(.45, .3, abs(w.y)) * smoothstep(12., 4., dist), s = fbm(u * 1.4); c *= .72 + s * .4 + d * .55; rough = .45 - d * .15 + s * .1; metal = .3; }   // a floor plate with ribs
   if (m == 15) { float g = n2(vec2(u.x * 2.2, u.y * 34.)); c *= .72 + g * .4; c *= 1. - .7 * line(u.y, .3, .008); rough = .75; }   // boards
+  if (m == 22) {                                                                 // a floor of terracotta tiles, a cream one here and there and a cream line every 4 m
+    vec2 q = u / .33, i = floor(q + .001), j = mod(i, 12.), k = mod(i, 4.); float far = smoothstep(34., 7., dist), id = h1(i + 3.), edge = min(j.x, j.y), pale = edge < .5 ? 1. : k.x == 2. && k.y == 2. ? 1. : 0., s = fbm(u * .8); vec3 cream = vec3(.56, .46, .33);
+    c = mix(mix(c, cream, .12), mix(c * (.78 + id * .44), cream * (.86 + id * .2), pale), far); c *= 1. - .55 * max(line(u.x, .33, .005), line(u.y, .33, .005)) * far; c *= .80 + s * .34; rough = .20 + s * .22 + (id - .5) * .08; vec2 e = (vec2(h1(i + 5.), h1(i + 11.)) - .5) * .012 * near; n = normalize(n + vec3(e.x, 0, e.y));
+  }
+  if (m == 23) {                                                                 // glazed wall tiles, laid like bricks
+    vec2 q = u / vec2(.24, .12); q.x += mod(floor(q.y), 2.) * .5; vec2 i = floor(q), w = abs(fract(q) - .5) * vec2(.24, .12); float far = smoothstep(26., 6., dist), id = h1(i + 7.), seam = max(smoothstep(.1155, .1175, w.x), smoothstep(.0555, .0575, w.y)), dirt = fbm(u * .9);
+    c *= 1. + (id - .5) * .22 * far; c = mix(c, c * vec3(.42, .38, .34), seam * far); c *= mix(1., .74, smoothstep(.48, .8, dirt)); if (!flatUp) c *= mix(.7, 1., smoothstep(0., .3, foot + dirt * .15)); vec2 e = (vec2(h1(i + 3.), h1(i + 9.)) - .5) * .03 * near; n = normalize(n + (an.x > an.z ? vec3(0, e.y, e.x) : vec3(e.x, e.y, 0))); rough = .16 + seam * .5 + dirt * .1;
+  }
   if (m == 21) { float s = fbm(u * 1.6), g = n2(vec2(u.x * 3., u.y * 40.)); c *= .9 + s * .16; c *= 1. - .10 * smoothstep(.72, .95, g) * near; if (!flatUp) c *= mix(.8, 1., smoothstep(0., .22, foot + s * .08)); rough = .26 + s * .2; }   // enamel: clean, a little scuffed
   if (m == 19) { float s = fbm(u * 2.3), g = n2(u * 60.); c *= .86 + s * .2; n = normalize(n + (vec3(n2(u * 7.), 0, n2(u * 7. + 30.)) - vec3(.5, 0, .5)) * .35 * near); self = vec3(.5, .7, 1.) * smoothstep(.93, .99, g * (.8 + .2 * n2(u * 60. + 9.))) * .05 * near; rough = .85; }   // snow
   if (m == 20) rough = .62;

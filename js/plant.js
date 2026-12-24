@@ -10,14 +10,15 @@ import { box, quad, hex, C, SHEET, LID } from './shapes.js';
 import { DRAW, pipe, disc } from './house.js';
 import { factoryDress } from './dress-factory.js';
 import { instituteDress } from './dress-institute.js';
+import { quayDress } from './dress-quay.js';
 
-const DRESS = { factory: factoryDress, institute: instituteDress };
+const DRESS = { factory: factoryDress, institute: instituteDress, quay: quayDress };
 export const dressOf = place => DRESS[place];
 const SQUARE = 11, EDGE = 1.1, FEET = 1.2;
 const dark = hex('#24282b'), iron = hex('#4a5157'), grey = hex('#8d8a82');
 
 /* How a box of the tracer gives light back: the mean colour of what is drawn there */
-const MEAN = { 5: .78, 6: .78, 10: .74, 11: .72, 16: .8, 7: .85, 9: .85, 8: .85, 19: .9, 21: .95 };
+const MEAN = { 5: .78, 6: .78, 10: .74, 11: .72, 16: .8, 7: .85, 9: .85, 8: .85, 19: .9, 21: .95, 15: .8, 22: .8, 23: .86 };
 export function tone(level, b, side, at) {
   const D = dressOf(level.place), L = D.look[zoneAt(level.zones, at)] || D.plain, of = ([c, m]) => c.map(v => v * MEAN[m]); if (b.kind === 'ground' || ['earth', 'deck', 'lid'].includes(b.kind) && side === 3) return of(L.floor); if (['wall', 'sill', 'earth'].includes(b.kind)) return of(L.wall); return D.body[b.kind] || (b.kind === 'deck' || b.kind === 'lid' ? [.12, .12, .115] : D.metal); }
 
@@ -89,7 +90,7 @@ export function* planting(level, survey) {
       if (free) plate(axis, c, s, mid, h.y + 3.24, 2.3, row); else { const w = 1.5, ok = q => q - w / 2 > (axis === 'v' ? level.bounds.x0 : level.bounds.z0) && ![...level.holes].some(t => t !== h && t.wall === h.wall && Math.abs(t.y - h.y) < 1 && (axis === 'v' ? q + w / 2 > t.a - .1 && q - w / 2 < t.b + .1 : -q + w / 2 > t.a - .1 && -q - w / 2 < t.b + .1)) && (axis === 'v' ? near(q - w / 2, h.y + .5, c + s * .8) === here && near(q + w / 2, h.y + .5, c + s * .8) === here : near(c + s * .8, h.y + .5, q - w / 2) === here && near(c + s * .8, h.y + .5, q + w / 2) === here), q = [b + .95, a - .95].find(ok); if (q !== undefined) plate(axis, c, s, q, h.y + 2.05, w, row); }
     }
   }
-  dress.extras({ level, at: (x, z) => lot(lots, x, z), upright, glass: (x, z) => lot(panes, x, z), near });
+  dress.extras({ level, at: (x, z) => lot(lots, x, z), upright, glass: (x, z) => lot(panes, x, z), near, plate });
   /* lamps; the worn ones are drawn by the scene, because they stutter */
   for (const l of level.lamps) lampBody(lot(lots, l.x, l.z), l, level);
   tag(-1); level.lamps.forEach((l, i) => { const o = lot(lots, l.x, l.z), t = spots.get(o); for (let k = 0; k < o.length; k += 10) if (o[k + 9] === 17 && Math.hypot(o[k] - l.x, o[k + 1] - l.y, o[k + 2] - l.z) < .9) t[k / 10 * 3] = i; });   // the glass knows its lamp

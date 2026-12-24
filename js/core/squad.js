@@ -7,12 +7,14 @@
        sees the player from the side, by a way the player does not see (`flank`), a third watches the way out (`guard`), a fourth may come closer.
      Loners: do what their kind does, each for himself, until the shooting has gone on for a moment.
      Rats: sit still in a hiding place, and come out when the player is near or looks away; then they move to another one. Shot at, they fight or run to another one.
+     Roaming (roam.js): a plan may let the team of one area walk through the rooms next to it, all of which are its ground then (`spots`, `on`).
      Lost: one goes to look where the player was last seen and into the hiding places near by; after that everybody goes home.
    All of it lives from the tables of the plan (hiding places, holes, links), so a new map needs nothing of its own. */
 import { clamp, wrap } from './util.js';
 import { clear } from './world.js';
 import { CELL } from './nav.js';
 import { zoneAt } from './site.js';
+import { Roam } from './roam.js';
 
 export const TEAM = .7, RAT = { alone: .4, among: .25 };            // how often two or more are a team; how often somebody is a rat: alone in an area, among loners
 export const MOST = 3;                                              // enemies in an area
@@ -37,10 +39,15 @@ export class Crew {
   constructor(level, nav, rand) {
     Object.assign(this, { level, nav, rand, bands: new Map(), out: null, rest: 0, turn: 0, wait: 0, count: { help: 0, flank: 0, guard: 0, search: 0, strike: 0 } }); const next = this.next = new Map(level.zones.map(z => [z.id, new Set()]));
     this.ways = level.holes.filter(h => h.from && h.to); for (const [a, b] of [...this.ways.map(h => [h.from, h.to]), ...level.plan.links]) { next.get(a).add(b); next.get(b).add(a); }
+    this.roam = level.plan.roam ? new Roam(this, level.plan.roam) : null;
   }
+  /* the ground of somebody: his area, for the roaming team all its rooms as long as there is room for one more */
+  roams(f) { return !!this.roam?.has(f); }
+  spots(f) { return this.roams(f) ? this.roam.spots : f.zone.spots; }
+  on(f, p, room = EDGE) { if (!this.roams(f)) return within(f.zone, p, room); const z = this.roam.where(p); return !!z && !this.roam.full(z.id, f, MOST); }
   zone(id) { return this.level.zones.find(z => z.id === id); }
   /* after a knockdown everybody is new */
-  reset() { this.bands.clear(); this.out = null; this.rest = 0; }
+  reset() { this.bands.clear(); this.out = null; this.rest = 0; this.roam?.reset(); }
   /* foes: all of them; k: the numbers of the level */
   step(h, P, foes, k) {
     this.rest = Math.max(0, this.rest - h); this.foes = foes; for (const f of foes) { f.home ??= f.spot; if (f.task) f.task.t += h; } for (const b of this.bands.values()) { b.age += h; b.calm += h; b.pause = Math.max(0, b.pause - h); }
@@ -51,7 +58,7 @@ export class Crew {
   }
   think(b, all, P, k) {
     const { zone: z } = b, up = P.down <= 0; b.all = all; for (const f of all) if (f.kind === 'rat') this.rat(f, P, up);
-    const men = all.filter(f => f.kind !== 'rat' && f !== this.out?.f), src = men.reduce((a, f) => f.news < (a?.news ?? Infinity) ? f : a, null), news = src?.news ?? Infinity; b.men = men; b.news = news; b.at = src?.at; if (!src?.at) { b.heard = 0; return; }
+    const men = all.filter(f => f.kind !== 'rat' && f !== this.out?.f), src = men.reduce((a, f) => f.news < (a?.news ?? Infinity) ? f : a, null), news = src?.news ?? Infinity; b.men = men; b.news = news; b.at = src?.at; if (men.length && this.roams(men[0]) && this.roam.step(b, men, src, k, MOST)) return; if (!src?.at) { b.heard = 0; return; }
     if (news > STALE) { b.plan = null; b.heard = 0; this.look(b, men, k); return; } if (b.search) { b.search = null; for (const f of men) if (f.task?.why === 'search') f.task = null; }
     b.heard += TICK; const team = men.length > 1, call = k.call * (z.team || src.hunt ? 1 : LOOSE.call); if (team && b.heard > call) for (const f of men) if (f !== src && !f.see) { f.at = copy(src.at); f.news = Math.max(news, .05); f.alert = true; }   // told by the others
     if (!team || b.heard < call) { for (const f of men) if (f.at) this.alone(f, b); return; }
@@ -60,26 +67,26 @@ export class Crew {
   }
   /* a loner: may not follow the player out of its area, but watch the way */
   alone(f, b) {
-    if (f.kind !== 'pusher' || f.hunt) { if (f.task && !f.task.keep) f.task = null; return; } if (within(b.zone, f.at)) { f.task = null; return; }
-    if (f.task?.why === 'door' && flat(f.task.for, f.at) < MOVED) return; const s = this.post(f, f.at, b.zone.spots) || f.home; this.hold(f, s, 'door');
+    if (f.kind !== 'pusher' || f.hunt) { if (f.task && !f.task.keep) f.task = null; return; } if (this.on(f, f.at)) { f.task = null; return; }
+    if (f.task?.why === 'door' && flat(f.task.for, f.at) < MOVED) return; const s = this.post(f, f.at, this.spots(f)) || f.home; this.hold(f, s, 'door');
   }
   plan(b, men, src, k) {
     const at = copy(src.at), z = b.zone, left = [...men], take = (score, ok = () => true) => { const l = left.filter(ok).sort((p, q) => score(p) - score(q))[0]; if (l) left.splice(left.indexOf(l), 1); return l; }, fresh = !b.plan, tight = z.team || src.hunt; b.age = 0; for (const f of men) if (!f.task?.keep) f.task = null;
-    const pin = take(f => (f.see ? 0 : 6) + (f.kind === 'camper' ? 0 : 2) + flat(f.p, at) * .1), near = within(z, at), plan = b.plan = { at, pin, men: [...men] }, own = this.post(pin, at, z.spots, { most: 14 }); if (own) this.hold(pin, own, 'pin'); else if (!near && !pin.hunt) this.hold(pin, pin.home, 'pin');
+    const pin = take(f => (f.see ? 0 : 6) + (f.kind === 'camper' ? 0 : 2) + flat(f.p, at) * .1), spots = this.spots(pin), near = this.on(pin, at), plan = b.plan = { at, pin, men: [...men] }, own = this.post(pin, at, spots, { most: 14 }); if (own) this.hold(pin, own, 'pin'); else if (!near && !pin.hunt) this.hold(pin, pin.home, 'pin');
     const busy = this.out && !men.includes(this.out.f); if (left.length && this.rand() < k.flank * (tight ? 1 : LOOSE.flank)) {
-      const f = take(q => (q.kind === 'runner' ? 0 : q.kind === 'pusher' ? 2 : 4) + flat(q.p, at) * .1), other = this.zone(zoneAt(this.level.zones, at)), base = from(at, own ? own.out : pin.p), far = f.hunt || !busy && this.rest <= 0 && other && this.next.get(z.id).has(other.id), pool = far && other && other !== z ? [...z.spots, ...other.spots] : z.spots;
-      const o = { side: base, most: ROUND, walk: true }, s = this.post(f, at, pool, o) || this.post(f, at, pool, { ...o, least: LESS }); if (s && this.go(f, s, at, 'flank')) { this.count.flank++; if (s.zone !== z.id && !f.hunt) this.leave(f, 'flank', at); } else left.push(f);
+      const f = take(q => (q.kind === 'runner' ? 0 : q.kind === 'pusher' ? 2 : 4) + flat(q.p, at) * .1), other = this.zone(zoneAt(this.level.zones, at)), base = from(at, own ? own.out : pin.p), far = f.hunt || !busy && this.rest <= 0 && other && this.next.get(z.id).has(other.id), pool = far && other && other !== z && !this.roams(f) ? [...z.spots, ...other.spots] : spots;
+      const o = { side: base, most: ROUND, walk: true }, s = this.post(f, at, pool, o) || this.post(f, at, pool, { ...o, least: LESS }); if (s && this.go(f, s, at, 'flank')) { this.count.flank++; if (s.zone !== z.id && !f.hunt && !this.roams(f)) this.leave(f, 'flank', at); } else left.push(f);
     }
-    const press = () => { const f = near || src.hunt ? take(q => q.kind === 'pusher' ? 0 : q.kind === 'runner' ? 1 : 3, q => q.kind !== 'camper' || q.hunt) : null; if (f) f.task = { do: 'press', why: 'press', t: 0 }; return f; }, came = this.rand() < COME && press();   // one comes closer, never two through the same door
+    const press = () => { const f = near || src.hunt ? take(q => q.kind === 'pusher' ? 0 : q.kind === 'runner' ? 1 : 3, q => q.kind !== 'camper' || q.hunt) : null; if (f) f.task = { do: 'press', why: 'press', t: 0, room: this.roams(f) ? this.roam.where(at)?.id : undefined }; return f; }, came = this.rand() < COME && press();   // one comes closer, never two through the same door
     if (left.length) { const g = take(q => q.kind === 'camper' ? 0 : 1, q => !q.hunt), d = g && this.exit(z, at, [pin, ...men.filter(f => f.task?.why === 'flank').map(f => f.task.spot)]), s = d && this.post(g, d, z.spots, { close: 2 }); if (s) { this.hold(g, s, 'guard'); g.task.watch = d; this.count.guard++; } else if (g) left.push(g); }
     if (!came) press();
-    for (const f of left) { const s = this.post(f, at, z.spots) || f.home; this.hold(f, s, 'post'); }
+    for (const f of left) { const s = this.post(f, at, spots) || f.home; this.hold(f, s, 'post'); }
     if (fresh) for (const f of men) if (f !== src && f.task && !f.see) f.task.late = k.react * (LATE[0] + this.rand() * (LATE[1] - LATE[0]));   // not all in the same moment
   }
   /* whoever has arrived goes on from there; whoever does not get through gives up */
   settle(men, src) {
     for (const f of men) {
-      const t = f.task; if (t?.why === 'press' && !f.hunt && !within(f.zone, f.at || src.at)) { this.hold(f, this.post(f, f.at || src.at, f.zone.spots) || f.home, 'door'); continue; } if (!t || t.do !== 'go') continue; f.mute = t.why === 'flank' && away(f.p, src.at) > NEAR && !f.bare; if (t.done && t.spot) { this.hold(f, t.spot, t.why); f.task.done = true; f.up = true; f.timer = 2; f.mute = false; } else if (t.t > 16) { t.failed = true; f.mute = false; f.task = { do: 'press', why: 'press', t: 0 }; if (!f.hunt && f !== this.out?.f) f.task = null; }
+      const t = f.task; if (t?.why === 'press' && !f.hunt && !this.on(f, f.at || src.at)) { this.hold(f, this.post(f, f.at || src.at, this.spots(f)) || f.home, 'door'); continue; } if (t?.room) t.room = this.roam.where(f.at || src.at)?.id; if (!t || t.do !== 'go') continue; f.mute = t.why === 'flank' && away(f.p, src.at) > NEAR && !f.bare; if (t.done && t.spot) { this.hold(f, t.spot, t.why); f.task.done = true; f.up = true; f.timer = 2; f.mute = false; } else if (t.t > 16) { t.failed = true; f.mute = false; f.task = { do: 'press', why: 'press', t: 0 }; if (!f.hunt && f !== this.out?.f) f.task = null; }
     }
   }
   /* Nobody knows where the player is. One goes and looks: where he was last seen, then into the hiding places around it, as far as the area goes. */
@@ -87,12 +94,12 @@ export class Crew {
     const z = b.zone; for (const f of men) f.mute = false;
     if (!b.search) {
       const f = men.filter(q => q.kind !== 'camper').sort((p, q) => (p.kind === 'pusher' ? 0 : 1) - (q.kind === 'pusher' ? 0 : 1) || flat(p.p, b.at) - flat(q.p, b.at))[0]; b.calm = 0; b.search = { f, list: [] }; for (const q of men) q.task = null;
-      if (f) { this.count.search++; const near = z.spots.map(s => s.out).filter(s => Math.abs(s.y - b.at.y) < 1.5).sort((p, q) => flat(p, b.at) - flat(q, b.at)), first = within(z, b.at, 1) ? [copy(b.at)] : []; b.search.list = [...first, ...near.filter(s => flat(s, b.at) < 12).slice(0, k.search ?? SEARCH)]; }
+      if (f) { this.count.search++; const near = this.spots(f).map(s => s.out).filter(s => Math.abs(s.y - b.at.y) < 1.5).sort((p, q) => flat(p, b.at) - flat(q, b.at)), first = this.on(f, b.at, 1) ? [copy(b.at)] : []; b.search.list = [...first, ...near.filter(s => flat(s, b.at) < 12).slice(0, k.search ?? SEARCH)]; }
     }
     const { f, list } = b.search, t = f?.task; if (f && men.includes(f) && (list.length || t)) { if (!t || t.done && t.t > t.since + 1.2 || t.t > 14) { const at = list.shift(); f.task = at ? { do: 'go', why: 'search', at, t: 0, slow: true } : null; } else if (t.done) t.since ??= t.t; if (f.task) return; }
     if (b.news < CALM && !f) return; for (const q of men) this.home(q); b.search = null;
   }
-  home(f) { f.alert = false; f.news = Infinity; f.at = null; f.hid = 0; f.delay = undefined; f.task = null; f.answer = null; f.mute = f.cover = false; f.spot = f.home; f.spots = f.zone.spots; }
+  home(f) { f.alert = false; f.news = Infinity; f.at = null; f.hid = 0; f.delay = undefined; f.task = null; f.answer = null; f.mute = f.cover = false; if (this.roams(f)) this.roam.home(f); else f.spots = f.zone.spots; f.spot = f.home; }
   /* a rat */
   rat(f, P, up) {
     f.mute = true; if (!up) { f.strike = false; return; } const d = away(f.p, P.p), t = f.rat ||= { wait: 0, times: 0, since: 0 }; if (f.see && d < 4) f.mute = false; t.wait -= TICK; t.since += TICK;
@@ -115,7 +122,7 @@ export class Crew {
       if (o.why === 'help' && f.at && flat(f.at, o.at) > MOVED && o.t - o.since > 4) { o.since = o.t; o.at = copy(f.at); this.join(f, zone || f.zone, b); } return;
     }
     if (this.rest > 0) return; for (const b of this.bands.values()) {
-      const z = b.zone; if (z.helped || b.all.length >= MOST || !b.at || b.news > 2 || b.heard < k.late || b.men[0]?.hunt) continue; const zone = this.zone(zoneAt(this.level.zones, b.at)) || z, may = [...this.bands.values()].filter(q => q !== b && q.all?.length > 1 && (this.next.get(z.id).has(q.zone.id) || this.next.get(zone.id).has(q.zone.id))).flatMap(q => q.all.filter(f => f.dead <= 0 && !f.down && f.kind !== 'rat' && f.kind !== 'camper' && !f.see && q.news > 3)); if (!may.length) continue;
+      const z = b.zone; if (z.helped || b.all.length >= MOST || this.roam?.full(z.id, null, MOST) || !b.at || b.news > 2 || b.heard < k.late || b.men[0]?.hunt) continue; const zone = this.zone(zoneAt(this.level.zones, b.at)) || z, may = [...this.bands.values()].filter(q => q !== b && q.zone !== this.roam?.zone && q.all?.length > 1 && (this.next.get(z.id).has(q.zone.id) || this.next.get(zone.id).has(q.zone.id))).flatMap(q => q.all.filter(f => f.dead <= 0 && !f.down && f.kind !== 'rat' && f.kind !== 'camper' && !f.see && q.news > 3)); if (!may.length) continue;
       const field = this.nav.field(b.at.x, b.at.z, b.at.y), pool = may.map(f => { const c = this.nav.cell(f.p.x, f.p.z, f.p.y); return [c < 0 || field[c] < 0 ? Infinity : field[c] * CELL, f]; }).filter(q => q[0] < HELP).sort((p, q) => p[0] - q[0]);
       if (!pool.length) continue; z.helped = true; if (this.rand() > k.help) continue; const f = pool[0][1]; f.alert = true; f.at = copy(b.at); f.news = b.news; this.leave(f, 'help', b.at); this.out.b = z; f.spots = [...f.spots, ...z.spots]; this.join(f, zone, b); this.count.help++; return;
     }
@@ -124,7 +131,7 @@ export class Crew {
   join(f, zone, b) { const at = f.at, pin = b?.plan?.pin || b?.men?.[0], pool = [...new Set([...zone.spots, ...(b?.zone.spots || [])])], s = pin && this.post(f, at, pool, { side: from(at, pin.p), most: HELP + 8, walk: true }) || this.post(f, at, pool, { most: HELP + 8, walk: true }); if (!s || !this.go(f, s, at, 'help')) f.task = { do: 'press', why: 'help', t: 0, keep: true }; }
 
   /* --- places and ways --- */
-  free(s, f) { return !this.foes.some(o => o !== f && o.dead <= 0 && !o.down && (o.task?.spot || o.spot) === s); }
+  free(s, f) { return !this.foes.some(o => o !== f && o.dead <= 0 && !o.down && (o.task?.spot || o.spot) === s) && !(this.roam && f && this.roam.full(s.zone, f, MOST)); }
   hold(f, s, why) { if (f.task?.do === 'hold' && f.spot === s) { f.task.why = why; f.task.for = copy(f.at || s); return; } f.spot = s; f.mute = false; f.task = { do: 'hold', why, spot: s, t: 0, for: copy(f.at || s) }; }
   /* a hiding place with a look at a point; side: only from another side than this; walk: count the real way, not the straight one */
   post(f, at, spots, { side = null, least = SIDE, most = 22, walk = false, close = NEAR } = {}) {
@@ -137,7 +144,7 @@ export class Crew {
   }
   /* sends somebody to a hiding place, out of sight of a point as far as possible; false: there is no way */
   go(f, s, at, why) {
-    const seen = new Map(), look = at && eye(at), { nav } = this, stay = why === 'flank' && s.zone === f.zone.id && !f.hunt, price = c => { const x = nav.X[c], y = nav.Y[c], z = nav.Z[c], d = Math.hypot(x - look.x, z - look.z), off = stay && !within(f.zone, { x, y, z }) ? 6 : 0; if (d > 20) return off; const key = Math.floor(x / .8) * 4096 + Math.floor(z / .8) * 16 + Math.round(y / 1.7) + 4; let v = seen.get(key); if (v === undefined) seen.set(key, v = clear(look, { x, y: y + 1.1, z }) ? OPEN + (d < 4 ? 8 : 0) : 0); return v + off; };
+    const seen = new Map(), look = at && eye(at), { nav } = this, stay = why === 'flank' && s.zone === f.zone.id && !f.hunt && !this.roams(f), price = c => { const x = nav.X[c], y = nav.Y[c], z = nav.Z[c], d = Math.hypot(x - look.x, z - look.z), off = stay && !within(f.zone, { x, y, z }) ? 6 : 0; if (d > 20) return off; const key = Math.floor(x / .8) * 4096 + Math.floor(z / .8) * 16 + Math.round(y / 1.7) + 4; let v = seen.get(key); if (v === undefined) seen.set(key, v = clear(look, { x, y: y + 1.1, z }) ? OPEN + (d < 4 ? 8 : 0) : 0); return v + off; };
     const way = nav.wary(s.out, f.p, at ? price : () => 0, SLACK); if (!way) return false; f.task = { do: 'go', why, at: s.out, spot: s, way, t: 0, keep: why !== 'flank' }; f.spot = s; f.mute = false; return true;
   }
   /* the open way out of an area that is nearest to the player and that nobody watches */

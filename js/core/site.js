@@ -19,7 +19,8 @@
      floors: the heights of all floors, [BASE, 0, UP] if left out; sky: holes in the roof, bars: how far apart and how many fields the bars across them make; snowfall: where flakes fall in
      layered: floors lie over and under each other nearly everywhere: whoever steps off a crate looks for the floor beside it more carefully
        (the factory does without, its ways are tuned as they are)
-     loud: areas that are never quiet; crew: who comes in through the exit at the end: into which area, where they stand (x), where they look */
+     loud: areas that are never quiet; crew: who comes in through the exit at the end: into which area, where they stand (x), where they look
+     roam: { from, rooms }: the enemies of this area are one team that also walks through these rooms, falls back into them and comes from there (roam.js) */
 import { Index } from './world.js';
 import { CAMERA, SIZE } from './rooms.js';
 import { hang } from './site-light.js';

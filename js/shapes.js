@@ -37,10 +37,10 @@ export const YELLOW = BEACH.map(([r, y], i) => [r, y, i === 5 || i === 6 ? C.nav
 /* everything written on walls: one sheet of rows, 4 cells in each */
 export const MARKS = ['1.4 m', '2.2 m', '3.2 m', 'NO DIVING'];
 const AREAS = SITES.flatMap(s => s.zones);   // their ids are different in all sites
-export const SHEET = { rows: 32, digits: 4, names: { baths: 6, station: 7, lab: 8, depot: 9 }, exit: 10, areas: Object.fromEntries(AREAS.map((z, i) => [z.id, 11 + i])) };
+export const SHEET = { rows: 44, digits: 4, names: { baths: 6, station: 7, lab: 8, depot: 9 }, exit: 10, quay: 43, areas: Object.fromEntries(AREAS.map((z, i) => [z.id, 11 + i])) };
 export function markCanvas() {
   const c = document.createElement('canvas'); c.width = 512; c.height = SHEET.rows * 128; const g = c.getContext('2d'); g.fillStyle = '#000'; g.fillRect(0, 0, 512, c.height); g.fillStyle = '#fff'; g.textAlign = 'center'; g.textBaseline = 'middle'; const font = '"Avenir Next", Bahnschrift, "Segoe UI", sans-serif';
-  const row = (t, i) => { let s = 104; do g.font = `700 ${s -= 4}px ${font}`; while (g.measureText(t).width > 480); g.fillText(t, 256, 64 + i * 128); }; MARKS.forEach(row); for (const [id, i] of Object.entries(SHEET.names)) row(id.toUpperCase(), i); row('EXIT', SHEET.exit); for (const z of AREAS) row(z.name.toUpperCase(), SHEET.areas[z.id]);
+  const row = (t, i) => { let s = 104; do g.font = `700 ${s -= 4}px ${font}`; while (g.measureText(t).width > 480); g.fillText(t, 256, 64 + i * 128); }; MARKS.forEach(row); for (const [id, i] of Object.entries(SHEET.names)) row(id.toUpperCase(), i); row('EXIT', SHEET.exit); row('ORRIN QUAY', SHEET.quay); for (const z of AREAS) row(z.name.toUpperCase(), SHEET.areas[z.id]);
   for (let i = 0; i < 8; i++) { g.font = `800 128px ${font}`; g.fillText(i + 1, 64 + (i % 4) * 128, 70 + (SHEET.digits + (i >> 2)) * 128); } return c;
 }
 

@@ -1,7 +1,7 @@
 # Gamepad trainer: how the enemies of the sites think (T-534, 2026-12-24)
 
 The owner's wish: enemies that work together, go round the player and hide like rats, but never a crowd running to one point from
-the whole map. Only the sites (Factory, Institute) have this; the older rooms keep the plain kinds of `js/core/foe.js`.
+the whole map. Only the sites have this; the older rooms keep the plain kinds of `js/core/foe.js`.
 
 `js/core/foe.js` is one body: it sees, shoots, walks. `js/core/squad.js` (`Crew`) thinks for an area, four times a second, one area at a
 time, and hands out tasks. A new map needs nothing of its own: everything comes from hiding places, holes and links of the plan.
@@ -55,6 +55,20 @@ The owner decided not to make up for it with worse aim or slower reactions: if i
 Six runs each of the pretend player, before → after, levels 1 / 4 / 7: share of the time in view and just hit in which they stand still, factory
 35 / 40 / 41 → 13 / 11 / 13 %, institute 57 / 57 / 59 → 23 / 19 / 21 % (most of the rest is the moment before they react); deaths in six runs,
 factory 40 / 69 / 79 → 32 / 72 / 85, institute 48 / 74 / 88 → 43 / 65 / 83. Time per step is the same.
+
+## The team that roams (T-537, 2026-12-24)
+A plan may say `roam: { from, rooms }`: the enemies of the area `from` are then one team, never rats, and all the rooms named are their ground
+(`js/core/roam.js`). Only Orrin Quay has it. Without the field no line of it runs and no dice are drawn: twelve runs of the two older maps
+gave the same positions step by step before and after.
+- Calm: 3 s after the start and then every 7 to 15 s they walk to another room together, not back to the last one. Where somebody lives
+  already only as many go in as fit (`MOST`, three), the others wait in the hall beside the way in.
+- Fight: planned like any team, but the way round may lead through another room, and it does not count as the one enemy who may be away.
+- They fall back when one of them is down or has lost the shield: one after the other, the healthiest last, to places the player does not see,
+  in another room if possible. After 2.5 to 5.5 s they come again from another side, to where the player was last seen or heard. Then not again
+  for 22 s, and a last man alone does it only once (else he can be chased for minutes).
+- After a fight they stay near where it ended and go on from there.
+- Whose room is full is counted by where they are going (`counts`), so three may pass through a room where one lives for a moment; under 3 % of the time.
+Tests: "roam" at the end of `tests/squad.test.mjs`.
 
 ## Tuning
 By level in `foeTune`: `call` (seconds until a team knows), `flank`, `help` (chances), `late` (seconds of a fight before help). The rest are

@@ -18,7 +18,9 @@ import { blastAt, spare, wound, HEALTH, SHIELD } from '../js/core/combat.js';
 import { Foe } from '../js/core/foe.js';
 import { Cloud, CLOUD, VEIL, CELL as GRID, SIZE, W, H, veiled } from '../js/core/smoke.js';
 import { rng } from '../js/core/util.js';
+import { SITES } from '../js/core/sites.js';
 
+const PLACES = SITES.map(p => p.id);
 const [MED, STIM, BAND, CELL] = [0, 1, 2, 3], idle = { lx: 0, ly: 0, rx: 0, ry: 0, held: {}, pressed: [] }, FIRE = { held: { fire: true } }, HOLD = { held: { heal: true } };
 /* a site with open gates and nobody in it; the run neither ends nor sends anybody */
 const site = (place = 'factory', at = null, seed = 3) => { const e = new Engine(defaultSettings()), m = new Site(e, { rand: rng(seed), level: 3, place }); m.t = 1; for (const g of m.level.gates) { g.open = true; g.k = 1; } close(m.level); m.nav.gates(); e.foes = []; m.progress = () => {}; if (at) { const [x, v, y, yaw = 0] = at; e.player.p = { x, y, z: -v }; e.snap(); e.face(yaw * Math.PI / 180); } return e; };
@@ -83,8 +85,8 @@ test('no button is judged by what happens with a grenade in the hand', () => {
 
 /* the flight */
 const inside = (level, n, r) => [...level.solid.filter(b => !b.thin || b.kind === 'glass'), ...level.shut].find(b => ['x', 'y', 'z'].every(c => n[c] > b[c + '0'] - r && n[c] < b[c + '1'] + r));
-test('it flies as the arc says, in both sites, through no wall and no floor', () => {
-  for (const place of ['factory', 'institute']) for (const [name, [x, v, y, yaw]] of Object.entries(VIEWS[place])) for (const pitch of [-35, 0, 25]) {
+test('it flies as the arc says, on every site, through no wall and no floor', () => {
+  for (const place of PLACES) for (const [name, [x, v, y, yaw]] of Object.entries(VIEWS[place])) for (const pitch of [-35, 0, 25]) {
     const e = site(place, [x, v, y, yaw]), P = e.player, N = e.mode.nades; go(e, .02); P.pitch = pitch * Math.PI / 180; go(e, .02); const id = `${place} ${name} ${pitch}`;
     for (const i of [FRAG, SMOKE]) {
       const arc = N.arc(i), n = N.aim(i), from = { x: P.p.x, y: P.p.y + P.eye, z: P.p.z }; assert.ok(clear(from, n), `${id}: starts behind a wall`); assert.ok(!inside(e.level, n, FLY.r - .01), `${id}: starts in a wall`);
@@ -126,10 +128,10 @@ test('whoever dies of it stays dead, counts as knocked out and does not spoil th
   const e = site('factory', [0, 14, 0]), m = e.mode; go(e, .05); const f = enemy(e, [1, 14]); f.shield = 0; f.hp = 30; m.blast({ x: 1.5, y: .06, z: -14 }); assert.ok(f.down && f.from.gone); assert.equal(m.kills, 1); assert.equal(m.fired, 0); assert.ok(names(e).includes('kill')); assert.equal(m.result().blasted, 1);
 });
 test('an enemy runs from a frag at its feet, out of its reach or behind something, and does not shoot meanwhile', () => {
-  for (const place of ['factory', 'institute']) {
-    let ran = 0, hurt = 0, stay = 0; for (let k = 0; k < 24; k++) { const e = site(place, null, 3 + k), m = e.mode; m.retune = () => {}; m.foe = { ...m.foe, flee: 1 }; const z = e.level.zones[k % e.level.zones.length], s = z.spots[k % z.spots.length]; e.player.p = { x: 200, y: 0, z: 200 }; const f = enemy(e, [s.x, -s.z, s.y]); f.alert = true; f.yaw = 0; const n = { i: FRAG, id: 1, x: s.x, y: (s.y || 0) + .06, z: s.z - 1, v: { x: 0, y: 0, z: 0 }, t: 1, met: .9, rest: true }; m.nades.live.push(n); let at; for (let i = 0; i < 600 && m.nades.live.length; i++) e.frame(1 / 120, idle); ran += Math.hypot(f.p.x - s.x, f.p.z - s.z) > 1.5; hurt += f.hp < 70; assert.ok(!e.events.some(q => q.name === 'foeShot')); assert.equal(f.refuge && m.nades.live.length, null); }
+  for (const place of PLACES) {   // the player is high over the roof, where no window shows him
+    let ran = 0, hurt = 0, stay = 0; for (let k = 0; k < 24; k++) { const e = site(place, null, 3 + k), m = e.mode; m.retune = () => {}; m.foe = { ...m.foe, flee: 1 }; const z = e.level.zones[k % e.level.zones.length], s = z.spots[k % z.spots.length]; e.player.p = { x: 200, y: 200, z: 200 }; const f = enemy(e, [s.x, -s.z, s.y]); f.alert = true; f.yaw = 0; const n = { i: FRAG, id: 1, x: s.x, y: (s.y || 0) + .06, z: s.z - 1, v: { x: 0, y: 0, z: 0 }, t: 1, met: .9, rest: true }; m.nades.live.push(n); let at; for (let i = 0; i < 600 && m.nades.live.length; i++) e.frame(1 / 120, idle); ran += Math.hypot(f.p.x - s.x, f.p.z - s.z) > 1.5; hurt += f.hp < 70; assert.ok(!e.events.some(q => q.name === 'foeShot')); assert.equal(f.refuge && m.nades.live.length, null); }
     assert.ok(ran >= 16 && hurt <= 6, `${place}: ${ran} of 24 went elsewhere, ${hurt} were hit`);   // who stays has something between them
-    for (let k = 0; k < 8; k++) { const e = site(place, null, 3 + k), m = e.mode; m.retune = () => {}; m.foe = { ...m.foe, flee: 0 }; const s = e.level.zones[k].spots[0]; e.player.p = { x: 200, y: 0, z: 200 }; const f = enemy(e, [s.x, -s.z, s.y]); m.nades.live.push({ i: FRAG, id: 1, x: s.x, y: (s.y || 0) + .06, z: s.z - 1, v: { x: 0, y: 0, z: 0 }, t: 1.5, met: 1, rest: true }); go(e, 1); stay += Math.hypot(f.p.x - s.x, f.p.z - s.z) < 1; } assert.equal(stay, 8);
+    for (let k = 0; k < 8; k++) { const e = site(place, null, 3 + k), m = e.mode; m.retune = () => {}; m.foe = { ...m.foe, flee: 0 }; const s = e.level.zones[k].spots[0]; e.player.p = { x: 200, y: 200, z: 200 }; const f = enemy(e, [s.x, -s.z, s.y]); m.nades.live.push({ i: FRAG, id: 1, x: s.x, y: (s.y || 0) + .06, z: s.z - 1, v: { x: 0, y: 0, z: 0 }, t: 1.5, met: 1, rest: true }); go(e, 1); stay += Math.hypot(f.p.x - s.x, f.p.z - s.z) < 1; } assert.equal(stay, 8);
   }
 });
 
@@ -142,7 +144,7 @@ test('in the open: four metres to every side, round, full in .8 s, gone after tw
   let odd = 0, cells = 0; each(c, (p, n) => { const d = Math.hypot(p.x, p.z); if (p.y < .7 && p.y > 0) { cells++; if (d < 2.4 && n < .9 || d > 4.4 && n > 0) odd++; } }); assert.ok(cells && !odd, `${odd} cells of ${cells}`);
 });
 test('never through a wall, a floor or glass: every cell with smoke hangs together with the grenade through free cells', () => {
-  for (const place of ['factory', 'institute']) for (const [name, [x, v, y]] of Object.entries(VIEWS[place])) {
+  for (const place of PLACES) for (const [name, [x, v, y]] of Object.entries(VIEWS[place])) {
     const e = site(place), c = puff(e, { x, y: y + .06, z: -v }), id = `${place} ${name}`; let cells = 0; each(c, (p, n, d) => { if (!(n > 0)) return; cells++; assert.ok(!inside(e.level, p, -1e-6), `${id}: smoke in a wall at ${p.x} ${p.y} ${p.z}`); assert.ok(d >= Math.hypot(p.x - x, p.z + v) - .2, `${id}: a short cut`); }); assert.ok(cells > 40, `${id}: ${cells} cells`);
   }
   for (const kind of ['wall', 'glass']) { setLevel({ ...open, solid: [...open.solid, { x0: 1, x1: 1.1, y0: 0, y1: 9, z0: -20, z1: 20, thin: kind === 'glass', kind }] }); const c = new Cloud({ x: 0, y: .06, z: 0 }); for (let i = 0; i < 240; i++) c.step(1 / 240); each(c, (p, n) => assert.ok(!(p.x > 1.1 && n > 0), kind)); setLevel(null); }
@@ -168,7 +170,7 @@ test('an enemy that loses the player in smoke fires one burst at the old place, 
   f.kind = 'pusher'; f.at = { x: f.p.x + 1.2, y: 0, z: f.p.z }; const goal = { ...f.at }; go(e, 1.5); assert.ok(f.hid || f.see); if (!f.see) assert.ok(Math.hypot(f.p.x - goal.x, f.p.z - goal.z) < .8, 'at the last known place');
 });
 test('grenades lie on free shelves, one for every quiet area; they can be picked up, two of a kind at most, and the things a seed gave before stay the same', () => {
-  for (const place of ['factory', 'institute']) for (let s = 1; s <= 40; s++) {
+  for (const place of PLACES) for (let s = 1; s <= 40; s++) {
     const m = new Site(new Engine(defaultSettings()), { rand: rng(s), level: 3, place }), { loot, zones } = m.level, id = `${place} ${s}`, there = loot.filter(l => l.item > 3); assert.equal(new Set(loot.map(l => `${l.x} ${l.y} ${l.z}`)).size, loot.length, `${id}: two things in one place`); assert.ok(loot.slice(loot.length - there.length).every(l => l.item > 3), `${id}: after the others`);
     assert.ok(there.length >= zones.filter(z => z.quiet).length, `${id}: ${there.length}`);
   }

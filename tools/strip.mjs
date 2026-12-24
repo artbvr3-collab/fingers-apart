@@ -1,4 +1,4 @@
-/* node tools/strip.mjs OUT.png [factory|institute][/view] [option=value…]
+/* node tools/strip.mjs OUT.png [factory|institute|quay][/view] [option=value…]
    One shot in steps of some milliseconds, side by side: the clock of the game stands still between two pictures, so a
    motion of a tenth of a second can be looked at. Views are those of look.mjs.
    gun=1 (0 the Stitcher)  aim=0  ms=16,16,16…  or  step=16 n=12  do=crouch|run|side|sprint|jump|roll|left|reload|after (a reload 0.1 s after a shot)  after=200 (ms from `do` to the shot)
