@@ -38,7 +38,7 @@ export class Steps {
   /* after every picture: the events for audio.js. `pose`: that of the player, `poses`: those of the others */
   after({ player: P, foes, level, mate }, { pose, poses }) {
     const all = []; if (this.landed(P, pose) && heavy(P)) all.push({ name: 'step', on: surface(level, P.p), own: true, speed: P.speed });
-    for (const f of [...foes || [], ...(mate?.here ? [mate] : [])]) { if (!this.landed(f, poses.get(f)) || !heavy(f)) continue; const { x, y, z } = f.p, far = Math.hypot(x - P.p.x, y - P.p.y, z - P.p.z); if (far < STEP.far) all.push({ name: 'step', on: surface(level, f.p), at: { x, y: y + .1, z }, far, speed: f.speed }); }
+    for (const f of [...(foes || []).filter(f => !f.mate), ...(mate?.here ? [mate] : [])]) { if (!this.landed(f, poses.get(f)) || !heavy(f)) continue; const { x, y, z } = f.p, far = Math.hypot(x - P.p.x, y - P.p.y, z - P.p.z); if (far < STEP.far) all.push({ name: 'step', on: surface(level, f.p), at: { x, y: y + .1, z }, far, speed: f.speed }); }
     return all;
   }
 }

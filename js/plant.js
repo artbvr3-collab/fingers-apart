@@ -12,8 +12,9 @@ import { factoryDress } from './dress-factory.js';
 import { instituteDress } from './dress-institute.js';
 import { quayDress } from './dress-quay.js';
 import { cisternDress } from './dress-cistern.js';
+import { crossdockDress } from './dress-crossdock.js';
 
-const DRESS = { factory: factoryDress, institute: instituteDress, quay: quayDress, cistern: cisternDress };
+const DRESS = { factory: factoryDress, institute: instituteDress, quay: quayDress, cistern: cisternDress, crossdock: crossdockDress };
 export const dressOf = place => DRESS[place];
 const SQUARE = 11, EDGE = 1.1, FEET = 1.2;
 const dark = hex('#24282b'), iron = hex('#4a5157'), grey = hex('#8d8a82');
@@ -85,7 +86,7 @@ export function* planting(level, survey) {
     const [axis, k] = h.wall.split(' '), c = axis === 'v' ? -k : +k, [a, b] = axis === 'v' ? [h.a, h.b] : [-h.b, -h.a], mid = (a + b) / 2, col = h.kind === 'under' ? paint.low : paint.frame, top = h.kind === 'under' ? h.y + SIZE.doorHigh : h.y1, put = (p, q, y0, y1, out = .21) => axis === 'v' ? box(lot(lots, mid, c), p, y0, c - out, q, y1, c + out, col, M) : box(lot(lots, c, mid), c - out, y0, p, c + out, y1, q, col, M);
     for (const p of [a, b]) put(p - .06, p + .06, h.y0, top + .06); put(a - .06, b + .06, top - .05, top + .06); if (h.kind === 'window' || h.kind === 'pane') { put(a, b, h.y0 - .02, h.y0 + .05, .2); continue; }
     for (const s of [-1, 1]) {
-      const here = axis === 'v' ? near(mid, h.y + .5, c + s * .8) : near(c + s * .8, h.y + .5, mid), to = h.id === 'exit' ? s < 0 ? null : 'exit' : h.id === 'start' ? null : here === h.from ? h.to : h.from; if (!to) continue; const row = to === 'exit' ? SHEET.exit : SHEET.areas[to], px = axis === 'v' ? mid : c + s * .4, pz = axis === 'v' ? c + s * .4 : mid;
+      const here = axis === 'v' ? near(mid, h.y + .5, c + s * .8) : near(c + s * .8, h.y + .5, mid), to = h.id === 'exit' ? s < 0 ? null : 'exit' : h.id === 'start' ? null : here === h.from ? h.to : h.from; if (!to || level.plan.arena) continue; const row = to === 'exit' ? SHEET.exit : SHEET.areas[to], px = axis === 'v' ? mid : c + s * .4, pz = axis === 'v' ? c + s * .4 : mid;
       strips.push({ to, axis, x: axis === 'v' ? mid : c + s * .2, z: axis === 'v' ? c + s * .2 : mid, y: top + .1 });
       const free = !level.solid.some(q => ['deck', 'roof', 'pipes'].includes(q.kind) && q.y0 < h.y + 3.95 && q.y1 > h.y + 3 && px > q.x0 - .2 && px < q.x1 + .2 && pz > q.z0 - .2 && pz < q.z1 + .2);
       if (free) plate(axis, c, s, mid, h.y + 3.24, 2.3, row); else { const w = 1.5, ok = q => q - w / 2 > (axis === 'v' ? level.bounds.x0 : level.bounds.z0) && ![...level.holes].some(t => t !== h && t.wall === h.wall && Math.abs(t.y - h.y) < 1 && (axis === 'v' ? q + w / 2 > t.a - .1 && q - w / 2 < t.b + .1 : -q + w / 2 > t.a - .1 && -q - w / 2 < t.b + .1)) && (axis === 'v' ? near(q - w / 2, h.y + .5, c + s * .8) === here && near(q + w / 2, h.y + .5, c + s * .8) === here : near(c + s * .8, h.y + .5, q - w / 2) === here && near(c + s * .8, h.y + .5, q + w / 2) === here), q = [b + .95, a - .95].find(ok); if (q !== undefined) plate(axis, c, s, q, h.y + 2.05, w, row); }

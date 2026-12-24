@@ -9,8 +9,8 @@ import { close } from '../core/site.js';
 const BESIDE = .8, CLOSE = 4, MANY = 6;   // metres from the start to each of the two; metres at which nobody needs an arrow; grenades of the other one in the air at most
 export class Duo extends Site {
   /* side: −1 the host, 1 the guest; mate: the other one, `status()`: a line about them */
-  constructor(eng, { place, seed, side, mate, status, level }) {
-    super(eng, { place, level, rand: rng(seed) }); Object.assign(this, { duo: true, mate, status, intro: 'The two of you have the place to yourselves, nobody else is here yet. The arrow leads to your partner' });
+  constructor(eng, { place, seed, side, mate, status, ping, level }) {
+    super(eng, { place, level, rand: rng(seed) }); Object.assign(this, { duo: true, mate, status, ping, intro: 'The two of you have the place to yourselves, nobody else is here yet. The arrow leads to your partner' });
     this.swing(true, ...this.level.gates.filter(g => !['start', 'exit'].includes(g.id))); for (const g of this.level.gates) if (g.open) g.k = 1; close(this.level); this.nav.gates(); eng.mate = mate;
     setLevel(this.level); const p = eng.player.p; p.x += BESIDE * side; p.y = support(p.x, p.z, p.y + .3, .1); eng.snap();
   }

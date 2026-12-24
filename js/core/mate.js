@@ -9,16 +9,16 @@ import { clamp, lerp, wrap } from './util.js';
 export const LATE = { least: .035, most: .25, jitter: 2.5, guess: .1, lost: 1.5, jump: 3 };   // seconds in the past at least and at most; times the unevenness of the line; seconds the last movement goes on without news; seconds until the other one counts as away; metres that are no way but another place
 const STATES = ['run', 'roll', 'slide'], FLAGS = ['grounded', 'running', 'healing', 'bare', 'down', 'torch', 'again'], FAR = 500;
 /* the numbers of a packet, in their order: those that flow, angles, clocks that may jump, whole ones */
-const FLOW = ['x', 'y', 'z', 'vx', 'vy', 'vz', 'pitch', 'ads', 'low', 'side', 'dip', 'lean', 'quiet'], TURN = ['yaw', 'body'], CLOCK = ['time', 'long', 'spring', 'kick', 'reload', 'swap', 'drawing', 'cool', 'nadeT', 'arm', 'go', 'tossT', 'blowT'], WHOLE = ['state', 'weapon', 'shots', 'left', 'flags', 'nade', 'toss', 'blow', 'hand'];
+const FLOW = ['x', 'y', 'z', 'vx', 'vy', 'vz', 'pitch', 'ads', 'low', 'side', 'dip', 'lean', 'quiet'], TURN = ['yaw', 'body'], CLOCK = ['time', 'long', 'spring', 'kick', 'reload', 'swap', 'drawing', 'cool', 'nadeT', 'arm', 'go', 'tossT', 'blowT'], WHOLE = ['state', 'weapon', 'shots', 'left', 'flags', 'nade', 'toss', 'blow', 'hand', 'guard', 'life'];
 const NAMES = ['t', 'echo', 'held', ...FLOW, ...TURN, ...CLOCK, ...WHOLE], round = v => Math.round(v * 1e4) / 1e4;
 
 /* P as a list of numbers. `still`: the game stands (a pause), so nobody runs on the spot. echo, held: the clock of the last packet that came
    in and how long ago that was; the other side gets the time there and back out of it */
-export function pack(P, t, { torch = false, still = false, echo = 0, held = 0 } = {}) {
+export function pack(P, t, { torch = false, still = false, echo = 0, held = 0, life = 0 } = {}) {
   const v = still ? { x: 0, y: 0, z: 0 } : P.v, n = P.nade, m = P.melee, flags = { grounded: P.grounded, running: P.running && !still, healing: P.healing, bare: P.bare, down: P.down > 0, torch, again: P.buf.melee > 0 };
   const q = { t, echo, held, x: P.p.x, y: P.p.y, z: P.p.z, vx: v.x, vy: v.y, vz: v.z, pitch: P.pitch, ads: P.ads, low: P.low, side: P.side, dip: P.dip, lean: P.lean, quiet: Math.min(9, P.quiet), yaw: P.yaw, body: P.body,
     time: Math.min(9, P.time), long: P.state === 'roll' ? P.dir.time : 0, spring: P.spring, kick: P.kick, reload: P.reload, swap: P.swap, drawing: P.drawing, cool: P.cool, nadeT: n ? Math.min(9, n.t) : 0, arm: n ? Math.min(9, n.arm) : 0, go: n?.go || 0, tossT: P.toss?.t || 0, blowT: m?.t || 0,
-    state: STATES.indexOf(P.state), weapon: P.weapon, shots: P.shots, left: P.ammo[P.weapon], flags: FLAGS.reduce((s, f, i) => s | (flags[f] ? 1 << i : 0), 0), nade: n ? n.i : -1, toss: P.toss ? P.toss.i : -1, blow: m ? m.n : -1, hand: m ? m.e : 0 };
+    state: STATES.indexOf(P.state), weapon: P.weapon, shots: P.shots, left: P.ammo[P.weapon], flags: FLAGS.reduce((s, f, i) => s | (flags[f] ? 1 << i : 0), 0), nade: n ? n.i : -1, toss: P.toss ? P.toss.i : -1, blow: m ? m.n : -1, hand: m ? m.e : 0, guard: Math.ceil(P.shield || 0), life };
   return NAMES.map(k => round(q[k]));
 }
 /* the packet by its names, or null if it is none */
@@ -38,7 +38,7 @@ export function deed(q) {
 }
 
 export class Mate {
-  arms = GUNS; punch = { x: 0, y: 0 }; p = { x: 0, y: 0, z: 0 }; v = { x: 0, y: 0, z: 0 }; buf = { melee: 0 }; dead = 0; hurt = 9; heat = 0; flash = 0;
+  arms = GUNS; punch = { x: 0, y: 0 }; p = { x: 0, y: 0, z: 0 }; v = { x: 0, y: 0, z: 0 }; buf = { melee: 0 }; dead = 0; hurt = 9; heat = 0; flash = 0; guard = 0; life = 0;
   constructor(skin = 0) { this.skin = skin; this.reset(); }
   /* a new line, a new clock */
   reset() { this.list = []; this.deeds = []; this.base = null; this.jitter = .01; this.now = null; this.last = null; this.ping = null; this.here = false; }
@@ -70,7 +70,7 @@ export class Mate {
     if (Math.hypot(b.x - a.x, b.y - a.y, b.z - a.z) > LATE.jump) { a = b; k = 0; } const near = k > .5 ? b : a, q = {}; for (const n of FLOW) q[n] = lerp(a[n], b[n], k); for (const n of TURN) q[n] = wrap(a[n] + wrap(b[n] - a[n]) * k); for (const n of CLOCK) q[n] = Math.abs(b[n] - a[n]) > .12 ? near[n] : lerp(a[n], b[n], k); for (const n of WHOLE) q[n] = near[n];
     const on = Math.min(over, LATE.guess), stop = over > LATE.guess, flag = f => !!(q.flags & 1 << FLAGS.indexOf(f)); this.p.x = q.x + q.vx * on; this.p.y = q.y; this.p.z = q.z + q.vz * on; Object.assign(this.v, stop ? { x: 0, y: 0, z: 0 } : { x: q.vx, y: q.vy, z: q.vz });
     for (const n of ['yaw', 'body', 'pitch', 'ads', 'low', 'side', 'dip', 'lean', 'quiet', 'time', 'spring', 'kick', 'reload', 'swap', 'drawing', 'cool', 'weapon', 'shots']) this[n] = q[n];
-    this.zoom = q.ads; this.state = STATES[q.state]; this.dir = { time: q.long || .7 }; this.grounded = flag('grounded'); this.running = flag('running') && !stop; this.healing = flag('healing') || null; this.bare = flag('bare'); this.down = +flag('down'); this.torch = flag('torch'); this.buf.melee = +flag('again'); this.ammo = q.left;
+    this.zoom = q.ads; this.state = STATES[q.state]; this.dir = { time: q.long || .7 }; this.grounded = flag('grounded'); this.running = flag('running') && !stop; this.healing = flag('healing') || null; this.bare = flag('bare'); this.down = +flag('down'); this.torch = flag('torch'); this.buf.melee = +flag('again'); this.ammo = q.left; this.guard = Math.max(0, q.guard); this.life = q.life;
     this.nade = q.nade < 0 ? null : { i: q.nade, t: q.nadeT, arm: q.arm, go: q.go }; this.toss = q.toss < 0 ? null : { i: q.toss, t: q.tossT }; this.melee = q.blow < 0 ? null : { t: q.blowT, n: q.blow, e: q.hand < 0 ? -1 : 1 };
   }
 }

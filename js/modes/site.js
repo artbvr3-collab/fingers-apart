@@ -105,12 +105,15 @@ export class Site extends Fight {
     return best;
   }
   fell(e, head) { super.fell(e, head); if (e.from) e.from.gone = true; }
+  /* what a blast there does to a body here */
+  dealt(at, p, tall) {
+    const from = { ...at, y: at.y + Math.min(.15, cast(at.x, at.y, at.z, 0, 1, 0, .2) * .7) }; let best = Infinity; for (const k of [.06, .6, .92]) { const q = { x: p.x, y: p.y + tall * k, z: p.z }, d = Math.hypot(q.x - from.x, q.y - from.y, q.z - from.z); if (d < best && clear(from, q)) best = d; } return blastAt(best);
+  }
   /* A frag has gone off. Returns how many enemies it hit. Walls, floors and crates protect, glass does not, as with bullets. It is not a shot: hits and misses stay what they were. */
   blast(at) {
-    const { eng } = this, P = eng.player; if (this.t < 0 || this.over) return; const from = { ...at, y: at.y + Math.min(.15, cast(at.x, at.y, at.z, 0, 1, 0, .2) * .7) };
-    const far = (p, tall) => { let best = Infinity; for (const k of [.06, .6, .92]) { const q = { x: p.x, y: p.y + tall * k, z: p.z }, d = Math.hypot(q.x - from.x, q.y - from.y, q.z - from.z); if (d < best && clear(from, q)) best = d; } return best; };
-    let hits = 0; for (const e of eng.foes) if (e.dead <= 0) { const n = blastAt(far(e.p, lerp(TALL, 1.1, e.low))); if (!n) continue; e.hit(); if (wound(e, n).broke) eng.emit('crack', { at: { ...e.p } }); hits++; if (e.hp <= 0) this.fell(e); }
-    if (P.down <= 0) { const n = spare(P, blastAt(far(P.p, P.tall)) * BLAST.own); if (n > 0) this.wound(n, { x: at.x, z: at.z, vx: 0, vz: 0, by: null }); }
+    const { eng } = this, P = eng.player; if (this.t < 0 || this.over) return;
+    let hits = 0; for (const e of eng.foes) if (e.dead <= 0) { const n = this.dealt(at, e.p, lerp(TALL, 1.1, e.low)); if (!n) continue; e.hit(); if (wound(e, n).broke) eng.emit('crack', { at: { ...e.p } }); hits++; if (e.hp <= 0) this.fell(e); }
+    if (P.down <= 0) { const n = spare(P, this.dealt(at, P.p, P.tall) * BLAST.own); if (n > 0) this.wound(n, { x: at.x, z: at.z, vx: 0, vz: 0, by: null }); }
     this.alarm(at); this.blasted += hits; return hits;
   }
   /* a shot is heard near by, not in the whole building, and by whoever it was meant for */

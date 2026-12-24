@@ -21,7 +21,7 @@
 - [ ] T-540 Better looking people — the hero without the edge light, the Detective (a finished model) beside the Scavenger, the other four are out, the picture is sharper; open until the owner has played with her; next, if wanted: finished models for the enemies (`notes/people.md`)
 - [ ] T-541 New menu, full screen, sound without a click — the chosen building with the player behind the menu, settings in blocks, full screen and sound with the first press; open until the owner has tried it with a real pad in their browser (`notes/menu.md`)
 - [ ] T-544 Footsteps — the player and the enemies, five floors, heard 20 m away as in Counter-Strike, silent when slow, crouched or aiming; open until the owner has heard them (loudness: `tread` in `js/audio.js`, reach: `STEP` in `js/steps.js`, `notes/sound.md`)
-- [ ] T-545 Two players on one map — step 1 is in: a link from the menu, both see and hear each other on an empty site; open until the owner has tried it with a friend over the internet (delay, whether the line gets through), and the Ultra level on the friend's card; then step 2: common enemies, damage, items, doors, knockdowns (`notes/together.md`)
+- [ ] T-545 Two players on one map — step 1 is in: a link from the menu, both see and hear each other on an empty site; the owner has tried it from Thailand to Ukraine, the delay is fine; open: the Ultra level on the friend's card, then step 2: common enemies, damage, items, doors, knockdowns (`notes/together.md`)
 
 ## Next
 
