@@ -33,6 +33,12 @@
   "draw": {"prompt": "TrackType: SFX. A hand grenade is taken from a belt pouch, one short metallic clink and cloth, close microphone, dry foley", "seconds": 1, "picks": [3, 5], "length": 0.35, "fade": 0.1, "level": 0.028},
   "stow": {"prompt": "TrackType: SFX. A small metal object is pushed into a pouch, one short cloth and metal rustle, close microphone, dry foley", "seconds": 1, "picks": [1, 6], "length": 0.4, "fade": 0.15, "level": 0.022},
   "toss": {"prompt": "TrackType: SFX. One fast whoosh, an arm swings through the air, close microphone, dry", "seconds": 1, "picks": [1, 3], "length": 0.16, "fade": 0.06, "level": 0.045},
+  "swing": {"prompt": "TrackType: SFX. A thin metal baton is swung hard through the air once, one fast sharp whoosh, close microphone, dry", "seconds": 1, "picks": [3, 8], "length": 0.26, "fade": 0.1, "level": 0.05},
+  "baton": {"prompt": "TrackType: SFX. A telescopic steel baton snaps open, one quick metallic slide and a hard click, close microphone, dry foley", "seconds": 1, "picks": [4], "length": 0.22, "fade": 0.08, "level": 0.045},
+  "zap": {"layers": [
+      {"prompt": "TrackType: SFX. A stun baton hits a padded vest, one dull thud with a loud electric crackle and buzz, close microphone, dry", "seconds": 1, "gain": 1},
+      {"prompt": "TrackType: SFX. A taser fires, loud fast electric arcing crackle, rapid sparks snapping, close microphone, dry", "seconds": 1, "gain": 0.9, "above": 900, "at": 0.012}],
+    "picks": [[5, 1], [7, 2], [10, 4]], "length": 0.45, "fade": 0.2, "level": 0.12},
   "clink": {"prompt": "TrackType: SFX. A metal hand grenade bounces once on a concrete floor, one hard metallic clink, close microphone", "seconds": 1, "picks": [4, 9, 2, 10], "length": 0.35, "fade": 0.15, "level": 0.05},
   "smoke": {"prompt": "TrackType: SFX. A smoke grenade pops and releases gas, one dull pop, then a strong steady hiss fading out", "seconds": 4, "picks": [4, 2], "length": 1.2, "fade": 0.6, "level": 0.06},
   "heal": {"prompt": "TrackType: SFX. Bandage unrolled and wrapped tight, one short velcro rip and cloth, close microphone, dry foley", "seconds": 2, "picks": [1, 9], "length": 0.8, "fade": 0.15, "level": 0.025},

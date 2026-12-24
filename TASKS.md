@@ -23,6 +23,5 @@
 - [ ] T-544 Footsteps — the player and the enemies, five floors, heard 20 m away as in Counter-Strike, silent when slow, crouched or aiming; open until the owner has heard them (loudness: `tread` in `js/audio.js`, reach: `STEP` in `js/steps.js`, `notes/sound.md`)
 
 ## Next
-- [ ] T-543 Убрать оружие, быстрый бег без него и ближний бой — as in ARC Raiders: a short press of swap changes the gun, holding it puts the gun on the back; without it she runs with free arms (`P.bare` in `js/figure.js` already draws that) and a little faster; aiming or firing brings it back after a delay; a melee hit on a free button (RB or D-pad left), with and without a gun; strikes to look at: Quaternius Universal Animation Library 1 and 2, CC0 (Punch_Jab, Punch_Cross, Melee_Hook). Check the difficulty of the sites afterwards. After T-542
 
 ## Ideas

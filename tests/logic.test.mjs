@@ -51,7 +51,7 @@ test('a trembling trigger is one press', () => {
 test('rebinding swaps instead of leaving an action without a button', () => {
   const { actions, swapped } = assign(defaults().actions, 'reload', { k: 'b', i: 1 });
   assert.equal(swapped, 'slide'); assert.equal(actions.reload.i, 1); assert.equal(actions.slide.i, 2);
-  assert.equal(assign(defaults().actions, 'roll', { k: 'b', i: 5 }).swapped, null);
+  assert.equal(assign(defaults().actions, 'roll', { k: 'b', i: 14 }).swapped, null); assert.equal(assign(defaults().actions, 'roll', { k: 'b', i: 5 }).swapped, 'melee');
 });
 test('every button does one thing, and the roll says that it is crouch twice', () => {
   const a = defaults().actions, used = Object.values(a).filter(Boolean).map(q => q.i); assert.equal(new Set(used).size, used.length); assert.deepEqual([a.shoulder.i, a.light.i, a.roll], [11, 15, null]);

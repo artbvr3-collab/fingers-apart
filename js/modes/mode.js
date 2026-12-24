@@ -12,7 +12,7 @@ export class Mode {
   }
   /* Shooting and aiming are part of holding the target, and a player shoots exactly when the
      reticle is on it: their presses would spoil both the baseline and their own number. */
-  metered(a) { return a !== 'pause' && a !== 'heal' && a !== 'grenade' && a !== 'aim' && a !== 'fire'; }
+  metered(a) { return a !== 'pause' && a !== 'heal' && a !== 'grenade' && a !== 'melee' && a !== 'aim' && a !== 'fire'; }
   /* the hands are at something else than aiming: such time says nothing about buttons */
   get occupied() { return false; }
   retune() { this.tune = tune(this.diff.level); this.eng.tolerance = this.tune.tolerance; }

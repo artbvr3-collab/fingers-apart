@@ -53,6 +53,9 @@ const SOUND = {
   /* a crack, a blow that is felt more than heard, a roar that rolls away and splinters coming down */
   blast: e => { const g = Math.max(.3, 1.15 - e.far / 26); hiss(4200, .4, .05, 1.2 * g); tone(130, 24, .75, 1.5 * g); tone(74, 20, 1.1, 1 * g, 'triangle', .015); hiss(520, .4, .45, 1.6 * g, .005, 'lowpass'); hiss(190, .5, .5, 1.3 * g, .12, 'lowpass'); for (const [t, q] of [[.28, 3100], [.36, 4300], [.45, 2600], [.58, 3700]]) hiss(q, 5, .05, .22 * g, t); },
   hiss: e => { const g = Math.max(.15, 1 - e.far / 22); tone(420, 160, .1, .35 * g, 'triangle'); for (let i = 0; i < 5; i++) hiss(2400 - i * 220, .6, .48, .42 * g * (1 - i * .16), i * .3); },
+  /* the baton: a whoosh; the click with which it opens before the first blow; a slap with a crackle of current */
+  swing: e => { hiss(700, .9, .16, .5, .05); if (!e.n) { hiss(3600, 5, .03, .5); hiss(4200, 6, .025, .4, .04); } }, zap: () => { tone(170, 60, .1, .8, 'triangle'); hiss(500, .7, .08, .8, 0, 'lowpass'); for (let i = 0; i < 6; i++) { hiss(5200 - i * 260, 2, .02, .7, i * .032); tone(118, 112, .024, .3, 'square', i * .032); } },
+  bare: () => { hiss(1200, 2, .1, .3); hiss(2600, 5, .03, .3, .12); }, unstow: () => { hiss(1700, 3, .08, .35, .08); hiss(3000, 5, .04, .35, .2); },
   healStart: () => { hiss(1300, 1.5, .16, .45); hiss(2300, 2, .1, .3, .16); }, healStop: () => tone(360, 200, .16, .22, 'triangle'), healed: () => { tone(523, 523, .12, .22, 'triangle'); tone(784, 784, .22, .24, 'triangle', .09); }, healNo: () => tone(230, 190, .1, .22, 'square'), pickup: () => { tone(660, 660, .07, .22, 'triangle'); tone(990, 990, .12, .22, 'triangle', .06); },
   hurt: e => { const g = e.head === undefined ? 1 : Math.min(1, .35 + e.n / 25); tone(150, 38, .26 * g, g, 'triangle'); hiss(420, .7, .16 * g, .9 * g, 0, 'lowpass'); hiss(2600, 2, .05, .4 * g); if (e.head) tone(1250, 1100, .2, .45, 'triangle'); }, whiz: () => { hiss(3000, 5, .09, .5); hiss(1500, 4, .12, .4, .05); }, lob: () => tone(900, 260, .5, .12), boom: e => { const g = Math.max(.25, 1.1 - e.far / 16); tone(110, 28, .5, g, 'triangle'); hiss(700, .4, .4, g, 0, 'lowpass'); hiss(2400, .6, .06, g * .6); }, lost: () => tone(300, 190, .14, .2), down: () => tone(300, 50, .8, .4, 'triangle'), kill: e => { hiss(1100, .4, e.small ? .14 : .34, .9, .02, 'lowpass'); if (!e.small) tone(130, 36, .34, .9, 'triangle', .02); tone(620, 620, .07, .26, 'triangle', .05); tone(1240, 1240, .16, .26, 'triangle', .11); }, dodge: () => tone(700, 1000, .09, .14), end: () => [523, 659, 784].forEach((f, i) => tone(f, f, .3, .2, 'triangle', i * .12)),
 };
@@ -77,7 +80,8 @@ const REAL = {
     const at = e.at && { ...e.at, y: (e.at.y || 0) + 2.5 }, far = e.at ? ears.far(e.at) : 0, delay = leave(e); if (!files.hit('flare', { delay, at, gain: 2 / (1 + (far / 30) ** 1.5) })) return false; files.hit('burn', { delay: delay + .25, at, gain: 1 / (1 + (far / 14) ** 1.5) }); return true; },
   jump: () => files.hit('jump'), land: () => files.hit('land'), roll: () => files.hit('roll'), slide: () => files.hit('slide'),
   crouch: () => files.hit('cloth', { rate: .92 }), stand: () => files.hit('cloth', { rate: 1.08, gain: .8 }), shoulder: () => files.hit('cloth', { rate: 1.35, gain: .6 }),
-  empty: () => files.hit('empty'), swap: () => files.hit('swap'), draw: () => files.hit('draw'), stow: () => files.hit('stow'), toss: () => files.hit('toss', { rate: .8 }), healStart: () => files.hit('heal', { hold: true }),
+  empty: () => files.hit('empty'), swap: () => files.hit('swap'), draw: () => files.hit('draw'), stow: () => files.hit('stow'), swing: e => { if (!files.hit('swing', { delay: .05, rate: e.n % 2 ? 1.08 : 1 })) return false; if (!e.n) files.hit('baton'); return true; }, zap: () => files.hit('zap', { vary: .05 }),
+  bare: () => files.hit('stow', { rate: .85 }), unstow: () => files.hit('swap', { delay: .06 }), toss: () => files.hit('toss', { rate: .8 }), healStart: () => files.hit('heal', { hold: true }),
   foeReload: e => files.hit('foe-reload', { at: e.at, gain: 1 / (1 + (e.far / 12) ** 1.5), low: 14000 / (1 + e.far / 12) }),
   /* a can of smoke is lighter and duller than a frag */
   clink: e => files.hit('clink', { rate: e.item === SMOKE ? .78 : 1, gain: Math.min(1, .25 + e.v / 9) / (1 + (e.far / 12) ** 1.5), low: 15000 / (1 + e.far / 14) }),
@@ -89,7 +93,7 @@ const REAL = {
   open: () => { if (!files.hit('gate')) return false; tone(520, 780, .16, .2, 'triangle', .05); return true; },
   boom: e => files.hit('blast', { rate: 1.25, gain: .6 * Math.max(.25, 1.1 - e.far / 16), low: 16000 / (1 + e.far / 12) }),
 };
-const BREAKS = new Set(['swap', 'healStart', 'healStop', 'draw', 'down']);   // these end a reload
+const BREAKS = new Set(['swap', 'swing', 'healStart', 'healStop', 'draw', 'down']);   // these end a reload
 const PLACED = new Set(['foeShot', 'foeReload', 'whiz', 'step']);   // these come from a side
 export function play(e) { if (!audible()) return; if (BREAKS.has(e.name)) files.cut(); if (real && REAL[e.name]?.(e)) return; way = e.at && PLACED.has(e.name) ? ears.way(e.at, out, 2) : null; SOUND[e.name]?.(e); way = null; }
 /* where the player is and which way they look, for every frame of a run */

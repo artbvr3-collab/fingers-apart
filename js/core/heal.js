@@ -51,7 +51,7 @@ export class Heal {
     if (this.calm > 0) this.calm = Math.hypot(rx, ry) < .2 ? 0 : this.calm - h; P.lock = this.open;
     /* the item */
     if (this.want >= 0) { if ((this.wait -= h) <= 0) this.want = -1; else if (P.state === 'run' && P.grounded && !P.swap) { this.use = { i: this.want, t: 0 }; this.want = -1; P.healing = ITEMS[this.use.i]; P.reload = 0; P.sprint = false; this.emit('healStart', { item: this.use.i }); return; } }
-    if (!this.use) return; if (P.state !== 'run' || P.swap || pressed.includes('fire')) { this.cancel(); return; }
+    if (!this.use) return; if (P.state !== 'run' || P.swap || pressed.includes('fire') || pressed.includes('melee')) { this.cancel(); return; }
     const { i } = this.use, item = ITEMS[i]; if ((this.use.t += h) < item.time) return;
     if (item.charge) { this.charge += item.charge; this.rate = item.charge / item.over; } else { const got = Math.min(HEALTH - P.hp, item.hp); P.hp += got; this.healed += got; } this.used++; this.stock[i]--; this.use = P.healing = null; if (!this.stock[i]) { const next = [2, 0, 1, 3].find(j => this.stock[j]); if (next !== undefined) this.last = next; } this.emit('healed', { item: i });
   }

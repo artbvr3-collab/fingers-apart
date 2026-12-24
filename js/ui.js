@@ -114,7 +114,7 @@ export class UI {
     const { input } = this.app, s = input.profile.sticks, cap = new Capture(input.raw, Object.values(s).map(x => x.i)), done = () => this.bind(a.id);
     this.ask(a.name, 'Press and release a button for this action', { cancel: done, tick: () => { if (!input.raw) return this.check(); const got = cap.read(input.raw, performance.now() / 1000); if (!got) return;
       const { actions, swapped } = assign(input.profile.actions, a.id, got); store.setProfile(input.id, { sticks: s, actions }); input.reload(); input.buttons.held[a.id] = true; if (swapped) input.buttons.held[swapped] = true; input.navHeld = { ...input.navHeld, ok: true, back: true };
-      this.bind(a.id, `${a.name}: ${bindingName(got, input.standard)}.` + (swapped ? ` “${ACTION_NAME[swapped]}” ${actions[swapped] ? `is now on ${bindingName(actions[swapped], input.standard)}` : 'has no button now'}.` : '')); } });
+      this.bind(a.id, `${ACTION_NAME[a.id]}: ${bindingName(got, input.standard)}.` + (swapped ? ` “${ACTION_NAME[swapped]}” ${actions[swapped] ? `is now on ${bindingName(actions[swapped], input.standard)}` : 'has no button now'}.` : '')); } });
   }
   sticks() {
     const { input } = this.app, steps = [['lx', 'Left stick right'], ['ly', 'Left stick down'], ['rx', 'Right stick right'], ['ry', 'Right stick down']], got = {}, end = () => this.bind();

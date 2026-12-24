@@ -1,7 +1,7 @@
 /* Sounds from files in ../sounds, made by tools/sounds.py. They are fetched and decoded once the browser
    allows sound; until then, and for a file that is missing, `hit` says false and the synthesised sound plays. */
 const TAKES = { anvil: 3, stitcher: 4, 'anvil-open': 1, 'anvil-in': 1, 'anvil-shut': 1, 'stitcher-out': 1, 'stitcher-in': 1, 'stitcher-bolt': 1, blast: 2, hall: 1,
-  jump: 3, land: 3, roll: 2, slide: 2, cloth: 3, empty: 2, swap: 2, 'foe-reload': 3, draw: 2, stow: 2, toss: 2, clink: 4, smoke: 2, heal: 2, hurt: 3, crack: 3, whiz: 3, gate: 1, head: 3, burn: 2, flare: 3,
+  jump: 3, land: 3, roll: 2, slide: 2, cloth: 3, empty: 2, swap: 2, 'foe-reload': 3, draw: 2, stow: 2, toss: 2, swing: 2, baton: 1, zap: 3, clink: 4, smoke: 2, heal: 2, hurt: 3, crack: 3, whiz: 3, gate: 1, head: 3, burn: 2, flare: 3,
   'step-concrete': 5, 'step-tile': 5, 'step-metal': 5, 'step-wood': 5, 'step-snow': 5 };
 const LOUD = new Set(['anvil', 'stitcher', 'blast']);   // these take the way with more room for the hit
 const EDGE = .2;                               // a loop carries this much of itself on both ends
