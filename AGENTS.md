@@ -11,7 +11,7 @@ Read `SOUL.md` first. Global rules are in the global instructions (`~/ai-kit/cor
 - A test file can be split with `--test-name-pattern` and its parts run side by side.
 - Frame times: `node tools/measure.mjs track 15`. Never measure while tests run.
 - Views of a map: `node tools/look.mjs DIR institute`; one shot frame by frame: `node tools/strip.mjs OUT.png factory/dock aim=1`; how enemies behave: `node tools/foes.mjs factory 4 4`; loudness: `node tools/loud.mjs`.
-- A finished figure (rigged GLB in T-pose, Mixamo-like names) becomes a skin: `node tools/fit.mjs MODEL.glb people/NAME`, then an entry in `js/skins.js` and `js/core/settings.js`, its author in `people/CREDITS.md`.
+- A finished figure (rigged GLB in T-pose, Mixamo-like names) becomes a skin: `node tools/fit.mjs MODEL.glb people/NAME`, then an entry in `js/skins.js` and `js/core/settings.js`, its author in `people/CREDITS.md`. What a model needs before that (parts off, another helmet, joints, repainting) is a recipe in `tools/dress.mjs`.
 - How the player stands, walks, runs and crouches, side by side: http://127.0.0.1:8819/people/gaits.html; a manner out of recordings: `node tools/moves.mjs js/strides.js NAME=FILE.bvh …`, then an entry in `js/moves.js` and `manner` in `js/skins.js`. A figure with a long coat: `node tools/coat.mjs people/NAME` once after fit.mjs.
 - Sound files: `~/.local/share/stable-audio-3/optimized/mlx/.venv/bin/python tools/sounds.py make [name]` (`takes DIR [name]` for new takes to choose from).
 

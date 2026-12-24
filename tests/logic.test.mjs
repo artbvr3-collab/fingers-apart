@@ -30,7 +30,7 @@ test('look: separate axes, aiming multiplier, inverted Y', () => {
 });
 
 test('a skin that is not there, or an old save without one, is the first skin', () => {
-  assert.equal(cleanSettings({}).skin, 0); assert.equal(cleanSettings({ skin: 1 }).skin, 1); assert.deepEqual([0, 1, 4, 5].map(skin => recast({ skin }).skin), [0, 0, 0, 1], 'saves from the time of six'); for (const skin of [-1, 2, 99, 1.5, '1', null, NaN]) assert.equal(cleanSettings({ skin }).skin, 0, `${skin}`);
+  assert.equal(cleanSettings({}).skin, 0); for (const skin of [1, 2, 3]) assert.equal(cleanSettings({ skin }).skin, skin); assert.deepEqual([0, 1, 4, 5].map(skin => recast({ skin }).skin), [0, 0, 0, 1], 'saves from the time of six'); for (const skin of [-1, 4, 99, 1.5, '1', null, NaN]) assert.equal(cleanSettings({ skin }).skin, 0, `${skin}`);
 });
 test('every setting stands in a block, and every block has some', () => { for (const s of SETTINGS) assert.ok(BLOCKS.some(b => b[0] === s.block), s.id); for (const [id] of BLOCKS) assert.ok(SETTINGS.some(s => s.block === id), id); });
 test('the settings of ARC Raiders: 115 turns 287° a second, aiming a quarter of it; no dead zone, and still nothing at rest', () => {

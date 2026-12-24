@@ -8,6 +8,7 @@ import { RECOIL, recoilOf, pumpOf } from './core/recoil.js';
 import { DRAW, BACK, SWING, AFTER } from './core/nades.js';
 import { BATON } from './core/melee.js';
 import { moving, armOf, TROT } from './moves.js';
+import { cape } from './cape.js';
 import { ARM, LEG, BONE, BONES, REST, HEAD, NECK, CHEST, add, between, carry, cross, dot, frame, mix, spot, unit } from './bones.js';
 
 const SLUNG = [.55, .835];   // across the back: the butt points to the right shoulder, the gun lies flat
@@ -230,12 +231,12 @@ export function figure(P, pos, dt, pose) {
 
   const M = pose.bones ??= new Float32Array(BONES * 12), { arm, leg } = BONE, rough = pose.rough ??= [], put = (i, a, b, r, kind) => { const q = rough[i] ??= { r: [r, r], kind }; q.a = a; q.b = b; }; carry(M, BONE.pelvis, pelvis, REST.pelvis); carry(M, BONE.chest, chest, REST.chest); carry(M, BONE.head, head, REST.head); between(M, BONE.spine, BONE.pelvis, BONE.chest, [0, 1.12, 0]); between(M, BONE.neck, BONE.chest, BONE.head, [0, NECK, 0]); carry(M, BONE.gun, gun, REST.gun); const other = hands[hand >= 0 ? 1 : 0]; carry(M, BONE.mag, long ? loosened(gun, kind === RIFLE ? smooth(.03, .14, load) * smooth(.97, .86, load) * +(P.reload > 0) : 0, rack) : P.reload > 0 && away > 0 ? blend(gun, { ...gun, o: add(spot(other, (hand >= 0 ? -1 : 1) * .03, .078, 0), spot({ ...gun, o: [0, 0, 0] }, ...well), -1) }, smooth(0, .25, away)) : gun, REST.gun);
   put(0, spot(pelvis, 0, .03, 0), spot(chest, 0, -.06, 0), .15, 'suit'); put(1, spot(chest, -.1, .02, 0), spot(chest, .1, .02, 0), .115, 'plate'); put(2, spot(chest, 0, -.22, -.17), spot(chest, 0, .03, -.17), .09, 'pack'); put(3, spot(head, 0, 0, -.01), spot(head, 0, .045, -.01), .125, 'head'); put(4, spot(head, -.04, .035, .1), spot(head, .04, .035, .1), .036, 'eyes'); put(5, at(0, 0, one ? -.03 : -.18), at(0, 0, MUZZLE[kind]), .024, 'gun');
-  const legs = []; for (const [i, e] of [[0, 1], [1, -1]]) {
+  const legs = []; let right; for (const [i, e] of [[0, 1], [1, -1]]) {
     const Q = REST.limbs[i], b = arm[i], sh = spot(chest, e * .18, .06, 0); let H = hands[i], pole = add(add([0, -1, 0], [1, 0, 0], e * (.75 + .5 * roll - .48 * P.ads * ready)), [0, 0, 1], -.35);
     /* the hand at the gun goes to the back with it and lets go there; a grenade or something to heal with keeps the hand it is in */
     if (idle) { const mine = smooth(0, 1, (e * hand + 1) / 2), k = bare + easy * (1 - bare), f = idle[i], gone = lerp(bare, smooth(.45, .95, bare), mine) * (1 - lerp(heal, nade, mine)) * up; H = blend(H, f.hand, Math.max(gone, easy * (1 - mine))); pole = mix(pole, f.pole, k * up * (1 - lerp(heal, nade, mine) * bare)); }
     const hit = club && e === club.e; if (hit) { const [o, along, rod] = club.at.map(v => add(add([0, v[1], 0], sd, v[0] * e), face, v[2])); H = blend(H, fist(e, add(chestAt, o), along, rod), blow); pole = mix(pole, add([0, -.8, 0], sd, e * .9), blow); club.rod = rod; }
-    const { up: u, low: l, end } = limb(sh, H.o, ...ARM, pole), h = { ...H, o: end }; if (toss && e === (hand >= 0 ? 1 : -1)) pose.grip = { o: spot(h, e * .045, .05, .034), up: h.z }; if (hit) pose.fist = { o: spot(h, e * .03, .078, 0), z: unit(mix(h.z, unit(club.rod), .7)) };
+    const { up: u, low: l, end } = limb(sh, H.o, ...ARM, pole), h = { ...H, o: end }; if (!i) right = u.y; if (toss && e === (hand >= 0 ? 1 : -1)) pose.grip = { o: spot(h, e * .045, .05, .034), up: h.z }; if (hit) pose.fist = { o: spot(h, e * .03, .078, 0), z: unit(mix(h.z, unit(club.rod), .7)) };
     carry(M, b + 1, u, Q.arm[0]); carry(M, b + 3, l, Q.arm[1]); carry(M, b + 4, h, Q.arm[2]); between(M, b, BONE.chest, b + 1, Q.arm[0].o); between(M, b + 2, b + 1, b + 3, Q.arm[1].o); put(6 + i, u.o, l.o, .06, 'suit'); put(8 + i, l.o, spot(h, 0, .08, 0), .046, 'suit');
     /* legs: heel first, over the ball and off with the toes */
     const F = G.feet[i], rolled = rollX(F.toe); let toe = F.toe, foot = [F.side + Math.sin(F.turn) * rolled, rollY(toe) + F.lift + F.y - pos.y, F.ahead + Math.cos(F.turn) * rolled];
@@ -243,7 +244,7 @@ export function figure(P, pos, dt, pose) {
     const j = spot(pelvis, e * .1, 0, 0), knee = lerp(0, (hips + F.turn) / 2, walk) + (1 - walk) * twist * .3, g = limb(j, foot, ...LEG, [Math.sin(knee) + e * (lerp(.10, G.knee ?? .10, walk) + .35 * crouch * still + .5 * roll), slide * 1.2 + roll * .6, Math.cos(knee)]), f = facing(F.turn * walk, toe), ft = frame(g.end, f.y, f.z), n = leg[i]; legs[i] = g;
     carry(M, n + 1, g.up, Q.leg[0]); carry(M, n + 3, g.low, Q.leg[1]); carry(M, n + 4, ft, Q.leg[2]); between(M, n, BONE.pelvis, n + 1, Q.leg[0].o); between(M, n + 2, n + 1, n + 3, Q.leg[1].o); put(10 + i, g.up.o, g.low.o, .078, 'legs'); put(12 + i, g.low.o, g.end, .058, 'legs'); put(14 + i, spot(ft, 0, -.02, -.02), spot(ft, 0, -.025, .12), .048, 'boots');
   }
-  skirts(M, P, pelvis, legs, pose, dt, Math.max(slide, roll, down), Math.max(0, G.fore), G.grade, crouch);
+  if (pose.caped && P.arms) cape(M, chest, right, local([P.v.x, P.v.y || 0, P.v.z]), pose, dt, Math.max(roll, down)); else skirts(M, P, pelvis, legs, pose, dt, Math.max(slide, roll, down), Math.max(0, G.fore), G.grade, crouch);
   /* a roll turns all of it over forwards; then into the world */
   let ca = 1, sa = 0, drop = 0; if (P.state === 'roll') { const a = turned(Math.min(1, P.time / (P.dir?.time ?? FEEL.roll))) * Math.PI * 2; ca = Math.cos(a); sa = Math.sin(a); drop = .12 * Math.sin(clamp((a - 2) / 3.6, 0, 1) * Math.PI); }   /* drop: down on the pack */ const spin = ([r, u, f]) => [r, .48 - drop + (u - .48) * ca - f * sa, f * ca + (u - .48) * sa], over2 = sa || ca < 1;
   for (let b = 0; b < BONES; b++) { const k = b * 12; for (let j = 0; j < 4; j++) { let r = M[k + j], u = M[k + 4 + j], f = M[k + 8 + j]; if (over2) { const t = j === 3 ? .48 : 0, w = u - t; u = t + w * ca - f * sa - (j === 3 ? drop : 0); f = f * ca + w * sa; } M[k + j] = c * r + s * f + (j === 3 ? pos.x : 0); M[k + 4 + j] = u + (j === 3 ? pos.y : 0); M[k + 8 + j] = s * r - c * f + (j === 3 ? pos.z : 0); } }

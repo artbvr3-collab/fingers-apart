@@ -1,6 +1,6 @@
 /* Everything the player can tune. `show` turns the stored number into text; `pick`: one of a list, a number outside of it means the default. */
 export const COLOURS = [['White', '#ffffff'], ['Yellow', '#f7c22d'], ['Green', '#5dff7a'], ['Aqua', '#4df0ff'], ['Pink', '#ff6ad5'], ['Red', '#ff4a3a']];
-const SKINS = ['Scavenger', 'Detective'];   // js/skins.js, in their order
+const SKINS = ['Scavenger', 'Detective', 'Astronaut', 'Andromeda'];   // js/skins.js, in their order
 /* degrees a second for 1 of sensitivity, measured in a video of ARC Raiders: 115 turns 287° a second, with a zoom multiplier of 25% 72° */
 export const UNIT = 2.5;
 /* js/core/combat.js, in their order */
@@ -11,7 +11,7 @@ export const BLOCKS = [['game', 'Game'], ['aim', 'Aim'], ['reticle', 'Reticle'],
 export const SETTINGS = [
   { id: 'level', block: 'game', name: 'Difficulty', hint: 'Stays where you put it. Enemies react and aim better, more of them shoot at once. How many there are is dealt at the start of a run.', min: 0, max: 10, step: .5, def: 3, show: v => v.toFixed(1) },
   { id: 'marks', block: 'game', name: 'Enemy highlight', hint: 'A thin edge of light on enemies, and the reticle turns yellow on them. Off: only real light shows them, in the dark you can miss one.', bool: true, def: true },
-  { id: 'skin', block: 'game', name: 'Character', hint: 'Only looks: size, speed and what can be hit stay the same. Detective: model by Nilo AI, CC BY 4.0.', pick: true, min: 0, max: SKINS.length - 1, step: 1, def: 0, show: v => SKINS[v] },
+  { id: 'skin', block: 'game', name: 'Character', hint: 'Only looks: size, speed and what can be hit stay the same. Models, all CC BY 4.0: Detective by Nilo AI, Astronaut by Charles Cloutier with a helmet by infectedfury, Andromeda by Joe-Louis.', pick: true, min: 0, max: SKINS.length - 1, step: 1, def: 0, show: v => SKINS[v] },
   { id: 'gun1', other: 'gun2', block: 'game', name: 'First gun', hint: 'In your hands at the start, in the buildings and against a friend. Stitcher: fast, for short range. Anvil: heavy revolver. Il Toro: pump shotgun. Ferro: rifle with a single round.', pick: true, min: 0, max: GUNS.length - 1, step: 1, def: 0, show: v => GUNS[v] },
   { id: 'gun2', other: 'gun1', block: 'game', name: 'Second gun', hint: 'The one the swap button brings.', pick: true, min: 0, max: GUNS.length - 1, step: 1, def: 1, show: v => GUNS[v] },
   { id: 'rumble', block: 'game', name: 'Vibration', bool: true, def: true },

@@ -22,21 +22,21 @@ now 2 to 3 cm larger than what is seen on each side.
 - The figures are made by workers (`js/maker.js`), one each, as soon as the page is open, about 1.1 s; a run that starts earlier waits with “Getting ready” instead of standing still for 1.6 s. Without workers `People.make` does it in the page.
 - To look at it: `node tools/strip.mjs OUT.png factory/dock fire=0 do=sprint step=48 n=11` (also `side`, `run`, `sprint+roll`).
 
-## Characters of the player (T-539, T-540, 2026-12-24)
-Two, chosen in the menu and in the settings (`skin`, a number): 0 Scavenger, the first one, sculpted in `js/models.js`; 1 Detective, a finished model, see below. The list is in `js/skins.js`, the names in
+## Characters of the player (T-539, T-540, 2026-12-25)
+Four, chosen in the menu and in the settings (`skin`, a number): 0 Scavenger, the first one, sculpted in `js/models.js`; 1 Detective, 2 Astronaut, 3 Andromeda, finished models, see below. The list is in `js/skins.js`, the names in
 `js/core/settings.js` in the same order. Lightkeeper, Night diver, Dune courier and Operative were taken out at the owner's wish on 2026-12-24 (they are in the history before that day); `recast` turns the number of an older save into the new one.
 - Only looks: body, height and hands come from the same parts, `models.test.mjs` checks that and that nothing is as red as an enemy.
 - In the game the player is always the look `hero`; `People.model` says what that is. Only the chosen one is made (`People.dress`), the old one stays on until the new one is there.
 - `back` has to hold everything that stands out from the body (pack), else a pale patch of edge light lies on it in the dark. `tint` are the colours in the mirrors on the floor.
 - The player has no light of their own: none on the edges (owner, 2026-12-24, T-540: it made everybody look like plastic) and, since 2026-12-25, no constant share of the own colour either, and the stripes of the Scavenger no longer shine: in a dark room the figure glowed and broke the picture (owner). They are lit like an enemy with the highlight off, only by real light, and may nearly vanish in the dark. The other player the same, except a rival with the highlight on. Only the cyan lines of the Detective and the lamp on the strap give light. Dark places without the flashlight: `TORCH=0 MARKS=0 node tools/look.mjs DIR cistern/forestN,aisle`.
 - Tried and dropped (T-540): relief of cloth and metal in the shader. Free, but hardly to be seen at play distance; more triangles would not be seen either.
-- To look at the Detective: `skin=1` for `strip.mjs`, `SKIN=1` for `look.mjs`.
+- To look at one of them: `skin=N` for `strip.mjs`, `SKIN=N` for `look.mjs`, `?skin=astronaut` for `gaits.html`.
 
 ## Finished models (T-540, 2026-12-24)
 The owner saw the Operative and a sculpted pilot in anime style and called both “Minecraft”; the first finished model was taken into the game the same day. So: no more sculpting of people, take models by artists.
 - Detective: serious anime style, dark suit, pale coat with cyan lines; “Blonde-Bob Cyber Detective” by Nilo AI, CC BY 4.0, 12.4 thousand corners, 19 thousand triangles, one picture of 2048². The credit stands in the hint of the setting and in `people/CREDITS.md`. The GLB itself is not kept here (Sketchfab wants a login).
 - `tools/fit.mjs` does the work once: reads the GLB, moves every corner from the T-pose into the rest pose of `js/bones.js` (each limb stretched to the length of ours, total height 1.80 m), brings four weights down to two bones along the chain
-  (so the bones between two others keep the joints round), leaves out the hands and writes `people/NAME.bin` + pictures. Only the base colour is used; the normal and roughness maps are not.
+  (so the bones between two others keep the joints round), leaves out the hands and writes `people/NAME.bin` + pictures. Of the pictures only the base colour is used; how a place shines can come along in the corners (`_SHINE`, below).
 - Hands: the model has no finger bones, so ours are used (`gloves`), closed around the guns. No lamps: they would hang beside her shoulders; the flashlight still comes from that place.
 - In the shader material 9 is painted: colour from the picture (`uSkin`, unit 15), the bytes of the last normal hold the place in it, cyan parts give a little light. Corners stay 32 bytes.
 - Loaded when chosen (`People.fetch`), the skin before stays on until then; if the file cannot be had, the first skin is worn.
@@ -45,13 +45,24 @@ The owner saw the Operative and a sculpted pilot in anime style and called both 
 - Known: a few tiny dark nicks on the back of the coat, seen in bright light; wide hair hides a little more on the left while aiming; the enemies look plain beside her. A test cannot see how red her picture is; by eye there is none.
 - Licences seen on the way: models of known characters (Asuka, Rei) are somebody else's, not used.
 
+## Astronaut and Andromeda (T-540, 2026-12-25)
+The owner wanted more to choose from. Their taste, after several rounds of candidates: no faces and no anime, helmets instead; nothing red; no long coats, a cape at most to the belt. Both downloaded by the owner from Sketchfab, both CC BY 4.0, credits in `people/CREDITS.md` and in the hint of the setting; the GLB files are not kept here.
+- Astronaut: “Dark Astronaut” by Charles Cloutier, but with another helmet (“Sci fi Dome Helm” by infectedfury, the owner's choice: smooth dome, dark mirror) and amber instead of red stripes. 16.7 thousand corners, 25 thousand triangles, three pictures.
+- Andromeda: “T-34 Andromeda Robot” by Joe-Louis, 31 loose parts without a skeleton, a short cape over the right shoulder. 35 thousand corners and triangles, one picture.
+- `tools/dress.mjs` does before `fit.mjs` what these two need: takes pieces off (a piece is what hangs together), puts the helmet on the joint of the head, paints red amber and what gave light plain, gives every part of the robot to one bone, paints its relief and shade into the colours. Again: `node tools/dress.mjs astronaut A.glb SUIT.glb HELMET.glb && node tools/fit.mjs A.glb people/astronaut`.
+- Shine: `dress.mjs` reads gloss and metal of a picture at every corner; `fit.mjs` keeps them in the byte of the edge and in the red of the corner colour, material 9 reads them. The Detective has none and looks as before. From a gloss of .85 up it is a mirror (the visor).
+- The cape (`js/cape.js`, `cape` in `js/skins.js`): the collar goes with the chest, three pieces hang from the shoulders as pendulums on the bones a long coat has, over the arm, before the chest, behind the back. Speed blows them back, the arm lifts the one over it, before and behind never swing into the body. `gait.test.mjs` checks that it does not tear, flies in a run and comes to rest.
+- `sling`: the guns on the back hang further out, behind the bottle and over the cape.
+- Cost: none that can be measured (4K, two views of the institute, three rounds in turns: Detective 5.4 to 6.7 ms, the new ones 5.5 to 6.6; the later rounds are slower for everybody, a warm machine).
+- Known: while aiming the cape hides a little more at the lower left than the others; a corner of the shoulder plate looks through its front when the arm is raised, not seen from behind.
+
 ## Manners of moving (T-542, 2026-12-24)
 The owner: her legs kick about; wants a light, feminine trot, from ready-made movement if there is any. Until then everybody, enemies too, had the one gait of `js/figure.js`.
 - `js/moves.js`: a manner is hips, shoulders and free arms out of a recording, laid over our gait; with it the feet go lower (ankle at most .29 to .34 m up in a jog, .39 without) and closer to one line.
   Speeds, the lock of a planted foot and the aim of the gun stay ours. Only forwards; backwards and crouched nothing changes, sideways see T-548. With a gun in the hands less than half of the shoulders shows.
 - `tools/moves.mjs` makes `js/strides.js` from BVH files or clips of a GLB: straight strides found by the feet standing still, left laid over right, the mean kept as six waves.
 - The owner chose the light trot ("1 easy trot"), 2026-12-24: it is the Detective's own (`manner` in `js/skins.js`), the other three are gone (commit f838a3e has them). The Scavenger runs as before, the enemies have one of their own since T-548.
-- To look at: http://127.0.0.1:8819/people/gaits.html shows either character standing, walking, jogging, sprinting and crouched (`?view=side&skin=hero&gun=ready&slow=1`; also `skin=enemy`, `gun=easy`, `way=right|left|back`, `ground=up|down` for a long stair).
+- To look at: http://127.0.0.1:8819/people/gaits.html shows a character standing, walking, jogging, sprinting and crouched (`?view=side&skin=hero&gun=ready&slow=1`; also `skin=enemy`, `gun=easy`, `way=right|left|back`, `ground=up|down` for a long stair).
 - Sources: 100STYLE (CC BY 4.0, one actor, running at 1.2 to 1.6 m/s in a small room, so the arms are swung a little wider here); no style is called feminine there.
   Quaternius 1 and 2 (CC0) were looked at: the jog is a cartoon with wide leaps, more kicking than ours, not used; good for strikes. Bandai Namco has a feminine style, but not for commercial use. Mixamo needs the owner's Adobe login.
 - 100STYLE is 1.5 GB: single files can be read out of the ZIP on Zenodo with range requests.
