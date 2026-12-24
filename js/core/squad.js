@@ -86,7 +86,7 @@ export class Crew {
   /* whoever has arrived goes on from there; whoever does not get through gives up */
   settle(men, src) {
     for (const f of men) {
-      const t = f.task; if (t?.why === 'press' && !f.hunt && !this.on(f, f.at || src.at)) { this.hold(f, this.post(f, f.at || src.at, this.spots(f)) || f.home, 'door'); continue; } if (t?.room) t.room = this.roam.where(f.at || src.at)?.id; if (!t || t.do !== 'go') continue; f.mute = t.why === 'flank' && away(f.p, src.at) > NEAR && !f.bare; if (t.done && t.spot) { this.hold(f, t.spot, t.why); f.task.done = true; f.up = true; f.timer = 2; f.mute = false; } else if (t.t > 16) { t.failed = true; f.mute = false; f.task = { do: 'press', why: 'press', t: 0 }; if (!f.hunt && f !== this.out?.f) f.task = null; }
+      const t = f.task; if (t?.why === 'press' && !f.hunt && !this.on(f, f.at || src.at)) { this.hold(f, this.post(f, f.at || src.at, this.spots(f)) || f.home, 'door'); continue; } if (t?.room) t.room = this.roam.where(f.at || src.at)?.id; if (!t || t.do !== 'go') continue; f.mute = t.why === 'flank' && away(f.p, src.at) > NEAR && !f.exposed; if (t.done && t.spot) { this.hold(f, t.spot, t.why); f.task.done = true; f.up = true; f.timer = 2; f.mute = false; } else if (t.t > 16) { t.failed = true; f.mute = false; f.task = { do: 'press', why: 'press', t: 0 }; if (!f.hunt && f !== this.out?.f) f.task = null; }
     }
   }
   /* Nobody knows where the player is. One goes and looks: where he was last seen, then into the hiding places around it, as far as the area goes. */
@@ -103,7 +103,7 @@ export class Crew {
   /* a rat */
   rat(f, P, up) {
     f.mute = true; if (!up) { f.strike = false; return; } const d = away(f.p, P.p), t = f.rat ||= { wait: 0, times: 0, since: 0 }; if (f.see && d < 4) f.mute = false; t.wait -= TICK; t.since += TICK;
-    if (f.bare) { f.mute = false; t.since = 0; t.times = 2; if (f.answer?.do === 'cover') f.strike = false; return; }   // found: it shoots back, or runs; afterwards it does not stay there
+    if (f.exposed) { f.mute = false; t.since = 0; t.times = 2; if (f.answer?.do === 'cover') f.strike = false; return; }   // found: it shoots back, or runs; afterwards it does not stay there
     if (f.strike) { f.mute = false; if (t.since > STRIKE.time && !f.burst) { f.strike = false; f.mute = true; t.wait = STRIKE.rest; t.times++; t.since = 0; } return; }
     if (t.wait > 0 || f.reload) return; const s = f.spot;
     if (t.times > 1 && !sees(f.p, P.p)) { const o = f.zone.spots.filter(q => q !== s && this.free(q, f) && Math.abs(q.y - s.y) < 1 && !sees(q, P.p) && flat(q, P.p) > 4).sort((p, q) => flat(p, f.p) - flat(q, f.p)); t.times = 0; if (o.length) { f.spot = o[Math.min(o.length - 1, Math.floor(this.rand() * 3))]; t.wait = 2; return; } }   // not twice from the same corner for long

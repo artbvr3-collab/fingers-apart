@@ -50,7 +50,7 @@ export class Foe {
   constructor(kind, spot, rand, watch, weapon = STITCHER) {
     Object.assign(this, { kind, spot, rand, watch, weapon, hp: HEALTH, shield: SHIELD, ammo: GUNS[weapon].mag }); this.up = kind === 'camper' && !spot.low && rand() < .5; const p = this.up ? spot.out : spot; this.p = { x: p.x, y: p.y || 0, z: p.z }; this.v = { x: 0, y: 0, z: 0 };
     this.low = spot.low && kind === 'camper' ? 1 : 0; this.yaw = this.body = this.to(watch); this.dead = this.flash = 0; this.see = this.alert = this.vis = false; this.tick = rand() / 30; this.eye = 0; this.lost = 9; this.wait = 0; this.burst = 0; this.cool = 0; this.timer = this.between(STAY); this.rush = 0; this.met = null; this.stuck = 0; this.sway = rand() < .5 ? -1 : 1; this.hid = this.blind = this.deaf = 0; this.guess = this.wild = false;
-    this.news = Infinity; this.task = null; this.mute = this.cover = this.strike = false; this.answer = null; this.sting = this.bare = this.refused = this.retry = 0; this.near = this.stir = false; this.held = this.pass = this.daze = 0; this.bold = rand(); if (kind === 'rat') this.low = spot.low ? 1 : 0;
+    this.news = Infinity; this.task = null; this.mute = this.cover = this.strike = false; this.answer = null; this.sting = this.exposed = this.refused = this.retry = 0; this.near = this.stir = false; this.held = this.pass = this.daze = 0; this.bold = rand(); if (kind === 'rat') this.low = spot.low ? 1 : 0;
   }
   get role() { return this.task ? { hold: 'camper', press: 'pusher', go: 'go' }[this.task.do] : this.kind; }
   get speed() { return Math.hypot(this.v.x, this.v.z); }
@@ -62,7 +62,7 @@ export class Foe {
   hear(at, soon, shot) { this.alert = true; this.news = 0; if (!this.see || !this.at) this.at = { x: at.x, y: at.y, z: at.z }; if (soon) this.rush = 3; if (shot) this.near = true; if (shot && this.blind && this.deaf <= 0) { this.guess = true; this.deaf = AGAIN; } }
   /* the shock of the baton: thrown back a little, and for a moment it can do nothing. Who hit it is known */
   stun(dir, { daze, push }, at) { this.daze = daze; this.burst = 0; this.reload = 0; this.answer = null; this.v.x = dir.x * push; this.v.z = dir.z * push; this.hit(); this.hear(at); }
-  hit() { this.flash = 1; this.sting = STING; this.bare = BARE; }
+  hit() { this.flash = 1; this.sting = STING; this.exposed = BARE; }
 
   /* w: { P the player, nav, spots, free(spot), token(foe), shoot(foe, at) } */
   step(h, k, w) {
@@ -101,14 +101,14 @@ export class Foe {
   }
   /* Being shot at, a reload in view of the player and a pause between two bursts: nobody just stands there. */
   react(h, k, w) {
-    const { P } = w, as = this.role; this.bare = Math.max(0, this.bare - h); this.sting = Math.max(0, this.sting - h); this.retry -= h;
-    if (this.near) { this.near = false; const x = this.p.x - P.p.x, z = this.p.z - P.p.z, a = Math.atan2(x, -z) - P.yaw; if (!this.sting && this.vis && Math.cos(a) > 0 && Math.abs(Math.sin(a)) * Math.hypot(x, z) < SPOOK.near && this.rand() < SPOOK.often) { this.sting = STING; this.bare = BARE; } }
+    const { P } = w, as = this.role; this.exposed = Math.max(0, this.exposed - h); this.sting = Math.max(0, this.sting - h); this.retry -= h;
+    if (this.near) { this.near = false; const x = this.p.x - P.p.x, z = this.p.z - P.p.z, a = Math.atan2(x, -z) - P.yaw; if (!this.sting && this.vis && Math.cos(a) > 0 && Math.abs(Math.sin(a)) * Math.hypot(x, z) < SPOOK.near && this.rand() < SPOOK.often) { this.sting = STING; this.exposed = BARE; } }
     if (this.task?.late > 0) this.task.late = this.sting ? 0 : this.task.late - h;
     if (this.refuge || as === 'go') { this.answer = null; this.sting = 0; this.stir = false; this.due = undefined; return; }   // on its way already
     const a = this.answer; if (a) {
       a.t -= h; a.age += h; if (a.do === 'cover') { if (Math.hypot(a.at.x - this.p.x, a.at.z - this.p.z) < .35) { if (!this.reload) a.rest -= h; a.seen = this.see ? a.seen + h : 0; if (a.rest <= 0) a.t = 0; else if (a.seen > .4) { a.t = 0; this.sting = STING; this.again = true; } } }
       else if (a.do === 'dodge') { if (this.lost > .5) a.t = 0; else if ((a.flip -= h) <= 0 || a.age > .3 && this.moved < .3) { a.age = 0; a.flip = this.between([.45, 1.1]); if (this.room(w, -a.side)) a.side = -a.side; else if (!this.room(w, a.side)) a.t = 0; } else if ((a.look -= h) <= 0) { a.look = .1; if (!this.room(w, a.side)) a.flip = 0; } }
-      else { if (this.burst) a.shot = true; if (a.shot && !this.burst || this.reload || this.lost > .5 || this.refused > REFUSED / 2) { a.t = 0; if (this.bare > BARE - STING * 1.5) this.sting = STING; } }
+      else { if (this.burst) a.shot = true; if (a.shot && !this.burst || this.reload || this.lost > .5 || this.refused > REFUSED / 2) { a.t = 0; if (this.exposed > BARE - STING * 1.5) this.sting = STING; } }
       if (a.t > 0) { this.stir = false; return; } this.answer = null; if (a.do === 'cover') this.timer = as === 'runner' ? 9 : 0;
     }
     if (this.sting) { this.due ??= k.react * (.4 + .6 * this.rand()); if ((this.due -= h) <= 0) { this.due = undefined; this.sting = 0; this.choose(w, as); } return; } this.due = undefined;

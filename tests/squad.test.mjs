@@ -12,6 +12,9 @@ import { Floors } from '../js/core/nav.js';
 import { clear, setLevel } from '../js/core/world.js';
 import { rng, wrap } from '../js/core/util.js';
 import { Bot } from './bot.mjs';
+import { figure } from '../js/figure.js';
+import { MARCH } from '../js/moves.js';
+import { BONE } from '../js/bones.js';
 
 const idle = { lx: 0, ly: 0, rx: 0, ry: 0, held: {}, pressed: [] }, DEG = Math.PI / 180;
 /* a run with nobody in it, all gates open, the player somewhere: who stands where comes from the test */
@@ -137,4 +140,17 @@ for (const plan of ROAM) test(`${plan.id}: never more than three together in who
     for (let i = 0; !m.over && !m.final && i < 60 * 600; i++) { e.frame(1 / 60, bot.input(e, 1 / 60)); e.events.length = 0; const [own, there] = crowds(m); assert.ok(own <= MOST, `${own} in an area`); all++; if (there > MOST) packed++; const n = m.crew.roam.count.back; if (n > last) back++; last = n; }
   } /* people on their way through: 2 to 2.5% on average, but a single run has anything from 0 to 9% (2026-12-24, 32 runs), so three runs cannot promise less */
   assert.ok(packed / all < .06, `more than three passing through: ${packed} of ${all}`); assert.ok(back > 1, `${back}`);
+});
+/* the figure reads fields of whoever it draws: one of the same name in Foe, meant otherwise, once put the gun of everybody who was hit on their back, and they fired with hanging arms */
+for (const { id } of SITES) test(`${id}: whoever fires has the gun up and looks along it, also after a hit`, () => {
+  const e = new Engine(defaultSettings()), m = new Site(e, { rand: rng(2), level: 5, place: id }), bot = new Bot({ skill: .8 }), poses = new Map(); let shots = 0, struck = 0;
+  for (let i = 0; !m.over && i < 60 * 60; i++) {
+    const ammo = new Map(e.foes.map(f => [f, f.ammo])); e.frame(1 / 60, bot.input(e, 1 / 60)); e.events.length = 0;
+    for (const f of e.foes) {
+      if (!poses.has(f)) poses.set(f, { manner: MARCH }); const pose = poses.get(f); figure(f, f.p, 1 / 60, pose); if (f.dead > 0 || !(f.ammo < ammo.get(f))) continue; shots++; if (f.exposed) struck++;
+      const c = Math.cos(f.pitch), along = Math.sin(f.yaw) * c * pose.dir[0] + Math.sin(f.pitch) * pose.dir[1] - Math.cos(f.yaw) * c * pose.dir[2], M = pose.bones, drop = [0, 1].map(k => M[(BONE.arm[k] + 1) * 12 + 7] - M[(BONE.arm[k] + 4) * 12 + 7]);
+      assert.ok(along > .98, `${(Math.acos(along) / DEG).toFixed()}° beside its aim after ${(i / 60).toFixed(1)} s, ${f.kind}`); assert.ok(Math.abs(M[BONE.gun * 12 + 7] - f.p.y - (f.low > .5 ? .9 : 1.35)) < .5 && drop.every(Number.isFinite), 'the gun is not at the shoulder');
+    }
+  }
+  assert.ok(shots > 40 && struck > 5, `${shots} shots, ${struck} of them after a hit`);
 });

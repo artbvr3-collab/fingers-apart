@@ -19,7 +19,7 @@ time, and hands out tasks. A new map needs nothing of its own: everything comes 
   a third as often. One comes at the player (always when nobody watches the way out), the others take posts from the side or the exit, each after
   a moment of their own (`late`).
 - Rats: 40 % of single enemies, 25 % of areas of loners have one. They do not shoot while hidden (unless within 4 m), come out when the
-  player is within 7 m or looks away within 15 m, and move after two strikes. Shot at, a rat fights or runs to another place (`bare`).
+  player is within 7 m or looks away within 15 m, and move after two strikes. Shot at, a rat fights or runs to another place (`exposed`; not `bare`, which `figure()` reads as the gun on the back).
 - No news for 8 s: one looks at the last place and up to three hiding places near by, then all go home.
 - Nobody has to be hunted for: after 6 s in an area pushers get a hint every 8 s; after 20 s without contact the nearest one comes, after 40 s a rat too.
 - The last crew has no area (`hunt`) and gets a hint every 4 s.

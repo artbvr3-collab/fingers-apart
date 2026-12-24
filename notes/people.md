@@ -67,6 +67,7 @@ The owner: as in ARC Raiders, one hand when there has been no shooting for a whi
 - In the drills it stays up while the reticle is on a target; not in the buildings, where that would tell of somebody unseen.
 
 ## Stairs, enemies, the step to the side, the heavy Anvil (T-548, 2026-12-25)
+The owner has seen all of it and likes it (2026-12-25).
 Only the picture: hit shapes, aim and what enemies hear are the same, speeds too but for a sprint on stairs.
 - Stairs: the body goes along the ramp as before, the feet stand on the steps (`stairAt`, `stepMid` in `js/core/world.js`, `footing` and `STAIRS` in `js/figure.js`). Shorter and quicker steps, the trunk leans in upwards.
   The gait begins to change .12 s before the stair or its end (`AHEAD`): without it a foot in the air had to change its landing late and jumped. A foot keeps to the step it has chosen, in the last 15 % of its way almost always.
@@ -78,3 +79,4 @@ Only the picture: hit shapes, aim and what enemies hear are the same, speeds too
 - The step to the side: the trunk leans into the way, the hips go over the leg that carries (`ASIDE`). By eye: there is no recording of it here. 100STYLE has some (`Neutral_SR`, `Neutral_SW`, about 1.1 and 1.9 MB packed), to be fetched if the owner wants more.
 - The Anvil on the way (the owner: as in ARC Raiders, one feels its weight, low, a little to the side and back): `LADEN`, `laden`, `lag`. The arm is nearly straight and lags behind the body like a weight on a spring; it fades out while the gun goes from hand to hand. Raising it takes a little longer than before, a shot does not wait for it.
 - The coat: crouched it folds up near the floor and no longer stands out as a bell; on the way down a stair the back of it is lifted by the leg behind, at most .85 (`HIGH`).
+- Enemies fired with hanging arms for 4 s after every hit, about a third of all their shots, since the gun can go on the back (T-543): `Foe` had a field `bare` of its own, seconds, and `figure()` read it as “the gun is on the back”. It is `exposed` now. `figure()` draws the player, the other player and enemies alike: a new field of `Foe` must not have a name that it reads (`P.…` in `js/figure.js`).
