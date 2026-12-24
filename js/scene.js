@@ -17,6 +17,7 @@ import { Baton } from './baton.js';
 import { Flares } from './flares.js';
 import { Powder, POWDER } from './powder.js';
 import { RECOIL, strength } from './core/recoil.js';
+import { GUNS } from './core/combat.js';
 import { FOES, LOOKS } from './models.js';
 import { SKINS } from './skins.js';
 import { floor, cast, clear, support } from './core/world.js';
@@ -115,11 +116,12 @@ export class Scene {
     const { fx } = this, big = e.weapon ? 1 : .42, m = this.pose.muzzle; this.thrown.event(e, this.pose); this.flares.event(e); this.baton.event(e);
     if (e.name === 'shot') {
       this.tracers.push({ a: m, to: e.to, t: 0, big }); this.flash = 1; this.fire = null; this.star = Math.random() * 6.28; const way = Math.random() < .5 ? -1 : 1; if (e.weapon) { const k = strength(e.every); fx.zoom += RECOIL.push * k; fx.ring = way * RECOIL.roll * k; fx.since = 0; fx.shake += RECOIL.shake * k; } else { fx.zoom += .014; fx.roll += way * .0046; }
-      this.burst(e.to, e.hit ? e.weapon ? 12 : e.indoors ? 3 : 6 : 3, e.hit ? 4.5 : 2, e.hit ? e.head ? HEADS : HITS : DUST); this.big = !!e.weapon && e.every > RECOIL.small;
+      for (const q of e.more || []) { this.tracers.push({ a: m, to: q, t: 0, big: .42 }); this.burst(q, 2, q.hit ? 3.5 : 1.8, q.hit ? HITS : DUST, .55); }
+      this.burst(e.to, e.hit ? e.weapon ? e.more ? 6 : 12 : e.indoors ? 3 : 6 : 3, e.hit ? 4.5 : 2, e.hit ? e.head ? HEADS : HITS : DUST); this.big = !!e.weapon && e.every > RECOIL.small;
       if (m && this.big) { const [x, y, z] = this.pose.dir, l = Math.hypot(x, z) || 1; this.powder.shot(m, this.pose.dir, e.to); this.burst({ x: m[0], y: m[1], z: m[2] }, 1, 0, BRASS, .42); Object.assign(this.sparks.at(-1), { vx: -z / l * 3.5 + x * .8, vy: -.3, vz: x / l * 3.5 + z * .8 }); }   // the case leaves to the right
       else if (m) this.burst({ x: m[0], y: m[1], z: m[2] }, 1, 1.8, BRASS, .35);
     }
-    if (e.name === 'mateShot') { const m = this.poses.get(e.by)?.muzzle; if (m) { this.tracers.push({ a: [...m], to: e.to, t: 0, big: e.weapon ? 1 : .42 }); this.burst(e.to, 3, 2, DUST); } }
+    if (e.name === 'mateShot') { const m = this.poses.get(e.by)?.muzzle; if (m) { this.tracers.push({ a: [...m], to: e.to, t: 0, big: e.weapon ? 1 : .42 }); this.burst(e.to, 3, 2, DUST); for (const to of around(m, e.to, e.weapon)) { this.tracers.push({ a: [...m], to, t: 0, big: .42 }); this.burst(to, 1, 1.8, DUST); } } }
     if (e.name === 'kill') { const at = { x: e.at.x, y: e.at.y + 1, z: e.at.z }; this.burst(at, e.small ? 16 : 46, e.small ? 5 : 8.5, HITS); this.blasts.push({ ...at, r: e.small ? .6 : 1.7, t: 0, time: .16, c: [2.2, 1.7, .8] }); fx.zoom += e.small ? .012 : .035; if (!e.small) fx.shake += .35; }
     if (e.name === 'crack' && e.at) { const at = { x: e.at.x, y: e.at.y + 1.1, z: e.at.z }; this.burst(at, 26, 6, SHARDS); this.blasts.push({ ...at, r: 1.1, t: 0, time: .2, c: [.5, 2.1, 2.4] }); }
     if (e.name === 'swing') { fx.zoom += .008; fx.roll += (e.n % 2 ? 1 : -1) * .008; }
@@ -192,7 +194,7 @@ export class Scene {
   }
   /* one person for the renderer; parts: the colours of the capsules that stand for them in the mirrors on the floor */
   person(look, P, at, pose, more = {}, parts = null, edge = null) {
-    this.people.push({ look, gun: P.weapon ? 1 : 0, bones: pose.bones, at: [at.x, at.y + .95, at.z], ...more });
+    this.people.push({ look, gun: P.weapon || 0, bones: pose.bones, at: [at.x, at.y + .95, at.z], ...more });
     if (parts) for (const q of pose.rough) this.rough.push({ ...q, who: look === 'hero' ? -1 : this.people.length, tint: parts[q.kind], glow: q.kind === 'eyes' && edge === EDGE ? GLASS : edge || undefined });
   }
   /* fire at the muzzle: a short tongue and three thin spikes around it */
@@ -215,6 +217,10 @@ export class Scene {
     items.push({ mesh: this.buoy, m: new Float32Array([...X.map(k => k * w), 0, ...up.map(k => k * h), 0, ...Z.map(k => k * w), 0, e.x, y, e.z, 1]), size: [w, h, w], glow: flash });
     const top = [e.x + up[0] * 1.76 * h, y + up[1] * 1.76 * h, e.z + up[2] * 1.76 * h], fx = P.p.x - e.x, fz = P.p.z - e.z, d = Math.hypot(fx, fz) || 1; items.push({ mesh: this.cap, a: top, b: top, r: [.2 * grow, .2 * grow], tint: C.white }, { mesh: this.cap, a: [top[0] + fx / d * .1, top[1], top[2] + fz / d * .1], b: [top[0] + fx / d * .12, top[1], top[2] + fz / d * .12], r: [.12 * grow, .11 * grow], tint: C.navy, glow: charge > 0 ? [...WARN[kind || 'burst'].map(k => k * 2.4), .4 + .6 * charge] : [0, 0, 0, 0] });
   }
+}
+/* where the other pellets of the friend went: only the first one is told over the line, the rest is a picture */
+function around([x, y, z], to, weapon) {
+  const { pellets = 1, aimed } = GUNS[weapon], far = Math.hypot(to.x - x, to.y - y, to.z - z) * Math.tan(aimed), off = () => (Math.random() * 2 - 1) * far; return Array.from({ length: pellets - 1 }, () => ({ x: to.x + off(), y: to.y + off(), z: to.z + off() }));
 }
 const cubeOf = m => { const o = cube(); for (let i = 9; i < o.length; i += 10) o[i] = m; return o; };
 /* an expanding hoop that follows the slope of the floor */

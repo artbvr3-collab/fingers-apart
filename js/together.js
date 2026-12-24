@@ -8,7 +8,7 @@ import { siteOf } from './core/sites.js';
 import { freshMatch, merge } from './modes/versus.js';
 import { SKINS } from './skins.js';
 
-const RATE = 60, VERSION = 2;
+const RATE = 60, VERSION = 3;
 export const TROUBLE = { nobody: 'Nobody answers there yet. Is the page of your friend still open?', blocked: 'You two found each other, but your networks let no direct line through. Trying again…', server: 'The page of your friend cannot be reached. Trying again…', version: 'You two have different versions of the game. Reload both pages.' };
 const skinOf = v => Number.isInteger(v) && SKINS[v] ? v : 0, seconds = () => performance.now() / 1000;
 

@@ -6,6 +6,8 @@ import { Samples } from './samples.js';
 import { Ears } from './ears.js';
 import { leave } from './core/flare.js';
 import { SMOKE } from './core/heal.js';
+import { GUNS, ANVIL, TORO, FERRO } from './core/combat.js';
+import { PUMP } from './core/recoil.js';
 import { carry } from './steps.js';
 let ctx = null, out = null, loud = null, noise = null, volume = .5, files = null, ears = null, way = null, real = null, place = null;   // way: where a synthesised sound goes that has a place in the world
 export const setVolume = v => { volume = v; if (out) { out.gain.value = v * v; loud.gain.value = v * v * BOOST; } };
@@ -61,19 +63,22 @@ const SOUND = {
 };
 /* The same events from files; a gun and a frag get a short synthesised crack on top, the files are a little soft there. false: there is none, take the synthesised one. The reload comes in three parts: the last one belongs to
    `loaded`, so the gun snaps shut in the very moment it can fire again */
-const NAMES = [['stitcher-out', 'stitcher-in', 'stitcher-bolt'], ['anvil-open', 'anvil-in', 'anvil-shut']], INSERT = .52, COCK = .87;
+const NAMES = [['stitcher-out', 'stitcher-in', 'stitcher-bolt'], ['anvil-open', 'anvil-in', 'anvil-shut'], [null, 'toro-in', 'toro-pump'], ['ferro-open', 'ferro-in', 'ferro-shut']], SHOTS = ['stitcher', 'anvil', 'toro', 'ferro'], INSERT = .52, COCK = .87, PUSH = .12;   // PUSH: seconds a shell clicks before it counts
 /* a revolver is loaded round by round (`rounds` in combat.js): seconds to the cases falling out, to the first round, from one to the next, and what is left after the last */
 const ROUNDS = { out: .72, first: 1.43, each: .7, rest: .7 };
 const REAL = {
   /* the boots of the others are a little heavier; far away a step is duller */
   step: e => files.hit('step-' + e.on, { at: e.at, gain: tread(e), rate: e.own ? 1.03 : .95, vary: .05, low: e.own ? 0 : 16000 / (1 + e.far / 12) }),
   /* the quick pistol of the other modes is the same gun with a lighter round */
-  shot: e => { if (!files.hit(e.weapon ? 'anvil' : 'stitcher', e.weapon && e.every < .6 ? { rate: 1.3, gain: .55, line: 'own' } : { line: 'own' })) return false; if (e.weapon) hiss(5200, .7, e.every < .6 ? .025 : .012, .5); if (e.weapon && e.every > .6 && !e.last) files.hit('empty', { gain: .3, delay: COCK, hold: true }); struck(e); return true; },
+  shot: e => { if (!files.hit(SHOTS[e.weapon], e.weapon && e.every < .6 ? { rate: 1.3, gain: .55, line: 'own' } : { line: 'own' })) return false; if (e.weapon) hiss(5200, .7, e.every < .6 ? .025 : .012, .5); if (e.weapon === ANVIL && e.every > .6 && !e.last) files.hit('empty', { gain: .3, delay: COCK, hold: true }); if (e.weapon === TORO && !e.last) files.hit('toro-pump', { delay: PUMP.from, hold: true }); struck(e); return true; },
   /* a shot fills a hall: from the other end of a room it is hardly quieter, only duller; it gets quiet beyond that */
-  foeShot: e => files.hit(e.weapon ? 'anvil' : 'stitcher', { at: e.at, line: 'foe' + e.weapon, gain: .85 / (1 + (e.far / 22) ** 1.5), low: 16000 / (1 + e.far / 14) }),
-  reload: e => { const n = NAMES[e.weapon]; files.cut(); if (e.weapon && e.time > 2) { if (!files.hit(n[0], { delay: .08, hold: true })) return false; files.hit(n[0], { delay: ROUNDS.out, rate: .8, hold: true }); for (let t = ROUNDS.first; t < e.time - ROUNDS.rest + .05; t += ROUNDS.each) files.hit(n[1], { delay: t, hold: true }); return true; }
+  foeShot: e => files.hit(SHOTS[e.weapon], { at: e.at, line: 'foe' + e.weapon, gain: .85 / (1 + (e.far / 22) ** 1.5), low: 16000 / (1 + e.far / 14) }),
+  reload: e => { const n = NAMES[e.weapon]; files.cut(); if (e.weapon === TORO) { const { first, each, shut } = GUNS[TORO].rounds; for (let t = first - PUSH; t < e.time - shut; t += each) if (!files.hit(n[1], { delay: t, hold: true })) return false; if (e.time > GUNS[TORO].reload - .05) files.hit(n[2], { delay: e.time - shut, hold: true }); return true; }
+    if (e.weapon === FERRO) return files.hit(n[0], { delay: .1, hold: true }) && files.hit(n[1], { delay: e.time * .7, hold: true });
+    if (e.weapon && e.time > 2) { if (!files.hit(n[0], { delay: .08, hold: true })) return false; files.hit(n[0], { delay: ROUNDS.out, rate: .8, hold: true }); for (let t = ROUNDS.first; t < e.time - ROUNDS.rest + .05; t += ROUNDS.each) files.hit(n[1], { delay: t, hold: true }); return true; }
     return files.hit(n[0], { hold: true }) && files.hit(n[1], { delay: e.time * INSERT, hold: true }); },
-  loaded: e => { files.cut(); return files.hit(NAMES[e.weapon][2]); },
+  /* the pump is racked only if the shotgun was empty, and that begins before it can shoot */
+  loaded: e => { files.cut(); return e.weapon === TORO ? true : files.hit(NAMES[e.weapon][2]); },
   blast: e => { const g = Math.max(.3, 1.15 - e.far / 26); if (!files.hit('blast', { gain: g, low: 18000 / (1 + e.far / 12), vary: .06 })) return false; hiss(4200, .4, .05, 1.2 * g); return true; },
   /* a ball pops. A person is told by the signal rocket (core/flare.js): it pops, climbs and burns, where he was */
   kill: e => { if (e.small) { hiss(1500, .6, .07, .7, .03, 'lowpass'); tone(430, 130, .06, .4, 'triangle', .03); return true; }

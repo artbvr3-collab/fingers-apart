@@ -1,4 +1,5 @@
 /* node --test tests/models.test.mjs   the people: sound meshes, and what is drawn is what can be hit */
+import { GUNS } from '../js/core/combat.js';
 import test from 'node:test';
 import { existsSync, readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
@@ -22,7 +23,7 @@ test('every mesh is sound, and light enough for a picture full of people', () =>
     for (const m of [fine, far, coarse]) { const n = m.data.length / FLOATS; assert.ok(m.data.every(Number.isFinite), id); assert.ok(m.index.every(i => i < n), id); for (let i = 0; i < m.data.length; i += FLOATS) { assert.ok(m.data[i + 12] < BONES && m.data[i + 13] < BONES); for (let k = 6; k < 9; k++) assert.ok(m.data[i + k] >= 0 && m.data[i + k] <= 1); } }
     const count = m => m.index.length / 3; assert.ok(count(fine) < 1e5, `${id}: ${count(fine)}`); assert.ok(own.includes(id) || count(far) < 4e4, `${id} from afar: ${count(far)}`); assert.ok(count(coarse) < 2e4, `the shadow of ${id}: ${count(coarse)}`);
   }
-  assert.equal(guns().length, 2);
+  assert.equal(guns().length, GUNS.length);
 });
 test('a skin is only a look: the same height, floor, hands and lamps for all of them, a name for each, and nothing like the red of the enemies', () => {
   assert.equal(new Set(own).size, own.length); assert.ok(own.every(id => !(id in ALL))); const names = SETTINGS.find(s => s.id === 'skin'); assert.equal(names.max, SKINS.length - 1); assert.equal(names.def, 0); assert.equal(own[0], 'hero'); assert.ok(SKINS.every((_, i) => names.show(i)));

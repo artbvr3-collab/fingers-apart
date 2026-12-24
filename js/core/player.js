@@ -41,11 +41,11 @@ export const WEAPONS = [
 export const QUICK = .65;                      // a reload with rounds left takes this share of one from empty
 /* The cone a bullet leaves in, radians from its middle to its edge. Weapons without `hip` are exact. From the hip it is
    wider, more so on the move, in the air and in a long burst, narrower crouched; the zoom closes it.
-   HIP: standing still. The SMG is the Stitcher of ARC Raiders: .016 at rest and .025 moving, measured in footage, times 1.5
-   for a later patch; the pistol is an estimate. Balls and rooms both take it from here. */
+   HIP: standing still. `smg` is the gun of the balls and what the Stitcher had until the owner asked for a wider one (2026-12-24, T-547);
+   the guns of the rooms have theirs in combat.js. The pistol is an estimate, for both. Crouched every cone is narrower, aimed or not. */
 export const HIP = { smg: .024, pistol: .024 };
-const LOOSE = { move: .4, air: .5, heat: .5, most: 1.58, crouch: .85, zoomed: 3, closed: .92, cool: 3.2 };   // shares of the hip cone, all together never more than `most` times it; times the aimed cone in a long burst; `ads` at which it is closed; heat lost per second
-export const spreadOf = P => { const w = P.arms[P.weapon]; if (!w.hip) return 0; const hip = w.hip * (P.crouched ? LOOSE.crouch : 1) * Math.min(LOOSE.most, 1 + LOOSE.move * Math.min(1.4, P.speed / FEEL.jog) + (P.grounded ? 0 : LOOSE.air) + LOOSE.heat * P.heat); return lerp(hip, w.aimed * (1 + LOOSE.zoomed * P.heat), smooth(0, LOOSE.closed, P.ads)); };
+export const LOOSE = { move: .4, air: .5, heat: .5, most: 1.58, crouch: .8, zoomed: 3, closed: .92, cool: 3.2 };   // shares of the hip cone, all together never more than `most` times it; times the aimed cone in a long burst; `ads` at which it is closed; heat lost per second
+export const spreadOf = P => { const w = P.arms[P.weapon]; if (!w.hip) return 0; const low = P.crouched ? LOOSE.crouch : 1, hip = w.hip * low * Math.min(LOOSE.most, 1 + LOOSE.move * Math.min(1.4, P.speed / FEEL.jog) + (P.grounded ? 0 : LOOSE.air) + LOOSE.heat * P.heat); return lerp(hip, w.aimed * low * (1 + LOOSE.zoomed * P.heat), smooth(0, LOOSE.closed, P.ads)); };
 /* The reload as the reticle shows it: `part` 0…1 is full in the very step in which a shot is possible again, then `since` counts
    the seconds of the sign that says so. Null as soon as something breaks the reload off (a swap, an item, a new start). */
 export const READY = .3;
@@ -60,7 +60,7 @@ export class Player {
     this.want = 0; this.goal = 0; this.low = 0;                    // crouch: asked for, being done now, how far it is (0 stands, 1 is down)
     this.sprint = false; this.rush = 0; this.zoom = 0; this.ads = 0; this.eye = FEEL.eye; this.dip = 0; this.stride = 0; this.lean = 0;
     this.shoulder = 1; this.side = 1; this.spring = 0; this.heavy = 0; this.unready = 0;
-    this.arms = WEAPONS; this.strict = false;                     // strict: nothing reloads by itself, and a full magazine is left alone
+    this.arms = WEAPONS; this.slots = [0, 1]; this.strict = false;                     // strict: nothing reloads by itself, and a full magazine is left alone
     this.quiet = 0;                                               // seconds since the gun was last needed: the picture lowers it then (figure.js)
     this.dry = this.reloads = this.quicks = 0; this.heat = 0; this.mend = 15;   // mend: health that comes back by itself, per second
     this.healing = null; this.lock = false;                       // an item being used; the wheel of items is open, so no shooting
@@ -72,6 +72,8 @@ export class Player {
     this.airTime = 0; this.hp = 100; this.shield = 0; this.hurt = 9; this.down = 0;
   }
   get tall() { const F = FEEL; return this.state === 'roll' ? F.low : this.state === 'slide' ? lerp(F.tall, F.low, Math.min(1, this.time / F.slideIn)) : lerp(F.tall, F.squat, smooth(0, 1, this.low)); }
+  /* the gun a swap brings: of all there are, two are carried */
+  get other() { return this.slots[this.weapon === this.slots[0] ? 1 : 0]; }
   get crouched() { return this.low > .5; }
   get dodging() { return this.state === 'roll' && this.time > FEEL.dodgeFrom && this.time < FEEL.dodgeTo; }
   get speed() { return Math.hypot(this.v.x, this.v.z); }
@@ -182,7 +184,7 @@ export class Player {
   blow(h, emit) {
     if (this.melee && ((this.melee.t += h) >= BATON.time || this.state === 'roll' || this.healing)) this.melee = null; const { melee: m, buf } = this;
     if (!buf.melee || this.nade || this.healing || this.lock || this.state === 'roll' || m && m.t < BATON.next) return;
-    if (this.swap > HANDS) this.weapon = 1 - this.weapon; this.swap = this.reload = 0; this.keep = -1; this.load = null; buf.melee = buf.fire = 0; this.melee = { t: 0, n: m ? m.n + 1 : 0, e: m?.e ?? (this.bare ? 1 : -1) * (this.shoulder), done: false }; emit('swing', { n: this.melee.n });
+    if (this.swap > HANDS) this.weapon = this.other; this.swap = this.reload = 0; this.keep = -1; this.load = null; buf.melee = buf.fire = 0; this.melee = { t: 0, n: m ? m.n + 1 : 0, e: m?.e ?? (this.bare ? 1 : -1) * (this.shoulder), done: false }; emit('swing', { n: this.melee.n });
   }
   /* the weapon works apart from the legs; a sprint or a roll lowers it, and it needs a moment to come back up */
   hands(h, held, pressed, emit) {
@@ -191,14 +193,14 @@ export class Player {
     const gun = this.arms[this.weapon], back = gun.jolt ? Math.max(9, 4 / gun.every) : 9;   // a fast pistol is down again by the next shot
     this.punch.x = ease(this.punch.x, 0, back, h); this.punch.y = ease(this.punch.y, 0, back, h);
     if (this.climb) { const up = this.climb < 1e-4 ? this.climb : this.climb * (1 - Math.exp(-14 * h)); this.climb -= up; this.lift += up; }   // the rest of a kick that stays; engine.js adds `lift` to the look
-    const R = gun.rounds; if (R && this.reload) { if (buf.fire && this.reload > R.shut && this.ammo[this.weapon]) { this.reload = R.shut; buf.fire = R.shut + .05; } this.ammo[this.weapon] = Math.max(this.ammo[this.weapon], gun.mag - (this.reload > R.shut ? Math.ceil((this.reload - R.shut) / R.each - 1e-9) : 0)); }   // round by round: what is in stays in, and the trigger shuts the cylinder
+    const R = gun.rounds; if (R && this.reload) { if (buf.fire && this.reload > R.shut && this.ammo[this.weapon]) { this.reload = R.shut; this.cut = true; buf.fire = R.shut + .05; } if (!this.cut) this.ammo[this.weapon] = Math.max(this.ammo[this.weapon], gun.mag - (this.reload > R.shut ? Math.ceil((this.reload - R.shut) / R.each - 1e-9) : 0)); }   // round by round: what is in stays in, and the trigger breaks it off (`cut`): no more rounds, the gun is shut and fires
     if (this.reload > 0 && (this.reload -= h) <= 0) { this.reload = 0; if (this.load) this.load.full = true; if (!gun.rounds) this.ammo[this.weapon] = gun.mag; this.reloads++; if (this.fast) this.quicks++; emit('loaded', { quick: this.fast, weapon: this.weapon }); }
     /* On the back: whatever needs the gun brings it back, a shot waits for it. The swap button alone does so too, without a change */
     this.drawing = Math.max(0, this.drawing - h); if (this.bare && !this.melee && !this.nade && !this.healing && this.state !== 'roll' && !this.lock && (held.fire || buf.fire || held.aim || buf.swap || buf.reload)) { this.bare = false; this.drawing = F.unstow; this.keep = -1; buf.swap = 0; if (buf.fire) buf.fire = F.unstow + F.buffer; if (buf.reload) buf.reload = F.unstow + F.buffer; emit('unstow'); }
     /* a swap: pressed shortly the other gun comes up; as long as the button is held none does, and after `stow` the one it was goes on the back */
     if (this.keep >= 0) this.keep = held.swap ? this.keep + h : -1;
     if (this.swap > 0) {
-      const was = this.swap; this.swap = Math.max(0, was - h); if (was > HANDS && this.swap <= HANDS) { if (this.keep >= F.stow) { this.swap = 0; this.keep = -1; this.bare = true; this.quiet = 0; emit('bare'); } else if (this.keep >= 0) this.swap = HANDS + 1e-6; else this.weapon = 1 - this.weapon; }
+      const was = this.swap; this.swap = Math.max(0, was - h); if (was > HANDS && this.swap <= HANDS) { if (this.keep >= F.stow) { this.swap = 0; this.keep = -1; this.bare = true; this.quiet = 0; emit('bare'); } else if (this.keep >= 0) this.swap = HANDS + 1e-6; else this.weapon = this.other; }
     }
     if (buf.swap && !this.swap && !this.melee) { this.swap = SWAP; this.reload = 0; buf.swap = 0; this.keep = 0; emit('swap'); }
     if (buf.reload && !this.reload && !this.swap && !this.healing && !this.melee && !this.drawing) { buf.reload = 0; this.startReload(emit); }
@@ -216,7 +218,7 @@ export class Player {
   }
   /* after the bullet has left: it goes where the reticle was */
   recoil() { const w = this.arms[this.weapon], k = this.crouched ? .7 : 1; if (w.stay) { this.lift += w.kick * k * .78; this.climb += w.kick * k * .22; } else this.punch.y += w.kick * k; this.punch.x += w.side * k * Math.sin(this.shots * 2.4); this.heat = Math.min(1, this.heat + (w.heat || 0)); }
-  startReload(emit) { const w = this.arms[this.weapon], left = this.ammo[this.weapon]; if (this.strict && left >= w.mag) return; this.fast = left > 0; const R = w.rounds; this.reload = R ? R.first + R.each * (w.mag - left - 1) + R.shut : w.reload * (this.fast ? QUICK : 1); this.load = { part: 0, since: 0, full: false }; emit('reload', { time: this.reload, weapon: this.weapon }); }
+  startReload(emit) { const w = this.arms[this.weapon], left = this.ammo[this.weapon]; if (this.strict && left >= w.mag) return; this.fast = left > 0; this.cut = false; const R = w.rounds; this.reload = R ? R.first + R.each * (w.mag - left - 1) + R.shut : w.reload * (this.fast ? QUICK : 1); this.load = { part: 0, since: 0, full: false }; emit('reload', { time: this.reload, weapon: this.weapon }); }
 }
 
 /* Over the shoulder (`side` 1 is the right one, −1 the left); closer when aiming. Never goes through a wall.

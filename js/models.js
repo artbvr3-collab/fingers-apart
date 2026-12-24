@@ -1,4 +1,4 @@
-/* What people look like: the scavenger the player moves, three crews of enemies, and the two weapons. Sculpted once around the
+/* What people look like: the scavenger the player moves, three crews of enemies, and the four weapons. Sculpted once around the
    skeleton at rest (bones.js), in metres [right, up, forward]. The three looks of the enemies are only looks: all of them have
    the same body and fill the same hit shapes, about .3 m around the body and .15 m around the head. */
 import { egg, rod, brick, disc, hoop, half, join, both, cut, grow, pair, slab, put, carve, carving, block, tube, FLOATS } from './sculpt.js';
@@ -126,7 +126,7 @@ function diver() {
 }
 
 /* the weapons lie with the top of the grip in the middle, looking along the third axis */
-const METAL = { body: hex('#2b3034'), dark: hex('#15181a'), steel: hex('#8a9398'), wood: hex('#7a4a28'), mark: hex('#c98a1e') };
+const METAL = { body: hex('#2b3034'), dark: hex('#15181a'), steel: hex('#8a9398'), wood: hex('#7a4a28'), mark: hex('#c98a1e'), shell: hex('#a33a26') };
 function smg() {
   const { body, dark, steel, mark } = METAL, g = BONE.gun, m = BONE.mag, b = (p, q, c, s = PAINT, o) => block(p, q, c, s, g, o);
   return [b([-.021, -.034, -.07], [.021, .030, .25], body), b([-.0175, .026, -.055], [.0175, .040, .245], dark, STEEL), ...[0, 1, 2, 3, 4, 5].map(i => b([-.0125, .038, -.03 + i * .045], [.0125, .046, -.008 + i * .045], dark, STEEL, { bevel: .002 })), b([-.0225, -.006, .08], [.0225, .018, .15], steel, STEEL, { bevel: .002 }), b([-.034, .008, .165], [-.018, .020, .19], steel, STEEL),
@@ -141,6 +141,25 @@ function anvil() {
   return [b([-.015, -.026, -.036], [.015, .034, .102], body, PAINT), tube(0, .004, [[.018, .026], [.022, .0285], [.080, .0285], [.086, .026]], steel, STEEL, g, 12), b([-.0145, -.004, .098], [.0145, .037, .322], body, PAINT), b([-.011, -.023, .098], [.011, .000, .285], dark), tube(0, .016, [[.318, .0145], [.331, .0145], [.3305, .009]], steel, STEEL, g), b([-.005, .034, .0], [.005, .044, .300], dark, STEEL, { bevel: .002 }), b([-.003, .042, .300], [.003, .055, .315], mark, PAINT, { bevel: .001 }), b([-.006, .020, -.058], [.006, .046, -.034], steel, STEEL, { bevel: .002 }),
     b([-.0155, -.130, -.038], [.0155, -.018, .006], wood, LEATHER, { lean: -.030, bevel: .007 }), b([-.005, -.064, .006], [.005, -.058, .050], dark, STEEL, { bevel: .002 }), b([-.005, -.062, .046], [.005, -.024, .052], dark, STEEL, { bevel: .002 }), b([-.003, -.052, .018], [.003, -.024, .026], steel, STEEL, { bevel: .001 }), tube(0, .004, [[.030, .024], [.076, .024]], mark, STEEL, m, 12).data.length ? { ...tube(0, .004, [[.032, .022], [.074, .022]], mark, STEEL, m, 12) } : null].filter(Boolean);
 }
+/* A pump shotgun and a rifle with one round, after Il Toro and Ferro of ARC Raiders: worn paint, wood and tape. What moves hangs on the bone of the
+   magazine: the pump, and the barrel that is broken open (figure.js) */
+function toro() {
+  const { body, dark, steel, wood, mark } = METAL, g = BONE.gun, m = BONE.mag, b = (p, q, c, s = PAINT, o) => block(p, q, c, s, g, o);
+  return [b([-.021, -.034, -.075], [.021, .040, .130], body), b([-.0215, -.004, .040], [.0215, .022, .108], dark, STEEL, { bevel: .003 }), b([-.012, -.0365, .060], [.012, -.030, .122], dark, STEEL, { bevel: .002 }), b([-.0225, -.026, -.050], [.0225, -.014, .020], mark, PAINT, { bevel: .002 }),
+    tube(0, .022, [[.125, .0165], [.640, .0165], [.644, .0195], [.660, .0195], [.6595, .0125]], steel, STEEL, g), tube(0, -.014, [[.125, .0145], [.535, .0145], [.540, .0165], [.560, .0165]], dark, STEEL, g), b([-.012, -.020, .515], [.012, .032, .535], dark, STEEL, { bevel: .003 }), b([-.003, .037, .628], [.003, .052, .642], mark, PAINT, { bevel: .001 }), b([-.007, .039, .02], [.007, .049, .15], dark, STEEL, { bevel: .002 }),
+    b([-.0135, -.138, -.040], [.0135, -.028, .008], wood, LEATHER, { lean: -.034, bevel: .007 }), b([-.005, -.074, .008], [.005, -.068, .058], dark, STEEL, { bevel: .002 }), b([-.005, -.072, .054], [.005, -.030, .060], dark, STEEL, { bevel: .002 }), b([-.003, -.058, .024], [.003, -.032, .032], steel, STEEL, { bevel: .001 }),
+    b([-.0145, -.052, -.262], [.0145, .022, -.070], wood, LEATHER, { bevel: .008, lean: -.012 }), b([-.0165, -.074, -.282], [.0165, .026, -.258], dark, RUBBER, { bevel: .006 }), b([-.0158, -.056, -.170], [.0158, .025, -.135], dark, RUBBER, { bevel: .006, lean: -.004 }),
+    ...[0, 1, 2].map(i => tube(-.029, -.018 + i * .021, [[.030, .0092], [.084, .0092], [.085, .0102], [.092, .0102]], i % 2 ? METAL.shell : mark, PAINT, g, 10)),
+    block([-.024, -.044, .200], [.024, .004, .335], wood, LEATHER, m, { bevel: .010 }), ...[0, 1, 2, 3, 4].map(i => block([-.0252, -.040, .214 + i * .025], [.0252, -.004, .223 + i * .025], dark, RUBBER, m, { bevel: .002 }))];
+}
+function ferro() {
+  const { body, dark, steel, wood, mark } = METAL, g = BONE.gun, m = BONE.mag, b = (p, q, c, s = PAINT, o) => block(p, q, c, s, g, o), k = (p, q, c, s = PAINT, o) => block(p, q, c, s, m, o);
+  return [b([-.020, -.036, -.080], [.020, .040, .050], body), b([-.0185, -.036, .045], [.0185, -.012, .165], body), b([-.0215, -.010, -.060], [.0215, .014, .020], steel, STEEL, { bevel: .003 }), b([-.006, .034, -.066], [.006, .054, -.044], dark, STEEL, { bevel: .002 }),
+    tube(0, .020, [[.052, .0215], [.150, .0215], [.158, .0165], [.690, .0145], [.694, .0205], [.768, .0205], [.780, .0175], [.7795, .008]], steel, STEEL, m), ...[0, 1, 2].map(i => k([-.0215, .012, .706 + i * .021], [.0215, .028, .714 + i * .021], dark, STEEL, { bevel: .001 })), k([-.0215, -.022, .170], [.0215, .024, .400], wood, LEATHER, { bevel: .010 }), k([-.0225, -.024, .235], [.0225, .026, .262], dark, RUBBER, { bevel: .006 }), k([-.0225, -.024, .345], [.0225, .026, .372], dark, RUBBER, { bevel: .006 }),
+    k([-.0035, .034, .655], [.0035, .060, .672], mark, PAINT, { bevel: .001 }), k([-.012, .038, .095], [.012, .058, .112], dark, STEEL, { bevel: .003 }), k([-.013, -.016, .060], [.013, .000, .150], dark, STEEL, { bevel: .003 }),
+    b([-.0135, -.138, -.040], [.0135, -.028, .008], wood, LEATHER, { lean: -.036, bevel: .007 }), b([-.005, -.074, .008], [.005, -.068, .054], dark, STEEL, { bevel: .002 }), b([-.005, -.072, .050], [.005, -.030, .056], dark, STEEL, { bevel: .002 }), b([-.003, -.058, .022], [.003, -.032, .030], steel, STEEL, { bevel: .001 }),
+    b([-.0145, -.050, -.262], [.0145, .022, -.075], wood, LEATHER, { bevel: .008, lean: -.012 }), b([-.0165, -.076, -.284], [.0165, .028, -.258], dark, RUBBER, { bevel: .006 }), b([-.0152, .020, -.225], [.0152, .036, -.110], dark, LEATHER, { bevel: .005 })];
+}
 /* names of the looks, one of LOOKS for every enemy; those of the player are in skins.js */
 export const LOOKS = ['welder', 'hooded', 'diver'], ALL = { welder, hooded, diver };
 const WHOLE = join(.10, COAT, LEGS, egg(0, HEAD[1] + .01, HEAD[2] - .01, .115, .15, .12), pair(rod([.1, .3, 0], [.1, .05, 0], .06)), pair(rod([.1, .03, 0], [.1, .02, .1], .045)));
@@ -148,6 +167,6 @@ const WHOLE = join(.10, COAT, LEGS, egg(0, HEAD[1] + .01, HEAD[2] - .01, .115, .
    need fewer corners. Made in small steps, see `carving` */
 export function* sculpt(all, whole, own = false) { const parts = k => all.map(p => p.cell > .0071 ? { ...p, cell: p.cell * k * (p.stuff === CLOTH ? 1.2 : 1) } : p), fine = yield* carving(parts(own ? 1.2 : 1.4), 0, whole); return { fine, far: own ? fine : yield* carving(parts(2.2), 0, whole), coarse: yield* carving(parts(1.2), .026) }; }
 export const model = id => sculpt(ALL[id](), WHOLE);
-export const guns = () => [smg(), anvil()].map(list => { const q = carve(list.map(hard => ({ hard }))); return { fine: q, far: q, coarse: q }; });
+export const guns = () => [smg(), anvil(), toro(), ferro()].map(list => { const q = carve(list.map(hard => ({ hard }))); return { fine: q, far: q, coarse: q }; });
 /* what the player can wear is put together in skins.js */
 export { hero, gloves, WHOLE, PACK };

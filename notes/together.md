@@ -19,7 +19,7 @@ Two ways: **one against one** on an arena of its own (below), and **looking arou
 
 ## One against one (`js/modes/versus.js`, `js/core/crossdock.js`)
 - First to 10 points, then 7 s in the cabins and the next match by itself. Same guns, health and shield, no difficulty; whoever falls is up again after 2 s, unhurt, at a place far from the other one and out of their sight. No arrow to the other one.
-- **The shooter decides on a hit**: what the reticle was on, on their own screen, is hit (`hurt`), so nobody aims ahead of the line. The price: one can still be hit up to a ping after getting behind cover, and a roll gives no immunity. The one who was hit takes the damage off by the tables of `combat.js` and answers (`took`: shield gone, down).
+- **The shooter decides on a hit**: what the reticle was on, on their own screen, is hit (`hurt`), so nobody aims ahead of the line. The price: one can still be hit up to a ping after getting behind cover, and a roll gives no immunity. The message says which gun, how far and how many pellets hit; the one who was hit takes the damage off by the tables of `combat.js` and answers (`took`: shield gone, down).
 - A grenade is decided by whoever stands near it: they see its flight and know whether they got away. The own one never kills its thrower, as everywhere.
 - `life` in the packets: a hit counts only for the life it was meant for, so late bullets do not hurt somebody who has just got up.
 - The score is one record that both keep and merge (later match, higher number), so it survives a guest who reloads. Both sides trust each other about hits: a changed page could cheat, which is fine among friends.

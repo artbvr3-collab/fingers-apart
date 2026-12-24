@@ -1,7 +1,7 @@
 /* node tools/strip.mjs OUT.png [factory|institute|quay|cistern][/view] [option=value…]
    One shot in steps of some milliseconds, side by side: the clock of the game stands still between two pictures, so a
    motion of a tenth of a second can be looked at. Views are those of look.mjs.
-   gun=1 (0 the Stitcher)  aim=0  ms=16,16,16…  or  step=16 n=12  do=crouch|run|side|sprint|slide (after sprint)|jump|roll|left|reload|after (a reload 0.1 s after a shot)  after=200 (ms from `do` to the shot)
+   gun=1 (0 the Stitcher, 2 Il Toro, 3 Ferro)  aim=0  ms=16,16,16…  or  step=16 n=12  do=crouch|run|side|sprint|slide (after sprint)|jump|roll|left|reload|after (a reload 0.1 s after a shot)  after=200 (ms from `do` to the shot)
    press=melee|swap|…  another button than the trigger with the first picture  near=1.8  the first enemy stands so many metres ahead  bare=1  the gun is on the back
    nade=4|5 instead of a shot: 0 ms takes a frag or a smoke into the hand, pull=400 pulls the trigger, let=700 lets go, from=0 the first picture
    boom=6: a frag lies 6 m ahead and goes off 50 ms after the first picture

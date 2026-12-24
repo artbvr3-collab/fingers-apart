@@ -1,8 +1,8 @@
-/* A fight indoors: what every place of the mode `rooms` shares. The player with the two guns and the pocket of heal.js, the
+/* A fight indoors: what every place of the mode `rooms` shares. The player with two of the guns and the pocket of heal.js, the
    enemies, their bullets, wounds and the numbers of the results. The weapons and the damage are in combat.js, the same for
    everybody. Where the fight is, who waits there and what a knockdown does belongs to the places: rooms.js, factory.js. */
 import { Mode } from './mode.js';
-import { GUNS, HEALTH, SHIELD, STITCHER, ANVIL, damageOf, wound } from '../core/combat.js';
+import { GUNS, HEALTH, SHIELD, STITCHER, ANVIL, damageOf, slotsOf, wound } from '../core/combat.js';
 import { BATON } from '../core/melee.js';
 import { foeTune, BULLET, HEAD, HEAR } from '../core/foe.js';
 import { Heal, ITEMS, HEALS } from '../core/heal.js';
@@ -18,9 +18,11 @@ export class Fight extends Mode {
   /* how many things of heal.js there are here */
   get items() { return HEALS; }
   constructor(eng, o) {
-    super(eng, { length: Infinity, ...o }); const P = eng.player; P.arms = GUNS; P.strict = true; P.weapon = STITCHER; P.ammo = GUNS.map(w => w.mag); P.hp = HEALTH; P.shield = SHIELD; P.mend = 0;
+    super(eng, { length: Infinity, ...o }); const P = eng.player; P.arms = GUNS; P.strict = true; P.slots = slotsOf(eng.s); P.weapon = P.slots[0]; P.ammo = GUNS.map(w => w.mag); P.hp = HEALTH; P.shield = SHIELD; P.mend = 0;
     Object.assign(this, { shots: [], deaths: 0, taken: 0, kills: 0, time: 0, fired: 0, landed: 0, heads: 0, blows: 0 }); this.heal = new Heal(P, eng.emit, this.items); this.saved = this.heal.save();
   }
+  /* other guns were chosen in the settings: the one in the hand stays if it is still one of them */
+  carry() { const P = this.eng.player, now = slotsOf(this.eng.s); if (`${now}` === `${P.slots}`) return; P.slots = now; if (!now.includes(P.weapon)) { P.weapon = now[0]; P.reload = P.swap = P.cool = P.heat = 0; P.load = null; } }
   metered(a) { return super.metered(a) && !(this.eng.player.nade && (a === 'swap' || a === 'reload')); }   // there they only put the grenade away
   get occupied() { const P = this.eng.player; return !!(this.heal?.open || P.nade); }
   spawn() {}                                                                  // the places bring their own
@@ -68,8 +70,9 @@ export class Fight extends Mode {
   /* on the feet again: here, looking there, with everything of the last save */
   stand(at, yaw) { const { eng } = this, P = eng.player; P.p = at; P.v = { x: 0, y: 0, z: 0 }; P.hp = HEALTH; P.shield = SHIELD; P.hurt = 9; P.ammo = GUNS.map(w => w.mag); P.melee = null; P.bare = false; P.keep = -1; P.reload = P.swap = P.drawing = P.low = P.want = P.goal = P.spring = 0; P.grounded = true; P.go('run'); P.punch = { x: 0, y: 0 }; P.reach = null; P.heat = 0; this.heal.restore(this.saved); eng.face(yaw); eng.snap(); }
   alarm() { const P = this.eng.player; for (const f of this.eng.foes) if (f.dead <= 0) f.hear(P.p, false, true); }
-  hitEnemy(damage, weapon, far, head) {
-    const { eng } = this, e = eng.enemy; if (this.t < 0 || this.over || e.dead > 0) return; this.fired++; this.landed++; this.alarm(); if (head) this.heads++; if (wound(e, damageOf(weapon, head)).broke) eng.emit('crack', { at: { ...e.p } }); if (e.hp <= 0) this.fell(e, head);
+  /* hits: how many pellets of one shot; again: somebody else was hit by the same shot already */
+  hitEnemy(damage, weapon, far, head, hits = 1, again = false) {
+    const { eng } = this, e = eng.enemy; if (this.t < 0 || this.over || e.dead > 0) return; if (!again) { this.fired++; this.landed++; } this.alarm(); if (head) this.heads++; if (wound(e, damageOf(weapon, head, far) * hits).broke) eng.emit('crack', { at: { ...e.p } }); if (e.hp <= 0) this.fell(e, head);
   }
   /* the baton has met somebody. No shot: hits and misses stay what they were, and only he knows of it */
   clubbed(e, dir) {

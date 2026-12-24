@@ -1,21 +1,28 @@
 /* What a bullet does in the rooms: one table of weapons and one rule of damage, for the player and for the enemies.
-   The numbers are those of ARC Raiders: Stitcher and Anvil at level I, 100 health and a medium shield; only the magazine of the
-   Stitcher (there 20) and its reload (there 3 s) are the owner's (2026-12-24). They never
+   The numbers are those of ARC Raiders: Stitcher, Anvil, Il Toro and Ferro at level I, 100 health and a medium shield; only the magazine
+   of the Stitcher (there 20), its reload (there 3 s) and its wide cone are the owner's (2026-12-24). They never
    depend on the difficulty; a harder fight comes from how the enemies shoot and move (foeTune in foe.js). */
 import { HIP } from './player.js';
 import { clamp } from './util.js';
 
-export const STITCHER = 0, ANVIL = 1;
+export const STITCHER = 0, ANVIL = 1, TORO = 2, FERRO = 3;
 /* damage: to the body; head: times that for a head; every: seconds between shots; reload: from empty (QUICK with rounds left).
    Kick, side and reload of the Anvil are measured in the owner's video (notes/anvil.md): the view jumps 5.9 degrees up and hardly
    aside and does not come back by itself (`stay`); it loads round by round, `rounds`: seconds to the first, each further one, and the cylinder shut after the last. The rest is
-   ours: aimed, heat (how much a shot opens the cone) and calm (how much of that is lost in a second) */
+   ours: aimed, heat (how much a shot opens the cone) and calm (how much of that is lost in a second).
+   pellets: so many leave at once, `damage` is that of one; fade: all of it up to `full` metres, the share `least` from `far` on; toss: how
+   much of the picture of the recoil (recoil.js) a long gun gets; pump: it is racked by hand after a shot. Sources: notes/weapons.md */
 export const GUNS = [
-  { name: 'Stitcher', mag: 30, every: 60 / 680, auto: true, damage: 6.5, head: 1.75, reload: 2.2, kick: .0062, side: .0035, hip: HIP.smg, aimed: .0015, heat: .38 },
+  { name: 'Stitcher', mag: 30, every: 60 / 680, auto: true, damage: 6.5, head: 1.75, reload: 2.2, kick: .0062, side: .0035, hip: .040, aimed: .013, heat: .38 },
   { name: 'Anvil', mag: 6, every: 60 / 40, auto: false, damage: 40, head: 2.5, reload: 5.63, rounds: { first: 1.93, each: .7, shut: .2 }, kick: .103, side: .003, stay: true, jolt: true, hip: HIP.pistol, aimed: .001, heat: 1, calm: 1 },
+  { name: 'Il Toro', mag: 5, every: 60 / 38, auto: false, damage: 7, pellets: 9, head: 1, fade: { full: 6, far: 20, least: .5 }, reload: 5.02, rounds: { first: 1.7, each: .7, shut: .52 }, kick: .07, side: .006, stay: true, jolt: true, toss: .34, pump: true, hip: .075, aimed: .052, heat: 0 },
+  { name: 'Ferro', mag: 1, every: 1.4, auto: false, damage: 40, head: 2.5, reload: 2.88, kick: .08, side: .004, stay: true, jolt: true, toss: .28, hip: .045, aimed: .0006, heat: 0 },
 ];
+/* the two guns somebody carries, out of the settings */
+export const slotsOf = s => { const one = (v, or) => Number.isInteger(v) && GUNS[v] ? v : or, a = one(s?.gun1, STITCHER), b = one(s?.gun2, ANVIL); return a === b ? [a, a === ANVIL ? STITCHER : ANVIL] : [a, b]; };
 export const HEALTH = 100, SHIELD = 70, SOAK = .425;
-export const damageOf = (weapon, head) => GUNS[weapon].damage * (head ? GUNS[weapon].head : 1);
+/* far: metres to the target, only a gun with `fade` cares */
+export const damageOf = (weapon, head, far = 0) => { const { damage, head: more, fade: f } = GUNS[weapon]; return damage * (head ? more : 1) * (f ? 1 - (1 - f.least) * clamp((far - f.full) / (f.far - f.full), 0, 1) : 1); };
 /* The charge of the shield is spent one for one. What it covers costs that much less health, the rest of the bullet all of it. */
 export function wound(body, n) {
   const held = Math.min(n, body.shield), lost = held * (1 - SOAK) + n - held; body.shield -= held; body.hp -= lost;

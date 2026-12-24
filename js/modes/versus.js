@@ -18,7 +18,7 @@ export function merge(own, q) {
 }
 /* a hit as it came over the line: what it costs and whether it pushes; null if it is none */
 export function harm(q) {
-  if (q?.by === 'gun') return Number.isInteger(q.weapon) && GUNS[q.weapon] ? { n: damageOf(q.weapon, q.head === true), head: q.head === true } : null;
+  if (q?.by === 'gun') return Number.isInteger(q.weapon) && GUNS[q.weapon] ? { n: damageOf(q.weapon, q.head === true, Number.isFinite(q.far) ? Math.max(0, q.far) : 0) * (Number.isInteger(q.hits) ? clamp(q.hits, 1, GUNS[q.weapon].pellets || 1) : 1), head: q.head === true } : null;
   if (q?.by === 'baton' && Number.isFinite(q.x) && Number.isFinite(q.z)) { const l = Math.hypot(q.x, q.z) || 1; return { n: BATON.damage, head: false, push: { x: q.x / l * BATON.push, z: q.z / l * BATON.push } }; } return null;
 }
 
@@ -62,7 +62,7 @@ export class Versus extends Duo {
   tell() { this.say({ k: 'score', match: { ...this.match } }); }
 
   /* the own bullet or blow has met them */
-  hitEnemy(damage, weapon, far, head) { if (this.t < 0 || this.rival.dead) return; this.fired++; this.landed++; if (head) this.heads++; this.say({ k: 'hurt', life: this.mate.life, by: 'gun', weapon, head: !!head }); }
+  hitEnemy(damage, weapon, far, head, hits = 1) { if (this.t < 0 || this.rival.dead) return; this.fired++; this.landed++; if (head) this.heads++; this.say({ k: 'hurt', life: this.mate.life, by: 'gun', weapon, head: !!head, hits, far: Math.round(far * 100) / 100 }); }
   clubbed(e, dir) { if (this.t < 0 || e.dead) return; this.blows++; const { p } = e; this.say({ k: 'hurt', life: this.mate.life, by: 'baton', x: dir.x, z: dir.z }); this.eng.emit('zap', { at: { x: p.x - dir.x * .2, y: p.y + e.height * .8, z: p.z - dir.z * .2 }, kill: false }); }
   /* something of the other one has met the own body. A hit meant for the life before does not count any more */
   harmed(q) {

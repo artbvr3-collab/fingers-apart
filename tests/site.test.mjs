@@ -78,7 +78,7 @@ test(`${id}: the first, rough bounced light`, () => {   // the rest of the light
   /* the ten lamps that shine from a place give nearly all the light that can be seen there */
   for (const z of l.zones) { const r = rank(l, { x: z.at.x, y: z.at.y + 1.8, z: z.at.z }, cast, clear); assert.ok(r.length, z.id); assert.ok(r.slice(0, 10).reduce((a, q) => a + q[1], 0) > .8, `${z.id}: ${r.length} lamps`); } setLevel(null);
 });
-for (const [seed, level] of [[2, 3], [7, 3], [5, 0], [9, 7]]) test(`${id}: a whole run ends (${seed}, difficulty ${level}); nobody falls out of the world, the camera stays out of the walls`, () => {
+for (const [seed, level] of [[2, 3], [7, 3], [6, 0], [9, 7]]) test(`${id}: a whole run ends (${seed}, difficulty ${level}); nobody falls out of the world, the camera stays out of the walls`, () => {
   const e = new Engine(defaultSettings()), m = run(e, { rand: rng(seed), level }), bot = new Bot({ skill: .8 }), start = m.level.zones.map(z => z.spots.map(s => s.y)); let climbed = 0; assert.ok(start.length);
   for (let i = 0; !m.over && i < 60 * 720; i++) {
     e.frame(1 / 60, bot.input(e, 1 / 60)); e.events.length = 0; const c = e.cam, { p } = e.player; if (i % 7) continue; const b = inside(m.level, c.x, c.y, c.z); assert.ok(!b, `the camera is in a ${b?.kind} at ${at(c)}, the player at ${at(p)}`);

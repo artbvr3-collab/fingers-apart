@@ -6,6 +6,7 @@ import { figure } from '../js/figure.js';
 import { BONE, REST, HEAD } from '../js/bones.js';
 import { RAD } from '../js/core/util.js';
 import { TROT } from '../js/moves.js';
+import { GUNS } from '../js/core/combat.js';
 import { readFileSync } from 'node:fs';
 
 const H = 1 / 240, idle = { x: 0, y: 0, held: {}, pressed: [] }, AIM = { held: { aim: true } };
@@ -43,8 +44,8 @@ test('after a stop one closing step at most', () => {
 });
 test('hands stay on the gun, the gun looks where the player does and the trunk goes along', () => {
   const grip = (M, i) => { const q = place(M, BONE.arm[i] + 4, REST.limbs[i].arm[2].o), G = BONE.gun * 12, d = q.map((v, r) => v - M[G + r * 4 + 3]); return [0, 1, 2].map(c => d[0] * M[G + c] + d[1] * M[G + 4 + c] + d[2] * M[G + 8 + c]); };
-  for (const weapon of [0, 1]) for (const side of [1, -1]) for (const low of [0, 1]) for (const ads of [0, 1]) {
-    const at = pitch => { const P = new Player(0, 14), pose = {}; Object.assign(P, { weapon, side, shoulder: side, low, ads, pitch: pitch * RAD }); for (let i = 0; i < 60; i++) figure(P, P.p, .02, pose); return pose; }, level = at(0), chest = p => place(p.bones, BONE.chest, [0, 1.42, 0])[2]; let before = -9;
+  for (const weapon of [0, 1, 2, 3]) for (const side of [1, -1]) for (const low of [0, 1]) for (const ads of [0, 1]) {
+    const at = pitch => { const P = new Player(0, 14), pose = {}; Object.assign(P, { arms: GUNS, ammo: GUNS.map(w => w.mag), weapon, side, shoulder: side, low, ads, pitch: pitch * RAD }); for (let i = 0; i < 60; i++) figure(P, P.p, .02, pose); return pose; }, level = at(0), chest = p => place(p.bones, BONE.chest, [0, 1.42, 0])[2]; let before = -9;
     for (let a = -58; a <= 62; a += 10) {
       const p = at(a), M = p.bones, text = `gun ${weapon}, side ${side}, low ${low}, aimed ${ads}, ${a}°`; for (const i of [0, 1]) assert.ok(apart(grip(M, i), grip(level.bones, i)) < .02, `${text}: hand ${i} is off`); assert.ok(Math.abs(Math.asin(p.dir[1]) / RAD - a) < .1, `${text}: ${p.dir}`);
       const z = chest(p); assert.ok(z > before, `${text}: the trunk does not follow`); before = z; assert.ok(Math.abs(p.lamp[0] - level.lamp[0]) < .03, `${text}: the lamp dips`);

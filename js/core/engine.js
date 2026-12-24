@@ -86,16 +86,29 @@ export class Engine {
   }
   /* the bullet: along the look, or somewhere in the cone of a weapon that has one */
   shoot() {
-    const c = this.cam, P = this.player, n = P.weapon, w = P.arms[n], wide = spreadOf(P), away = e => Math.hypot(e.p.x - c.x, e.p.z - c.z); let f = c.f, hit = this.on;
+    const c = this.cam, P = this.player, n = P.weapon, w = P.arms[n], wide = spreadOf(P), away = e => Math.hypot(e.p.x - c.x, e.p.z - c.z); let f = c.f, hit = this.on; if (w.pellets) return this.scatter(n, w, wide, away);
     if (wide || this.level?.clouds?.length) { if (wide) f = stray(f, wide, this.mode.rand);   // smoke stops looks, not bullets
-      let best = null; for (const e of this.foes || this.flock || [this.enemy]) if (e && (this.onRay(e, f) || this.headOn(e, f)) && (!best || away(e) < away(best))) best = e; hit = !!best; if (best) this.enemy = best; }
+      const best = this.first(f, away); hit = !!best; if (best) this.enemy = best; }
     const e = this.enemy, head = hit && this.headOn(e, f), far = hit ? away(e) : Math.min(60, cast(c.x, c.y, c.z, f.x, f.y, f.z, 60));
     this.emit('shot', { hit, head, shield: hit && e.shield > 0, indoors: !!this.level, dud: hit && e.gun !== undefined && e.gun !== n, weapon: n, every: w.every, last: !P.ammo[n], kill: false, to: head ? { x: e.skull.x - f.x * e.skull.r, y: e.skull.y, z: e.skull.z - f.z * e.skull.r } : hit ? this.spot(far, f) : { x: c.x + f.x * far, y: c.y + f.y * far, z: c.z + f.z * far } });
     if (hit) { e.hit(f, w.damage); this.mode.hitEnemy?.(w.damage, n, far, head); } else this.mode.missed?.(n);
   }
+  /* whom a bullet along `f` meets */
+  first(f, away) { let best = null; for (const e of this.foes || this.flock || [this.enemy]) if (e && (this.onRay(e, f) || this.headOn(e, f)) && (!best || away(e) < away(best))) best = e; return best; }
+  /* a load of shot: the pellets are spread evenly over the cone, turned by chance, so that luck decides little. One event for all of them (`more`:
+     where the others went), one hit for everybody they met. The hand's breadth of forgiveness counts for a pellet as for a bullet */
+  scatter(n, w, wide, away) {
+    const c = this.cam, { rand } = this.mode, turn = rand(), met = new Map(), to = []; for (let i = 0; i < w.pellets; i++) {
+      const q = [(turn + i * .618034) % 1, (i + rand()) / w.pellets], f = stray(c.f, wide, () => q.shift()), e = this.first(f, away), far = e ? away(e) : Math.min(60, cast(c.x, c.y, c.z, f.x, f.y, f.z, 60));
+      to.push({ e, at: e ? this.spot(far, f, e) : { x: c.x + f.x * far, y: c.y + f.y * far, z: c.z + f.z * far } }); if (e) met.set(e, (met.get(e) || 0) + 1);
+    }
+    const list = [...met].sort((a, b) => b[1] - a[1]), e = list[0]?.[0], main = to.find(q => q.e === (e || null)); if (e) this.enemy = e;
+    this.emit('shot', { hit: !!e, head: false, shield: !!e && e.shield > 0, indoors: !!this.level, dud: false, weapon: n, every: w.every, last: !this.player.ammo[n], kill: false, to: main.at, more: to.filter(q => q !== main).map(q => ({ ...q.at, hit: !!q.e })) });
+    if (!e) { this.mode.missed?.(n); return; } list.forEach(([q, hits], i) => { this.enemy = q; q.hit(c.f, w.damage * hits); this.mode.hitEnemy?.(w.damage, n, away(q), false, hits, i > 0); }); this.enemy = e;
+  }
   /* where on the target the bullet lands: the point of the body nearest to the ray, on the side of the camera */
-  spot(far, f = this.cam.f) {
-    const c = this.cam, e = this.enemy, { r, from, to } = e.shape, x = c.x + f.x * far, y = c.y + f.y * far, z = c.z + f.z * far, my = clamp(y, e.p.y + from, e.p.y + to);
+  spot(far, f = this.cam.f, e = this.enemy) {
+    const c = this.cam, { r, from, to } = e.shape, x = c.x + f.x * far, y = c.y + f.y * far, z = c.z + f.z * far, my = clamp(y, e.p.y + from, e.p.y + to);
     let dx = x - e.p.x, dy = y - my, dz = z - e.p.z; const d = Math.hypot(dx, dy, dz), k = Math.min(1, r * .8 / (d || 1)), deep = Math.sqrt(Math.max(0, r * r - (d * k) ** 2)); return { x: e.p.x + dx * k - f.x * deep, y: my + dy * k, z: e.p.z + dz * k - f.z * deep };
   }
   /* the state between two steps, for a picture without jitter */

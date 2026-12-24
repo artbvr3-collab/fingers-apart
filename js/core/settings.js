@@ -3,6 +3,8 @@ export const COLOURS = [['White', '#ffffff'], ['Yellow', '#f7c22d'], ['Green', '
 const SKINS = ['Scavenger', 'Detective'];   // js/skins.js, in their order
 /* degrees a second for 1 of sensitivity, measured in a video of ARC Raiders: 115 turns 287° a second, with a zoom multiplier of 25% 72° */
 export const UNIT = 2.5;
+/* js/core/combat.js, in their order */
+const GUNS = ['Stitcher', 'Anvil', 'Il Toro', 'Ferro'];
 const px = v => v ? `${v} px` : 'Hidden';
 /* the settings screen shows one block at a time */
 export const BLOCKS = [['game', 'Game'], ['aim', 'Aim'], ['reticle', 'Reticle'], ['picture', 'Picture'], ['sound', 'Sound']];
@@ -10,6 +12,8 @@ export const SETTINGS = [
   { id: 'level', block: 'game', name: 'Difficulty', hint: 'Stays where you put it. Enemies react and aim better, more of them shoot at once. How many there are is dealt at the start of a run.', min: 0, max: 10, step: .5, def: 3, show: v => v.toFixed(1) },
   { id: 'marks', block: 'game', name: 'Enemy highlight', hint: 'A thin edge of light on enemies, and the reticle turns yellow on them. Off: only real light shows them, in the dark you can miss one.', bool: true, def: true },
   { id: 'skin', block: 'game', name: 'Character', hint: 'Only looks: size, speed and what can be hit stay the same. Detective: model by Nilo AI, CC BY 4.0.', pick: true, min: 0, max: SKINS.length - 1, step: 1, def: 0, show: v => SKINS[v] },
+  { id: 'gun1', other: 'gun2', block: 'game', name: 'First gun', hint: 'In your hands at the start, in the buildings and against a friend. Stitcher: fast, for short range. Anvil: heavy revolver. Il Toro: pump shotgun. Ferro: rifle with a single round.', pick: true, min: 0, max: GUNS.length - 1, step: 1, def: 0, show: v => GUNS[v] },
+  { id: 'gun2', other: 'gun1', block: 'game', name: 'Second gun', hint: 'The one the swap button brings.', pick: true, min: 0, max: GUNS.length - 1, step: 1, def: 1, show: v => GUNS[v] },
   { id: 'rumble', block: 'game', name: 'Vibration', bool: true, def: true },
   { id: 'sensX', block: 'aim', name: 'Horizontal sensitivity', hint: `The number of ARC Raiders. 1 is ${UNIT}° a second with the stick all the way over.`, min: 10, max: 400, step: 1, def: 115, show: v => `${v}` },
   { id: 'sensY', block: 'aim', name: 'Vertical sensitivity', hint: 'The number of ARC Raiders, in the same units.', min: 10, max: 400, step: 1, def: 115, show: v => `${v}` },
@@ -42,7 +46,7 @@ export const defaultSettings = () => Object.fromEntries(SETTINGS.map(s => [s.id,
 export function cleanSettings(saved) {
   const out = defaultSettings();
   for (const s of SETTINGS) { const v = saved?.[s.id]; if (s.bool ? typeof v === 'boolean' : s.pick ? Number.isInteger(v) && v >= s.min && v <= s.max : Number.isFinite(v)) out[s.id] = s.bool || s.pick ? v : Math.min(s.max, Math.max(s.min, v)); }
-  return out;
+  if (out.gun1 === out.gun2) out.gun2 = out.gun1 === 1 ? 0 : 1; return out;
 }
 /* The angle up and down, the same on any window. ARC Raiders halves it while aiming with a pistol (80° to 40°), step by step in degrees;
    a sprint leaves it alone */

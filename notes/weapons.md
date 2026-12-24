@@ -1,0 +1,30 @@
+# The guns of the fights
+
+2026-12-24, T-547. Four guns (`GUNS` in `js/core/combat.js`), two are carried: “First gun” and “Second gun” in the menu and the settings (`gun1`, `gun2`; the default is Stitcher and Anvil, never the same one twice). The first is in the hands at the start of a run, the swap button brings the other. This holds on all sites, looking around together and one against one. Enemies carry the Stitcher and the Anvil only. The drills keep kits of their own.
+
+## What the owner asked for
+- The Stitcher scatters more: a gun for short to middle range.
+- Crouched one shoots a little more exactly than standing.
+- A pump shotgun and a rifle with a single round after Il Toro and Ferro of ARC Raiders, with their damage.
+
+## Numbers from ARC Raiders (level I, read 2026-12-24)
+- Il Toro: 9 pellets of 7, no extra for the head, 38 shots a minute, 5 shells, loaded one by one (1.7 s for the first, .7 s for each further one, about .52 s to close: 5.02 s from empty), half of the damage left far away. https://arcraiders.wiki/wiki/Il_Toro, https://killmath.com/arc-raiders/weapons/il-toro
+- Ferro: 40, head 2.5 times, one round, reload 2.88 s. https://arcraiders.wiki/wiki/Ferro, https://killmath.com/arc-raiders/weapons/ferro
+
+## Our own estimates (in no source: change these first when it feels wrong)
+- All cones, radius in rad, hip / aimed: Stitcher .040 / .013, Il Toro .075 / .052, Ferro .045 / .0006. The unit of “dispersion” over there is not known.
+- Where the damage of Il Toro falls: full up to 6 m, half from 20 m on (`fade`).
+- All kicks, and `every` of the Ferro (1.4 s; the reload is longer, so it hardly matters).
+- Crouched: every cone times .8 (`LOOSE.crouch` in `player.js`), aimed as well. On the move, in the air and in a burst it grows as before.
+
+## What it means
+Share of hits on a standing body with perfect aim, 1.5 s of fire. Stitcher before: aimed 100 % up to 30 m, hip 75 % at 20 m. Now aimed 98 / 84 / 68 / 46 % at 10 / 15 / 20 / 30 m (crouched 81 % at 20 m, 57 % at 30 m), hip 83 / 59 / 39 % at 10 / 15 / 20 m. Il Toro, aimed: about 61 of 63 at 6 m, 42 at 10 m, 24 at 15 m, 12 at 20 m.
+The bot, which only uses the Stitcher, needs 10 to 20 % longer for the factory and falls about a quarter more often (24 runs each at difficulty 0, 3 and 7). Every run still ends.
+
+## How it works
+- Pellets: `scatter()` in `engine.js`. One `shot` event with the first pellet, the others in `more`; the hits on one enemy are added up into one hit mark and one sound.
+- Il Toro is racked by hand after each shot (`PUMP`, `pumpOf` in `recoil.js`) and once more after a reload from empty. The trigger breaks the reload off: the shells that are in stay in.
+- A reload that is broken off gives nothing for free. Before, an Anvil with one round left was full again after reload and trigger.
+- The bone `mag` is the pump of Il Toro and the barrel of the Ferro, which breaks open. The supporting hand holds at `HOLD` (`figure.js`); further forward the arm is too short when looking steeply up or down (`tests/gait.test.mjs`).
+- Sounds (`toro*`, `ferro*` in `tools/sounds.json`) come from Stable Audio 3 like the others. Levels were measured, nobody has listened yet.
+- Pictures: `people/gaits.html?gun=toro` and `gun=ferro`, or `node tools/strip.mjs OUT.png factory gun=2` (3 is the Ferro).

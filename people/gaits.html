@@ -20,7 +20,7 @@
 <div id="bar"></div>
 <script type="module">
 /* The player five times on an endless floor, each at another pace. Nothing of the game runs here but the player's own steps and
-   the drawing. URL: ?view=side&skin=hero&gun=ready&slow=1. The last three choices repeat a motion: the gun goes away and comes back, two blows with
+   the drawing. URL: ?view=side&skin=hero&gun=ready&slow=1. Il Toro and Ferro shoot and are loaded again. The last three choices repeat a motion: the gun goes away and comes back, two blows with
    the baton and a pause, with the gun in the hand and on the back */
 import { Scene } from './js/scene.js';
 import { Player } from './js/core/player.js';
@@ -29,17 +29,20 @@ import { figure } from './js/figure.js';
 import { SKINS } from './js/skins.js';
 import { BONES } from './js/bones.js';
 import { DAY } from './js/gl.js';
+import { GUNS } from './js/core/combat.js';
 
 const q = new URLSearchParams(location.search), H = 1 / 240, canvas = document.getElementById('view'), scene = new Scene(canvas), names = document.getElementById('names');
-const CHOICES = { view: [['back', 'From behind'], ['side', 'From the side'], ['front', 'From the front']], skin: [['detective', 'Detective'], ['hero', 'Scavenger']], gun: [['ready', 'Ready'], ['easy', 'One hand'], ['smg', 'Stitcher'], ['away', 'Gun away'], ['onoff', 'Away and back'], ['baton', 'Baton, gun in hand'], ['club', 'Baton, gun away']], slow: [['0', 'Full speed'], ['1', 'Slow']] }, now = Object.fromEntries(Object.entries({ view: 'back', skin: 'detective', gun: 'easy', slow: '0' }).map(([k, v]) => [k, CHOICES[k].some(c => c[0] === q.get(k)) ? q.get(k) : v]));
+const CHOICES = { view: [['back', 'From behind'], ['side', 'From the side'], ['front', 'From the front']], skin: [['detective', 'Detective'], ['hero', 'Scavenger']], gun: [['ready', 'Ready'], ['easy', 'One hand'], ['smg', 'Stitcher'], ['toro', 'Il Toro'], ['ferro', 'Ferro'], ['away', 'Gun away'], ['onoff', 'Away and back'], ['baton', 'Baton, gun in hand'], ['club', 'Baton, gun away']], slow: [['0', 'Full speed'], ['1', 'Slow']] }, now = Object.fromEntries(Object.entries({ view: 'back', skin: 'detective', gun: 'easy', slow: '0' }).map(([k, v]) => [k, CHOICES[k].some(c => c[0] === q.get(k)) ? q.get(k) : v]));
 for (const [k, list] of Object.entries(CHOICES)) { const box = document.createElement('div'); for (const [id, text] of list) { const b = document.createElement('button'); b.type = 'button'; b.textContent = text; b.setAttribute('aria-pressed', now[k] === id); b.onclick = () => { now[k] = id; for (const o of box.children) o.setAttribute('aria-pressed', o === b); }; box.append(b); } document.getElementById('bar').append(box); }
 setLevel(null);
 const all = [['Stand', 0], ['Walk', -.5], ['Jog', -1], ['Sprint', -1], ['Crouch', -1]].map(([name, y], i) => { const P = new Player(0, 14), label = document.createElement('b'); label.textContent = name; names.append(label); return { P, y, fast: i === 3, low: i === 4, home: { ...P.p }, pose: {}, z: 0, label }; });
+const LONG = { toro: 2, ferro: 3 };   // these two fire and are loaded again, over and over
 let last = performance.now(), left = 0;
 function step() {
   for (const a of all) {
-    const { P } = a; const was = a.t ?? 0, t = a.t = (was + H) % 2.4, at = s => was < s && t >= s, pressed = a.fast && !P.sprint ? ['sprint'] : a.low && !P.want ? ['slide'] : [], blows = now.gun === 'baton' || now.gun === 'club';
-    if (now.gun !== 'onoff') { P.weapon = now.gun === 'smg' ? 0 : 1; P.bare = now.gun === 'away' || now.gun === 'club'; } else if (at(.1) || at(1.4)) pressed.push('swap'); if (blows && (at(.4) || at(.7) || at(1.2))) pressed.push('melee');
+    const { P } = a; const was = a.t ?? 0, t = a.t = (was + H) % (LONG[now.gun] ? 7 : 2.4), at = s => was < s && t >= s, pressed = a.fast && !P.sprint ? ['sprint'] : a.low && !P.want ? ['slide'] : [], blows = now.gun === 'baton' || now.gun === 'club';
+    if (LONG[now.gun]) { if (P.arms !== GUNS) { P.arms = GUNS; P.ammo = GUNS.map(w => w.mag); P.strict = true; } if (at(.3)) pressed.push('fire'); if (at(now.gun === 'toro' ? 2.1 : 1.2)) { if (now.gun === 'toro') P.ammo[2] = 0; pressed.push('reload'); } }
+    if (now.gun !== 'onoff') { P.weapon = LONG[now.gun] || (now.gun === 'smg' ? 0 : 1); P.bare = now.gun === 'away' || now.gun === 'club'; } else if (at(.1) || at(1.4)) pressed.push('swap'); if (blows && (at(.4) || at(.7) || at(1.2))) pressed.push('melee');
     P.step(H, { x: 0, y: a.y, held: { swap: now.gun === 'onoff' && t > .1 && t < .8 }, pressed }, () => {}); if (now.gun !== 'easy') P.quiet = 0; a.z += P.v.z * H; Object.assign(P.p, a.home); P.v.x = P.v.y = 0; P.grounded = true;
   }
 }
