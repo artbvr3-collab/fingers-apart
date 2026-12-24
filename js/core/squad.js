@@ -2,10 +2,11 @@
    is something better to do than what its kind does. Nobody here knows where the player is: only what somebody has seen or heard, and how long ago.
      Areas: everybody belongs to one and stays in it, or in its doorways. Only ONE enemy of the whole building may be away at a time
        (`out`): either one who comes to help the neighbours, once per area, or one who goes round through another door.
+     Never more than three in an area (MOST). Whoever hears shooting there tells the others: a team at once, loners later, and rarely with somebody who goes round.
      Teams: some areas with two or more. They tell each other what they see. One keeps the player busy (`pin`), one goes round to where he
        sees the player from the side, by a way the player does not see (`flank`), a third watches the way out (`guard`), a fourth may come closer.
-     Loners: do what their kind does, each for himself.
-     Rats: sit still in a hiding place, and come out when the player is near or looks away; then they move to another one.
+     Loners: do what their kind does, each for himself, until the shooting has gone on for a moment.
+     Rats: sit still in a hiding place, and come out when the player is near or looks away; then they move to another one. Shot at, they fight or run to another one.
      Lost: one goes to look where the player was last seen and into the hiding places near by; after that everybody goes home.
    All of it lives from the tables of the plan (hiding places, holes, links), so a new map needs nothing of its own. */
 import { clamp, wrap } from './util.js';
@@ -14,10 +15,12 @@ import { CELL } from './nav.js';
 import { zoneAt } from './site.js';
 
 export const TEAM = .7, RAT = { alone: .4, among: .25 };            // how often two or more are a team; how often somebody is a rat: alone in an area, among loners
+export const MOST = 3;                                              // enemies in an area
 export const EDGE = 3;                                             // metres past its area an enemy may go
 const TICK = .25, KEEP = 6, MOVED = 5, STALE = 8, CALM = 14;       // seconds between two thoughts of an area; a plan holds that long at least, unless the player is that many metres away from where it was made for; seconds without news until they search, until those who cannot search calm down
 const SIDE = 55 * Math.PI / 180, LESS = 36 * Math.PI / 180, NEAR = 3.5, FAR = 17;             // from the side: at least this angle between two who shoot, or this one where the place has nothing better; metres from a post to the player
 const ROUND = 32, HELP = 40, REST = 15, STAY = 30;                 // metres of the longest way round, of the longest way to help; seconds until the next one may leave its area, and the longest time away
+const LOOSE = { call: 1.6, flank: .35 }, COME = .65, LATE = [.5, 3];   // loners: how much longer until all know, how often one goes round, both as shares of a team's; how often the next one comes at the player rather than watches the way out; the first moment after the shots, in times of `react`
 const OPEN = 8, SLACK = 40, SEARCH = 3;                            // how much longer a way feels in view of the player; spare cost around a way; hiding places to look into
 const STRIKE = { near: 7, back: 15, turned: 75 * Math.PI / 180, time: 2.4, rest: 3.5 };   // a rat comes out: metres, metres behind the back of the player, how far the player looks away; seconds out, seconds between
 const flat = (a, b) => Math.hypot(a.x - b.x, a.z - b.z), away = (a, b) => Math.hypot(a.x - b.x, (a.y || 0) - (b.y || 0), a.z - b.z), copy = p => ({ x: p.x, y: p.y || 0, z: p.z });
@@ -27,7 +30,7 @@ export const within = (z, p, room = EDGE) => { const [a, b, c, d, e, f] = z.rect
 
 /* Who is what: changes the cast of the areas, before anybody stands there. Own dice, so the rest of a run stays what its seed makes of it. */
 export function mix(zones, rand) {
-  for (const z of zones) { z.team = z.cast.length > 1 && rand() < TEAM; z.helped = false; if (z.team) continue; for (const c of z.cast) if (rand() < (z.cast.length > 1 ? RAT.among : RAT.alone)) { c.kind = 'rat'; break; } }
+  for (const z of zones) { if (z.cast.length > MOST) z.cast.length = MOST; z.team = z.cast.length > 1 && rand() < TEAM; z.helped = false; if (z.team) continue; for (const c of z.cast) if (rand() < (z.cast.length > 1 ? RAT.among : RAT.alone)) { c.kind = 'rat'; break; } }
 }
 
 export class Crew {
@@ -50,8 +53,8 @@ export class Crew {
     const { zone: z } = b, up = P.down <= 0; b.all = all; for (const f of all) if (f.kind === 'rat') this.rat(f, P, up);
     const men = all.filter(f => f.kind !== 'rat' && f !== this.out?.f), src = men.reduce((a, f) => f.news < (a?.news ?? Infinity) ? f : a, null), news = src?.news ?? Infinity; b.men = men; b.news = news; b.at = src?.at; if (!src?.at) { b.heard = 0; return; }
     if (news > STALE) { b.plan = null; b.heard = 0; this.look(b, men, k); return; } if (b.search) { b.search = null; for (const f of men) if (f.task?.why === 'search') f.task = null; }
-    b.heard += TICK; const team = (z.team || src.hunt) && men.length > 1; if (team && b.heard > k.call) for (const f of men) if (f !== src && !f.see) { f.at = copy(src.at); f.news = Math.max(news, .05); f.alert = true; }   // told by the others
-    if (!team || b.heard < k.call) { for (const f of men) if (f.at) this.alone(f, b); return; }
+    b.heard += TICK; const team = men.length > 1, call = k.call * (z.team || src.hunt ? 1 : LOOSE.call); if (team && b.heard > call) for (const f of men) if (f !== src && !f.see) { f.at = copy(src.at); f.news = Math.max(news, .05); f.alert = true; }   // told by the others
+    if (!team || b.heard < call) { for (const f of men) if (f.at) this.alone(f, b); return; }
     const p = b.plan, gone = p && (p.men.some(f => !men.includes(f) && f !== this.out?.f) || p.men.some(f => f.task?.failed)); if (!p || gone || b.age > KEEP && (flat(p.at, src.at) > MOVED || Math.abs(p.at.y - src.at.y) > 1 || b.age > KEEP * 2.5 && !p.men.some(f => f.task?.why === 'flank' && !f.task.done))) this.plan(b, men, src, k);
     this.settle(men, src); const pin = b.plan?.pin; if (pin && !pin.see && pin.lost < 4 && b.pause <= 0 && b.plan.men.some(f => f.task?.why === 'flank' && f.task.do === 'go') && pin.speed < 1 && sees(pin.p, pin.at)) { pin.cover = true; b.pause = 2.2; }   // shoots at the corner while the other one walks
   }
@@ -61,20 +64,22 @@ export class Crew {
     if (f.task?.why === 'door' && flat(f.task.for, f.at) < MOVED) return; const s = this.post(f, f.at, b.zone.spots) || f.home; this.hold(f, s, 'door');
   }
   plan(b, men, src, k) {
-    const at = copy(src.at), z = b.zone, left = [...men], take = (score, ok = () => true) => { const l = left.filter(ok).sort((p, q) => score(p) - score(q))[0]; if (l) left.splice(left.indexOf(l), 1); return l; }; b.age = 0; for (const f of men) if (!f.task?.keep) f.task = null;
+    const at = copy(src.at), z = b.zone, left = [...men], take = (score, ok = () => true) => { const l = left.filter(ok).sort((p, q) => score(p) - score(q))[0]; if (l) left.splice(left.indexOf(l), 1); return l; }, fresh = !b.plan, tight = z.team || src.hunt; b.age = 0; for (const f of men) if (!f.task?.keep) f.task = null;
     const pin = take(f => (f.see ? 0 : 6) + (f.kind === 'camper' ? 0 : 2) + flat(f.p, at) * .1), near = within(z, at), plan = b.plan = { at, pin, men: [...men] }, own = this.post(pin, at, z.spots, { most: 14 }); if (own) this.hold(pin, own, 'pin'); else if (!near && !pin.hunt) this.hold(pin, pin.home, 'pin');
-    const busy = this.out && !men.includes(this.out.f); if (left.length && this.rand() < k.flank) {
+    const busy = this.out && !men.includes(this.out.f); if (left.length && this.rand() < k.flank * (tight ? 1 : LOOSE.flank)) {
       const f = take(q => (q.kind === 'runner' ? 0 : q.kind === 'pusher' ? 2 : 4) + flat(q.p, at) * .1), other = this.zone(zoneAt(this.level.zones, at)), base = from(at, own ? own.out : pin.p), far = f.hunt || !busy && this.rest <= 0 && other && this.next.get(z.id).has(other.id), pool = far && other && other !== z ? [...z.spots, ...other.spots] : z.spots;
       const o = { side: base, most: ROUND, walk: true }, s = this.post(f, at, pool, o) || this.post(f, at, pool, { ...o, least: LESS }); if (s && this.go(f, s, at, 'flank')) { this.count.flank++; if (s.zone !== z.id && !f.hunt) this.leave(f, 'flank', at); } else left.push(f);
     }
+    const press = () => { const f = near || src.hunt ? take(q => q.kind === 'pusher' ? 0 : q.kind === 'runner' ? 1 : 3, q => q.kind !== 'camper' || q.hunt) : null; if (f) f.task = { do: 'press', why: 'press', t: 0 }; return f; }, came = this.rand() < COME && press();   // one comes closer, never two through the same door
     if (left.length) { const g = take(q => q.kind === 'camper' ? 0 : 1, q => !q.hunt), d = g && this.exit(z, at, [pin, ...men.filter(f => f.task?.why === 'flank').map(f => f.task.spot)]), s = d && this.post(g, d, z.spots, { close: 2 }); if (s) { this.hold(g, s, 'guard'); g.task.watch = d; this.count.guard++; } else if (g) left.push(g); }
-    const first = near || src.hunt ? take(q => q.kind === 'pusher' ? 0 : q.kind === 'runner' ? 1 : 3, q => q.kind !== 'camper' || q.hunt) : null; if (first) first.task = { do: 'press', why: 'press', t: 0 };   // one comes closer, never two through the same door
+    if (!came) press();
     for (const f of left) { const s = this.post(f, at, z.spots) || f.home; this.hold(f, s, 'post'); }
+    if (fresh) for (const f of men) if (f !== src && f.task && !f.see) f.task.late = k.react * (LATE[0] + this.rand() * (LATE[1] - LATE[0]));   // not all in the same moment
   }
   /* whoever has arrived goes on from there; whoever does not get through gives up */
   settle(men, src) {
     for (const f of men) {
-      const t = f.task; if (t?.why === 'press' && !f.hunt && !within(f.zone, f.at || src.at)) { this.hold(f, this.post(f, f.at || src.at, f.zone.spots) || f.home, 'door'); continue; } if (!t || t.do !== 'go') continue; f.mute = t.why === 'flank' && away(f.p, src.at) > NEAR && f.flash <= 0; if (t.done && t.spot) { this.hold(f, t.spot, t.why); f.task.done = true; f.up = true; f.timer = 2; f.mute = false; } else if (t.t > 16) { t.failed = true; f.mute = false; f.task = { do: 'press', why: 'press', t: 0 }; if (!f.hunt && f !== this.out?.f) f.task = null; }
+      const t = f.task; if (t?.why === 'press' && !f.hunt && !within(f.zone, f.at || src.at)) { this.hold(f, this.post(f, f.at || src.at, f.zone.spots) || f.home, 'door'); continue; } if (!t || t.do !== 'go') continue; f.mute = t.why === 'flank' && away(f.p, src.at) > NEAR && !f.bare; if (t.done && t.spot) { this.hold(f, t.spot, t.why); f.task.done = true; f.up = true; f.timer = 2; f.mute = false; } else if (t.t > 16) { t.failed = true; f.mute = false; f.task = { do: 'press', why: 'press', t: 0 }; if (!f.hunt && f !== this.out?.f) f.task = null; }
     }
   }
   /* Nobody knows where the player is. One goes and looks: where he was last seen, then into the hiding places around it, as far as the area goes. */
@@ -87,10 +92,11 @@ export class Crew {
     const { f, list } = b.search, t = f?.task; if (f && men.includes(f) && (list.length || t)) { if (!t || t.done && t.t > t.since + 1.2 || t.t > 14) { const at = list.shift(); f.task = at ? { do: 'go', why: 'search', at, t: 0, slow: true } : null; } else if (t.done) t.since ??= t.t; if (f.task) return; }
     if (b.news < CALM && !f) return; for (const q of men) this.home(q); b.search = null;
   }
-  home(f) { f.alert = false; f.news = Infinity; f.at = null; f.hid = 0; f.delay = undefined; f.task = null; f.mute = f.cover = false; f.spot = f.home; f.spots = f.zone.spots; }
+  home(f) { f.alert = false; f.news = Infinity; f.at = null; f.hid = 0; f.delay = undefined; f.task = null; f.answer = null; f.mute = f.cover = false; f.spot = f.home; f.spots = f.zone.spots; }
   /* a rat */
   rat(f, P, up) {
     f.mute = true; if (!up) { f.strike = false; return; } const d = away(f.p, P.p), t = f.rat ||= { wait: 0, times: 0, since: 0 }; if (f.see && d < 4) f.mute = false; t.wait -= TICK; t.since += TICK;
+    if (f.bare) { f.mute = false; t.since = 0; t.times = 2; if (f.answer?.do === 'cover') f.strike = false; return; }   // found: it shoots back, or runs; afterwards it does not stay there
     if (f.strike) { f.mute = false; if (t.since > STRIKE.time && !f.burst) { f.strike = false; f.mute = true; t.wait = STRIKE.rest; t.times++; t.since = 0; } return; }
     if (t.wait > 0 || f.reload) return; const s = f.spot;
     if (t.times > 1 && !sees(f.p, P.p)) { const o = f.zone.spots.filter(q => q !== s && this.free(q, f) && Math.abs(q.y - s.y) < 1 && !sees(q, P.p) && flat(q, P.p) > 4).sort((p, q) => flat(p, f.p) - flat(q, f.p)); t.times = 0; if (o.length) { f.spot = o[Math.min(o.length - 1, Math.floor(this.rand() * 3))]; t.wait = 2; return; } }   // not twice from the same corner for long
@@ -109,7 +115,7 @@ export class Crew {
       if (o.why === 'help' && f.at && flat(f.at, o.at) > MOVED && o.t - o.since > 4) { o.since = o.t; o.at = copy(f.at); this.join(f, zone || f.zone, b); } return;
     }
     if (this.rest > 0) return; for (const b of this.bands.values()) {
-      const z = b.zone; if (z.helped || !b.at || b.news > 2 || b.heard < k.late || b.men[0]?.hunt) continue; const zone = this.zone(zoneAt(this.level.zones, b.at)) || z, may = [...this.bands.values()].filter(q => q !== b && q.all?.length > 1 && (this.next.get(z.id).has(q.zone.id) || this.next.get(zone.id).has(q.zone.id))).flatMap(q => q.all.filter(f => f.dead <= 0 && !f.down && f.kind !== 'rat' && f.kind !== 'camper' && !f.see && q.news > 3)); if (!may.length) continue;
+      const z = b.zone; if (z.helped || b.all.length >= MOST || !b.at || b.news > 2 || b.heard < k.late || b.men[0]?.hunt) continue; const zone = this.zone(zoneAt(this.level.zones, b.at)) || z, may = [...this.bands.values()].filter(q => q !== b && q.all?.length > 1 && (this.next.get(z.id).has(q.zone.id) || this.next.get(zone.id).has(q.zone.id))).flatMap(q => q.all.filter(f => f.dead <= 0 && !f.down && f.kind !== 'rat' && f.kind !== 'camper' && !f.see && q.news > 3)); if (!may.length) continue;
       const field = this.nav.field(b.at.x, b.at.z, b.at.y), pool = may.map(f => { const c = this.nav.cell(f.p.x, f.p.z, f.p.y); return [c < 0 || field[c] < 0 ? Infinity : field[c] * CELL, f]; }).filter(q => q[0] < HELP).sort((p, q) => p[0] - q[0]);
       if (!pool.length) continue; z.helped = true; if (this.rand() > k.help) continue; const f = pool[0][1]; f.alert = true; f.at = copy(b.at); f.news = b.news; this.leave(f, 'help', b.at); this.out.b = z; f.spots = [...f.spots, ...z.spots]; this.join(f, zone, b); this.count.help++; return;
     }

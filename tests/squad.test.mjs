@@ -5,7 +5,7 @@ import { Engine } from '../js/core/engine.js';
 import { defaultSettings } from '../js/core/settings.js';
 import { Site } from '../js/modes/site.js';
 import { Foe } from '../js/core/foe.js';
-import { Crew, within } from '../js/core/squad.js';
+import { Crew, within, MOST } from '../js/core/squad.js';
 import { site, zoneAt } from '../js/core/site.js';
 import { SITES } from '../js/core/sites.js';
 import { Floors } from '../js/core/nav.js';
@@ -24,7 +24,7 @@ const put = (s, zone, kind, spot, seed = 5) => { const f = new Foe(kind, spot, r
 const bearing = (p, f) => Math.atan2(f.p.x - p.x, p.z - f.p.z);
 
 test('who is what: teams only where there are two, rats, and the same seed gives the same people', () => {
-  const seen = { team: 0, rat: 0, lone: 0 }, cast = seed => { const m = new Site(new Engine(defaultSettings()), { rand: rng(seed), level: 5, place: 'factory' }); return m.level.zones.map(z => { if (z.team) { seen.team++; assert.ok(z.cast.length > 1); assert.ok(!z.cast.some(c => c.kind === 'rat')); } else for (const c of z.cast) seen[c.kind === 'rat' ? 'rat' : 'lone']++; assert.ok(z.cast.filter(c => c.kind === 'rat').length < 2); return z.cast.map(c => c.kind + c.spot.x); }).join(); };
+  const seen = { team: 0, rat: 0, lone: 0 }, cast = seed => { const m = new Site(new Engine(defaultSettings()), { rand: rng(seed), level: 5, place: 'factory' }); return m.level.zones.map(z => { if (z.team) { seen.team++; assert.ok(z.cast.length > 1); assert.ok(!z.cast.some(c => c.kind === 'rat')); } else for (const c of z.cast) seen[c.kind === 'rat' ? 'rat' : 'lone']++; assert.ok(z.cast.filter(c => c.kind === 'rat').length < 2); assert.ok(z.cast.length <= MOST); return z.cast.map(c => c.kind + c.spot.x); }).join(); };
   for (let i = 0; i < 20; i++) assert.equal(cast(i), cast(i)); assert.ok(Math.min(...Object.values(seen)) > 15, JSON.stringify(seen));
 });
 
@@ -74,4 +74,33 @@ for (const plan of SITES) test(`${plan.id}: the way round is less in view of the
     const any = () => z.spots[Math.floor(r() * z.spots.length)], at = i % 2 ? z.at : any().out, a = any(), b = any(), pin = c.post({ p: a, spot: a, at }, at, z.spots); if (!pin) continue; all++; const f = { p: b, spot: b, at, zone: z }, s = c.post(f, at, z.spots, { side: Math.atan2(pin.out.x - at.x, at.z - pin.out.z), least: 36 * DEG, most: 32, walk: true }); if (!s) continue; some++;
     if (Math.hypot(s.out.x - b.x, s.out.z - b.z) < 3) continue; assert.ok(c.go(f, s, at, 'flank')); ways++; hidden += seen(f.task.way, b, at); open += seen(n.field(s.out.x, s.out.z, s.out.y), b, at);
   } setLevel(null); assert.ok(some / all > .6, `${some} of ${all}`); assert.ok(ways > 20 && hidden < open * .88, `steps in view: ${hidden}, straight ${open}`);
+});
+
+/* the player hits somebody ten times a second for a while, whenever there is something to hit, without doing damage; what the one who is hit does */
+const HALL = [0, 13.4], open = (p, q, up) => clear({ x: p.x, y: p.y + 1.5, z: p.z }, { x: q.x, y: (q.y || 0) + up, z: q.z });
+function under(kind, seed, { time = 2, area = 'hall', at = HALL, team = false } = {}) {
+  const s = stage('factory', at, seed), z = s.zone(area), { p } = s.e.player, r = rng(seed * 11); z.team = team; const place = q => kind === 'rat' ? q : q.out, spots = z.spots.filter(q => { const o = place(q), d = Math.hypot(o.x - p.x, o.z - p.z); return Math.abs(q.y - p.y) < .5 && d > 4.5 && d < 17 && open(p, o, kind === 'rat' ? 1 : 1.4); }); assert.ok(spots.length > 1, `${kind}: ${spots.length} places`);
+  const f = put(s, z, kind, spots[Math.floor(r() * spots.length)], seed), from = { ...place(f.spot) }; f.p = { ...f.p, x: from.x, z: from.z }; const o = { s, f, z, shots: 0, far: 0, still: 0, answers: new Set(), was: f.spot }, shoot = s.m.shoot.bind(s.m); s.m.shoot = (q, y) => { if (q === f) o.shots++; shoot(q, y); };
+  for (let i = 0; i < 60 * time; i++) { if (i % 6 === 0 && open(p, f.p, f.shape.mid)) { f.hit(); f.hear(p, false, true); } go(s.e); o.far = Math.max(o.far, Math.hypot(f.p.x - from.x, f.p.z - from.z)); if (f.answer) o.answers.add(f.answer.do); if (i > 45 && f.see && f.speed < .3 && !f.burst) o.still++; } return o;
+}
+for (const kind of ['camper', 'runner', 'pusher', 'rat']) test(`a ${kind} that is shot at moves or shoots back, and not always in the same way`, () => {
+  const all = new Set(); let still = 0; for (let seed = 1; seed <= 16; seed++) { const o = under(kind, seed); assert.ok(o.far > .5 || o.shots > 0, `seed ${seed}: ${o.far.toFixed(2)} m, ${o.shots} shots`); still += o.still / 75; for (const a of o.answers) all.add(a); }
+  assert.ok(all.size >= 3, [...all].join()); assert.ok(still / 16 < .3, `in view, standing, not shooting: ${(still / 16).toFixed(2)}`);
+});
+
+test('a rat that has been found shoots back or runs to another place', () => {
+  let shot = 0, ran = 0; for (let seed = 1; seed <= 16; seed++) { const o = under('rat', seed, { time: 4 }); if (o.shots) shot++; if (o.f.spot !== o.was) ran++; assert.ok(o.shots || o.f.spot !== o.was, `seed ${seed}`); } assert.ok(shot > 3 && ran > 3, `${shot} shot, ${ran} ran`);
+});
+
+test('nobody changes an empty magazine in view of the player when there is somewhere to go', () => {
+  let open = 0, still = 0, all = 0; for (const kind of ['camper', 'runner', 'pusher']) for (let seed = 1; seed <= 6; seed++) { const { s, f } = under(kind, seed, { time: .5 }); f.answer = null; f.burst = 0; f.ammo = 0; go(s.e); for (let i = 0; i < 60 * 2.8; i++) { go(s.e); if (i > 60) { all++; if (f.see) open++; if (f.see && f.speed < .3) still++; } } }
+  const share = `in view ${(open / all).toFixed(2)}, standing there ${(still / all).toFixed(2)}`; console.log(share); assert.ok(open / all < .5 && still / all < .1, share);
+});
+
+test('shots at one wake the room: loners too, not in the same moment, and one of them comes', () => {
+  let came = 0; for (let seed = 1; seed <= 10; seed++) {
+    const s = stage('factory', HALL, seed), z = s.zone('hall'), { p } = s.e.player; z.team = false; const far = z.spots.filter(q => Math.abs(q.y - p.y) < .5 && Math.hypot(q.x - p.x, q.z - p.z) > 8), r = rng(seed * 3), foes = ['camper', 'runner', 'pusher'].map(k => put(s, z, k, far.splice(Math.floor(r() * far.length), 1)[0], seed)), first = foes[0], start = foes.map(f => Math.hypot(f.p.x - p.x, f.p.z - p.z)), late = new Set();
+    let near = Infinity; for (let i = 0; i < 60 * 8; i++) { if (i < 180 && i % 6 === 0) { first.hit(); first.hear(p, false, true); } go(s.e); for (const f of foes.slice(1)) { if (f.task?.late > 0) late.add(f.task.late.toFixed(2)); near = Math.min(near, Math.hypot(f.p.x - p.x, f.p.z - p.z) - start[foes.indexOf(f)]); } }
+    assert.ok(foes.every(f => f.alert && f.task), `seed ${seed}: ${foes.map(f => f.kind + f.alert + f.task?.why)}`); if (near < -3) came++;
+  } assert.ok(came >= 7, `${came} of 10`);
 });
