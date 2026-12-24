@@ -5,7 +5,7 @@ import { Player, FEEL } from '../js/core/player.js';
 import { figure, GAIT } from '../js/figure.js';
 import { BONE, REST, HEAD } from '../js/bones.js';
 import { RAD } from '../js/core/util.js';
-import { TROT, MARCH } from '../js/moves.js';
+import { TROT, MARCH, STRIDE } from '../js/moves.js';
 import { setLevel, stairAt } from '../js/core/world.js';
 import { SITES, ARENAS } from '../js/core/sites.js';
 import { site } from '../js/core/site.js';
@@ -66,7 +66,7 @@ test('a manner changes the body, not the step: planted feet stay, nothing jumps,
     }
     return { slide: slide / n, top, jerk };
   };
-  for (const press of [null, 'sprint']) { const plain = run(null, false, press); for (const m of [TROT, MARCH]) for (const bare of [false, true]) { const r = run(m, bare, press), text = `${m === TROT ? 'trot' : 'march'} ${press || 'jog'} ${bare ? 'without' : 'with'} a gun: ${JSON.stringify(r)}`; if (process.env.SHOW) console.log(text); assert.ok(r.slide < .35, text); assert.ok(r.top < plain.top, text); assert.ok(r.jerk < 6, text); } }
+  for (const press of [null, 'sprint']) { const plain = run(null, false, press); for (const m of [TROT, MARCH, STRIDE]) for (const bare of [false, true]) { const r = run(m, bare, press), text = `${m === TROT ? 'trot' : m === MARCH ? 'march' : 'stride'} ${press || 'jog'} ${bare ? 'without' : 'with'} a gun: ${JSON.stringify(r)}`; if (process.env.SHOW) console.log(text); assert.ok(r.slide < .35, text); assert.ok(r.top < plain.top, text); assert.ok(r.jerk < 6, text); } }
 });
 
 /* where a hand sits as seen from the gun: does not change while it holds it */
@@ -99,7 +99,7 @@ test('the short cape does not tear, blows back in a run, comes to rest again and
   for (let i = 0; i < D.index; i += 3) { const t = [0, 1, 2].map(k => V[b.readUInt32LE(at + D.corners * 32 + (i + k) * 4)]); if (t.some(cloth)) for (let k = 0; k < 3; k++) edges.push([t[k], t[(k + 1) % 3], apart(t[k].p, t[(k + 1) % 3].p)]); } assert.ok(edges.length > 2000);
   const swing = w => { const M = w.pose.bones, z = i => [0, 1, 2].map(r => M[BONE.coat[i] * 12 + r * 4 + 1] - M[BONE.chest * 12 + r * 4 + 1]), f = [0, 1, 2].map(r => M[BONE.chest * 12 + r * 4 + 2]); return [1, 2].map(i => z(i).reduce((s, v, r) => s - v * f[r], 0)); };   // how far a piece hangs forwards against the chest: before it, behind it
   for (const [name, input, press] of [['stand', {}], ['jog', { y: -1 }], ['sprint', { y: -1 }, 'sprint'], ['back', { y: 1 }], ['sideways', { x: 1 }], ['aimed', { y: -1, ...AIM }], ['crouched', { y: -1 }, 'slide']]) {
-    const w = walker(); w.pose.manner = TROT; w.pose.caped = true; let worst = 0, front = 9, back = -9, mean = 0, count = 0; for (let i = 0; i < 480; i++) { w.step({ ...input, pressed: i || !press ? [] : [press] }); const [f, a] = swing(w); front = Math.min(front, f); back = Math.max(back, a); if (i >= 240) { mean += a; count++; } if (i < 240 || i % 12) continue; const M = w.pose.bones, put = v => { const over = (p, bone, k) => { if (!k) return p; const q = place(M, bone, v.p); return p.map((x, r) => x + (q[r] - x) * k); }; return over(over(place(M, v.a, v.p), v.b, v.w), v.c, v.k); }; for (const [p, q, l] of edges) worst = Math.max(worst, apart(put(p), put(q)) - l); }
+    const w = walker(); w.pose.manner = STRIDE; w.pose.caped = true; let worst = 0, front = 9, back = -9, mean = 0, count = 0; for (let i = 0; i < 480; i++) { w.step({ ...input, pressed: i || !press ? [] : [press] }); const [f, a] = swing(w); front = Math.min(front, f); back = Math.max(back, a); if (i >= 240) { mean += a; count++; } if (i < 240 || i % 12) continue; const M = w.pose.bones, put = v => { const over = (p, bone, k) => { if (!k) return p; const q = place(M, bone, v.p); return p.map((x, r) => x + (q[r] - x) * k); }; return over(over(place(M, v.a, v.p), v.b, v.w), v.c, v.k); }; for (const [p, q, l] of edges) worst = Math.max(worst, apart(put(p), put(q)) - l); }
     mean /= count; const text = `${name}: an edge ${worst} m longer, before ${front}, behind ${back}, on the average ${mean}`; if (process.env.SHOW) console.log(text); assert.ok(worst < .12, text); assert.ok(front > -.01 && back < .01, text); if (name === 'jog' || name === 'sprint') assert.ok(mean < -.1, `hangs like a board: ${text}`); if (name === 'jog') { for (let i = 0; i < 720; i++) w.step({}); const was = swing(w); w.step({}); assert.ok(apart(was, swing(w)) < .002, 'it does not come to rest'); }
   }
 });
@@ -116,7 +116,7 @@ function climb(n, from, yaw, input, press, secs, manner = TROT) {
   } } finally { setLevel(null); } r.slide /= count || 1; return { ...r, end: pos.z, rest: pose.gait.rest };
 }
 test('on stairs every foot stands on a step, up and down, whichever way the body looks', () => {
-  for (const [name, input, press, turn] of [['walk', { y: -.5 }], ['jog', { y: -1 }], ['sprint', { y: -1 }, 'sprint'], ['crouched', { y: -1 }, 'slide'], ['aimed', { y: -1, ...AIM }], ['back', { y: 1 }, null, Math.PI], ['sideways', { x: 1 }, null, -Math.PI / 2]]) for (const up of [true, false]) for (const m of [TROT, MARCH]) {
+  for (const [name, input, press, turn] of [['walk', { y: -.5 }], ['jog', { y: -1 }], ['sprint', { y: -1 }, 'sprint'], ['crouched', { y: -1 }, 'slide'], ['aimed', { y: -1, ...AIM }], ['back', { y: 1 }, null, Math.PI], ['sideways', { x: 1 }, null, -Math.PI / 2]]) for (const up of [true, false]) for (const m of [TROT, MARCH, STRIDE]) {
     const r = climb(600, up ? 0 : -90, (turn || 0) + (up ? 0 : Math.PI), input, press, 3, m), text = `${name} ${up ? 'up' : 'down'}: ${JSON.stringify(r)}`; if (process.env.SHOW) console.log(text);
     assert.ok(r.sunk < .04, `a foot in a step, ${text}`); assert.ok(r.over < .08, `a foot in the air, ${text}`); assert.ok(r.cut < .13, `through an edge, ${text}`); assert.ok(r.slide < .55, `slides, ${text}`);   /* nearly all of it in the first hundredth of a second, when the leg reaches down */ assert.ok(r.fast < 15, `thrown, ${text}`);
   }
@@ -133,6 +133,13 @@ test('on the way the pistol hangs heavy in one hand: arm down, out and back, the
     const w = walker(), k = side > 0 ? 0 : 1, text = `side ${side} ${press || 'jog'}`; Object.assign(w.P, { weapon: 1, side, shoulder: side }); let swing = [9, -9]; for (let i = 0; i < 5 / H; i++) { w.step({ y: -1, pressed: i || !press ? [] : [press] }); if (i < 4 / H) continue; const M = w.pose.bones, hand = place(M, BONE.arm[k] + 4, REST.limbs[k].arm[2].o), hip = place(M, BONE.pelvis, REST.pelvis.o), shoulder = place(M, BONE.arm[k] + 1, REST.limbs[k].arm[0].o), z = -(hand[2] - hip[2]);
       assert.ok(shoulder[1] - hand[1] > .36, `${text}: held up`); assert.ok((hand[0] - shoulder[0]) * side > .15, `${text}: at the body`); assert.ok(-(hand[2] - shoulder[2]) < 0, `${text}: before the shoulder`); assert.ok(w.pose.dir[1] < -.6 && w.pose.dir[0] * side > .1 && w.pose.dir[2] > 0, `${text}: looks to ${w.pose.dir}`); assert.ok(w.pose.muzzle[1] > .1, `${text}: in the floor`); swing = [Math.min(swing[0], z), Math.max(swing[1], z)]; }
     assert.ok(swing[1] - swing[0] < .2, `${text}: swings like nothing, ${swing}`);
+  }
+});
+test('in a walk the pistol hangs beside the leg, closer to the body than in a jog and not in it, and nothing jumps in between', () => {
+  for (const manner of [TROT, STRIDE]) for (const side of [1, -1]) {
+    const k = side > 0 ? 0 : 1, out = y => { const w = walker(); w.pose.manner = manner; Object.assign(w.P, { weapon: 1, side, shoulder: side }); let hand = 0, tip = 0, n = 0, near = 9; for (let i = 0; i < 5 / H; i++) { w.step({ y }); if (i < 4 / H) continue; const M = w.pose.bones, at = v => (v[0] - w.pos.x) * side; hand += at(place(M, BONE.arm[k] + 4, REST.limbs[k].arm[2].o)); tip += at(w.pose.muzzle); near = Math.min(near, at(w.pose.muzzle)); n++; } return { hand: hand / n, tip: tip / n, near, v: w.P.speed }; }, walk = out(-.5), jog = out(-1), text = JSON.stringify({ side, walk, jog }); if (process.env.SHOW) console.log(text);
+    assert.ok(walk.hand < jog.hand - .08 && walk.tip < jog.tip - .15, text); assert.ok(walk.near > .2, `in the leg: ${text}`);
+    const w = walker(); w.pose.manner = manner; Object.assign(w.P, { weapon: 1, side, shoulder: side }); let last = null, fast = 0; for (let i = 0; i < 1440; i++) { w.step({ y: Math.floor(i / 240) % 2 ? -1 : -.5 }); const m = w.pose.muzzle.map((v, j) => v - [w.pos.x, 0, w.pos.z][j]); if (i > 900) fast = Math.max(fast, apart(m, last) / H); last = m; } assert.ok(fast < 6, `${fast} m/s`);
   }
 });
 test('the heavy pistol changes hands, comes up and sets off in one movement, no frame throws it', () => {

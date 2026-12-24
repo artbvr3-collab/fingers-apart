@@ -19,5 +19,5 @@
   - `pull`: the clip Ledge Climb Up of Mesh2Motion, [CC0](https://creativecommons.org/publicdomain/zero/1.0/), https://github.com/Mesh2Motion/mesh2motion-app
 
 - `js/strides.js`: "The 100STYLE Dataset" by Ian Mason, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), https://www.ianxmason.com/100style/
-  (files from https://zenodo.org/records/8127870, downloaded 2026-12-24). Changed: the mean of the straight strides of Neutral, WiggleHips, Proud and Elated running,
+  (files from https://zenodo.org/records/8127870, downloaded 2026-12-24). Changed: the mean of the straight strides of Neutral, SwingShoulders and Proud running and of SwingShoulders walking,
   left and right alike, kept as a few waves for hips, shoulders and arms (`tools/moves.mjs`).
