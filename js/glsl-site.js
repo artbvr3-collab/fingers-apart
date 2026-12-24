@@ -92,7 +92,7 @@ ${body ? '  float full = max(diff.x, max(diff.y, diff.z)); diff = tame(diff * mi
   if (m == 12) { o = vec4(lit, ink * .85); return; } lit += self;
 ${body ? `  /* a negative share: a thin edge of cold light and a little of its own colour, always the same, in the dark too; in bright light
      nobody needs the edge, and it would wash the shape out */
-  if (vG.a < 0.) lit += (vG.rgb * pow(rim, 3.) * mix(vG.a < -.06 ? .30 : .55, 1., smoothstep(3., 11., dist)) + vec3(${FOES.ember}) * step(.06, -vG.a) * smoothstep(1.5, 7., dist) * (.35 + .65 * nv) * mix(.25, 1., open) * (.5 + min(.85, c.r * 2.6)) + c * -vG.a) * mix(1., .25, smoothstep(.3, 2.5, full)); else lit = mix(lit, vG.rgb, vG.a);
+  if (vG.a < 0.) lit += (vG.rgb * pow(rim, 3.) * mix(.30, 1., smoothstep(3., 11., dist)) + vec3(${FOES.ember}) * smoothstep(1.5, 7., dist) * (.35 + .65 * nv) * mix(.25, 1., open) * (.5 + min(.85, c.r * 2.6)) + c * -vG.a) * mix(1., .25, smoothstep(.3, 2.5, full)); else lit = mix(lit, vG.rgb, vG.a);
 ` : '  lit = mix(lit, vG.rgb, vG.a);\n'}  o = vec4(lit, vA);
 }`;
 export const FRAG = frag();

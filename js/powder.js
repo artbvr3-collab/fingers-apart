@@ -1,4 +1,4 @@
-/* The fire and the smoke of the big revolver: a few flat pictures that face the camera, soft where they meet the scene, drawn over the
+/* The fire of every gun and the smoke of the big ones: a few flat pictures that face the camera, soft where they meet the scene, drawn over the
    finished picture before the glow. All sizes and times are measured in ARC Raiders: notes/anvil.md. Picture only: the smoke hides nobody
    from anybody, and it never gets thicker than the measured one. Reads the game, never changes it. */
 import { HEAD, DEPTH } from './glsl.js';
@@ -7,6 +7,7 @@ import { smooth } from './core/util.js';
 
 export const POWDER = {
   fire: .048, wide: .52, ahead: .26,             // seconds the ball of fire stands, half its width with the halo, metres; how far before the muzzle its middle is
+  small: { size: .46, aimed: .24, light: 2.3, reach: 8, foe: .50, fades: .5 },   // the fire of a fast gun: its size against the big one, and when aiming, so that a burst does not hide the target; how much light it throws around and how many metres far, its size at an enemy's or the other player's gun; the share of its time in which it goes out, before that it stands at full strength
   veil: [.30, .16, 1.35],                        // the thin grey that the first moment throws over everything: seconds, how thick, metres
   cloud: { life: 3.9, thick: .72, from: .30, to: .66, grow: .55, rise: .15, start: .9 },   // the cloud that stays: seconds, share it hides at its thickest, half its width at first and later, seconds of growing, metres a second upwards, seconds until it is at its thickest
   dust: { life: 1.0, thick: .42, from: .10, to: .38 },   // where the bullet struck
@@ -48,15 +49,15 @@ export class Powder {
   reset() { this.shots = []; this.warm = 3; this.list = []; }
   /* a shot of the player: from the muzzle `at` along `dir`, into `to` */
   shot(at, dir, to) { const room = cast(...at, ...dir, 1.2); this.shots.push({ t: 0, at, dir, room, seed: Math.random() * 9, to: [to.x, to.y, to.z] }); this.shots = this.shots.slice(-POWDER.most); }
-  /* what is to be drawn now. fire: { from, dir }, where the muzzle was when the bullet left, or null; k: how bright the fire is */
-  step(dt, fire, k = 1) {
+  /* what is to be drawn now. fires: [{ from, dir, size, seed, k }], where a muzzle was when the bullet left, against the size of the big one, k: how much of it is left; bright: how bright all of them are */
+  step(dt, fires, bright = 1) {
     const P = POWDER, C = P.cloud, D = P.dust, list = []; this.shots = this.shots.filter(s => {
       const { t } = s; s.t += dt; if (t > C.life) return false;
       /* what is farthest first: they lie over each other */
       if (t < D.life) list.push([along(s.to, s.dir, -.12, t * .12), D.from + (D.to - D.from) * (1 - Math.exp(-t / .16)), D.thick * smooth(0, .03, t) * (1 - smooth(.35, D.life, t)), DUST, s.seed + 3, t]);
       const thick = C.thick * smooth(.03, C.start, t) * (1 - smooth(C.life * .6, C.life, t)); if (thick > .004) list.push([along(s.at, s.dir, Math.max(.05, Math.min(.55, s.room - .15)), .06 + C.rise * t), C.from + (C.to - C.from) * (1 - Math.exp(-t / C.grow)), thick, SMOKE, s.seed, t]);
       if (t < P.veil[0]) list.push([along(s.at, s.dir, Math.min(.3, s.room - .1), .35), P.veil[2], P.veil[1] * smooth(0, .05, t) * (1 - smooth(.06, P.veil[0], t)), SMOKE, s.seed + 5, t]); return true; });
-    if (fire) list.push([along(fire.from, fire.dir, P.ahead), P.wide * fire.size, k, FIRE, fire.seed, 0]); if (this.warm > 0 && !list.length) { this.warm--; list.push([along(fire?.from || [0, 0, 0], [0, 1, 0], 0), .01, .001, SMOKE, 0, 0]); } this.list = list.slice(-MANY); return this.list.length ? this : null;
+    for (const q of fires) list.push([along(q.from, q.dir, P.ahead * Math.min(1, q.size / .9)), P.wide * q.size, bright * (q.k ?? 1), FIRE, q.seed, 0]); if (this.warm > 0 && !list.length) { this.warm--; list.push([[0, 0, 0], .01, .001, SMOKE, 0, 0]); } this.list = list.slice(-MANY); return this.list.length ? this : null;
   }
   /* gl.js calls this over the finished picture. deep, lights: what a program needs about the depth and the light */
   draw({ to, VP, f, deep, lights, inside }) {

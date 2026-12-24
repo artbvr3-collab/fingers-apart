@@ -20,4 +20,4 @@ Measured in the owner's recording of ARC Raiders (60 pictures a second, five sho
 
 Not measured: a shot from the hip, crouched, the shortest time between two shots (the owner's fastest was 2.02 s, ours stays 1.5), the hit marker. The speed of the smoke is a rough guess.
 
-The smoke is picture only: it hides nobody from anybody. The kick turns the aim, as recoil may; the shake and the push do not. The fast pistol of the other modes and the guns of enemies keep the old fire.
+The smoke is picture only: it hides nobody from anybody. The kick turns the aim, as recoil may; the shake and the push do not. Since 2026-12-25 the Stitcher, the enemies and the other player have a smaller ball of the same fire and throw more light around (`POWDER.small`; the owner did not notice their flashes); half the size when aiming, so that a burst does not hide the target. No smoke from them.

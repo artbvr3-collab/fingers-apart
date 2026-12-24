@@ -29,7 +29,7 @@ export async function seen(app, { aside = 24, bright = 1, look: wear, marks = tr
     const f = new Foe('camper', { ...at, out: at }, () => .3, from, 0); f.zone = z; if (wear) scene.looks.set(f, wear); f.step = () => {}; f.yaw = f.body = Math.atan2(from.x - at.x, at.z - from.z) + .6;
     Object.assign(P.p, from); P.v = { x: 0, y: 0, z: 0 }; e.foes = [...others, f]; e.face(Math.atan2(at.x - from.x, from.z - at.z) + aside * Math.PI / 180 * (s.x > 0 ? 1 : -1));
     e.frame(1 / 60, STILL); if (!aside) P.pitch = Math.atan2(at.y + 1 - from.y - 1.6, Math.hypot(at.x - from.x, at.z - from.z)); e.frame(.3, STILL); scene.hand = scene.eye = null; shot();
-    const A = shot(); f.flash = 4.5; const F = shot(); e.foes = others; const B = shot(); let n = 0, sum = 0, good = 0;
+    const A = shot(); scene.person = function (who, P, at, pose, more, ...rest) { return Object.getPrototypeOf(this).person.call(this, who, P, at, pose, P === f ? { ...more, glow: [2.2, 2.1, 1.7, .99] } : more, ...rest); }; const F = shot(); delete scene.person; e.foes = others; const B = shot(); let n = 0, sum = 0, good = 0;
     for (let k = 0; k < A.length; k += 4) {
       if (Math.min(F[k], F[k + 1], F[k + 2]) < 215 || Math.max(F[k] - B[k], F[k + 1] - B[k + 1], F[k + 2] - B[k + 2]) < 30) continue;
       const c = Math.hypot(A[k] - B[k], A[k + 1] - B[k + 1], A[k + 2] - B[k + 2]) / 441.7; n++; sum += c; good += c > CLEAR;

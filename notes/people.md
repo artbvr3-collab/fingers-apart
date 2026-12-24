@@ -28,7 +28,7 @@ Two, chosen in the menu and in the settings (`skin`, a number): 0 Scavenger, the
 - Only looks: body, height and hands come from the same parts, `models.test.mjs` checks that and that nothing is as red as an enemy.
 - In the game the player is always the look `hero`; `People.model` says what that is. Only the chosen one is made (`People.dress`), the old one stays on until the new one is there.
 - `back` has to hold everything that stands out from the body (pack), else a pale patch of edge light lies on it in the dark. `tint` are the colours in the mirrors on the floor.
-- The player has no light on the edges (owner, 2026-12-24, T-540: `RIM` in `js/scene.js` is black, only the small share of the own colour stays, so that nobody is lost in the dark). It made everybody look like plastic. Enemies keep theirs.
+- The player has no light of their own: none on the edges (owner, 2026-12-24, T-540: it made everybody look like plastic) and, since 2026-12-25, no constant share of the own colour either, and the stripes of the Scavenger no longer shine: in a dark room the figure glowed and broke the picture (owner). They are lit like an enemy with the highlight off, only by real light, and may nearly vanish in the dark. The other player the same, except a rival with the highlight on. Only the cyan lines of the Detective and the lamp on the strap give light. Dark places without the flashlight: `TORCH=0 MARKS=0 node tools/look.mjs DIR cistern/forestN,aisle`.
 - Tried and dropped (T-540): relief of cloth and metal in the shader. Free, but hardly to be seen at play distance; more triangles would not be seen either.
 - To look at the Detective: `skin=1` for `strip.mjs`, `SKIN=1` for `look.mjs`.
 
