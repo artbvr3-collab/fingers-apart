@@ -94,6 +94,16 @@ test('the coat of the Detective does not tear while she moves, at the pockets it
   }
 });
 
+test('the short cape does not tear, blows back in a run, comes to rest again and never swings into the body', () => {
+  const b = readFileSync(new URL('../people/andromeda.bin', import.meta.url)), n = b.readUInt32LE(0), D = JSON.parse(b.subarray(4, 4 + n)), at = 4 + n, cloth = v => BONE.coat.includes(v.b) || BONE.coat.includes(v.c) && v.k > 0, V = Array.from({ length: D.corners }, (_, i) => { const o = at + i * 32; return { p: [0, 4, 8].map(k => b.readFloatLE(o + k)), w: b[o + 23] / 255, a: b[o + 24], b: b[o + 25], c: b[o + 26], k: b[o + 27] / 255 }; }), edges = [];
+  for (let i = 0; i < D.index; i += 3) { const t = [0, 1, 2].map(k => V[b.readUInt32LE(at + D.corners * 32 + (i + k) * 4)]); if (t.some(cloth)) for (let k = 0; k < 3; k++) edges.push([t[k], t[(k + 1) % 3], apart(t[k].p, t[(k + 1) % 3].p)]); } assert.ok(edges.length > 2000);
+  const swing = w => { const M = w.pose.bones, z = i => [0, 1, 2].map(r => M[BONE.coat[i] * 12 + r * 4 + 1] - M[BONE.chest * 12 + r * 4 + 1]), f = [0, 1, 2].map(r => M[BONE.chest * 12 + r * 4 + 2]); return [1, 2].map(i => z(i).reduce((s, v, r) => s - v * f[r], 0)); };   // how far a piece hangs forwards against the chest: before it, behind it
+  for (const [name, input, press] of [['stand', {}], ['jog', { y: -1 }], ['sprint', { y: -1 }, 'sprint'], ['back', { y: 1 }], ['sideways', { x: 1 }], ['aimed', { y: -1, ...AIM }], ['crouched', { y: -1 }, 'slide']]) {
+    const w = walker(); w.pose.manner = TROT; w.pose.caped = true; let worst = 0, front = 9, back = -9, mean = 0, count = 0; for (let i = 0; i < 480; i++) { w.step({ ...input, pressed: i || !press ? [] : [press] }); const [f, a] = swing(w); front = Math.min(front, f); back = Math.max(back, a); if (i >= 240) { mean += a; count++; } if (i < 240 || i % 12) continue; const M = w.pose.bones, put = v => { const over = (p, bone, k) => { if (!k) return p; const q = place(M, bone, v.p); return p.map((x, r) => x + (q[r] - x) * k); }; return over(over(place(M, v.a, v.p), v.b, v.w), v.c, v.k); }; for (const [p, q, l] of edges) worst = Math.max(worst, apart(put(p), put(q)) - l); }
+    mean /= count; const text = `${name}: an edge ${worst} m longer, before ${front}, behind ${back}, on the average ${mean}`; if (process.env.SHOW) console.log(text); assert.ok(worst < .12, text); assert.ok(front > -.01 && back < .01, text); if (name === 'jog' || name === 'sprint') assert.ok(mean < -.1, `hangs like a board: ${text}`); if (name === 'jog') { for (let i = 0; i < 720; i++) w.step({}); const was = swing(w); w.step({}); assert.ok(apart(was, swing(w)) < .002, 'it does not come to rest'); }
+  }
+});
+
 /* a stair of n steps like those of the sites, along -z from 0, with a floor before and behind it */
 const DEEP = 5.667 / 19, HIGH = 3.4 / 19, stairs = n => ({ q: { along: 'z', x0: -3, x1: 3, z0: -n * DEEP - .1, z1: DEEP / 2, a: DEEP / 2, b: DEEP / 2 - n * DEEP, y0: 0, y1: n * HIGH, n }, top: z => Math.max(0, Math.min(n, Math.ceil(-z / DEEP - 1e-9))) * HIGH, slope: z => Math.max(0, Math.min(n, (DEEP / 2 - z) / DEEP)) * HIGH });
 /* on it: metres a sole goes into a step while it swings and while it stands, stands over it, slides a second; the fastest a foot gets against the body */

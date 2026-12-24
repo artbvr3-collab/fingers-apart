@@ -30,7 +30,7 @@ export const BODY = `  const int m = 20; vec3 n = normalize(vN), c = vC, V = uEy
     else if (stuff == 5) { float f = max(dot(n, v), 0.); self = vec3(${FOES.visor}) * (.62 + .5 * f) * max(vS.y, 0.); c = vec3(.05, .03, .02); rough = .15; }                                                                              // the glass of an enemy, always the same
     else if (stuff == 6) { self = vec3(3.0, 3.1, 3.2) * (vR.x > 0. ? vS.w : vS.z) * vA * vA; c *= .4; rough = .2; }                                                                                                                       // the lamp on the shoulder
     else if (stuff == 7) { c *= .8 + .4 * b; c += .012 * clamp(edge, 0., 1.); rough = .62; }
-    else if (stuff == 9) { c = texture(uSkin, vW).rgb * 1.25; rough = .7; self = c * smoothstep(.10, .30, min(c.g, c.b) - c.r) * .55; }                                                                                              // painted: the colour comes from a picture, its cyan lines give light
+    else if (stuff == 9) { c = texture(uSkin, vW).rgb * 1.25; metal = 1. - clamp(vC.r, 0., 1.); rough = mix(.7, .12, clamp(edge, 0., 1.)); f0 = mix(mix(.04, .3, metal), .3, smoothstep(.85, .92, edge)); self = c * smoothstep(.10, .30, min(c.g, c.b) - c.r) * .55; }                                                                                              // painted: the colour comes from a picture, its cyan lines give light; how it shines comes from the corners (tools/fit.mjs)
     if (stuff < 4 || stuff == 7) c = mix(c, vec3(.075, .062, .048), smoothstep(.42, .0, vR.y - .03 + (b - .5) * .3) * .55);                                                                                                               // dust of the floor on the legs
   }
 `;
