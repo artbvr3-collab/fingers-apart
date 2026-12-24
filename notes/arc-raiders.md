@@ -33,3 +33,8 @@ That gives everything in one unknown unit. Metres here take the figure as 1.80 m
 There a quick double press of crouch. Here too (`js/core/player.js`): the first press answers at once, a second one within 0.3 s rolls. Modes see `roll`
 instead of the second `slide`. A button of its own can still be given. Metres and seconds: standing 2.6 / .70, jog 2.9 / .70 and then getting up, sprint 4.2 / .80;
 sideways .9 and backwards .8 of that. No hits from .04 to .34 s, then a pause of .35 s, as there is no stamina here. Jog and sprint are measured, the rest is an estimate.
+
+## Vaults and climbs: how long they take
+Out of three videos, 24 December 2026: youtube.com/watch?v=RsqMCCIrpVk (two halves side by side, the right one without the skill Nimble Climber: it is the later one both times), 7bmc21sO_gY, uJNZHCbq6zY. From the first movement until she stands or runs on; ±.1 s, heights by eye.
+- A barrier about 1 m high: .8 s, twice. A ledge about head high: 1.1 to 1.2 s. One about 2.7 m high: 1.6 to 1.8 s; with the skill about a sixth less. Caught out of the air, from the hands on it until she stands: about 1.5 s.
+- Here (`FEEL.vaultLeast`, `climbTime`, `climbMore`, `climbCaught`): over a crate .73 s, up onto 1.2 m .94, 2.4 m 1.53, a stack caught in the air 1.15 and more, by what is left to climb. Getting up onto 1.2 m was in none of the videos: it follows from the line through the others.

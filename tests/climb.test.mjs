@@ -16,13 +16,13 @@ const go = (e, sec, input = {}, fps = 240) => { for (let i = 0; i < Math.round(s
 const begun = (e, press = {}) => { go(e, .35, { ...F, pressed: ['sprint'] }); const v = e.player.speed; go(e, H, { ...F, ...press, pressed: ['jump', ...press.pressed || []] }); assert.equal(e.player.state, 'vault'); return v; };
 const up = (e, press = {}) => { go(e, .475, F); go(e, H, { ...F, ...press, pressed: ['jump', ...press.pressed || []] }); assert.equal(e.player.state, 'climb'); };
 const STACK = { at: [-3.2, 0, -7.6] }, pull = (e, press = {}) => { go(e, .52, F); go(e, H, { ...F, ...press, pressed: ['jump', ...press.pressed || []] }); assert.equal(e.player.state, 'climb'); assert.ok(e.player.move.high > 2.3); };
-const rest = (e, input = F, each) => { let n = 0; for (; e.player.move && n < 300; n++) { e.frame(H, { ...idle, ...input }); each?.(e.player); } assert.ok(n < 300); return e.player; };
+const rest = (e, input = F, each) => { let n = 0; for (; e.player.move && n < 480; n++) { e.frame(H, { ...idle, ...input }); each?.(e.player); } assert.ok(n < 480); return e.player; };
 const count = (e, name) => e.events.filter(q => q.name === name).length;
 
-test('a sprint goes over the crate without losing speed, and goes on', () => {
+test('a sprint goes over the crate, a little slower on top as in ARC Raiders, and goes on at full speed', () => {
   {
     const e = alone(), P = e.player, v = begun(e); let least = 99, top = 0; const { time } = P.move; assert.ok(time >= FEEL.vaultLeast && time <= FEEL.vaultMost, `${time}`); rest(e, F, () => { least = Math.min(least, P.speed); top = Math.max(top, P.p.y); });
-    assert.ok(P.p.x > -2.2 + FEEL.radius, `${P.p.x}`); assert.ok(P.grounded && Math.abs(P.p.y) < 1e-9); assert.ok(least > v * .95 && Math.abs(P.speed - v) < v * .05, `${v} before, ${least} least, ${P.speed} after`); assert.ok(top < .61, `lower than a jump: ${top}`); assert.equal(count(e, 'vault'), 1); assert.equal(count(e, 'palm'), 1); assert.equal(count(e, 'land'), 1); assert.equal(count(e, 'jump'), 0);
+    assert.ok(P.p.x > -2.2 + FEEL.radius, `${P.p.x}`); assert.ok(P.grounded && Math.abs(P.p.y) < 1e-9); assert.ok(least > v * .75 && Math.abs(P.speed - v) < v * .05, `${v} before, ${least} least, ${P.speed} after`); assert.ok(top < .61, `lower than a jump: ${top}`); assert.equal(count(e, 'vault'), 1); assert.equal(count(e, 'palm'), 1); assert.equal(count(e, 'land'), 1); assert.equal(count(e, 'jump'), 0);
     go(e, 2 * H, F); assert.ok(P.running && P.rush > .5, 'the sprint goes on');
   }
 });
@@ -241,7 +241,7 @@ test('in the air her hands take an edge at the height of shins, hips, chest and 
     assert.ok(hung <= .1, `${text}: hangs for ${hung} s`); assert.ok(lowest > y0 + high - FEEL.catchTo - .01, `${text}: farther down than her arms are long`); assert.ok(Math.abs(t - m.time * (1 - k0)) < 2 * H); steps(P, 30, { y: 0 }); assert.ok(P.grounded && Math.abs(P.p.y - y0 - high) < 1e-9, text); if (process.env.SHOW) console.log(text, t.toFixed(2), 's, hung', hung.toFixed(3));
   }
   /* the higher she is, the shorter */
-  const long = h => { const m = steps(nearby([thing(5 + h)], { x: .5, y: 5 }), 1).move; return m.time * (1 - m.begin); }; assert.ok(long(.6) < long(1.2) && long(1.2) < long(1.9) && long(.6) < .62 && long(1.9) < .95, `${long(.6)}, ${long(1.9)}`);
+  const long = h => { const m = steps(nearby([thing(5 + h)], { x: .5, y: 5 }), 1).move; return m.time * (1 - m.begin); }; assert.ok(long(.6) < long(1.2) && long(1.2) < long(1.9) && long(.6) < .62 && long(1.9) < 1.5, `${long(.6)}, ${long(1.9)}`);
 });
 test('a jump from the ground catches edges up to 3.1 m, not 3.2 m; a thing she could climb from the floor, but jumped at too early, as well', () => {
   for (const [top, sprint] of [[1.6, false], [2.4, false], [2.9, false], [3.1, false], [2.9, true], [3.2, false]]) for (const press of [1, 1.25, 1.5]) { const P = nearby([thing(top)], { x: -3 }); steps(P, 1, { pressed: sprint ? ['sprint'] : [] }); while (P.p.x < 1 - press) steps(P, 1); steps(P, 1, { pressed: ['jump'] }); assert.equal(P.state, 'run'); let high = 0; steps(P, 400, {}, q => { if (q.move) high = q.move.high; }); const text = `${top} m, pressed ${press} m before it${sprint ? ', sprint' : ''}`; if (top > 3.15) assert.equal(high, 0, text); else { assert.ok(high > .5 && high <= FEEL.catchTo, `${text}: ${high}`); assert.ok(P.grounded && Math.abs(P.p.y - top) < 1e-9, `${text}: ${P.p.y}`); } }
