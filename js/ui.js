@@ -36,7 +36,7 @@ export class UI {
   nav(keys, dt, held) {
     if (this.calm > 0) { this.calm -= dt; return; }
     if (this.stale?.size) { for (const k of this.stale) if (!held[k]) this.stale.delete(k); keys = keys.filter(k => !this.stale.has(k)); }
-    if (this.lock || !keys.length) return; const all = [...root.querySelectorAll('button, input')].filter(e => !e.disabled && e.offsetParent), at = all.indexOf(document.activeElement);
+    if (this.lock || !keys.length) return; const all = [...root.querySelectorAll('button, input')].filter(e => !e.disabled && e.tabIndex >= 0 && e.offsetParent), at = all.indexOf(document.activeElement);
     for (const k of keys) {
       const e = document.activeElement, range = e?.type === 'range';
       if (k === 'ok') { if (at >= 0 && !range) { e.click(); return; } } else if (k === 'back') { this.back?.(); return; }
@@ -46,13 +46,18 @@ export class UI {
   }
   padLine() { const el = h('p.pad', { role: 'status' }); let was; const tick = () => { const i = this.app.input, now = i.raw ? i.raw.id : ''; if (now === was) return; was = now; el.classList.toggle('on', !!now); el.textContent = now ? `Gamepad detected: ${now.replace(/\s*\(.*$/, '') || now}` : 'No gamepad detected. Connect one and press any button on it'; }; tick(); return { el, tick }; }
 
+  /* one of a list: its name between two arrows. For the pad and the keyboard it is a slider without its track, the arrows are for the mouse */
+  pick(d, hint) {
+    const { app } = this, inp = h('input', { type: 'range', min: d.min, max: d.max, step: 1, value: app.settings[d.id], oninput: () => { app.settings[d.id] = +inp.value; app.changed(); show(); } }), out = h('output'), turn = by => h('button', { type: 'button', tabIndex: -1, 'aria-label': by < 0 ? 'Previous' : 'Next', onclick: () => { by < 0 ? inp.stepDown() : inp.stepUp(); inp.dispatchEvent(new Event('input')); inp.focus(); } }, by < 0 ? '‹' : '›'), prev = turn(-1), next = turn(1), show = () => { const v = app.settings[d.id]; out.textContent = d.show(v); inp.setAttribute('aria-valuetext', d.show(v)); prev.disabled = v <= d.min; next.disabled = v >= d.max; };
+    show(); return h('label.row.pick', {}, h('span', {}, d.name), h('.', {}, prev, inp, out, next), hint && d.hint && h('small', {}, d.hint));
+  }
   menu() {
     const { app } = this, pad = this.padLine(), item = (title, text, go, note, small) => h(small ? 'button.go.small' : 'button.go', { type: 'button', onclick: go }, h('b', {}, title), note && h('em', {}, note), text && h('span', {}, text));
     const lvl = m => store.last(m, 1).length ? `difficulty ${dec(store.levels[m] || 0)}` : '';
     const test = item('Gamepad check', store.checked ? 'Sticks, buttons, layout' : 'Start here: is the gamepad detected, does every button work', () => this.check()), balls = item(MODE_NAME.balls, 'Two weapons, small magazines, balls behind pillars, 90 seconds', () => app.start('balls'), lvl('balls')), sites = SITES.map(s => { const b = item(s.name, s.text, () => app.start('rooms', s.id)); b.addEventListener('focus', () => { app.pick = s.id; }); return b; }), places = app.old && h('.list.across.places', { role: 'group', 'aria-label': 'Eight rooms in a row, in one building' }, item(MODE_NAME.rooms, '', () => app.start('rooms', 'any'), '', true), PLACES.map(p => item(p.name, '', () => app.start('rooms', p.id), '', true)));
     const d = SETTINGS.find(q => q.id === 'level'), out = h('output', {}, d.show(app.settings.level)), level = h('label.row', {}, h('span', {}, 'Difficulty'), h('input', { type: 'range', min: d.min, max: d.max, step: d.step, value: app.settings.level, oninput: e => { app.settings.level = +e.target.value; app.changed(); out.textContent = d.show(app.settings.level); } }), out);
     this.show('menu', h('section.sign.side', {}, h('h1', {}, 'Fingers apart'), h('p.lead', {}, 'Reload, swap weapons and switch shoulders between shots until your fingers do it by themselves.'), pad.el,
-      h('.list', {}, test, sites, level, balls, places, item('Other modes', '', () => this.others(), '', true)),
+      h('.list', {}, test, sites, level, this.pick(SETTINGS.find(q => q.id === 'skin')), balls, places, item('Other modes', '', () => this.others(), '', true)),
       h('.list.across', {}, item('Settings', '', () => this.settings(), '', true), item('Warm-up', '', () => app.start('free'), '', true), store.runs.length ? item('Past results', '', () => this.history(), '', true) : null)), { tick: pad.tick, focus: store.checked ? sites[SITES.findIndex(s => s.id === app.pick)] || sites[0] : test });
   }
   others() {
@@ -106,7 +111,7 @@ export class UI {
   /* ---- settings ---- */
   settings(from = () => this.menu(), inGame = false) {
     const { app } = this, s = app.settings, plot = h('canvas', { width: 340, height: 340, role: 'img', 'aria-label': 'Graph: right stick tilt against turn speed' }), read = h('p.lead', {});
-    const rows = SETTINGS.map(d => { const out = h('output'), show = () => { out.textContent = d.bool ? (s[d.id] ? 'on' : 'off') : d.show(s[d.id]); }, set = v => { s[d.id] = v; app.changed(); show(); };
+    const rows = SETTINGS.map(d => { if (d.pick) return [d.head && h('h3', {}, d.head), this.pick(d, true)]; const out = h('output'), show = () => { out.textContent = d.bool ? (s[d.id] ? 'on' : 'off') : d.show(s[d.id]); }, set = v => { s[d.id] = v; app.changed(); show(); };
       const inp = d.bool ? h('input', { type: 'checkbox', checked: s[d.id], onchange: e => set(e.target.checked) }) : h('input', { type: 'range', min: d.min, max: d.max, step: d.step, value: s[d.id], oninput: e => set(+(+e.target.value).toFixed(2)) }); show(); const row = h('label.row', {}, h('span', {}, d.name), inp, out, d.hint && h('small', {}, d.hint)); return d.head ? [h('h3', {}, d.head), row] : row; });
     const sample = text => { const el = svg('svg', { viewBox: '-68 -85 136 170' }); return { g: makeReticle(el), el: h('figure', {}, el, h('figcaption', {}, text)) }; }, hip = sample('From the hip'), zoomed = sample('Aimed');
     const el = h('section.sign.wide', {}, h('h2', {}, 'Settings'), h('.tune', {}, h('.rows', {}, rows.flat()), h('.', { style: 'display:grid;gap:.8rem;position:sticky;top:0' }, h('h3', {}, 'Reticle'), h('.preview', { role: 'img', 'aria-label': 'The reticle from the hip and aimed' }, hip.el, zoomed.el), h('h3', {}, 'Right stick response'), plot, read)),

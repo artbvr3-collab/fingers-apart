@@ -55,6 +55,8 @@ const LID = brick(0, 1.435, -.200, .155, .050, .092, .036), PACK = join(.014, br
    Head and pack as large as those of the figure in ARC Raiders (notes/people.md) */
 const H = [HEAD[0], HEAD[1] + .02, HEAD[2]];
 export const COLOURS = { jacket: hex('#3f6f78'), trousers: hex('#4a4438'), rig: hex('#2a2621'), pack: hex('#c4571d'), lid: hex('#8d3d17'), roll: hex('#7c7a52'), helmet: hex('#d9971c'), fold: hex('#b87614'), skin: hex('#a9775a'), hair: hex('#2c211b'), muffs: hex('#23272a'), glove: hex('#a9743c'), boot: hex('#4b3222'), sole: hex('#17181a'), pad: hex('#26292c'), tape: hex('#dfe8da'), scarf: hex('#a63a22'), hood: hex('#33383a'), cargo: hex('#3b372c'), steel: hex('#8f989c') };
+/* the two lamps on the shoulder straps: the flashlight comes from the lit one (figure.js), so they are the same with every skin */
+const lamps = (c = COLOURS) => [1, -1].flatMap(e => [{ hard: tube(e * .15, 1.520, [[-.032, .018], [-.026, .023], [.034, .023], [.044, .030], [.076, .030], [.078, .027]], c.muffs, PAINT, chest) }, { hard: tube(e * .15, 1.520, [[.0765, .0262], [.0795, .0262]], c.tape, LAMP, chest) }, { hard: tube(e * .15, 1.520, [[.046, .0312], [.051, .0312]], c.tape, LAMP, chest) }, { hard: block([e * .15 - .010, 1.478, .0], [e * .15 + .010, 1.502, .04], c.rig, STEEL, chest) }]);
 function hero() {
   const c = COLOURS, strap = (f, x0, x1, t) => both(.006, grow(f, t), pair(slab(0, x0, x1))), face = egg(0, H[1] - .025, H[2], .072, .112, .090), cap = join(.03, egg(0, H[1] - .006, H[2] - .006, .081, .104, .100), egg(0, H[1] + .052, H[2] - .040, .060, .050, .062)), brim = y => (H[1] + y) * .985 - H[2] * .17;   // brim: a plane through the cap, lower at the back
   return [
@@ -75,8 +77,7 @@ function hero() {
     { f: pair(brick(.034, H[1] - .004, H[2] + .082, .032, .022, .016, .012)), box: [-.1, 1.62, .06, .1, 1.76, .18], cell: .0068, colour: hex('#1c2f36'), stuff: PAINT, bones: on(head) },
     { f: both(.010, (x, y, z) => cap(x, y, z) + .0014 * Math.sin(Math.atan2(x, z) * 34), half(0, -.985, .17, -brim(-.014))), box: BOX.head, cell: .0072, colour: c.helmet, stuff: CLOTH, bones: on(head) },
     { f: both(.005, grow(cap, .0055), half(0, -.985, .17, -brim(-.020)), half(0, .985, -.17, brim(.030))), box: BOX.head, cell: .0078, colour: c.fold, stuff: CLOTH, bones: on(head) }, { f: both(.003, grow(cap, .0075), half(0, -.985, .17, -brim(.000)), half(0, .985, -.17, brim(.010))), box: BOX.head, cell: .0066, colour: c.tape, stuff: TAPE, bones: on(head), under: grow(cap, .004), small: true },
-    ...[1, -1].flatMap(e => [{ hard: tube(e * .15, 1.520, [[-.032, .018], [-.026, .023], [.034, .023], [.044, .030], [.076, .030], [.078, .027]], c.muffs, PAINT, chest) }, { hard: tube(e * .15, 1.520, [[.0765, .0262], [.0795, .0262]], c.tape, LAMP, chest) }, { hard: tube(e * .15, 1.520, [[.046, .0312], [.051, .0312]], c.tape, LAMP, chest) }, { hard: block([e * .15 - .010, 1.478, .0], [e * .15 + .010, 1.502, .04], c.rig, STEEL, chest) }]),
-    { hard: tube(-.128, 0, [[-.001, .0035], [.001, .0035]], c.muffs, STEEL, chest, 6) } ].filter(Boolean);
+    ...lamps(), { hard: tube(-.128, 0, [[-.001, .0035], [.001, .0035]], c.muffs, STEEL, chest, 6) } ].filter(Boolean);
 }
 
 /* what all enemies share: a dark suit under worn red plates */
@@ -140,11 +141,13 @@ function anvil() {
   return [b([-.015, -.026, -.036], [.015, .034, .102], body, PAINT), tube(0, .004, [[.018, .026], [.022, .0285], [.080, .0285], [.086, .026]], steel, STEEL, g, 12), b([-.0145, -.004, .098], [.0145, .037, .322], body, PAINT), b([-.011, -.023, .098], [.011, .000, .285], dark), tube(0, .016, [[.318, .0145], [.331, .0145], [.3305, .009]], steel, STEEL, g), b([-.005, .034, .0], [.005, .044, .300], dark, STEEL, { bevel: .002 }), b([-.003, .042, .300], [.003, .055, .315], mark, PAINT, { bevel: .001 }), b([-.006, .020, -.058], [.006, .046, -.034], steel, STEEL, { bevel: .002 }),
     b([-.0155, -.130, -.038], [.0155, -.018, .006], wood, LEATHER, { lean: -.030, bevel: .007 }), b([-.005, -.064, .006], [.005, -.058, .050], dark, STEEL, { bevel: .002 }), b([-.005, -.062, .046], [.005, -.024, .052], dark, STEEL, { bevel: .002 }), b([-.003, -.052, .018], [.003, -.024, .026], steel, STEEL, { bevel: .001 }), tube(0, .004, [[.030, .024], [.076, .024]], mark, STEEL, m, 12).data.length ? { ...tube(0, .004, [[.032, .022], [.074, .022]], mark, STEEL, m, 12) } : null].filter(Boolean);
 }
-/* names of the looks: `hero`, and one of LOOKS for every enemy */
-export const LOOKS = ['welder', 'hooded', 'diver'], ALL = { hero, welder, hooded, diver };
+/* names of the looks, one of LOOKS for every enemy; those of the player are in skins.js */
+export const LOOKS = ['welder', 'hooded', 'diver'], ALL = { welder, hooded, diver };
 const WHOLE = join(.10, COAT, LEGS, egg(0, HEAD[1] + .01, HEAD[2] - .01, .115, .15, .12), pair(rod([.1, .3, 0], [.1, .05, 0], .06)), pair(rod([.1, .03, 0], [.1, .02, .1], .045)));
-const LADEN = join(.03, WHOLE, PACK, rod([-.18, 1.035, -.160], [.18, 1.035, -.160], .047));
 /* one of them, ready for the card: fine for the picture, `far` for the picture some metres away, coarse for shadows. Enemies are never as near as the player, so they
    need fewer corners. Made in small steps, see `carving` */
-export function* model(id) { const own = id === 'hero', all = ALL[id](), parts = k => all.map(p => p.cell > .0071 ? { ...p, cell: p.cell * k * (p.stuff === CLOTH ? 1.2 : 1) } : p), fine = yield* carving(parts(own ? 1.2 : 1.4), 0, own ? LADEN : WHOLE); return { fine, far: own ? fine : yield* carving(parts(2.2), 0, WHOLE), coarse: yield* carving(parts(1.2), .026) }; }
+export function* sculpt(all, whole, own = false) { const parts = k => all.map(p => p.cell > .0071 ? { ...p, cell: p.cell * k * (p.stuff === CLOTH ? 1.2 : 1) } : p), fine = yield* carving(parts(own ? 1.2 : 1.4), 0, whole); return { fine, far: own ? fine : yield* carving(parts(2.2), 0, whole), coarse: yield* carving(parts(1.2), .026) }; }
+export const model = id => sculpt(ALL[id](), WHOLE);
 export const guns = () => [smg(), anvil()].map(list => { const q = carve(list.map(hard => ({ hard }))); return { fine: q, far: q, coarse: q }; });
+/* what the skins of the player are made of (skins.js) */
+export { hero, lamps, gloves, boots, knees, plated, belt, cuff, folds, sleeve, trouser, trunk, chain, steps, alongArm, limbOf, ap, armBox, both2, on, COAT, JACKET, LEGS, TORSO, WHOLE, PACK, BOX, H };

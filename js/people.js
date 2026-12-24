@@ -4,20 +4,25 @@ import { VERT, ROW } from './glsl-people.js';
 import { SHADOW } from './glsl.js';
 import { FLOATS } from './sculpt.js';
 import { ALL, guns, model } from './models.js';
+import { SKINS, wear } from './skins.js';
 import { BONES } from './bones.js';
 
 export const CROWD = 16, SIZE = 1.35, FAR = 6;   // people in one picture at most; metres around the belt in which all of a person is; metres from which fewer corners are enough
 export class People {
   constructor(r) {
     const gl = this.gl = r.gl; this.r = r; this.shade = r.program(VERT, SHADOW); this.data = new Float32Array(ROW * 4 * CROWD); this.sheet = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, this.sheet); gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA32F, ROW, CROWD); for (const k of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D, k, gl.NEAREST);
-    this.models = {}; this.guns = guns().map(g => this.load(g)); this.list = [];
+    this.models = {}; this.works = {}; this.skin = this.worn = SKINS[0].id; this.guns = guns().map(g => this.load(g)); this.list = [];
   }
   /* makes the figures for at most `ms` milliseconds: in a menu a little in every frame, before a run all that is left, never in
      the middle of one. True when another one is ready to be shown */
   make(ms = Infinity) {
-    const t = performance.now(); let shown = false; while (!this.done && performance.now() - t < ms) { const id = this.next, q = (this.work ??= model(id)).next(); if (q.done) { this.models[id] = this.load(q.value); this.work = null; shown = true; } } return shown;
+    const t = performance.now(); let shown = false; while (!this.done && performance.now() - t < ms) { const id = this.next, q = (this.works[id] ??= ALL[id] ? model(id) : wear(SKINS.find(s => s.id === id))).next(); if (q.done) { this.models[id] = this.load(q.value); delete this.works[id]; if (id === this.skin) this.worn = id; shown = true; } } return shown;
   }
-  get next() { return Object.keys(ALL).find(k => !this.models[k]); }
+  get next() { return [this.skin, ...Object.keys(ALL)].find(k => !this.models[k]); }
+  /* the skin of the player, by its number: only the chosen one is made, the last one stays on until it is there. True when it has changed */
+  dress(n) { const { id } = SKINS[n] || SKINS[0]; if (id === this.skin) return false; this.skin = id; if (this.models[id]) this.worn = id; return true; }
+  /* `hero` is the player, whatever they wear */
+  model(look) { return this.models[look === 'hero' ? this.worn : look]; }
   get done() { return !this.next; }
   load({ fine, far, coarse }) { const a = this.mesh(fine), or = m => m === fine ? a : this.mesh(m); return { fine: a, far: or(far), coarse: or(coarse) }; }
   /* 32 bytes for a corner: place, normal, root of the colour, [material, openness, edge, share of the second bone], bones, normal of the whole figure */
@@ -32,7 +37,7 @@ export class People {
   }
   /* list: [{ look, gun, bones, at, glow [r, g, b, k], alpha, visor, lamps [left, right], own }] */
   take(list, eye) {
-    const { gl, data } = this; this.list = list.filter(p => this.models[p.look]).slice(0, CROWD); this.list.forEach((p, i) => { let o = i * ROW * 4; data.set(p.bones, o); o += BONES * 12; data.set(p.glow || [0, 0, 0, 0], o); data[o + 4] = p.alpha ?? 1; data[o + 5] = p.visor ?? 1; data[o + 6] = p.lamps?.[0] ?? 0; data[o + 7] = p.lamps?.[1] ?? 0; p.row = i; p.mesh = this.models[p.look]; p.far = Math.hypot(...eye.map((v, k) => v - p.at[k])) > FAR; });
+    const { gl, data } = this; this.list = list.filter(p => this.model(p.look)).slice(0, CROWD); this.list.forEach((p, i) => { let o = i * ROW * 4; data.set(p.bones, o); o += BONES * 12; data.set(p.glow || [0, 0, 0, 0], o); data[o + 4] = p.alpha ?? 1; data[o + 5] = p.visor ?? 1; data[o + 6] = p.lamps?.[0] ?? 0; data[o + 7] = p.lamps?.[1] ?? 0; p.row = i; p.mesh = this.model(p.look); p.far = Math.hypot(...eye.map((v, k) => v - p.at[k])) > FAR; });
     if (this.list.length) { gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, this.sheet); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, ROW, this.list.length, gl.RGBA, gl.FLOAT, data, 0); gl.bindTexture(gl.TEXTURE_2D, null); }
   }
   /* which: who is drawn; how: fine or coarse; at, reach: a lamp, which needs only those near it */

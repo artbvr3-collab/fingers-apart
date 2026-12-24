@@ -5,14 +5,14 @@
    nade=4|5 instead of a shot: 0 ms takes a frag or a smoke into the hand, pull=400 pulls the trigger, let=700 lets go, from=0 the first picture
    boom=6: a frag lies 6 m ahead and goes off 50 ms after the first picture
    kill=1: the first enemy of the view is shot down with the first picture (the signal rocket)
-   look=yaw,pitch (degrees more than the view)  crop=x,y,w,h (shares of the screen)  cols=6  size=1920x1080  set={"ringSize":0} (settings)  fire=1  dir=DIR (every picture whole) */
+   look=yaw,pitch (degrees more than the view)  crop=x,y,w,h (shares of the screen)  cols=6  size=1920x1080  skin=0 (its number in js/skins.js)  set={"ringSize":0} (settings)  fire=1  dir=DIR (every picture whole) */
 import fs from 'node:fs';
 import { open, sleep, until } from './chrome.mjs';
 import { VIEWS } from './look.mjs';
-const [out, where = 'factory', ...rest] = process.argv.slice(2), o = { gun: 1, aim: 0, step: 16, n: 12, after: 200, crop: '.2,.15,.5,.75', cols: 6, size: '1920x1080', set: '{}', fire: 1, wide: 420, nade: 0, boom: 0, kill: 0, pull: 400, let: 700, from: 0, look: '0,0', ...Object.fromEntries(rest.map(a => [a.slice(0, a.indexOf('=')), a.slice(a.indexOf('=') + 1)])) };
+const [out, where = 'factory', ...rest] = process.argv.slice(2), o = { gun: 1, skin: 0, aim: 0, step: 16, n: 12, after: 200, crop: '.2,.15,.5,.75', cols: 6, size: '1920x1080', set: '{}', fire: 1, wide: 420, nade: 0, boom: 0, kill: 0, pull: 400, let: 700, from: 0, look: '0,0', ...Object.fromEntries(rest.map(a => [a.slice(0, a.indexOf('=')), a.slice(a.indexOf('=') + 1)])) };
 const [place, view = 'start'] = where.split('/'), [w, h] = o.size.split('x').map(Number), steps = o.ms ? o.ms.split(',').map(Number) : Array(+o.n).fill(+o.step), c = await open();
 try {
-  const p = await c.page({ w, h }); await p.go(); await p.eval(`__pad.on = true; Object.assign(trainer.settings, ${o.set}); trainer.pick = '${place}'; 0`); await sleep(200); if (o.lit !== '0') await until(() => p.eval('trainer.lit'), 40000, 'light');
+  const p = await c.page({ w, h }); await p.go(); await p.eval(`__pad.on = true; Object.assign(trainer.settings, { skin: ${+o.skin} }, ${o.set}); trainer.scene.dress(trainer.settings.skin); trainer.pick = '${place}'; 0`); await sleep(200); if (o.lit !== '0') await until(() => p.eval('trainer.lit'), 40000, 'light');
   /* the page goes on, the game only when told to: __run(ms, input) */
   await p.eval(`trainer.start('rooms', '${place}'); (async () => {
     const { Foe } = await import('/js/core/foe.js'), { close } = await import('/js/core/site.js'), e = trainer.eng, m = e.mode, P = e.player, S = trainer.scene; m.t = 1; m.progress = () => {}; m.step = ${+o.nade || +o.boom} ? (h, pressed) => { if (m.t > 0) { m.t += h; m.heal.step(h, pressed, e.input); m.nades.step(h, pressed, e.input); } } : () => {}; trainer.pace.play = () => null; trainer.pace.sharp = 1; for (const g of e.level.gates) if (!['start', 'exit'].includes(g.id)) { g.open = true; g.k = 1; } close(e.level);

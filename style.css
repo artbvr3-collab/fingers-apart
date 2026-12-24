@@ -61,6 +61,8 @@ kbd { font: inherit; font-weight: 600; padding: .05em .5em; border-radius: 5px; 
 .row output { text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; }
 .row input[type=range] { accent-color: var(--navy); width: 100%; }
 .row input[type=checkbox] { accent-color: var(--navy); width: 1.4rem; height: 1.4rem; justify-self: start; }
+.row.pick { grid-template-columns: minmax(0, 1fr) 15.7rem; } .pick > div { display: grid; grid-template-columns: 2.4rem 1fr 2.4rem; align-items: center; position: relative; } .pick output { text-align: center; }
+.pick button { height: 2.2rem; border-radius: 8px; background: #d3e4e4; font-size: 1.5rem; line-height: 1; text-align: center; } .pick button:hover:not(:disabled) { background: var(--navy); color: var(--tile); } .pick button:disabled { opacity: .35; cursor: default; } .pick input[type=range] { position: absolute; inset: 0 2.4rem; width: auto; opacity: 0; pointer-events: none; }
 .tune { display: grid; grid-template-columns: minmax(0, 1fr) 17rem; gap: 2.5rem; align-items: start; }
 .tune canvas { width: 100%; aspect-ratio: 1; background: #dcebea; }
 .ask { position: fixed; inset: 0; display: grid; place-content: center; justify-items: center; gap: .8rem; text-align: center; background: rgb(18 52 91 / .93); color: var(--tile); pointer-events: auto; padding: 2rem; }

@@ -146,7 +146,7 @@ const LAMPS = [
   /* the channel: red */ [-20.4, 28, -.6, 'cage', RED, 13, 8], [6.8, 17.2, -.5, 'cage', RED, 9, 7], [-4.6, 27, -.5, 'cage', RED, DEAD, 7],
   /* the pump hall: one cold bell, high up */ [14.6, 9.6, 7.4, 'bell', COLD, 90, 13], [7, 4, 7.4, 'bell', COLD, DEAD, 13], [3.3, 9, 2.9, 'tube', COLD, DEAD, 7],
   /* the filters */ [11.6, 22.8, 5.9, 'tube', PALE, 18, 9, 31], [17.9, 19.8, 5.9, 'tube', PALE, DEAD, 8], [20.2, 24, 2.9, 'tube', PALE, DEAD, 7],
-  /* the valve house */ [15, 40, 5.4, 'cage', SODIUM, 28, 10], [11, 34.8, 5.6, 'cage', SODIUM, DEAD, 8], [20.4, 32.4, 2.9, 'cage', SODIUM, DEAD, 7],
+  /* the valve house */ [14.4, 40.8, 5.4, 'cage', SODIUM, 30, 10], [11, 34.8, 5.6, 'cage', SODIUM, DEAD, 8], [20.4, 32.4, 2.9, 'cage', SODIUM, DEAD, 7],
   /* the overflow */ [-13, 43.4, 5.9, 'tube', COLD, 22, 9], [3, 43.4, 5.9, 'tube', COLD, DEAD, 8], [-6.6, 42.6, 2.9, 'tube', COLD, DEAD, 7],
 ];
 
