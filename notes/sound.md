@@ -25,6 +25,7 @@ Asked for by the owner on 2026-12-24 (T-544): for the player and the enemies, sp
 - Up to 20 m (`STEP.far`), evenly quieter until there (`carry`), duller with distance, from their side. Walls and floors muffle nothing, so somebody a storey higher is heard as well.
 - The moment is the one in which the picture puts a foot down (`feet` of the gait in `figure.js`), so sound and leg cannot drift apart.
 - The floor comes from the material that is drawn (`look` of the dress): concrete, tile (also polished floors), metal (plates, all stairs, most things to climb on), wood, snow. A new material of `glsl.js` needs a line in `MATTER`, a new thing of wood or stone one in `THINGS`.
+- The owner chose the concrete out of eight (2026-12-24) and liked the other four at once. With sand in it, it sounded like straw; with a hollow middle at 250 to 650 Hz, like wood. Concrete does not ring: `eq` takes that middle out, a dry slap of the sole goes on top.
 - Five takes for each. Tile, metal and wood have a second, bright layer: the model makes steps dull, and without highs neither the floor nor the side can be told. `mono` in a recipe mixes the layers down to one channel.
 - Own steps are quieter than those of the others (`tread` in `js/audio.js`), so that they do not cover them. At volume .5: own about .007, an enemy .019 at 3 m, .010 at 10 m, .003 at 16 m, a burst .11. Measured, not heard.
 - Only sound: enemies hear a sprint 5 m away, as before (`HEAR.run`), and nothing of a jog.

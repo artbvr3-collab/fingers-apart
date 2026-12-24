@@ -9,7 +9,7 @@ optimized/mlx, the weights in weights/). Run this with its Python:
 
 sounds.json says everything: what is asked for, which seeds were chosen, how they are cut. The same seed gives the same take.
 A gunshot is layered (`layers`): a dry hit near by, the echo of a hall, a thump of lows; they start together, in stereo.
-A pick is then one seed per layer. A layer may start later (`at`, seconds), lose its lows (`above`, Hz) and be cut short (`shape`,
+A pick is then one seed per layer. A layer may start later (`at`, seconds), lose its lows (`above`, Hz), be bent by `eq` (points of [Hz, dB]) and be cut short (`shape`,
 points of [seconds, dB]). Then the whole can be bent to numbers measured elsewhere: `tones` says how loud every one of BANDS is in a
 stretch of time, `course` how loud the whole is at a time, in dB. The Anvil gets those of notes/anvil.md that way.
 """
@@ -113,6 +113,7 @@ def stack(takes, r):
     n = int(r["length"] * RATE)
     out = np.zeros((2, n))
     for x, layer in zip(takes, r["layers"]):
+        x = tilted(x, layer["eq"]) if "eq" in layer else x
         x = x[:, onset(x.mean(0)):][:, :n].copy()
         x = below(x, layer["below"]) if "below" in layer else x
         x = x - below(x, layer["above"]) if "above" in layer else x
@@ -122,6 +123,12 @@ def stack(takes, r):
         out[:, s:s + x.shape[1]] += x[:, :n - s]
     out = toned(out, r["tones"]) if "tones" in r else out
     return bent(out, r["course"]) if "course" in r else out
+
+
+def tilted(x, points):
+    """Points of [Hz, dB]: takes away or lifts what lies there, evenly between them."""
+    f, (hz, db) = np.fft.rfftfreq(x.shape[-1], 1 / RATE), zip(*points)
+    return np.fft.irfft(np.fft.rfft(x) * 10 ** (np.interp(np.log(np.maximum(f, 1)), np.log(hz), db) / 20), x.shape[-1])
 
 
 def curve(points, n):

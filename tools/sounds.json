@@ -52,7 +52,12 @@
     "picks": [[9, 6], [4, 4], [7, 10]], "length": 0.16, "fade": 0.07, "level": 0.2},
   "burn": {"prompt": "TrackType: SFX. A road flare burning, constant sizzling hiss, dry", "seconds": 5, "picks": [1, 4], "length": 3.9, "fade": 1.6, "level": 0.03, "above": 500},
   "flare": {"prompt": "TrackType: SFX. A signal flare pistol is fired, one hollow pop, then the flare rises with a fizzing whistle", "seconds": 3, "picks": [3, 8, 2], "length": 1.0, "fade": 0.5, "level": 0.1},
-  "step-concrete": {"prompt": "TrackType: SFX. One single footstep of an army boot on dusty concrete with sand, crisp gritty scuff and a short tap, close microphone, dry foley", "seconds": 1, "picks": [1, 2, 4, 6, 10], "length": 0.3, "fade": 0.14, "level": 0.04},
+  "step-concrete": {"mono": true, "layers": [
+      {"prompt": "TrackType: SFX. One single running step of a combat boot on hard stone floor, tight punchy thump and sole slap, close microphone, dry foley", "seconds": 1, "gain": 1,
+        "eq": [[20, 0], [130, 0], [230, -7], [330, -11], [550, -11], [850, -4], [1300, 3], [5000, 5], [16000, 4]]},
+      {"prompt": "TrackType: SFX. One single boot step on concrete in an empty parking garage, solid slap of the sole with a very short echo", "seconds": 1, "gain": 0.9,
+        "eq": [[20, -40], [500, -24], [900, -3], [1500, 0], [16000, 2]], "shape": [[0, 0], [0.22, -54.6]]}],
+    "picks": [[2, 4], [6, 6], [7, 9], [9, 10], [12, 12]], "length": 0.22, "fade": 0.13, "level": 0.04},
   "step-tile": {"mono": true, "layers": [
       {"prompt": "TrackType: SFX. One single footstep of a hard boot heel on a ceramic tile floor, short clean knock, close microphone, dry foley", "seconds": 1, "gain": 1},
       {"prompt": "TrackType: SFX. One single footstep of a boot on glossy ceramic tiles, bright sharp click with a short squeak, close microphone, dry foley", "seconds": 1, "gain": 0.22}],
