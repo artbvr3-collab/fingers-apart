@@ -5,6 +5,7 @@ import { Player, FEEL } from '../js/core/player.js';
 import { figure } from '../js/figure.js';
 import { BONE, REST, HEAD } from '../js/bones.js';
 import { RAD } from '../js/core/util.js';
+import { MANNERS } from '../js/moves.js';
 
 const H = 1 / 240, idle = { x: 0, y: 0, held: {}, pressed: [] }, AIM = { held: { aim: true } };
 const place = (M, b, [x, y, z]) => [0, 1, 2].map(r => M[b * 12 + r * 4] * x + M[b * 12 + r * 4 + 1] * y + M[b * 12 + r * 4 + 2] * z + M[b * 12 + r * 4 + 3]), apart = (a, b) => Math.hypot(...a.map((v, i) => v - b[i]));
@@ -50,4 +51,15 @@ test('hands stay on the gun, the gun looks where the player does and the trunk g
     }
     const lean = chest(at(-58)) - chest(at(62)); assert.ok(Math.abs(lean) > (ads ? .15 : .1), `${lean}`);
   }
+});
+
+test('a manner changes the body, not the step: planted feet stay, nothing jumps, feet go lower than without it', () => {
+  const run = (manner, bare, press) => {
+    const w = walker(); w.P.manner = manner; w.P.bare = bare; let last = null, slide = 0, n = 0, top = 0, jerk = 0; const hand = M => [0, 1].map(k => place(M, BONE.arm[k] + 4, REST.limbs[k].arm[2].o));
+    for (let i = 0; i < 1200; i++) {
+      w.step({ y: -1, pressed: i || !press ? [] : [press] }); const M = w.pose.bones; assert.ok(M.every(Number.isFinite)); const now = { f: [0, 1].map(k => foot(M, k)), h: hand(M) }; if (last && i > 400) { now.f.forEach((f, k) => { top = Math.max(top, f.at[2][1]); if (!w.pose.gait.feet[k].down) return; const p = last.f[k].at[f.low], q = f.at[f.low]; slide += Math.hypot(q[0] - p[0], q[2] - p[2]) / H; n++; }); now.h.forEach((q, k) => { jerk = Math.max(jerk, apart([q[0] - w.P.v.x * H, q[1], q[2] - w.P.v.z * H], last.h[k]) / H); }); } last = now;
+    }
+    return { slide: slide / n, top, jerk };
+  };
+  for (const press of [null, 'sprint']) { const plain = run(null, false, press); for (const m of MANNERS) for (const bare of [false, true]) { const r = run(m, bare, press), text = `${m.id} ${press || 'jog'} ${bare ? 'without' : 'with'} a gun: ${JSON.stringify(r)}`; if (process.env.SHOW) console.log(text); assert.ok(r.slide < .35, text); assert.ok(r.top < plain.top, text); assert.ok(r.jerk < 6, text); } }
 });

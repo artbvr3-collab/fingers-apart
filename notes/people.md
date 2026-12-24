@@ -44,3 +44,14 @@ The owner saw the Operative and a sculpted pilot in anime style and called both 
 - Resolution: the cap at high detail went from 1.25 to 1.8 million pixels (`PIXELS` in `js/main.js`; 1789×1006 at 4K). In a fight of the bot at 4K, 16 s each, one run each: median 5.2 ms at 1.25, 6.0 at 1.8, 8.2 at 2.5; still views in the hall reached 9.4 at 2.5 on a warm machine, so no more than 1.8.
 - Known: a few tiny dark nicks on the back of the coat, seen in bright light; wide hair hides a little more on the left while aiming; crouched, the coat puffs up over the thighs; the enemies look plain beside her. A test cannot see how red her picture is; by eye there is none.
 - Licences seen on the way: models of known characters (Asuka, Rei) are somebody else's, not used.
+
+## Manners of moving (T-542, 2026-12-24)
+The owner: her legs kick about; wants a light, feminine trot, from ready-made movement if there is any. Until then everybody, enemies too, had the one gait of `js/figure.js`.
+- `js/moves.js`: a manner is hips, shoulders and free arms out of a recording, laid over our gait; with it the feet go lower (ankle at most .29 to .34 m up in a jog, .39 without) and closer to one line.
+  Speeds, the lock of a planted foot and the aim of the gun stay ours. Only forwards; sideways, backwards and crouched nothing changes. With a gun in the hands less than half of the shoulders shows.
+- `tools/moves.mjs` makes `js/strides.js` from BVH files or clips of a GLB: straight strides found by the feet standing still, left laid over right, the mean kept as six waves.
+- Compare: http://127.0.0.1:8819/people/gaits.html (`?view=side&speed=sprint&gun=1&slow=1`), in the game `?manner=1…4`. Nothing is on by default until the owner has chosen.
+- Sources: 100STYLE (CC BY 4.0, one actor, running at 1.2 to 1.6 m/s in a small room, so the arms are swung a little wider here); no style is called feminine there.
+  Quaternius 1 and 2 (CC0) were looked at: the jog is a cartoon with wide leaps, more kicking than ours, not used; good for strikes. Bandai Namco has a feminine style, but not for commercial use. Mixamo needs the owner's Adobe login.
+- 100STYLE is 1.5 GB: single files can be read out of the ZIP on Zenodo with range requests.
+- Known: the back of the Detective's coat tears between the legs while running, with and without a manner.

@@ -1,6 +1,7 @@
 /* The page: one loop that reads the pad, moves the game and draws. In menus the arena is a
    still picture, drawn once, so an open tab does not heat the machine.
-   URL: ?fps shows frame times, ?old puts the older buildings (Baths, Station, Lab, Depot) back into the menu. */
+   URL: ?fps shows frame times, ?old puts the older buildings (Baths, Station, Lab, Depot) back into the menu,
+   ?manner=1…4 lets the player run in one of the manners of moves.js (compare them at /people/gaits.html). */
 import { store } from './store.js';
 import { Input } from './input.js';
 import { Engine } from './core/engine.js';
@@ -21,6 +22,7 @@ import { UI } from './ui.js';
 import { Hud } from './hud.js';
 import { Scene } from './scene.js';
 import { stage } from './stage.js';
+import { MANNERS } from './moves.js';
 import { play, listen, wake, setVolume, setReal, setPlace } from './audio.js';
 import { press, goOn, onLeave, setFull, changing } from './full.js';
 
@@ -44,7 +46,7 @@ const app = {
   start(id, place) {
     if (!this.input.raw) { ui.check(); return; } if (place) this.pick = place; if (id === 'rooms') { if (!this.offers(this.pick)) this.pick = SITES[0].id; const other = PLACES.filter(p => p.id !== this.place); this.place = this.pick !== 'any' ? this.pick : other[Math.floor(Math.random() * other.length)].id; }
     const runs = store.last('track', 6), counts = {}; for (const r of runs) for (const [a, v] of Object.entries(r.tax.acts)) counts[a] = (counts[a] || 0) + v.n;
-    this.eng = new Engine(this.settings); new (id === 'rooms' && siteOf(this.place) ? Site : MODES[id])(this.eng, { level: id === 'rooms' ? this.settings.level : nextStart(store.levels[id] ?? (id === 'balls' ? store.levels.precise : ['turn', 'circuit', 'range'].includes(id) ? store.levels.balls : 0)), counts, place: this.place }); scene.reset(); this.go(); this.wait = 0;
+    this.eng = new Engine(this.settings); new (id === 'rooms' && siteOf(this.place) ? Site : MODES[id])(this.eng, { level: id === 'rooms' ? this.settings.level : nextStart(store.levels[id] ?? (id === 'balls' ? store.levels.precise : ['turn', 'circuit', 'range'].includes(id) ? store.levels.balls : 0)), counts, place: this.place }); this.eng.player.manner = MANNERS[params.get('manner') - 1] || null; scene.reset(); this.go(); this.wait = 0;
   },
   go() { scene.dress(this.settings.skin); scene.ready(); ui.hide(); goOn(); this.behind = null; document.body.classList.add('lit');   // whoever is still being made is waited for in frame()
     hudBox.hidden = false; document.body.classList.add('play'); this.state = 'play'; this.pace.start(this.eng.level ? 'rooms' : 'pool'); setPlace(this.eng.mode.id === 'rooms' ? this.place : 'pool'); },
