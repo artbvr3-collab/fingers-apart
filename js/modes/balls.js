@@ -20,7 +20,7 @@ const NEAR = { r: .42, hp: 45, gun: SMG, quick: 1.25 }, FAR = { hp: 24, gun: PIS
 const exposed = (P, q) => clear({ x: P.p.x, y: P.p.y + P.eye, z: P.p.z }, q, .12);
 
 export class Balls extends Mode {
-  id = 'balls';
+  id = 'balls'; kit = true;
   constructor(eng, o) {
     super(eng, { length: 90, ...o }); const P = eng.player; P.arms = KIT; P.strict = true; P.weapon = PISTOL; P.ammo = KIT.map(w => w.mag);
     Object.assign(this, { hits: 0, balls: 0, lost: 0, time: 0, fired: 0, landed: 0, corners: 0, peeked: 0, spotted: 0, wrong: 0, dry: 0 });

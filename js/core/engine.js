@@ -11,11 +11,12 @@ export const STEP = 1 / 240;
 const LOOK_UP = 62 * RAD, LOOK_DOWN = -58 * RAD;
 
 export class Engine {
-  constructor(settings) { setCover(null); setLevel(null); this.level = null; this.foes = null; this.s = settings; this.player = new Player(); this.enemy = null; this.mode = null; this.left = 0; this.events = []; this.tolerance = .4; this.on = false; this.valid = false; this.snap(); }
+  constructor(settings) { setCover(null); setLevel(null); this.level = null; this.foes = null; this.flock = null; this.s = settings; this.player = new Player(); this.enemy = null; this.mode = null; this.left = 0; this.events = []; this.tolerance = .4; this.on = false; this.valid = false; this.snap(); }
   emit = (name, data) => { this.events.push({ name, ...data }); };
-  snap() { const { p, eye, dip, ads, side, punch } = this.player, e = this.enemy, reach = this.player.reach; this.prev = { p: { ...p }, eye, dip, ads, side, punch: { ...punch }, reach: reach && { ...reach }, e: e && { ...e.p }, ref: e }; if (this.foes) for (const f of this.foes) f.was = { ...f.p }; }
+  snap() { const { p, eye, dip, ads, side, punch } = this.player, e = this.enemy, reach = this.player.reach; this.prev = { p: { ...p }, eye, dip, ads, side, punch: { ...punch }, reach: reach && { ...reach }, e: e && { ...e.p }, ref: e }; for (const f of this.foes || this.flock || []) f.was = { ...f.p }; }
   /* for a mode with a place of its own and several enemies (`foes`) instead of one */
   enter(level) { this.level = level; this.foes = []; setLevel(level); this.snap(); }
+  /* `flock`: several balls in the pool, for a mode that wants more than one target there; `enemy` is then the one the reticle is on or nearest to */
   face(yaw) { this.facing = yaw; }
 
   frame(dt, input) {
@@ -37,9 +38,9 @@ export class Engine {
     const P = this.player, alive = P.down <= 0, side = P.side, shot = P.step(h, input, this.emit);
     /* crossing to the other shoulder keeps the reticle on the point it was on, or the button would throw the aim off by itself */
     if (P.side !== side) { this.focus ||= Math.max(2, this.depth() - this.cam.far); this.shift -= (P.side - side) * (this.level ? this.level.camera.shoulder : OUT) * (P.reach?.side ?? 1) / this.focus; } else this.focus = 0;
-    if (this.enemy && !this.foes) this.enemy.step(h, this.mode.tune, this.player.p);
+    if (this.flock) for (const e of this.flock) e.step(h, this.mode.tune, this.player.p); else if (this.enemy && !this.foes) this.enemy.step(h, this.mode.tune, this.player.p);
     const room = this.level?.camera; if (room) follow(P, cast, room, h);
-    this.cam = cameraOf(this.player, cast, room); this.foes ? this.lookAll() : this.look();
+    this.cam = cameraOf(this.player, cast, room); this.foes ? this.lookAll() : this.flock ? this.lookFlock() : this.look();
     if (shot) { this.shoot(); P.recoil(); }
     this.mode?.step(h, alive ? P.heard : []);   // a double press of crouch arrives as `roll`
   }
@@ -50,6 +51,15 @@ export class Engine {
     const c = this.cam, d = rayToPost(c, c.f, e.p.x, e.p.y + e.shape.from, e.p.y + e.shape.to, e.p.z), bx = e.p.x - c.x, by = e.p.y + e.shape.mid - c.y, bz = e.p.z - c.z, L = Math.hypot(bx, by, bz);
     if (cast(c.x, c.y, c.z, bx / L, by / L, bz / L, L, 0, false) < L - .6) { this.valid = false; return; }
     this.gap = d; this.on = d < e.shape.r + this.tolerance;
+  }
+  /* the same for a flock: the ball the reticle is on, else the one in sight nearest to it */
+  lookFlock() {
+    const c = this.cam, up = this.player.down <= 0; let best = null, score = Infinity; this.on = this.valid = false;
+    for (const e of this.flock) {
+      if (e.dead > 0) continue; const { p } = e, d = rayToPost(c, c.f, p.x, p.y, p.y, p.z), seen = clear(c, p), on = up && this.onRay(e, c.f), s = on ? Math.hypot(p.x - c.x, p.z - c.z) - 1000 : seen ? d : d + 1000;
+      if (s < score) { score = s; best = e; this.gap = d; this.on = on; this.valid = up && (seen || on); }
+    }
+    this.enemy = best;
   }
   /* several enemies: the target is the one the bullet would hit now, else the one in sight nearest to the reticle */
   lookAll() {   // smoke hides them, from the reticle too: a yellow one would give them away
@@ -65,7 +75,7 @@ export class Engine {
   }
   /* would a bullet along `f` hit this one? With several enemies the way to it has to be free as well */
   onRay(e, f) {
-    const c = this.cam, { p, shape } = e, near = shape.r + this.tolerance, d = rayToPost(c, f, p.x, p.y + shape.from, p.y + shape.to, p.z); if (!this.foes) return this.valid && d < near;
+    const c = this.cam, { p, shape } = e, near = shape.r + this.tolerance, d = rayToPost(c, f, p.x, p.y + shape.from, p.y + shape.to, p.z); if (!this.foes && !this.flock) return this.valid && d < near;
     const run = (p.x - c.x) * f.x + (p.y + shape.mid - c.y) * f.y + (p.z - c.z) * f.z; return !(e.dead > 0) && run > 0 && d < near && cast(c.x, c.y, c.z, f.x, f.y, f.z, run) > run - shape.r - .05;
   }
   /* the head, for those who have one (`skull`): no forgiveness here */
@@ -77,7 +87,7 @@ export class Engine {
   shoot() {
     const c = this.cam, P = this.player, n = P.weapon, w = P.arms[n], wide = spreadOf(P), away = e => Math.hypot(e.p.x - c.x, e.p.z - c.z); let f = c.f, hit = this.on;
     if (wide || this.level?.clouds?.length) { if (wide) f = stray(f, wide, this.mode.rand);   // smoke stops looks, not bullets
-      let best = null; for (const e of this.foes || [this.enemy]) if (e && (this.onRay(e, f) || this.headOn(e, f)) && (!best || away(e) < away(best))) best = e; hit = !!best; if (best) this.enemy = best; }
+      let best = null; for (const e of this.foes || this.flock || [this.enemy]) if (e && (this.onRay(e, f) || this.headOn(e, f)) && (!best || away(e) < away(best))) best = e; hit = !!best; if (best) this.enemy = best; }
     const e = this.enemy, head = hit && this.headOn(e, f), far = hit ? away(e) : Math.min(60, cast(c.x, c.y, c.z, f.x, f.y, f.z, 60));
     this.emit('shot', { hit, head, shield: hit && e.shield > 0, indoors: !!this.level, dud: hit && e.gun !== undefined && e.gun !== n, weapon: n, every: w.every, last: !P.ammo[n], kill: false, to: head ? { x: e.skull.x - f.x * e.skull.r, y: e.skull.y, z: e.skull.z - f.z * e.skull.r } : hit ? this.spot(far, f) : { x: c.x + f.x * far, y: c.y + f.y * far, z: c.z + f.z * far } });
     if (hit) { e.hit(f, w.damage); this.mode.hitEnemy?.(w.damage, n, far, head); } else this.mode.missed?.(n);
@@ -92,7 +102,7 @@ export class Engine {
     setLevel(this.level); const a = clamp(this.left / STEP, 0, 1), P = this.player, q = this.prev, mix = (u, w) => ({ x: lerp(u.x, w.x, a), y: lerp(u.y, w.y, a), z: lerp(u.z, w.z, a) });
     const p = mix(q.p, P.p), e = this.enemy && (q.ref === this.enemy ? mix(q.e, this.enemy.p) : this.enemy.p);
     const cam = cameraOf({ p, yaw: P.yaw, pitch: P.pitch, ads: lerp(q.ads, P.ads, a), eye: lerp(q.eye, P.eye, a), dip: lerp(q.dip, P.dip, a), side: lerp(q.side, P.side, a), punch: { x: lerp(q.punch.x, P.punch.x, a), y: lerp(q.punch.y, P.punch.y, a) }, reach: q.reach && { side: lerp(q.reach.side, P.reach.side, a), far: lerp(q.reach.far, P.reach.far, a), lift: lerp(q.reach.lift, P.reach.lift, a) } }, cast, this.level?.camera);
-    return { p, e, cam, foes: this.foes?.map(f => mix(f.was || f.p, f.p)) };
+    return { p, e, cam, foes: this.foes?.map(f => mix(f.was || f.p, f.p)), flock: this.flock?.map(f => mix(f.was || f.p, f.p)) };
   }
 }
 

@@ -17,17 +17,19 @@ export class Bot {
       rx = want(wrap(Math.atan2(ex, -ez) - P.yaw - P.punch.x), s.sensX); ry = -want(Math.atan2(ey, Math.hypot(ex, ez)) - P.pitch - P.punch.y, s.sensY);
     }
     if (this.move) { if (Math.floor(this.t / 1.7) % 2) this.side = -1; else this.side = 1; lx = this.side; const d = e ? Math.hypot(e.p.x - P.p.x, e.p.z - P.p.z) : 9; ly = d > 9 ? -.7 : .1; }
+    if (m.goal && this.move) { const dx = m.goal.x - P.p.x, dz = m.goal.z - P.p.z, d = Math.hypot(dx, dz) || 1, c = Math.cos(P.yaw), q = Math.sin(P.yaw); lx = (dx * c + dz * q) / d; ly = (-dx * q + dz * c) / d; }   // the circuit: on to the circle, whatever it looks at
     const cmd = m.command; this.low = P.want ? (this.low || 0) + dt : 0; if (this.low > .8 && !cmd && m.id !== 'rooms') { this.low = 0; press('slide'); }   // stand up again
     if (this.dodge) for (const b of m.zones || []) { const dx = P.p.x - b.x, dz = P.p.z - b.z, d = Math.hypot(dx, dz) || 1; if (d < 2.6) { const c = Math.cos(P.yaw), q = Math.sin(P.yaw); lx = (dx * c + dz * q) / d; ly = (-dx * q + dz * c) / d; break; } }
     if (this.obey && cmd?.left && cmd.left < .75 && this.done !== m.judge.cmd) { this.done = m.judge.cmd; press(cmd.action); }
     if (this.dodge && m.waves) for (const w of m.waves) { const left = (Math.hypot(P.p.x - w.x, P.p.z - w.z) - w.r) / m.tune.waveSpeed; if (!w.done && left < .22 && left > 0 && w.seen !== this) { w.seen = this; press(w.kind === 'low' ? 'jump' : 'roll'); } }
-    if (m.id === 'balls' && !e.gone && this.buttons) {   // the right weapon, the right shoulder, a reload in time
+    if (m.kit && !e && this.buttons && !P.reload && !P.swap && P.ammo[P.weapon] < P.arms[P.weapon].mag * .5 && this.t > (this.free || 0)) { press('reload'); this.free = this.t + .3; }
+    if (m.kit && e && !e.gone && this.buttons) {   // the right weapon, the right shoulder, a reload in time
       if (m.side) lx = ly = 0; const ready = this.t > (this.free || 0), act = a => { press(a); this.free = this.t + .3; };
       if (ready && !P.reload && !P.swap) { if (P.weapon !== e.gun) act('swap'); else if (m.side && m.side !== P.shoulder) act('shoulder'); else if (P.ammo[P.weapon] <= 1) act('reload'); }
     }
     if (m.id === 'rooms' && m.nav) ({ lx, ly, rx, ry } = this.explore(eng, dt, press, { lx, ly, rx, ry }));
-    this.held.aim = (m.id === 'balls' && !e.gone) || (m.id === 'rooms' && eng.valid && !P.healing); const zoomed = !P.arms[0].hip || P.ads > .85;
-    this.held.fire = this.shoot && zoomed && !P.healing && (!!m.waves || m.id === 'rooms' || m.id === 'precise' || (m.id === 'balls' && P.weapon === e.gun)) && eng.on && ((m.id === 'rooms' && P.arms[P.weapon].auto) || Math.floor(this.t * 6) % 2 === 0); if (this.held.fire && !this.was) press('fire'); this.was = this.held.fire;
+    this.held.aim = (m.kit && !!e && !e.gone) || (m.id === 'rooms' && eng.valid && !P.healing); const zoomed = !P.arms[0].hip || P.ads > .85;
+    this.held.fire = this.shoot && zoomed && !P.healing && (!!m.waves || m.id === 'rooms' || m.id === 'precise' || (m.kit && P.weapon === e?.gun)) && eng.on && (((m.id === 'rooms' || eng.flock) && P.arms[P.weapon].auto) || Math.floor(this.t * 6) % 2 === 0); if (this.held.fire && !this.was) press('fire'); this.was = this.held.fire;
     if (this.nades && m.nades) ({ rx, ry } = this.lob(eng, dt, press, { rx, ry })); return { lx, ly, rx, ry, held: { ...this.held }, pressed };
   }
 }

@@ -50,17 +50,19 @@ export class Enemy {
    gone after `life` seconds. It sways across the line of sight, so the shot has to be led in time. */
 export class Ball {
   shove = { x: 0, z: 0 };
-  /* r, hp, gun (the weapon it takes), quick (times faster), sway (metres: swings around its place instead of roaming) */
-  constructor(from, yaw, far, k, rand, { r = BALL.r, hp = 1, gun, quick = 1, sway = 0 } = {}) {
-    this.shape = { ...BALL, r }; this.hp = hp; this.gun = gun; this.quick = quick; this.sway = sway; this.middle = yaw;
+  /* r, hp, gun (the weapon it takes), quick (times faster), sway (metres: swings around its place instead of roaming),
+     follow (circles the player, not the place it came from: how quickly it goes along), lift (metres up and down) */
+  constructor(from, yaw, far, k, rand, { r = BALL.r, hp = 1, gun, quick = 1, sway = 0, follow = 0, lift = .35 } = {}) {
+    this.shape = { ...BALL, r }; this.hp = this.full = hp; this.follow = follow; this.lift = lift; this.gun = gun; this.quick = quick; this.sway = sway; this.middle = yaw;
     this.from = { x: from.x, z: from.z }; this.yaw = yaw; this.far = far; this.rand = rand; this.life = k.life; this.age = 0; this.phase = rand() * 6.28; this.side = rand() < .5 ? -1 : 1; this.high = 1 + rand() * 1.1; this.timer = .3 + rand() * k.turnEvery;
     this.v = { x: 0, y: 0, z: 0 }; this.flash = this.charge = this.dead = this.pop = 0; this.grounded = false; this.tilt = { x: 0, z: 0 }; this.p = { x: 0, y: 0, z: 0 }; this.place();
   }
-  place() { const a = this.yaw, x = this.from.x + Math.sin(a) * this.far, z = this.from.z - Math.cos(a) * this.far, X = HALF_X - .7, Z = HALF_Z - .7, q = { x: Math.max(-X, Math.min(X, x)), z: Math.max(-Z, Math.min(Z, z)) }; this.p.x = q.x; this.p.z = q.z; this.p.y = support(q.x, q.z, 9, .3) + this.high + Math.sin(this.phase) * .35; }
+  place() { const a = this.yaw, x = this.from.x + Math.sin(a) * this.far, z = this.from.z - Math.cos(a) * this.far, X = HALF_X - .7, Z = HALF_Z - .7, q = { x: Math.max(-X, Math.min(X, x)), z: Math.max(-Z, Math.min(Z, z)) }; this.p.x = q.x; this.p.z = q.z; this.p.y = support(q.x, q.z, 9, .3) + this.high + Math.sin(this.phase) * this.lift; }
   hit() { this.flash = 1; }
-  step(h, k) {
+  step(h, k, at) {
     this.pop += h; this.flash = Math.max(0, this.flash - h * 9); if (this.dead > 0) { this.dead -= h; return; }
     this.age += h; if ((this.timer -= h) <= 0) { this.timer = k.turnEvery * (.5 + this.rand()); if (this.rand() < .65) this.side = -this.side; }
+    if (this.follow) { this.from.x = ease(this.from.x, at.x, this.follow, h); this.from.z = ease(this.from.z, at.z, this.follow, h); }
     const was = { ...this.p }, want = this.side * k.ball * this.quick; this.rate = ease(this.rate ?? want, want, 7, h); if (this.sway) this.yaw = this.middle + Math.sin(this.age * 2.2) * this.sway / this.far; else this.yaw += this.rate / this.far * h; this.phase += h * 2.4; this.place();
     if ((this.p.x === was.x && Math.abs(this.p.x) > HALF_X - 1) || (this.p.z === was.z && Math.abs(this.p.z) > HALF_Z - 1)) { this.side = -this.side; this.rate = -this.rate; }
     this.v = { x: (this.p.x - was.x) / h, y: 0, z: (this.p.z - was.z) / h };

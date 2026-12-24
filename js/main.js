@@ -12,6 +12,7 @@ import { Duel, Dodge } from './modes/duel.js';
 import { Hold } from './modes/hold.js';
 import { Precise } from './modes/precise.js';
 import { Balls } from './modes/balls.js';
+import { Turnaround, Circuit, Range } from './modes/drills.js';
 import { Rooms } from './modes/rooms.js';
 import { Site } from './modes/site.js';
 import { SITES, siteOf } from './core/sites.js';
@@ -22,7 +23,7 @@ import { Hud } from './hud.js';
 import { Scene } from './scene.js';
 import { play, setVolume, setReal, setHits, setPlace } from './audio.js';
 
-const MODES = { track: Track, duel: Duel, hold: Hold, precise: Precise, balls: Balls, rooms: Rooms, dodge: Dodge, free: Free }, params = new URLSearchParams(location.search), canvas = document.getElementById('view'), fpsBox = document.getElementById('fps'), hudBox = document.getElementById('hud');
+const MODES = { track: Track, duel: Duel, hold: Hold, precise: Precise, balls: Balls, turn: Turnaround, circuit: Circuit, range: Range, rooms: Rooms, dodge: Dodge, free: Free }, params = new URLSearchParams(location.search), canvas = document.getElementById('view'), fpsBox = document.getElementById('fps'), hudBox = document.getElementById('hud');
 /* strong motor, milliseconds, weak motor */
 const RUMBLE = { shot: e => e.weapon ? e.every > .6 ? [1, 130, 1] : [.55, 70, .8] : [.22, 45, .5], kill: e => e.small ? null : [.8, 140, .8], hurt: e => e.head === undefined ? [.9, 160, .7] : [Math.min(1, .3 + e.n / 30), 60 + Math.min(100, e.n * 4), .5], crack: e => e.own ? [1, 220, 1] : null, down: () => [1, 350, 1], toss: () => [.2, 40, .5], blast: e => e.far < 22 ? [Math.min(1, 1.2 - e.far / 24), 120 + 160 * Math.max(0, 1 - e.far / 12), Math.max(.2, 1 - e.far / 16)] : null, boom: e => e.far < 8 ? [1 - e.far / 9, 180, .5] : null, land: () => [.25, 50, 0] };
 let scene = null; try { scene = new Scene(canvas); } catch (e) { if (e.message !== 'no webgl2') throw e; }
@@ -40,7 +41,7 @@ const app = {
   start(id, place) {
     if (!this.input.raw) { ui.check(); return; } if (place) this.pick = place; if (id === 'rooms') { if (!this.offers(this.pick)) this.pick = SITES[0].id; const other = PLACES.filter(p => p.id !== this.place); this.place = this.pick !== 'any' ? this.pick : other[Math.floor(Math.random() * other.length)].id; }
     const runs = store.last('track', 6), counts = {}; for (const r of runs) for (const [a, v] of Object.entries(r.tax.acts)) counts[a] = (counts[a] || 0) + v.n;
-    this.eng = new Engine(this.settings); new (id === 'rooms' && siteOf(this.place) ? Site : MODES[id])(this.eng, { level: id === 'rooms' ? this.settings.level : nextStart(store.levels[id] ?? (id === 'balls' ? store.levels.precise : 0)), counts, place: this.place }); scene.reset(); this.go(); this.wait = 0;
+    this.eng = new Engine(this.settings); new (id === 'rooms' && siteOf(this.place) ? Site : MODES[id])(this.eng, { level: id === 'rooms' ? this.settings.level : nextStart(store.levels[id] ?? (id === 'balls' ? store.levels.precise : ['turn', 'circuit', 'range'].includes(id) ? store.levels.balls : 0)), counts, place: this.place }); scene.reset(); this.go(); this.wait = 0;
   },
   go() { scene.dress(this.settings.skin); scene.ready(); ui.hide(); hudBox.hidden = false; document.body.classList.add('play'); this.state = 'play'; this.pace.start(this.eng.level ? 'rooms' : 'pool'); setPlace(this.eng.mode.id === 'rooms' ? this.place : 'pool'); },
   stop() { hudBox.hidden = true; document.body.classList.remove('play'); this.still = true; setPlace(null); },

@@ -9,7 +9,7 @@
      Keep the sections in this order. Russian or English is fine. -->
 
 ## Now
-- [ ] T-529 Combo and chaos — second version is merged to main; next, combo and chaos modes on the same engine (`js/modes/`); the GameSir G7 Pro works over Bluetooth in Chrome
+- [ ] T-529 Combo and chaos: three ball drills — Turnaround (a set here, the next behind you), Circuit (from circle to circle, balls go faster while you stand), Near and far (track a big ball, then long shots) are in; open until the owner has played them, then tune (`js/modes/drills.js`, `notes/drills.md`)
 - [ ] T-530 Second main map — a research institute in the mountains with its own light, the older maps hidden behind `?old`; open until the owner has played it
 - [ ] T-531 Reload arc on the reticle and a real recoil of the Anvil — the arc shows when the first shot is possible; gun, arms, body and reticle fly up as one event; open until the owner has tried it (strength in `js/core/recoil.js`)
 - [ ] T-532 Item wheel of six, frag and smoke grenades — hold LB for the wheel, D-pad up for the last grenade, hold RT and let go to throw; open until the owner has played it (`js/core/nades.js`)
