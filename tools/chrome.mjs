@@ -26,12 +26,19 @@ const PAD = `(() => {
   let draws = 0; for (const k of ['drawArrays']) { const f = WebGL2RenderingContext.prototype[k]; WebGL2RenderingContext.prototype[k] = function (...a) { draws++; return f.apply(this, a); }; } Object.defineProperty(window, '__draws', { get: () => draws });
 })()`;
 
+/* Stops these processes and removes the folder when this node process is gone, however it went: Ctrl+C, a timeout, even kill -9.
+   A small shell waits on a pipe that only we hold; the system closes it for us. After a normal end call the returned function. */
+export function guard(children, dir = '') {
+  const sh = spawn('/bin/sh', ['-c', 'd=$1; shift; cat >/dev/null; kill "$@"; for i in 1 2 3 4 5 6; do sleep .5; kill -0 "$@" || break; done; kill -9 "$@"; sleep .5; [ -z "$d" ] || rm -rf "$d"', 'guard', dir, ...children.map(c => c.pid).filter(Boolean)], { stdio: ['pipe', 'ignore', 'ignore'], detached: true });
+  sh.unref(); sh.stdin.unref?.(); sh.stdin.on('error', () => { }); return () => sh.kill('SIGKILL');
+}
+
 export async function open({ show = false, flags = [] } = {}) {
   if (!chrome) throw new Error('no Chrome found'); const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'trainer-chrome-'));
   const web = spawn('python3', ['serve.py', '--port', '0'], { cwd: ROOT, stdio: ['ignore', 'pipe', 'ignore'] });
-  const app = spawn(chrome, [...(show ? [] : ['--headless=new']), '--remote-debugging-port=0', `--user-data-dir=${dir}`, '--no-first-run', '--no-default-browser-check', '--disable-extensions', '--mute-audio', '--hide-scrollbars', '--enable-unsafe-swiftshader', ...flags, 'about:blank'], { stdio: 'ignore' }); let ws = null;
+  const app = spawn(chrome, [...(show ? [] : ['--headless=new']), '--remote-debugging-port=0', `--user-data-dir=${dir}`, '--no-first-run', '--no-default-browser-check', '--disable-extensions', '--mute-audio', '--hide-scrollbars', '--enable-unsafe-swiftshader', ...flags, 'about:blank'], { stdio: 'ignore' }); let ws = null; const release = guard([web, app], dir);
   const close = async () => { try { ws?.close(); } catch { /* gone */ } const gone = new Promise(r => app.exitCode !== null ? r() : app.once('exit', r)); app.kill(); web.kill(); await Promise.race([gone, sleep(3000)]); if (app.exitCode === null && app.signalCode === null) { app.kill('SIGKILL'); await Promise.race([gone, sleep(1000)]); }   // a busy Chrome may ignore the polite signal and would keep the graphics card busy
-    for (let i = 0; i < 10; i++) try { fs.rmSync(dir, { recursive: true, force: true }); break; } catch { await sleep(300); } };
+    for (let i = 0; i < 10; i++) try { fs.rmSync(dir, { recursive: true, force: true }); break; } catch { await sleep(300); } release(); };
   try {
     const port = await new Promise((ok, no) => { web.stdout.once('data', d => ok(+String(d).match(/:(\d+)\//)[1])); web.once('exit', () => no(new Error('serve.py did not start'))); });
     const at = await until(() => { try { const l = fs.readFileSync(path.join(dir, 'DevToolsActivePort'), 'utf8').trim().split('\n'); return l.length > 1 && l; } catch { return null; } }, 15000, 'Chrome');
@@ -46,6 +53,6 @@ export async function open({ show = false, flags = [] } = {}) {
       return { errors, size, eval: evaluate, async go(q = '') { const done = new Promise(r => { loaded = r; }); await cmd('Page.navigate', { url: `http://127.0.0.1:${port}/${q}` }); await done; await until(() => evaluate('!!window.trainer'), 10000, 'page').catch(e => { throw new Error(`${e.message}: ${errors.join('\n')}`); }); await sleep(200); },
         async shot(file) { const { data } = await cmd('Page.captureScreenshot', { format: 'png' }); fs.writeFileSync(file, Buffer.from(data, 'base64')); } };
     }
-    return { page, close };
+    return { page, close, dir, pids: [web.pid, app.pid] };
   } catch (e) { await close(); throw e; }
 }

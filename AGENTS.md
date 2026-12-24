@@ -6,6 +6,7 @@ Read `SOUL.md` first. Global rules are in the global instructions (`~/ai-kit/cor
 - The game: http://127.0.0.1:8819/ (launchd job `com.pr1ce.fingers-apart`, on demand; no process between visits is normal). A change of the game needs only a reload of the page. By hand: `python3 serve.py --port 8820`.
 - After changing `serve.py`: `launchctl kill TERM gui/$(id -u)/com.pr1ce.fingers-apart` (the next request starts the new code). After editing the plist in `deploy/`: copy it to `~/Library/LaunchAgents/`, then `launchctl bootout gui/$(id -u)/com.pr1ce.fingers-apart; launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/com.pr1ce.fingers-apart.plist`.
 - Tests: `node --test tests/*.test.mjs` (the page tests need Chrome and take about seven minutes, the light tests about one a site; run files side by side, but not more than three with Chrome at once, or they time out).
+- A test or tool that is cut off (Ctrl+C, a timeout, `kill -9`) stops its own server and Chrome within a few seconds (`guard` in `tools/chrome.mjs`). Whatever starts a server or a browser goes through it.
 - Frame times: `node tools/measure.mjs track 15`. Never measure while tests run.
 - Views of a map: `node tools/look.mjs DIR institute`; one shot frame by frame: `node tools/strip.mjs OUT.png factory/dock aim=1`; how enemies behave: `node tools/foes.mjs factory 4 4`; loudness: `node tools/loud.mjs`.
 - Sound files: `~/.local/share/stable-audio-3/optimized/mlx/.venv/bin/python tools/sounds.py make [name]` (`takes DIR [name]` for new takes to choose from).
