@@ -75,6 +75,15 @@ test('nobody is left out of the picture or of the mirrors, however many there ar
     const [rough, room] = await p.eval(`import('/js/glsl-site.js').then(m => { const { scene: S, eng: e } = trainer, one = e.foes[0]; e.foes = Array.from({ length: 30 }, () => one); S.draw(e, 0); return [S.rough.length, m.LIMBS]; })`); assert.ok(rough > 400 && rough <= room, `${rough} capsules, room for ${room}`); assert.deepEqual(p.errors, []);
   } finally { await c.close(); }
 });
+test('a shot of the Stitcher is a ball of fire that lights the place, smaller when aiming; an enemy who fires has one too', { skip: !chrome && 'no Chrome here' }, async () => {
+  const c = await open(); try {
+    const p = await c.page({ w: 640, h: 360 }); await p.go(); await p.eval('__pad.on = true; 0'); await until(() => p.eval('!!trainer.input.raw'), 5000, 'the gamepad'); await until(() => p.eval('trainer.scene.r.people.done'), 20000, 'the figures'); await p.eval(`trainer.start('rooms', 'factory'); 0`); await until(() => p.eval('trainer.scene.people?.length > 0'), 20000, 'a picture');
+    const r = await p.eval(`(async () => { const { Foe } = await import('/js/core/foe.js'), { scene: S, eng: e } = trainer, P = e.player, { gl } = S.r; trainer.state = 'still'; e.foes = []; P.weapon = 0;
+      const look = () => { S.draw(e, 0, { torch: false }); const w = gl.drawingBufferWidth, h = gl.drawingBufferHeight, a = new Uint8Array(w * h * 4); gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, a); let sum = 0; for (let i = 0; i < a.length; i += 4) sum += a[i] + a[i + 1] + a[i + 2]; return { sum: sum / w / h, fires: S.fires.map(f => f.size * f.k) }; }, fire = () => S.event({ name: 'shot', weapon: 0, every: .088, to: { x: P.p.x, y: P.p.y + 1, z: P.p.z - 5 } });
+      const out = [look()]; fire(); out.push(look()); P.ads = 1; out.push(look()); P.ads = 0; S.flash = 0; const at = { x: P.p.x, y: P.p.y, z: P.p.z - 4 }, f = new Foe('camper', { ...at, out: at }, () => .3, P.p, 0); f.zone = e.level.zones[0]; f.kick = 1; e.foes = [f]; e.frame(0, { lx: 0, ly: 0, rx: 0, ry: 0, held: {}, pressed: [] }); out.push(look()); return out; })()`);
+    const [still, hip, aimed, foe] = r; assert.deepEqual(still.fires, []); assert.ok(hip.fires.length === 1 && hip.fires[0] > .3, `${hip.fires}`); assert.ok(hip.sum > still.sum * 1.1, `${still.sum} ${hip.sum}`); assert.ok(aimed.fires[0] < hip.fires[0] * .7, `${aimed.fires}`); assert.ok(foe.fires.length === 1 && foe.fires[0] > .3, `${foe.fires}`); assert.deepEqual(p.errors, []);
+  } finally { await c.close(); }
+});
 test('the flashlight goes off and on with its button, the glass on the strap too, and stays off in the next run', { skip: !chrome && 'no Chrome here' }, async () => {
   const c = await open(); try {
     const p = await c.page({ w: 640, h: 360 }); await p.go(); await p.eval('__pad.on = true; 0'); await until(() => p.eval('!!trainer.input.raw'), 5000, 'the gamepad'); await until(() => p.eval('trainer.scene.r.people.done'), 20000, 'the figures'); const start = async () => { await p.eval(`trainer.start('rooms', 'factory'); 0`); await until(() => p.eval('trainer.scene.people?.length > 0'), 20000, 'a picture'); };
