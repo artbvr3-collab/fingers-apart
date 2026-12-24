@@ -19,3 +19,16 @@ now 2 to 3 cm larger than what is seen on each side.
   library (free for any use; only numbers were taken). Strafing is by eye.
 - Known: going into a slide or a roll is still abrupt; on stairs the feet assume a flat floor.
 - To look at it: `node tools/strip.mjs OUT.png factory/dock fire=0 do=sprint step=48 n=11` (also `side`, `run`, `sprint+roll`).
+
+## Skins of the hero (T-539, 2026-12-24)
+Four looks to choose from in the menu and in the settings (`skin`, a number): 0 Scavenger, the first one; 1 Lightkeeper, yellow oilskin coat with hood and cape, dry bag, rolled tarpaulin,
+lantern and rope; 2 Night diver, black rubber and deep teal, sealed helmet, two slim bottles, bands that throw light back, made for the dark maps; 3 Dune courier, wound scarf, poncho with
+woven bands, basket with parcels. All in `js/skins.js`, the first one still in `js/models.js`; the names stand in `js/core/settings.js` in the same order. New ones go to the end, a save keeps the number; a number that is not there means the first.
+- Only looks: body, height, hands and lamps come from the same parts, `models.test.mjs` checks that, the triangles (95 to 97 thousand each) and that nothing is as red as an enemy.
+- In the game the player is always the look `hero`; `People.model` says what that is. Only the chosen skin is made (`People.dress`); another one is made in small steps in the menu while the old one stays on,
+  and `ready` finishes it before a run. What was made once stays on the card until the page is closed.
+- `back` of a skin has to hold everything that stands out from the body (coat, poncho, pack), else a pale patch of edge light lies on it in the dark. `tint` are the colours in the mirrors on the floor.
+- The skirt of the coat follows the thighs (slits before and behind), the poncho follows the arms with wider shares than a sleeve; under the arm it is filled up, else its hem tears. A thin shell needs walls of
+  two cells or it gets pimples. Straps need the shape they really lie on as `under`, else their edges float.
+- Known: in a sprint the coat tail of the lifted leg goes up with the thigh like a stiff flap.
+- To look at one: `skin=2` for `strip.mjs`, `SKIN=2` for `look.mjs`.

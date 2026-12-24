@@ -16,7 +16,8 @@ import { Thrown } from './thrown.js';
 import { Flares } from './flares.js';
 import { Powder, POWDER } from './powder.js';
 import { RECOIL, strength } from './core/recoil.js';
-import { COLOURS, FOES, LOOKS } from './models.js';
+import { FOES, LOOKS } from './models.js';
+import { SKINS } from './skins.js';
 import { floor, cast, clear, support } from './core/world.js';
 import { WAVE, BLAST } from './modes/duel.js';
 import { clamp, ease, smooth } from './core/util.js';
@@ -26,7 +27,7 @@ const WARN = { burst: hex('#ff4a22'), low: hex('#ffb400'), high: hex('#0d3fd0'),
 const BEAM = [6.6, 7.0, 7.4], AIM = 9, LATE = 26;   // the flashlight: its light; metres at which it meets the look; how quickly it follows
 const EDGE = [.30, .58, .74, -.10], RIM = [.13, .20, .26, -.055];   // people in a site: the light on their edges and the share of their own colour that is always there, never brighter or darker; the enemies and the player
 /* the figures as the mirrors on the floor see them: a colour for every part of figure() */
-const FOE_PARTS = { suit: FOES.suit, plate: FOES.red, pack: FOES.dark, head: FOES.red, eyes: FOES.dark, gun: IRON, legs: FOES.suit, boots: FOES.dark }, OWN_PARTS = { suit: COLOURS.jacket, plate: COLOURS.rig, pack: COLOURS.pack, head: COLOURS.helmet, eyes: COLOURS.muffs, gun: IRON, legs: COLOURS.trousers, boots: COLOURS.boot }, GLASS = [...FOES.visor, 1];
+const FOE_PARTS = { suit: FOES.suit, plate: FOES.red, pack: FOES.dark, head: FOES.red, eyes: FOES.dark, gun: IRON, legs: FOES.suit, boots: FOES.dark }, OWN_PARTS = Object.fromEntries(SKINS.map(s => [s.id, { ...s.tint, gun: IRON }])), GLASS = [...FOES.visor, 1];
 const FADE = .3, SPOT = 1.6, DIM = .012, FIRST = 30, REST = 9, PLAY = 2, NEARLY = 160, COME = 1.6;   // a site: seconds in which a lamp takes the place of another; metres after which the choice is made anew; the least share of a lamp that counts; milliseconds of the first frame for the bounced light; of a frame for the traced light, in a menu and in play; what is left of it is done at once if it is less than that; seconds in which it comes in during play
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
 
@@ -66,6 +67,9 @@ export class Scene {
   /* in a menu there is time: the people are made, the site is built and its light traced before anybody goes there. After that
      it costs nothing. True when there is something new to see. `ready`: a run starts, the people have to be there */
   ready() { this.r.people.make(); }
+  dress(skin) { return this.r.people.dress(skin); }
+  /* is there something left to do for this place? */
+  wants(place) { return !this.r.people.done || !!siteOf(place) && !this.traced(place); }
   prepare(place) { if (!this.r.people.done) return this.r.people.make(REST); const w = this.raise(place, REST); if (w && w.light.ready < 1) { w.trace.step(REST, true); if (w.trace.done) w.light.take(w.trace, 1); } }
   /* somebody is already in the site: a rough bounced light is computed first, some milliseconds of it in every frame, while the
      card traces the good one bit by bit; then that comes in softly */
@@ -150,7 +154,7 @@ export class Scene {
   }
   indoors(items, eng, p, cam, foes, dt, flashes) {
     const P = eng.player, night = !!eng.level.zones, marks = eng.s.marks ?? true, edge = marks ? EDGE : null, close = Math.hypot(cam.x - p.x, cam.z - p.z, Math.max(0, cam.y - p.y - 1.75)), k = P.down > 0 ? 1 : smooth(...NEAR, close), torch = night && P.down <= 0 && this.lamp; this.own = k; figure(P, p, dt, this.pose);
-    this.person('hero', P, p, this.pose, { own: true, alpha: k > .98 ? 1 : k > .02 ? k : 0, glow: night ? RIM : null, lamps: torch ? [Math.max(0, -this.pose.side), Math.max(0, this.pose.side)] : [0, 0] }, night && OWN_PARTS, RIM);
+    this.person('hero', P, p, this.pose, { own: true, alpha: k > .98 ? 1 : k > .02 ? k : 0, glow: night ? RIM : null, lamps: torch ? [Math.max(0, -this.pose.side), Math.max(0, this.pose.side)] : [0, 0] }, night && OWN_PARTS[this.r.people.worn], RIM);
     eng.foes.forEach((f, n) => {
       let pose = this.poses.get(f); if (!pose) this.poses.set(f, pose = {}); const who = f.from || f, gone = f.dead > 0, at = foes[n], q = { x: at.x, y: at.y - (gone ? smooth(.45, 0, f.dead) : 0) * 1.4, z: at.z }; if (!this.looks.has(who)) this.looks.set(who, LOOKS[this.met++ % LOOKS.length]); figure(f, q, dt, pose);
       this.person(this.looks.get(who), f, q, pose, { glow: f.flash > 0 ? [2.2, 2.1, 1.7, f.flash * .22] : night && !gone ? edge : null, visor: !marks ? -1 : gone ? 0 : night ? 1 : .5 }, night && FOE_PARTS, gone ? null : edge);   // -1: nothing on them shines by itself

@@ -29,6 +29,9 @@ test('look: separate axes, aiming multiplier, inverted Y', () => {
   assert.ok(lookRate(0, -1, { ...S, invertY: true }).pitch < 0);
 });
 
+test('a skin that is not there, or an old save without one, is the first skin', () => {
+  assert.equal(cleanSettings({}).skin, 0); assert.equal(cleanSettings({ skin: 2 }).skin, 2); for (const skin of [-1, 99, 1.5, '1', null, NaN]) assert.equal(cleanSettings({ skin }).skin, 0, `${skin}`);
+});
 test('the settings of ARC Raiders: 115 turns 287° a second, aiming a quarter of it; no dead zone, and still nothing at rest', () => {
   const s = defaultSettings(), deg = 180 / Math.PI; near(lookRate(1, 0, s).yaw * deg, 287.5); near(lookRate(0, 1, s).pitch * deg, -287.5); near(lookRate(1, 0, s, 1).yaw * deg, 71.875); near(lookRate(.485, 0, s).yaw * deg, 143.75);
   for (const ads of [0, 1]) for (const [x, y] of [[0, 0], [-0, 0], [NaN, 0]]) { const r = lookRate(x, y, s, ads); assert.ok(r.yaw === 0 && r.pitch === 0); } const least = lookRate(1e-300, 0, s); assert.ok(Number.isFinite(least.yaw) && least.yaw >= 0);
