@@ -39,6 +39,9 @@ export const FEEL = {
   /* in the air her hands take what comes within reach, if Jump took her there or is held (vault.js, caught()). Metres: from the feet up to the hands at most, vaultFrom at least;
      from how far away, and more for every m/s; m/s²: how quickly the arms take a fall; seconds until she takes the same edge again after letting go; the stick is pulled back so far */
   catchTo: 2, catchReach: .2, catchRun: .06, catchDrag: 40, catchAgain: .4, pullBack: .5,
+  /* what she will catch in the air is seen so many seconds ahead: her arms go up to it, the gun to the back, the camera out. wide: metres the camera goes back for a climb and a catch,
+     for something low this share of it; how quickly out and in again, 1/s, and the seconds it stays */
+  soon: [.06, .13, .2, .28, .36], look: 1 / 40, keeps: .12, wide: .85, wideLow: .5, wideOut: 7, wideIn: 3.2, wideStay: .2,
   railDown: 1.3,                              // over a rail only by looking at it: the floor behind is no more metres down. Pushed over it she goes, however deep
   letGo: .1,                                  // the stick is let go; between this and `push` it is on its way
   edge: .5,                                   // up on top, the push that brought her there ends so many metres before a drop
@@ -86,6 +89,7 @@ export class Player {
     this.weapon = 0; this.ammo = WEAPONS.map(w => w.mag); this.reload = 0; this.swap = 0; this.cool = 0; this.kick = 0; this.shots = 0; this.load = null;
     this.buf = { jump: 0, roll: 0, slide: 0, fire: 0, swap: 0, reload: 0, melee: 0 }; this.tap = { left: 0, speed: 0, sprint: false }; this.heard = []; this.from = this.rest = 0; this.flow = false;   // the last press of crouch; the speed before a double press; what was pressed, a double press as a roll; the pause after a roll; running on out of one
     this.move = null; this.stay = null; this.leapt = false; this.loose = null;                                             // the way over something low (vault.js); `back`: a gate has closed where it ends; leapt: Jump brought her into the air; loose: the edge she has let go, { hand, dir, left: seconds }
+    this.soon = null; this.looked = this.kept = 0; this.wide = this.widens = this.widening = 0;                                                       // the edge she is about to catch, as caught() gives it; seconds until she looks again, and that it is kept without being seen; how far the camera is out for that, 0…1, and the seconds it stays there
     this.airTime = 0; this.hp = 100; this.shield = 0; this.hurt = 9; this.down = 0;
   }
   get tall() { const F = FEEL; return this.state === 'roll' ? F.low : this.move ? this.move.climb && (this.time < this.move.time * .62 || this.time > this.move.time * .9) ? F.tall : F.vaultTall : this.state === 'slide' ? lerp(F.tall, F.low, Math.min(1, this.time / F.slideIn)) : lerp(F.tall, F.squat, smooth(0, 1, this.low)); }
@@ -139,6 +143,12 @@ export class Player {
   grabs(x, z, held) {
     const { buf, loose: l } = this; if (!(this.leapt || held.jump || buf.jump) || held.slide || buf.slide) return null; const m = caught(this.p, { x, z }, this.v, -this.shoulder);
     return m && l && m.dir.x * l.dir.x + m.dir.z * l.dir.z > .9 && Math.abs(m.hand.y - l.hand.y) < .05 && Math.abs((m.hand.x - l.hand.x) * l.dir.x + (m.hand.z - l.hand.z) * l.dir.z) < .1 ? null : m;
+  }
+  /* the same a moment ahead, along the way she flies, or will as soon as she is off the floor. Only what both hands take */
+  foresees(x, z, held) {
+    const F = FEEL, { p, v, spring } = this, y = spring > 0 ? Math.sqrt(2 * F.gravity * F.jump) : v.y; if (!this.leapt && !held.jump && !(spring > 0) || held.slide || this.buf.slide) return null;
+    for (const t of F.soon) { const u = Math.max(0, t - Math.max(0, spring)), up = y > 0 ? Math.min(u, y / F.gravity) : 0, down = u - up, vy = y - F.gravity * up - F.fall * down; const m = caught({ x: p.x + v.x * t, y: p.y + y * up - F.gravity * up * up / 2 + (y - F.gravity * up) * down - F.fall * down * down / 2, z: p.z + v.z * t }, { x, z }, { x: v.x, y: vy, z: v.z }, -this.shoulder); if (m) return m.climb && m.high > F.vaultTo ? m : null; }
+    return null;
   }
   drop(emit) { this.loose = { hand: this.move.hand, dir: this.move.dir, left: FEEL.catchAgain }; this.leapt = false; this.go('run'); this.v.x = this.v.y = this.v.z = 0; this.grounded = false; this.airTime = 9; this.unready = FEEL.raise; emit('drop'); }
 
@@ -229,6 +239,8 @@ export class Player {
     const shot = this.hands(h, held, pressed, emit); this.progress(h, shot); this.quiet = shot || aiming || held.fire || this.reload || this.swap || this.healing || this.nade || this.toss || this.down > 0 ? 0 : this.quiet + h * (this.running ? F.quiet / F.quietRun : 1);
 
     /* what the camera and the figure follow */
+    if (this.move || this.state !== 'run' || !push || busy || (this.grounded && !(this.spring > 0)) || this.loose) { this.soon = null; this.looked = 0; } else if ((this.looked -= h) <= 0) { this.looked = F.look; const m = this.foresees(wx, wz, held); this.kept = m ? F.keeps : this.kept - F.look; if (m || this.kept <= 0) this.soon = m; }
+    const far = this.soon ? 1 : this.move ? this.move.high > F.vaultTo ? 1 : F.wideLow : 0; this.widens = far ? F.wideStay : Math.max(0, this.widens - h); { const to = far > this.widening || !this.widens ? far : this.widening, k = far ? F.wideOut : F.wideIn; this.widening = ease(this.widening, to, k * 2, h); this.wide = ease(this.wide, this.widening, k * 2, h); }
     this.zoom = clamp(this.zoom + (aiming ? h : -h) / F.aimIn, 0, 1); this.ads = smooth(0, 1, this.zoom);
     this.side += clamp(this.shoulder - this.side, -2 * h / F.shoulder, 2 * h / F.shoulder);
     const share = this.move ? clamp(this.time / this.move.time, 0, 1) : 0, down = this.move?.climb ? (bodyOf(this.move, 0).hip - bodyOf(this.move, share).hip) * F.eyeClimb * smooth(1, .8, share) : 0;   // on the way up she kneels and crouches: the camera goes down with her, not into her knees at the landing
@@ -286,7 +298,7 @@ export class Player {
 export const OUT = .34;
 export function cameraOf(p, cast, room = null) {
   const s = Math.sin(p.yaw + p.punch.x), c = Math.cos(p.yaw + p.punch.x), pitch = p.pitch + p.punch.y, cp = Math.cos(pitch), sp = Math.sin(pitch), a = p.ads;
-  const f = { x: s * cp, y: sp, z: -c * cp }, side = (room ? room.shoulder : OUT) * Math.abs(p.side), to = p.side < 0 ? -1 : 1, back = room ? room.back - room.closer * a : 1.19 - .27 * a, up = .025;
+  const f = { x: s * cp, y: sp, z: -c * cp }, side = (room ? room.shoulder : OUT) * Math.abs(p.side), to = p.side < 0 ? -1 : 1, back = (room ? room.back - room.closer * a : 1.19 - .27 * a) + FEEL.wide * (p.wide || 0) * (1 - a), up = .025;
   let x = p.p.x, y = p.p.y + p.eye + up - p.dip, z = p.p.z;
   if (room) return indoors(p, cast, room, { x, y, z }, f, { x: c * to, z: s * to }, side, back);
   const out = Math.max(0, Math.min(side, cast(x, y, z, c * to, 0, s * to, side + .2, .05) - .2)) * to; x += c * out; z += s * out;
@@ -314,6 +326,12 @@ const climb = ({ p, v, grounded }, t) => { const y = grounded ? support(p.x + v.
 const AHEAD = [.02, .04, .06, .09, .13, .2, .3];   // seconds
 const RIDE = [.04, .08, .12, .18, .25, .33, .42, .52], CALM = .4, START = .1;   // during a move the way is known: the camera looks further along it, comes in at this share of the pace, and takes so many seconds to get to that
 const SPIN = 9;   // radians a second, more than that is no turn but a new place
+/* out again. The long way of a climb has a soft start: a corner she rises past gives the room behind free in one step */
+const GATHERS = 26;   // m/s²
+function outwards(p, reach, goal, room, h) {
+  const to = ease(reach.far, goal, room.out, h), rate = Math.max(0, to - reach.far) / h; if (!p.wide || p.wide < .01) { reach.outs = rate; return to; }
+  reach.outs = Math.min(rate, (reach.outs || 0) + GATHERS * h); return reach.far + reach.outs * h;
+}
 export function follow(p, cast, room, h) {
   const reach = p.reach ||= { side: 1, far: room.back, lift: 0 }, c = cameraOf(p, cast, room); let want = 1;
   if (c.side > .05) { const top = c.wide / c.side, tries = [1, .8, .6, .4, .2, 0].map(k => { const at = Math.min(top, k); return [at, c.behind(at * c.side)]; }), most = Math.max(...tries.map(t => t[1])); want = tries.find(t => t[1] >= most * .7)[0]; }
@@ -323,11 +341,13 @@ export function follow(p, cast, room, h) {
   if (pace > .5 || Math.abs(spin) > .3 || p.move) {
     if (p.move) {
       const { move, time } = p, now = wayOf(move, time), early = room.early * CALM; for (const t of RIDE) { const q = wayOf(move, Math.max(0, time + (move.back ? -t : t))); goal = Math.min(goal, c.behind(c.out, q.x - now.x, q.z - now.z, q.y - now.y, spin * Math.min(t, .16)) + early * last); last = t; }
-      reach.rate = goal < reach.far ? Math.min(early, (reach.rate || 0) + early * h / START) : 0; reach.far = Math.min(c.most, goal < reach.far ? Math.max(goal, reach.far - reach.rate * h) : ease(reach.far, goal, room.out, h)); return;
+      if (goal < reach.far) reach.outs = 0;
+      reach.rate = goal < reach.far ? Math.min(early, (reach.rate || 0) + early * h / START) : 0; reach.far = Math.min(c.most, goal < reach.far ? Math.max(goal, reach.far - reach.rate * h) : outwards(p, reach, goal, room, h)); return;
     }
     const free = pace > .5 ? Math.max(0, cast(p.p.x, p.p.y + 1, p.p.z, p.v.x / pace, 0, p.v.z / pace, pace * .3) - .05) / pace : 0;   // seconds until the body meets something
     /* what shows up between two of these moments may be there right after the first one, so that is the time left */
     for (const t of AHEAD) { const go = Math.min(t, free); goal = Math.min(goal, c.behind(c.out, p.v.x * go, p.v.z * go, room.rise ? climb(p, go) : 0, spin * Math.min(t, .16)) + room.early * last); last = t; }
   }
-  reach.far = Math.min(c.most, goal < reach.far ? Math.max(goal, reach.far - room.early * h) : ease(reach.far, goal, room.out, h));
+  if (goal < reach.far) reach.outs = 0;
+  reach.far = Math.min(c.most, goal < reach.far ? Math.max(goal, reach.far - room.early * h) : outwards(p, reach, goal, room, h));
 }
