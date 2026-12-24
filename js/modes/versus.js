@@ -24,7 +24,7 @@ export function harm(q) {
 
 /* the other player as somebody to shoot at: the shape and the head of the enemies, where mate.js shows them */
 class Rival {
-  mate = true; shape = { r: .3, from: .25, to: 1.55, mid: 1.1 }; hp = 100; flash = 0; daze = 0; vis = false;
+  mate = true; shape = { r: .3, from: .25, to: 1.55, mid: 1.1 }; hp = 100; daze = 0; vis = false;
   constructor(mode) { this.mode = mode; }
   get by() { return this.mode.mate; }
   get p() { return this.by.p; }
@@ -34,7 +34,7 @@ class Rival {
   get low() { return this.by.state === 'run' ? this.by.low : Math.max(this.by.low, smooth(0, .15, this.by.time)); }
   get height() { return lerp(1.5, .95, this.low); }
   get skull() { const k = smooth(0, 1, this.low), f = .03 + .21 * k, { p, body } = this.by; return { x: p.x + Math.sin(body) * f, y: p.y + lerp(1.7, 1.22, k), z: p.z - Math.cos(body) * f, r: .15 }; }
-  hit() { this.flash = 1; }
+  hit() {}
 }
 
 export class Versus extends Duo {
@@ -49,7 +49,7 @@ export class Versus extends Duo {
   home() { const { plan, level } = this, at = this.side < 0 ? plan.start : plan.yard; this.fallen = false; this.eng.player.down = 0; this.nades.clear(); this.swing(false, ...level.gates.filter(g => g.id === 'start' || g.id === 'exit')); this.stand({ ...at }, this.side < 0 ? 0 : Math.PI); this.life++; }
 
   step(h, pressed) {
-    super.step(h, pressed); this.rival.flash = Math.max(0, this.rival.flash - h * 9); const { match } = this;
+    super.step(h, pressed); const { match } = this;
     if (this.t >= 0) { this.level.gates.find(g => g.id === 'exit').open = true;
       if (this.ended) { if (match.n === this.ended) { merge(match, { n: match.n + 1, host: 0, guest: 0 }); this.tell(); } this.ended = 0; }
       if (Math.max(match.host, match.guest) >= GOAL) this.finish(); }

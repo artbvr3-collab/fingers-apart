@@ -170,7 +170,7 @@ export class Scene {
     eng.foes.forEach((f, n) => {
       if (f.mate) return;   // drawn above
       let pose = this.poses.get(f); if (!pose) this.poses.set(f, pose = { manner: MARCH }); const who = f.from || f, gone = f.dead > 0, at = foes[n], q = { x: at.x, y: at.y - (gone ? smooth(.45, 0, f.dead) : 0) * 1.4, z: at.z }; if (!this.looks.has(who)) this.looks.set(who, LOOKS[this.met++ % LOOKS.length]); figure(f, q, dt, pose);
-      this.person(this.looks.get(who), f, q, pose, { glow: f.flash > 0 ? [2.2, 2.1, 1.7, f.flash * .22] : night && !gone ? edge : null, visor: !marks ? -1 : gone ? 0 : night ? 1 : .5 }, night && FOE_PARTS, gone ? null : edge);   // -1: nothing on them shines by itself
+      this.person(this.looks.get(who), f, q, pose, { glow: night && !gone ? edge : null, visor: !marks ? -1 : gone ? 0 : night ? 1 : .5 }, night && FOE_PARTS, gone ? null : edge);   // -1: nothing on them shines by itself
       if (f.kick > .5 && !gone) { flashes.push({ at: pose.muzzle, dir: pose.dir, reach: 7, colour: [5 * f.kick, 2.8 * f.kick, 1.1 * f.kick] }); this.blaze(items, pose, .8 * f.kick); this.spark(pose, smooth(.5, .7, f.kick), n + (f.ammo || 0) * 1.7); }
     });
     const T = performance.now() / 1000, c = Math.cos(T * 1.4), s = Math.sin(T * 1.4), block = (l, sx, sy, sz, y, tint, dy = 0) => items.push({ mesh: this.cap2, m: new Float32Array([c * sx, 0, s * sx, 0, 0, sy, 0, 0, -s * sz, 0, c * sz, 0, l.x, y + dy, l.z, 1]), size: [sx, sy, sz], tint });
@@ -185,7 +185,7 @@ export class Scene {
   /* the other player: a figure like the own one, with everything in the hands and the light on the shoulder. Against each other (`rival`) they are lit like an enemy */
   mate(items, flashes, M, dt, night, rival = null, edge = null) {
     const { people } = this.r; people.befriend(M.skin); let pose = this.poses.get(M); if (!pose) this.poses.set(M, pose = {}); const skin = SKINS.find(s => s.id === people.theirs), lit = night && M.torch && !M.down, { p } = M; pose.manner = skin.manner; pose.sling = skin.sling; figure(M, p, dt, pose);
-    const rim = rival && !M.down && night ? edge : null; this.person('mate', M, p, pose, { glow: rival?.flash > 0 ? [2.2, 2.1, 1.7, rival.flash * .22] : rim, visor: rim ? 1 : -1, lamps: lit ? [Math.max(0, -pose.side), Math.max(0, pose.side)] : [0, 0] }, night && OWN_PARTS[skin.id], rim); this.thrown.held(items, M.nade, pose); this.theirs.draw(items, flashes, pose.rod, [], dt, 1, calm.matches, this.eye && [this.eye.x, this.eye.y, this.eye.z]);
+    const rim = rival && !M.down && night ? edge : null; this.person('mate', M, p, pose, { glow: rim, visor: rim ? 1 : -1, lamps: lit ? [Math.max(0, -pose.side), Math.max(0, pose.side)] : [0, 0] }, night && OWN_PARTS[skin.id], rim); this.thrown.held(items, M.nade, pose); this.theirs.draw(items, flashes, pose.rod, [], dt, 1, calm.matches, this.eye && [this.eye.x, this.eye.y, this.eye.z]);
     if (M.flash > 0 && pose.muzzle) { const k = M.flash; flashes.push({ at: pose.muzzle, dir: pose.dir, reach: 7, colour: [5 * k, 2.8 * k, 1.1 * k] }); this.blaze(items, pose, (M.weapon ? 1.5 : .8) * k); this.spark(pose, smooth(0, .5, k), (M.shots || 0) * 1.7, M.weapon ? 1.6 : 1); }
     if (lit) flashes.push(this.beam(M, pose));
   }
