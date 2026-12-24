@@ -32,11 +32,11 @@ class Rival {
   get shield() { return this.by.guard; }
   get dead() { return !this.by.here || this.by.down || this.mode.t < 0 || this.mode.status?.() ? 1 : 0; }
   /* over something, with a hand on it: where the head is then */
-  get bent() { const { move, time } = this.by; return move ? headOf(move, time) : null; }
+  get bent() { const { move, time, p, body } = this.by; return move ? headOf(move, time, p, body) : null; }
   /* how far down they are: a roll and a slide are as low as a crouch */
   get low() { return this.by.state === 'run' || this.by.move ? this.by.low : Math.max(this.by.low, smooth(0, .15, this.by.time)); }
   get height() { return this.bent ? this.bent.y - .2 : lerp(1.5, .95, this.low); }
-  get skull() { const k = smooth(0, 1, this.low), { bent } = this, f = bent ? bent.ahead : .03 + .21 * k, { p, body } = this.by; return { x: p.x + Math.sin(body) * f, y: p.y + (bent ? bent.y : lerp(1.7, 1.22, k)), z: p.z - Math.cos(body) * f, r: .15 }; }
+  get skull() { const k = smooth(0, 1, this.low), { bent } = this, f = bent ? bent.ahead : .03 + .21 * k, s = bent ? bent.side : 0, { p, body } = this.by; return { x: p.x + Math.sin(body) * f + Math.cos(body) * s, y: p.y + (bent ? bent.y : lerp(1.7, 1.22, k)), z: p.z - Math.cos(body) * f + Math.sin(body) * s, r: .15 }; }
   hit() { this.flash = 1; }
 }
 
