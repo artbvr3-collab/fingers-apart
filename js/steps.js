@@ -13,7 +13,7 @@ export const SURFACES = ['concrete', 'tile', 'metal', 'wood', 'snow'];
 /* the materials of glsl.js by how they sound */
 const MATTER = { 1: 'tile', 3: 'tile', 4: 'tile', 5: 'concrete', 6: 'concrete', 7: 'tile', 8: 'metal', 9: 'tile', 10: 'concrete', 11: 'metal', 15: 'wood', 16: 'metal', 19: 'snow', 21: 'metal', 22: 'tile', 23: 'tile' };
 /* things somebody may climb on; all others are of metal */
-const THINGS = { wood: ['crates', 'parcels', 'cargo', 'desk', 'table', 'bench', 'workbench', 'counter', 'bunk', 'seats', 'news', 'shelves', 'boat', 'dinghy', 'sofa', 'bed'], concrete: ['blocks', 'barrier', 'sacks', 'planter', 'low', 'sill', 'wall', 'pier', 'weir', 'mud'], snow: ['icebox', 'cores'] };
+const THINGS = { wood: ['crates', 'parcels', 'cargo', 'desk', 'table', 'bench', 'workbench', 'counter', 'bunk', 'seats', 'news', 'shelves', 'boat', 'dinghy', 'sofa', 'bed', 'lots', 'rostrum', 'chairs', 'piano', 'easel', 'tree', 'rootwall', 'roots'], concrete: ['blocks', 'barrier', 'sacks', 'planter', 'low', 'sill', 'wall', 'pier', 'weir', 'mud', 'statue'], snow: ['icebox', 'cores'] };
 const OF = Object.fromEntries(Object.entries(THINGS).flatMap(([on, kinds]) => kinds.map(k => [k, on]))), FLOOR = new Set(['earth', 'lid', 'deck', 'ground']);
 const NEAR = .06, ROUND = .16;   // metres a foot may be off the height of what carries it; how far over an edge one still stands
 
