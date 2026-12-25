@@ -6,6 +6,7 @@ A plan switches all of this on with `pack: true`; the older maps know nothing of
 ## The place
 - The size of the light grid comes out of the plan (`cellsOf` in `js/site-trace.js`); `air` marks what lies under the open sky and is lit by sky and sun.
 - Measured 2026-12-25 on the M5, inner picture 1789 x 1006: Grey Field 4.0 ms a frame, worst 4.9; Orrin Quay the same way 6.1. The light is complete 28 s after the start (Quay 19 s), the start itself does not wait for it.
+- In the yard bullets of the player fly instead of being there at once (`notes/weapons.md`).
 
 ## What is carried (`js/core/pack.js`)
 - **Two guns, one shield, six quick slots, twelve slots of the pack** (owner, 2026-12-25: slots for weapons, armour and quick use, not one heap).

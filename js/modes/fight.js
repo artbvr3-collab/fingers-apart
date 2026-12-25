@@ -68,11 +68,11 @@ export class Fight extends Mode {
     if (P.hp <= 0) { this.killer = s.by; P.hp = HEALTH; P.shield = P.plate; P.down = 1.5; P.sprint = false; P.want = 0; this.fallen = true; this.deaths++; this.eng.emit('down'); }
   }
   /* on the feet again: here, looking there, with everything of the last save */
-  stand(at, yaw) { const { eng } = this, P = eng.player; P.p = at; P.v = { x: 0, y: 0, z: 0 }; P.hp = HEALTH; P.shield = P.plate; P.hurt = 9; P.ammo = GUNS.map(w => w.mag); P.melee = P.flung = null; P.bare = false; P.keep = -1; P.reload = P.swap = P.drawing = P.low = P.want = P.goal = P.spring = 0; P.grounded = true; P.go('run'); P.punch = { x: 0, y: 0 }; P.reach = null; P.heat = 0; this.heal.restore(this.saved); eng.face(yaw); eng.snap(); }
+  stand(at, yaw) { const { eng } = this, P = eng.player; eng.bullets = []; P.p = at; P.v = { x: 0, y: 0, z: 0 }; P.hp = HEALTH; P.shield = P.plate; P.hurt = 9; P.ammo = GUNS.map(w => w.mag); P.melee = P.flung = null; P.bare = false; P.keep = -1; P.reload = P.swap = P.drawing = P.low = P.want = P.goal = P.spring = 0; P.grounded = true; P.go('run'); P.punch = { x: 0, y: 0 }; P.reach = null; P.heat = 0; this.heal.restore(this.saved); eng.face(yaw); eng.snap(); }
   alarm() { const P = this.eng.player; for (const f of this.eng.foes) if (f.dead <= 0) f.hear(P.p, false, true); }
   /* hits: how many pellets of one shot; again: somebody else was hit by the same shot already */
-  hitEnemy(damage, weapon, far, head, hits = 1, again = false) {
-    const { eng } = this, e = eng.enemy; if (this.t < 0 || this.over || e.dead > 0) return; if (!again) { this.fired++; this.landed++; } this.alarm(); if (head) this.heads++; if (wound(e, damageOf(weapon, head, far) * hits, eng.player.sort).broke) eng.emit('crack', { at: { ...e.p } }); if (e.hp <= 0) this.fell(e, head);
+  hitEnemy(damage, weapon, far, head, hits = 1, again = false, sort = this.eng.player.sort) {
+    const { eng } = this, e = eng.enemy; if (this.t < 0 || this.over || e.dead > 0) return; if (!again) { this.fired++; this.landed++; } this.alarm(); if (head) this.heads++; if (wound(e, damageOf(weapon, head, far) * hits, sort).broke) eng.emit('crack', { at: { ...e.p } }); if (e.hp <= 0) this.fell(e, head);
   }
   /* the baton has met somebody. No shot: hits and misses stay what they were, and only he knows of it */
   clubbed(e, dir) {
@@ -83,6 +83,8 @@ export class Fight extends Mode {
   fell(e, head = false) {
     const { eng } = this; e.dead = .7; e.down = 1; e.burst = 0; this.kills++; this.time += this.t - (e.met ?? this.t); eng.emit('kill', { at: { ...e.p }, head });
   }
+  /* a bullet that took its time (engine.js): the shot was counted as a miss when it left */
+  arrived() { if (this.t >= 0 && !this.over) this.landed++; }
   missed() { if (this.t < 0 || this.over) return; this.fired++; this.alarm(); }
   get clock() { return Math.max(0, this.t); }
   result() { const P = this.eng.player, { deaths, taken, kills, fired, landed, heads } = this; return { ...super.result(), deaths, taken: Math.round(taken), kills, fired, landed, heads, blows: this.blows, reloads: P.reloads, quicks: P.quicks, used: this.heal.used, healed: Math.round(this.heal.healed), pace: kills ? this.time / kills : null }; }

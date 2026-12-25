@@ -66,7 +66,7 @@ export const QUICK = .65;                      // a reload with rounds left take
    the guns of the rooms have theirs in combat.js. The pistol is an estimate, for both. Crouched every cone is narrower, aimed or not. */
 export const HIP = { smg: .024, pistol: .024 };
 export const LOOSE = { move: .4, air: .5, heat: .5, most: 1.58, crouch: .8, zoomed: 3, closed: .92, cool: 3.2 };   // shares of the hip cone, all together never more than `most` times it; times the aimed cone in a long burst; `ads` at which it is closed; heat lost per second
-export const spreadOf = P => { const w = P.arms[P.weapon]; if (!w.hip) return 0; const low = P.crouched ? LOOSE.crouch : 1, hip = w.hip * low * Math.min(LOOSE.most, 1 + LOOSE.move * Math.min(1.4, P.speed / FEEL.jog) + (P.grounded ? 0 : LOOSE.air) + LOOSE.heat * P.heat); return lerp(hip, w.aimed * low * (1 + LOOSE.zoomed * P.heat), smooth(0, LOOSE.closed, P.ads)); };
+export const spreadOf = P => { const w = P.arms[P.weapon]; if (!w.hip) return 0; const low = lerp(1, LOOSE.crouch, clamp(P.low, 0, 1)), hip = w.hip * low * Math.min(LOOSE.most, 1 + LOOSE.move * Math.min(1.4, P.speed / FEEL.jog) + (P.grounded ? 0 : LOOSE.air) + LOOSE.heat * P.heat); return lerp(hip, w.aimed * low * (1 + LOOSE.zoomed * P.heat), smooth(0, LOOSE.closed, P.ads)); };
 /* The reload as the reticle shows it: `part` 0…1 is full in the very step in which a shot is possible again, then `since` counts
    the seconds of the sign that says so. Null as soon as something breaks the reload off (a swap, an item, a new start). */
 export const READY = .3;

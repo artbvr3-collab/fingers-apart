@@ -10,14 +10,19 @@ import { club } from './melee.js';
 import { clamp, lerp, wrap, RAD } from './util.js';
 
 export const STEP = 1 / 240;
+/* The way of a bullet. Under a roof and on its first FREE metres it is there at once; under the open sky (`level.sky`) every metre beyond that takes
+   time, by the `speed` of the gun, so far away one has to aim ahead of whoever runs. From there on it falls as well (the owner's
+   wish): the reticle is true up to FREE metres, farther away one aims higher. DROP: metres a second squared, about the gravity of a jump and twice that of
+   the earth, or in a yard of 60 m nobody would see it. LONG: where a bullet is lost; BACK: metres before a step of it from where that step is looked at */
+export const FREE = 20, DROP = 20; const LONG = 120, BACK = .5;
 const LOOK_UP = 62 * RAD, LOOK_DOWN = -58 * RAD;
 
 export class Engine {
-  constructor(settings) { setCover(null); setLevel(null); this.level = null; this.foes = null; this.flock = null; this.s = settings; this.player = new Player(); this.enemy = null; this.mode = null; this.left = 0; this.events = []; this.tolerance = .4; this.on = false; this.valid = false; this.snap(); }
+  constructor(settings) { setCover(null); setLevel(null); this.level = null; this.foes = null; this.flock = null; this.s = settings; this.player = new Player(); this.enemy = null; this.mode = null; this.left = 0; this.events = []; this.tolerance = .4; this.on = false; this.valid = false; this.bullets = []; this.snap(); }
   emit = (name, data) => { this.events.push({ name, ...data }); };
   snap() { const { p, eye, dip, ads, side, punch, wide } = this.player, e = this.enemy, reach = this.player.reach; this.prev = { p: { ...p }, eye, dip, ads, side, wide, punch: { ...punch }, reach: reach && { ...reach }, e: e && { ...e.p }, ref: e }; for (const f of this.foes || this.flock || []) f.was = { ...f.p }; }
   /* for a mode with a place of its own and several enemies (`foes`) instead of one */
-  enter(level) { this.level = level; this.foes = []; setLevel(level); this.snap(); }
+  enter(level) { this.level = level; this.foes = []; this.bullets = []; setLevel(level); this.snap(); }
   /* `flock`: several balls in the pool, for a mode that wants more than one target there; `enemy` is then the one the reticle is on or nearest to */
   face(yaw) { this.facing = yaw; }
 
@@ -44,6 +49,7 @@ export class Engine {
     const room = this.level?.camera; if (room) follow(P, cast, room, h);
     this.cam = cameraOf(this.player, cast, room); this.foes ? this.lookAll() : this.flock ? this.lookFlock() : this.look(); if (this.on && !this.level) P.quiet = 0;   // on a target the gun stays up; not in a building, where that would tell of somebody unseen
     if (shot) { this.shoot(); P.recoil(); }
+    if (this.bullets.length) this.flying(h);
     this.mode?.step(h, alive ? P.heard : []);   // a double press of crouch arrives as `roll`
   }
   depth() { const c = this.cam, e = this.enemy; if (this.valid && this.gap < 3) return Math.max(3, Math.hypot(e.p.x - c.x, e.p.z - c.z)); return clamp(cast(c.x, c.y, c.z, c.f.x, c.f.y, c.f.z, 14), 3, 14); }
@@ -76,13 +82,13 @@ export class Engine {
     this.enemy = best; this.valid = !!best && up;
   }
   /* would a bullet along `f` hit this one? With several enemies the way to it has to be free as well */
-  onRay(e, f) {
-    const c = this.cam, { p, shape } = e, near = shape.r + this.tolerance, d = rayToPost(c, f, p.x, p.y + shape.from, p.y + shape.to, p.z); if (!this.foes && !this.flock) return this.valid && d < near;
+  onRay(e, f, c = this.cam) {
+    const { p, shape } = e, near = shape.r + this.tolerance, d = rayToPost(c, f, p.x, p.y + shape.from, p.y + shape.to, p.z); if (!this.foes && !this.flock) return this.valid && d < near;
     const run = (p.x - c.x) * f.x + (p.y + shape.mid - c.y) * f.y + (p.z - c.z) * f.z; return !(e.dead > 0) && run > 0 && d < near && cast(c.x, c.y, c.z, f.x, f.y, f.z, run) > run - shape.r - .05;
   }
   /* the head, for those who have one (`skull`): no forgiveness here */
-  headOn(e, f) {
-    const c = this.cam, q = e.skull; if (!q || e.dead > 0) return false; const x = q.x - c.x, y = q.y - c.y, z = q.z - c.z, run = x * f.x + y * f.y + z * f.z;
+  headOn(e, f, c = this.cam) {
+    const q = e.skull; if (!q || e.dead > 0) return false; const x = q.x - c.x, y = q.y - c.y, z = q.z - c.z, run = x * f.x + y * f.y + z * f.z;
     return run > 0 && Math.hypot(x - f.x * run, y - f.y * run, z - f.z * run) < q.r && cast(c.x, c.y, c.z, f.x, f.y, f.z, run) > run - q.r;
   }
   /* the bullet: along the look, or somewhere in the cone of a weapon that has one */
@@ -90,26 +96,54 @@ export class Engine {
     const c = this.cam, P = this.player, n = P.weapon, w = P.arms[n], wide = spreadOf(P), away = e => Math.hypot(e.p.x - c.x, e.p.z - c.z); let f = c.f, hit = this.on; if (w.pellets) return this.scatter(n, w, wide, away);
     if (wide || this.level?.clouds?.length) { if (wide) f = stray(f, wide, this.mode.rand);   // smoke stops looks, not bullets
       const best = this.first(f, away); hit = !!best; if (best) this.enemy = best; }
+    if (this.launch(f, hit ? this.enemy : null, { n, sort: P.sort })) { const { far } = this.bullets.at(-1); this.emit('shot', { hit: false, head: false, shield: false, indoors: true, dud: false, weapon: n, every: w.every, last: !P.ammo[n], kill: false, to: this.point(f, far), from: this.point(f, this.bullets.at(-1).s) }); this.mode.missed?.(n); return; }
     const e = this.enemy, head = hit && this.headOn(e, f), far = hit ? away(e) : Math.min(60, cast(c.x, c.y, c.z, f.x, f.y, f.z, 60));
     this.emit('shot', { hit, head, shield: hit && e.shield > 0, indoors: !!this.level, dud: hit && e.gun !== undefined && e.gun !== n, weapon: n, every: w.every, last: !P.ammo[n], kill: false, to: head ? { x: e.skull.x - f.x * e.skull.r, y: e.skull.y, z: e.skull.z - f.z * e.skull.r } : hit ? this.spot(far, f) : { x: c.x + f.x * far, y: c.y + f.y * far, z: c.z + f.z * far } });
     if (hit) { e.hit(f, w.damage); this.mode.hitEnemy?.(w.damage, n, far, head); } else this.mode.missed?.(n);
   }
   /* whom a bullet along `f` meets */
-  first(f, away) { let best = null; for (const e of this.foes || this.flock || [this.enemy]) if (e && (this.onRay(e, f) || this.headOn(e, f)) && (!best || away(e) < away(best))) best = e; return best; }
+  first(f, away, c = this.cam, among = this.foes || this.flock || [this.enemy]) { let best = null; for (const e of among) if (e && (this.onRay(e, f, c) || this.headOn(e, f, c)) && (!best || away(e) < away(best))) best = e; return best; }
+  point(f, s, c = this.cam) { return { x: c.x + f.x * s, y: c.y + f.y * s, z: c.z + f.z * s }; }
+  /* does this bullet have a way ahead that takes time? Then it is on it from here on; whoever it would meet before that is met at once.
+     `load`: what all pellets of a shot share. Whom it meets is decided when it gets there, not now */
+  launch(f, e, load) {
+    const { sky } = this.level || {}; if (!sky) return false; const { x, y, z } = this.cam, c = { x, y, z }, end = e ? Math.hypot(e.p.x - x, e.p.y - y, e.p.z - z) - e.shape.r : cast(x, y, z, f.x, f.y, f.z, LONG);
+    for (let s = FREE; s < end; s++) { const q = this.point(f, s); if (sky(q.x, q.y, q.z)) { this.bullets.push({ c, f, s, from: s, t: 0, far: e ? cast(x, y, z, f.x, f.y, f.z, LONG) : end, load }); return true; } } return false;
+  }
+  /* where a bullet is `s` metres on its way: it falls for as long as it has been flying */
+  track({ c, f, s: now, t, load }, s) { const q = this.point(f, s, c), late = Math.max(0, t + (s - now) / this.player.arms[load.n].speed); q.y -= DROP / 2 * late * late; return q; }
+  /* the bullets on their way. Under a roof the rest of it takes no time. Pellets that meet somebody together count as one hit */
+  flying(h) {
+    const { enemy } = this, met = new Map(); this.bullets = this.bullets.filter(b => {
+      const { c, f, load } = b, w = this.player.arms[load.n], a = this.track(b, b.s), low = this.point(f, b.s, c).y - a.y, back = { x: a.x - f.x * BACK, y: a.y - f.y * BACK, z: a.z - f.z * BACK }; let to = b.s + w.speed * h, open; b.t += h;
+      while (to < LONG && !(open = (q => this.level.sky(q.x, q.y - low, q.z))(this.point(f, to, c)))) to += .5; b.s = to; const q = open ? this.track(b, to) : { ...this.point(f, to, c) }; if (!open) q.y -= low;
+      const along = e => (e.p.x - a.x) * f.x + (e.p.y + e.shape.mid - a.y) * f.y + (e.p.z - a.z) * f.z, long = Math.hypot(q.x - a.x, q.y - a.y, q.z - a.z), dir = { x: (q.x - a.x) / long, y: (q.y - a.y) / long, z: (q.z - a.z) / long }, run = cast(a.x, a.y, a.z, dir.x, dir.y, dir.z, long);
+      const near = this.foes.filter(e => { const s = along(e); return s > -.1 && s <= long; }), e = near.length ? this.first(dir, e => Math.hypot(e.p.x - a.x, e.p.z - a.z), back, near) : null;
+      if (e) { let m = met.get(load); if (!m) met.set(load, m = new Map()); m.set(e, [...m.get(e) || [], { c: back, f: dir, far: Math.hypot(e.p.x - c.x, e.p.z - c.z), on: Math.hypot(e.p.x - back.x, e.p.z - back.z) }]); return false; }
+      if (run < long - 1e-6) { this.emit('arrive', { hit: false, head: false, weapon: load.n, pellet: !!w.pellets, to: this.point(dir, run, a) }); return false; } return to < LONG;
+    });
+    for (const [load, all] of met) for (const [e, hits] of all) {
+      const w = this.player.arms[load.n], [{ c, f, far }] = hits, head = !w.pellets && this.headOn(e, f, c); this.enemy = e;
+      for (const q of hits) this.emit('arrive', { hit: true, head, weapon: load.n, pellet: !!w.pellets, to: head ? { x: e.skull.x - f.x * e.skull.r, y: e.skull.y, z: e.skull.z - f.z * e.skull.r } : this.spot(q.on, q.f, e, q.c) });
+      e.hit(f, w.damage * hits.length); if (!load.met) { load.met = true; this.mode.arrived?.(); } this.mode.hitEnemy?.(w.damage, load.n, far, head, hits.length, true, load.sort);
+    }
+    this.enemy = enemy;
+  }
   /* a load of shot: the pellets are spread evenly over the cone, turned by chance, so that luck decides little. One event for all of them (`more`:
      where the others went), one hit for everybody they met. The hand's breadth of forgiveness counts for a pellet as for a bullet */
   scatter(n, w, wide, away) {
-    const c = this.cam, { rand } = this.mode, turn = rand(), met = new Map(), to = []; for (let i = 0; i < w.pellets; i++) {
+    const c = this.cam, { rand } = this.mode, turn = rand(), met = new Map(), to = [], load = { n, sort: this.player.sort }; for (let i = 0; i < w.pellets; i++) {
       const q = [(turn + i * .618034) % 1, (i + rand()) / w.pellets], f = stray(c.f, wide, () => q.shift()), e = this.first(f, away), far = e ? away(e) : Math.min(60, cast(c.x, c.y, c.z, f.x, f.y, f.z, 60));
+      if (this.launch(f, e, load)) { const b = this.bullets.at(-1); to.push({ e: null, from: this.point(f, b.s), at: this.point(f, b.far) }); continue; }
       to.push({ e, at: e ? this.spot(far, f, e) : { x: c.x + f.x * far, y: c.y + f.y * far, z: c.z + f.z * far } }); if (e) met.set(e, (met.get(e) || 0) + 1);
     }
-    const list = [...met].sort((a, b) => b[1] - a[1]), e = list[0]?.[0], main = to.find(q => q.e === (e || null)); if (e) this.enemy = e;
-    this.emit('shot', { hit: !!e, head: false, shield: !!e && e.shield > 0, indoors: !!this.level, dud: false, weapon: n, every: w.every, last: !this.player.ammo[n], kill: false, to: main.at, more: to.filter(q => q !== main).map(q => ({ ...q.at, hit: !!q.e })) });
+    const list = [...met].sort((a, b) => b[1] - a[1]), e = list[0]?.[0], main = to.find(q => q.e === (e || null)); load.met = !!e; if (e) this.enemy = e;
+    this.emit('shot', { hit: !!e, head: false, shield: !!e && e.shield > 0, indoors: !!this.level, dud: false, weapon: n, every: w.every, last: !this.player.ammo[n], kill: false, to: main.at, from: main.from, more: to.filter(q => q !== main).map(q => ({ ...q.at, hit: !!q.e, from: q.from })) });
     if (!e) { this.mode.missed?.(n); return; } list.forEach(([q, hits], i) => { this.enemy = q; q.hit(c.f, w.damage * hits); this.mode.hitEnemy?.(w.damage, n, away(q), false, hits, i > 0); }); this.enemy = e;
   }
   /* where on the target the bullet lands: the point of the body nearest to the ray, on the side of the camera */
-  spot(far, f = this.cam.f, e = this.enemy) {
-    const c = this.cam, { r, from, to } = e.shape, x = c.x + f.x * far, y = c.y + f.y * far, z = c.z + f.z * far, my = clamp(y, e.p.y + from, e.p.y + to);
+  spot(far, f = this.cam.f, e = this.enemy, c = this.cam) {
+    const { r, from, to } = e.shape, x = c.x + f.x * far, y = c.y + f.y * far, z = c.z + f.z * far, my = clamp(y, e.p.y + from, e.p.y + to);
     let dx = x - e.p.x, dy = y - my, dz = z - e.p.z; const d = Math.hypot(dx, dy, dz), k = Math.min(1, r * .8 / (d || 1)), deep = Math.sqrt(Math.max(0, r * r - (d * k) ** 2)); return { x: e.p.x + dx * k - f.x * deep, y: my + dy * k, z: e.p.z + dz * k - f.z * deep };
   }
   /* the state between two steps, for a picture without jitter */

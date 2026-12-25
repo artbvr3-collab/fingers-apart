@@ -41,6 +41,7 @@ const tread = e => (.7 + .3 * Math.min(1, e.speed / 5.3)) * (e.own ? .7 : 2.4 * 
 const SOUND = {
   step: e => { const g = tread(e), [f, t] = TREAD[e.on]; hiss(f, 1.2, t, .5 * g); tone(e.on === 'metal' ? 520 : 130, e.on === 'metal' ? 470 : 60, t, .16 * g, 'triangle'); },
   /* a crack, a body and a tail; a hit adds a dry knock of its own right behind it */
+  arrive: e => knock(e),   // the hit of a bullet that took its time
   shot: e => { const p = e.weapon; hiss(5200, .7, .025, .8); hiss(p ? 1300 : 1900, .5, p ? .16 : .09, p ? 1.1 : .7, 0, 'lowpass'); tone(p ? 190 : 230, 42, p ? .17 : .09, p ? 1 : .6, 'triangle'); if (p && e.every > .6) { tone(95, 30, .32, .9); hiss(260, .5, .5, .35, .02, 'lowpass'); } hiss(600, .5, p ? .34 : .16, .16, .03); knock(e); },
   reload: () => { hiss(3200, 4, .05, .4); hiss(2500, 4, .06, .4, .22); }, empty: () => { hiss(4200, 6, .03, .7); tone(900, 700, .03, .15, 'square'); }, loaded: () => hiss(3800, 5, .05, .5), swap: () => { hiss(1800, 3, .08, .35); hiss(3000, 5, .04, .35, .16); },
   jump: () => hiss(700, 1, .12, .25), land: () => hiss(260, 1, .1, .5), climb: e => { hiss(600, .8, .16, .35); if (e.tall) hiss(420, .8, .3, .35, e.time * .45); }, vault: () => { hiss(600, .8, .16, .35); hiss(380, 1, .14, .3, .12); }, roll: () => { hiss(420, .8, .32, .5); tone(120, 60, .12, .3, 'triangle', .1); }, slide: () => hiss(900, .7, .5, .4), crouch: () => hiss(500, 1, .12, .22), stand: () => hiss(650, 1, .13, .16), shoulder: () => hiss(1500, 2, .07, .22),
@@ -76,6 +77,7 @@ const REAL = {
   /* the boots of the others are a little heavier; far away a step is duller */
   step: e => files.hit('step-' + e.on, { at: e.at, gain: tread(e), rate: e.own ? 1.03 : .95, vary: .05, low: e.own ? 0 : 16000 / (1 + e.far / 12) }),
   /* the quick pistol of the other modes is the same gun with a lighter round */
+  arrive: e => { struck(e); return true; },
   shot: e => { if (!files.hit(SHOTS[e.weapon], e.weapon && e.every < .6 ? { rate: 1.3, gain: .55, line: 'own' } : { line: 'own' })) return false; if (e.weapon) hiss(5200, .7, e.every < .6 ? .025 : .012, .5); if (e.weapon === ANVIL && e.every > .6 && !e.last) files.hit('empty', { gain: .3, delay: COCK, hold: true }); if (e.weapon === TORO && !e.last) files.hit('toro-pump', { delay: PUMP.from, hold: true }); struck(e); return true; },
   /* a shot fills a hall: from the other end of a room it is hardly quieter, only duller; it gets quiet beyond that */
   foeShot: e => files.hit(SHOTS[e.weapon], { at: e.at, line: 'foe' + e.weapon, gain: .85 / (1 + (e.far / 22) ** 1.5), low: 16000 / (1 + e.far / 14) }),

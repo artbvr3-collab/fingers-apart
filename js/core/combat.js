@@ -1,7 +1,7 @@
 /* What a bullet does in the rooms: one table of weapons and one rule of damage, for the player and for the enemies.
    The numbers are those of ARC Raiders: Stitcher, Anvil, Il Toro and Ferro at level I, 100 health and a medium shield; only the magazine
    of the Stitcher (there 20), its reload (there 3 s) and its wide cone are the owner's (2026-12-24), and since 2026-12-25 a narrower
-   cone of the Stitcher and of Il Toro and a faster reload of the Ferro (there 2.88 s). They never
+   cone of the Stitcher and of Il Toro (twice) and a faster reload of the Ferro (there 2.88 s). They never
    depend on the difficulty; a harder fight comes from how the enemies shoot and move (foeTune in foe.js). */
 import { HIP } from './player.js';
 import { clamp } from './util.js';
@@ -12,12 +12,13 @@ export const STITCHER = 0, ANVIL = 1, TORO = 2, FERRO = 3;
    aside and does not come back by itself (`stay`); it loads round by round, `rounds`: seconds to the first, each further one, and the cylinder shut after the last. The rest is
    ours: aimed, heat (how much a shot opens the cone) and calm (how much of that is lost in a second).
    pellets: so many leave at once, `damage` is that of one; fade: all of it up to `full` metres, the share `least` from `far` on; toss: how
-   much of the picture of the recoil (recoil.js) a long gun gets; pump: it is racked by hand after a shot. Sources: notes/weapons.md */
+   much of the picture of the recoil (recoil.js) a long gun gets; pump: it is racked by hand after a shot; speed: metres a second of the bullet
+   under the open sky, beyond FREE (engine.js). Sources: notes/weapons.md */
 export const GUNS = [
-  { name: 'Stitcher', mag: 30, every: 60 / 680, auto: true, damage: 6.5, head: 1.75, reload: 2.2, kick: .0062, side: .0035, hip: .034, aimed: .011, heat: .38 },
-  { name: 'Anvil', mag: 6, every: 60 / 40, auto: false, damage: 40, head: 2.5, reload: 5.63, rounds: { first: 1.93, each: .7, shut: .2 }, kick: .103, side: .003, stay: true, jolt: true, hip: HIP.pistol, aimed: .001, heat: 1, calm: 1 },
-  { name: 'Il Toro', mag: 5, every: 60 / 38, auto: false, damage: 7, pellets: 9, head: 1, fade: { full: 6, far: 20, least: .5 }, reload: 5.02, rounds: { first: 1.7, each: .7, shut: .52 }, kick: .07, side: .006, stay: true, jolt: true, toss: .34, pump: true, hip: .058, aimed: .040, heat: 0 },
-  { name: 'Ferro', mag: 1, every: 1.4, auto: false, damage: 40, head: 2.5, reload: 2.2, kick: .08, side: .004, stay: true, jolt: true, toss: .28, hip: .045, aimed: .0006, heat: 0 },
+  { name: 'Stitcher', mag: 30, every: 60 / 680, auto: true, damage: 6.5, head: 1.75, reload: 2.2, kick: .0062, side: .0035, hip: .029, aimed: .0093, heat: .38, speed: 140 },
+  { name: 'Anvil', mag: 6, every: 60 / 40, auto: false, damage: 40, head: 2.5, reload: 5.63, rounds: { first: 1.93, each: .7, shut: .2 }, kick: .103, side: .003, stay: true, jolt: true, hip: HIP.pistol, aimed: .001, heat: 1, calm: 1, speed: 160 },
+  { name: 'Il Toro', mag: 5, every: 60 / 38, auto: false, damage: 7, pellets: 9, head: 1, fade: { full: 6, far: 20, least: .5 }, reload: 5.02, rounds: { first: 1.7, each: .7, shut: .52 }, kick: .07, side: .006, stay: true, jolt: true, toss: .34, pump: true, hip: .049, aimed: .034, heat: 0, speed: 110 },
+  { name: 'Ferro', mag: 1, every: 1.4, auto: false, damage: 40, head: 2.5, reload: 2.2, kick: .08, side: .004, stay: true, jolt: true, toss: .28, hip: .045, aimed: .0006, heat: 0, speed: 260 },
 ];
 /* the two guns somebody carries, out of the settings */
 export const slotsOf = s => { const one = (v, or) => Number.isInteger(v) && GUNS[v] ? v : or, a = one(s?.gun1, STITCHER), b = one(s?.gun2, ANVIL); return a === b ? [a, a === ANVIL ? STITCHER : ANVIL] : [a, b]; };

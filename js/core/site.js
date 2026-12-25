@@ -36,6 +36,8 @@ const box = (kind, x0, v0, x1, v1, y0, y1, more) => ({ x0: Math.min(x0, x1), x1:
 /* rectangles without a rectangle */
 const minus = (list, [a, b, c, d]) => list.flatMap(([x0, v0, x1, v1]) => { if (a >= x1 || c <= x0 || b >= v1 || d <= v0) return [[x0, v0, x1, v1]]; const l = Math.max(x0, a), r = Math.min(x1, c); return [[x0, v0, l, v1], [r, v0, x1, v1], [l, v0, r, b], [l, d, r, v1]].filter(q => q[2] - q[0] > .001 && q[3] - q[1] > .001); });
 const tall = { door: [0, SIZE.doorHigh], under: [0, SIZE.under], window: [SIZE.low, SIZE.windowHigh] };
+/* is there nothing but the sky over this point? Null for a plan that is all indoors */
+const outside = ({ air, roofs }) => air ? (x, y, z) => x > air[0] && x < air[2] && -z > air[1] && -z < air[3] && !roofs.some(([a, b, c, d, top]) => top >= y && x > a - T && x < c + T && -z > b - T && -z < d + T) : null;
 const openings = plan => plan.holes.map(([id, wall, a, b, from, to, o = {}]) => { const kind = o.kind || 'door', y = o.y || 0, [y0, y1] = o.tall || tall[kind]; return { id, wall, a, b, from, to, kind, y, y0: y + y0, y1: y + y1, gate: !!o.gate || plan.optional.includes(id) }; });
 
 function walls(solid, list, holes) {
@@ -83,7 +85,7 @@ export function site(plan, rand = null) {
   if (rand) { const pool = [...plan.optional]; for (let n = 0; n < plan.shut && pool.length;) { const g = gate(pool.splice(Math.floor(rand() * pool.length), 1)[0]); if (ways[g.from] <= WAYS || ways[g.to] <= WAYS) continue; ways[g.from]--; ways[g.to]--; g.open = false; g.k = 0; n++; } }
 
   const zones = plan.zones.map(z => ({ ...z, y: z.y || 0, at: { x: z.at[0], y: z.y || 0, z: -z.at[1] }, spots: z.spots.map(s => spotOf(z, s)), doors: holes.filter(h => h.from === z.id || h.to === z.id).map(h => { const [axis, at] = h.wall.split(' '); return axis === 'v' ? { x: (h.a + h.b) / 2, y: h.y, z: -at } : { x: +at, y: h.y, z: -(h.a + h.b) / 2 }; }).concat((z.doors || []).map(([x, v]) => ({ x, y: z.y, z: -v }))), clear: false }));
-  const { bounds } = plan, level = { place: plan.id, plan, base: BASE, bounds, solid, ramps, index: new Index(solid, bounds), shut: [], gates, holes, zones, loot: [], chests, camera: { ...CAMERA, rise: true }, lamps: hang(plan.lamps), high: plan.high, dug, checkpoints: plan.checkpoints.map(([x, v, y]) => ({ x, y, z: -v })) };
+  const { bounds } = plan, level = { place: plan.id, plan, base: BASE, bounds, solid, ramps, index: new Index(solid, bounds), shut: [], gates, holes, zones, loot: [], chests, camera: { ...CAMERA, rise: true }, lamps: hang(plan.lamps), high: plan.high, dug, sky: outside(plan), checkpoints: plan.checkpoints.map(([x, v, y]) => ({ x, y, z: -v })) };
   close(level); return level;
 }
 /* takes the gates as they stand now */

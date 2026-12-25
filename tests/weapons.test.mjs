@@ -1,7 +1,7 @@
 /* node --test tests/weapons.test.mjs   the four guns: which two are carried, cones, the shotgun, the rifle, reloads broken off. No Chrome. */
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { Engine } from '../js/core/engine.js';
+import { Engine, FREE, DROP } from '../js/core/engine.js';
 import { Rooms } from '../js/modes/rooms.js';
 import { harm } from '../js/modes/versus.js';
 import { Foe } from '../js/core/foe.js';
@@ -35,9 +35,12 @@ test('other guns chosen during a run come at once; one that stays in the hand is
 test('crouched every gun is a little more exact, from the hip and aimed', () => {
   for (const gun of [STITCHER, ANVIL, TORO, FERRO]) for (const held of [{}, { aim: true }]) { const e = hall(gun), P = e.player; go(e, .6, { held }); const up = spreadOf(P); go(e, .6, { held, pressed: ['slide'] }); assert.ok(P.crouched); const k = spreadOf(P) / up; assert.ok(k > .7 && k < .9, `${GUNS[gun].name}: ${k}`); }
 });
+test('going down the cone closes little by little, as the circle shows it', () => {
+  const e = hall(TORO), P = e.player, seen = [spreadOf(P)]; go(e, .6, { pressed: ['slide'] }, () => seen.push(spreadOf(P))); assert.ok(new Set(seen.map(v => v.toFixed(4))).size > 8); seen.forEach((v, i) => assert.ok(!i || v <= seen[i - 1] + 1e-9)); assert.ok(Math.abs(seen.at(-1) / seen[0] - .8) < .001);
+});
 test('the Stitcher is for near and middle distances: a burst holds at 10 m and scatters at 25 m, aimed as well', () => {
   const share = (far, held) => { let n = 0, hit = 0; for (let s = 1; s < 9; s++) { const e = hall(STITCHER, {}, s), P = e.player; go(e, .6, { held }); const f = stand(e, far); f.hp = 1e9; e.events = []; for (let i = 0; i < 360; i++) { P.punch.x = P.punch.y = 0; aim(e, f); e.frame(H, { ...idle, held: { ...held, fire: true } }); } n += shots(e).length; hit += shots(e).filter(q => q.hit).length; } return hit / n; };
-  const near = share(6, {}), hip = share(15, {}), aimed = share(10, { aim: true }), far = share(25, { aim: true }); assert.ok(near > .95 && aimed > .9, `${near} ${aimed}`); assert.ok(hip < .75 && far < .75 && far > .35, `${hip} ${far}`);
+  const near = share(6, {}), hip = share(15, {}), aimed = share(10, { aim: true }), far = share(25, { aim: true }); assert.ok(near > .95 && aimed > .9, `${near} ${aimed}`); assert.ok(hip < .82 && far < .82 && far > .4, `${hip} ${far}`);
 });
 test('Il Toro: nine pellets, one event and one shot in the numbers, three loads for somebody with a shield, two without', () => {
   const kill = shield => { const e = hall(TORO), P = e.player, f = stand(e, 3); f.shield = shield; let n = 0; while (!(f.dead > 0) && n < 9) { aim(e, f); P.cool = 0; go(e, H, fire); go(e, .3); P.pitch = 0; n++; } return [n, e]; };
@@ -46,7 +49,7 @@ test('Il Toro: nine pellets, one event and one shot in the numbers, three loads 
 });
 test('Il Toro: half of the damage is lost on the way, and few pellets get far', () => {
   assert.deepEqual([0, 6, 13, 20, 60].map(d => damageOf(TORO, false, d)), [7, 7, 5.25, 3.5, 3.5]); for (const gun of [STITCHER, ANVIL, FERRO]) assert.equal(damageOf(gun, false, 50), GUNS[gun].damage);
-  const cost = far => { let sum = 0; for (let s = 1; s < 21; s++) { const e = hall(TORO, {}, s); go(e, .6, { held: { aim: true } }); const f = stand(e, far); f.hp = 1000; f.shield = 0; aim(e, f); go(e, H, { ...fire, held: { fire: true, aim: true } }); sum += 1000 - f.hp; } return sum / 20; }; const [a, b, c] = [4, 10, 25].map(cost); assert.ok(a > 60 && b < 56 && b > 40 && c < 16, `${a} ${b} ${c}`);
+  const cost = far => { let sum = 0; for (let s = 1; s < 21; s++) { const e = hall(TORO, {}, s); go(e, .6, { held: { aim: true } }); const f = stand(e, far); f.hp = 1000; f.shield = 0; aim(e, f); go(e, H, { ...fire, held: { fire: true, aim: true } }); sum += 1000 - f.hp; } return sum / 20; }; const [a, b, c] = [4, 10, 25].map(cost); assert.ok(a > 60 && b < 56 && b > 44 && c < 20, `${a} ${b} ${c}`);
 });
 test('Il Toro: one load can meet two people, walls stop it, a miss is a miss', () => {
   const e = hall(TORO), a = stand(e, 6, -.45), b = stand(e, 6, .45); a.hp = b.hp = 1e9; a.shield = b.shield = 0; aim(e, { p: { x: 0, z: -96 } }); go(e, H, fire); assert.ok(a.hp < 1e9 && b.hp < 1e9); assert.deepEqual([e.mode.fired, e.mode.landed], [1, 1]);
@@ -64,6 +67,36 @@ test('the pump goes back once between two shots and once after a reload from emp
 test('Ferro: one round, exact when aimed, hits like the Anvil; empty it only clicks until the reload is pressed', () => {
   const e = hall(FERRO), P = e.player; go(e, .6, { held: { aim: true } }); const f = stand(e, 40); aim(e, f); go(e, H, { held: { aim: true, fire: true }, pressed: ['fire'] }); assert.equal(f.shield, SHIELD - 40); go(e, 1.6); assert.deepEqual([P.ammo[FERRO], P.reload], [0, 0]); go(e, .1, fire); assert.ok(e.events.some(q => q.name === 'empty')); assert.equal(P.shots, 1);
   go(e, .01, { pressed: ['reload'] }); let t = .01; while (P.shots < 2 && t < 4) { e.frame(H, { ...idle, held: { fire: true }, pressed: ['fire'] }); t += H; } assert.ok(Math.abs(t - GUNS[FERRO].reload) < .03, `${t}`); assert.equal(damageOf(FERRO, true), 100);
+});
+/* the same hall without a roof: `sky` says where */
+const yard = (gun, sky = () => true, seed) => { const e = hall(gun, {}, seed); e.level.sky = sky; go(e, .6, { held: { aim: true } }); e.events = []; return e; }, trigger = { held: { aim: true, fire: true }, pressed: ['fire'] };
+/* aims so much higher that the bullet lands where the dot would be without a drop */
+const over = (e, f, gun) => { aim(e, f); const far = Math.hypot(f.p.x - e.cam.x, f.p.z - e.cam.z); e.player.pitch += DROP / 2 * (Math.max(0, far - FREE) / GUNS[gun].speed) ** 2 / far; };
+const landed = e => e.events.filter(q => q.name === 'arrive'), wait = (e, f) => { let t = 0; const had = f.hp + f.shield; while (f.hp + f.shield === had && t < 2) { go(e, H, { held: { aim: true } }); t += H; } return t; };
+test('under the open sky a bullet takes time beyond the first metres, more the farther it is, and arrives once', () => {
+  for (const gun of [STITCHER, ANVIL, FERRO]) {
+    const near = yard(gun), a = stand(near, FREE - 3); aim(near, a); go(near, H, trigger); assert.ok(a.shield < SHIELD, 'near: at once'); assert.equal(near.bullets.length, 0);
+    const times = [35, 55].map(far => { const e = yard(gun), f = stand(e, far); over(e, f, gun); go(e, H, trigger); assert.equal(f.shield, SHIELD, 'not there yet'); assert.equal(shots(e)[0].hit, false); assert.deepEqual([e.mode.fired, e.mode.landed], [1, 0]); const t = wait(e, f), way = far - FREE; assert.ok(Math.abs(t - way / GUNS[gun].speed) < .03, `${GUNS[gun].name} ${far} m: ${t}`); assert.deepEqual([e.mode.fired, e.mode.landed, landed(e).length, landed(e)[0].hit, e.bullets.length], [1, 1, 1, true, 0]); return t; });
+    assert.ok(times[1] > times[0] * 2 && times[1] < .3, `${times}`);
+  }
+});
+test('indoors nothing has changed: under a roof every bullet is there at once, and a plan without open sky has none that fly', () => {
+  for (const sky of [null, () => false]) { const e = yard(ANVIL, sky), f = stand(e, 50); aim(e, f); go(e, H, trigger); assert.equal(f.shield, SHIELD - 40); assert.equal(shots(e)[0].hit, true); assert.equal(e.bullets.length, 0); }
+  const e = yard(ANVIL, (x, y, z) => z > -120), f = stand(e, 60); aim(e, f); go(e, H, trigger); const t = wait(e, f); assert.ok(Math.abs(t - 10 / GUNS[ANVIL].speed) < .03, `only the ten metres in the open cost time: ${t}`);
+});
+test('far away one aims ahead of a runner; a wall on the way stops the bullet, and a new start takes it away', () => {
+  const run = lead => { const e = yard(ANVIL), f = stand(e, 55), v = 5, t = (55 - FREE) / GUNS[ANVIL].speed; f.step = h => { f.p.x += v * h; }; aim(e, { p: { x: lead * v * t, z: f.p.z } }); go(e, H, trigger); go(e, .5); return f.shield < SHIELD; }; assert.equal(run(0), false); assert.equal(run(1), true);
+  const e = yard(FERRO), f = stand(e, 50); e.level.solid.push({ x0: -9, x1: 9, z0: -130, z1: -129.8, y0: -1, y1: 4 }); aim(e, f); go(e, H, trigger); go(e, .4); assert.equal(f.shield, SHIELD); assert.deepEqual(landed(e).map(q => q.hit), [false]); assert.ok(Math.abs(landed(e)[0].to.z + 129.8) < .3); assert.deepEqual([e.mode.fired, e.mode.landed], [1, 0]);
+  const again = yard(ANVIL); stand(again, 55); go(again, H, trigger); assert.equal(again.bullets.length, 1); again.mode.stand({ x: 0, y: 0, z: -90 }, 0); assert.equal(again.bullets.length, 0);
+});
+test('a bullet falls on its way: the reticle is true up to the first metres, then it lands lower, the slower the gun the more', () => {
+  const low = (gun, far) => { const e = yard(gun); e.level.solid.push({ x0: -30, x1: 30, z0: -91 - far, z1: -90 - far, y0: -20, y1: 20 }); e.player.arms = GUNS.map(g => ({ ...g, hip: 1e-9, aimed: 1e-9, pellets: 0 })); e.player.pitch = 0; go(e, H); const { y } = e.cam; go(e, H, trigger); const s = shots(e)[0]; go(e, 1); return y - (landed(e)[0] || s).to.y; };
+  for (const gun of [STITCHER, ANVIL, TORO, FERRO]) { assert.ok(Math.abs(low(gun, FREE - 4)) < 1e-6, 'near: none'); for (const far of [35, 55]) { const e = yard(gun), want = DROP / 2 * ((far + e.cam.z + 90 - FREE) / GUNS[gun].speed) ** 2, is = low(gun, far); assert.ok(Math.abs(is - want) < want * .06 + .01, `${GUNS[gun].name} at ${far} m: ${is}, ${want}`); } }
+  assert.ok(low(TORO, 55) > low(STITCHER, 55) && low(STITCHER, 55) > low(FERRO, 55) * 2); assert.ok(low(STITCHER, 40) > .15 && low(STITCHER, 55) < 1);
+  const head = up => { const e = yard(FERRO), f = stand(e, 55); f.skull ??= { x: 0, y: 1.55, z: f.p.z, r: .14 }; aim(e, f); const far = Math.hypot(f.skull.x - e.cam.x, f.skull.z - e.cam.z); e.player.pitch = Math.atan2(f.skull.y - e.cam.y + up, far); go(e, H, trigger); go(e, .5); return !!landed(e)[0]?.head; }, need = DROP / 2 * ((55 - FREE) / GUNS[FERRO].speed) ** 2; assert.equal(head(0), false, 'the dot on the head hits lower'); assert.equal(head(need), true, 'aimed higher it is a head shot');
+});
+test('Il Toro in the open: the pellets of a shot are one hit in the numbers, and cost about what they cost at once', () => {
+  let slow = 0, quick = 0; for (let s = 1; s < 13; s++) { const cost = sky => { const e = yard(TORO, sky, s), f = stand(e, 26); f.hp = 1000; f.shield = 0; aim(e, f); go(e, H, trigger); go(e, 1); assert.ok(e.mode.fired === 1 && e.mode.landed <= 1); assert.equal(e.bullets.length, 0); return 1000 - f.hp; }; slow += cost(() => true); quick += cost(null); } assert.ok(Math.abs(slow / quick - 1) < .15, `${slow} ${quick}: the fall moves a pellet or two`);
 });
 test('the picture: the barrel of the rifle drops for the reload and comes back', () => {
   const e = hall(FERRO), P = e.player, pose = {}, turned = () => { const M = pose.bones, z = b => [2, 6, 10].map(i => M[b * 12 + i]), a = z(BONE.gun), b = z(BONE.mag); return Math.acos(Math.min(1, a.reduce((s, v, i) => s + v * b[i], 0))); }; P.ammo[FERRO] = 0; let most = 0; go(e, GUNS[FERRO].reload + .1, { pressed: ['reload'] }, () => { figure(P, P.p, H, pose); most = Math.max(most, turned()); }); assert.ok(most > .5); assert.ok(turned() < .001);
