@@ -1,6 +1,7 @@
 # The big levels: their world, their machines, how one is built
 
-Agreed with the owner on 2026-12-25 (T-552), on paper only: nothing of this is in the game yet. What is already there: `notes/big.md`.
+Agreed with the owner on 2026-12-25 (T-552). The first level built by it is the Freight Yard (`notes/yard.md`); both played it on 2026-12-26, and what they said is under
+"What the first play taught". What the big levels share: `notes/big.md`.
 This file is open to the owner. **Nothing about a secret level ever goes in here**, not even the idea of one.
 
 ## The world: forgotten automation (the owner's choice of three)
@@ -53,11 +54,27 @@ Fights
 13. After a hard part comes a quiet one: loot, a view, a shortcut. The way back after a knockdown is under a minute and does not lead through the same fight twice.
 14. Danger, reward and height go together: the best loot lies where one is seen best.
 
+After the first play (2026-12-26)
+15. The outline of a level is not a filled rectangle, and its middle is not an open yard with buildings round it. Whoever draws the way from memory draws a shape of its own.
+16. No emptiness: whoever crosses a place decides something on the way (which side, which height, now or later). A place that is only crossed gets smaller or goes.
+17. Whatever looks as if it could be used answers when it is tried, also when it is not needed yet: it says so. A lamp or a screen that is lit promises something.
+18. After the boss the next thing to do is as plain as the boss was: both see where to go without asking.
+
 Our sizes: a jump 1.15 m, a vault .5 to 1.3 m, **a climb up to 2.5 m** (so high cover is a way up, and a lock that is only a height needs more than 3.5 m), a sprint 5.3 m/s, the snap hook 20 m,
 a line without cover at most 35 m except where a sniper is the point.
 
 The snap hook goes almost anywhere within 20 m, so it is never handed out by the way: on a big level it is **found**, in a chest (owner, 2026-12-25), and before that nobody has it. From then on every place has to be
 thought through again with it: what it opens (roofs, galleries, a quick way over the yard) and what it must not open. Things that stop it are real: a closed roof, a shut gate, glass, gas, a weight on top of the goal; never an invisible wall.
+
+## What the first play taught (the owner and the friend, Freight Yard, 2026-12-26)
+- **The boss was very good**: the crane, the ballast, the shooting in between. Armour that only the place takes off stays the pattern; the next one needs an idea of its own.
+- **People were far too easy.** Equal health means that two Stitchers need less than a second for one of them (20 hits; the shield lets part of each through). Eleven on 9,200 m² are met one by one, seen first, and gone before
+  they answer. So a fight is made by people who are met together, from two sides, out of cover and awake. The sign was there before: walkers who never dodge or heal were knocked down only by the boss.
+- **The map felt like a square** with empty places one runs between. The brief had asked for just that: 100 x 100 m, a yard in the middle, buildings at the edges. The fourteen rules were kept and did not notice: hence 15 and 16.
+- **The loader was nothing**: slow, alone, met once, and two players kill it while it stands dazed once. A machine must outlast one opening, and come with something that uses the moment.
+- **Too few kinds**: two or three more were wanted, not twice as many enemies. The cutter and the repairer had been put off.
+- **Things that confused them**: a lit lever that did nothing yet (17), and what to do after the boss (18).
+- **A gap ran along the foot of every outer wall**, and no picture had shown it: they were taken from chosen places, inwards. A level is looked at from its whole way and at every wall, on both sides, and holes are looked for by a program.
 
 ## Hints
 Only when the players ask for one, never by themselves, however long they are stuck (owner, 2026-12-25: a hint that comes when one has nearly got it spoils the fun).
@@ -65,7 +82,7 @@ Only when the players ask for one, never by themselves, however long they are st
 ## How a map is built
 Eight stages, each with a check. A failed check goes back to the stage where the fault came in; it is not patched later. The examples are the trial level, the yard with the crane.
 
-1. **Passport.** One sentence: what we came for, what holds it, how we interfere, who answers. Several are written, the one least like the earlier maps is taken.
+1. **Passport.** One sentence: what we came for, what holds it, how we interfere, who answers. Several are written, each with an outline of the map, the one least like the earlier maps is taken.
    *Yard: the container lies buried and the crane has no power; we bring it to life, and the foreman comes out in a walking crane.*
 2. **How the place works.** What can be switched and what that changes on the map. Check: a program goes through every state: the goal can always be reached, nobody can lock themselves in, the puzzle cannot be bypassed (snap hook and climbs included).
    *Yard: power for two lines of four (floodlights, gates, crane, ventilation) and a few places for containers.*
@@ -80,10 +97,11 @@ Eight stages, each with a check. A failed check goes back to the stage where the
 7. **Balance and the blind test.** Bots play it many times; what is changed is where enemies stand, how well they aim, how hard they hit, and the supply; never how many there are, never their health. Then an agent without hints tries to understand the puzzle. If it cannot, the map is changed, no text is added.
 8. **Looks, sound, release.** Everything that can be switched has one colour of its own. Check: enemies can be read (`light.test.mjs`), 100 fps, a short second blind test. What the players say afterwards becomes a rule in this file.
 
-Checks that exist: ways, stuck enemies, light, frame times, a quarter of ammunition to spare. Missing: the walk through all states, the blind tester, a bot that uses levers and the hook, bots for two.
-A bot shows that a map can be finished, not that it is fun: the numbers are set after both have played the yard.
+Checks that exist: ways, stuck enemies, light, frame times, a quarter of ammunition to spare, the walk through all states, two walkers who use levers and the hook. Missing, and part of the brief for the second level
+(`plan-T-564.md`): fights measured one by one, holes in the picture, the blind tester.
+A bot shows that a map can be finished, not that it is fun.
 
 ## Our defaults, not confirmed by the owner yet
 - Machines warn only naturally: an engine is heard, lamps are seen, no signs on the screen.
 - One player down can be picked up by the other; both down: back to the last finished step.
-- How many knockdowns are right is open: three to five a level was our first guess, too soft for what the owner wants.
+- How many knockdowns are right is open: three to five a level was our first guess, too soft for what the owner wants. In the yard only the boss was hard.
