@@ -25,6 +25,10 @@ They do not shoot. Each one breaks one habit of the player. One or two at a time
 
 First version of the loader: cover does not break, it drives round it or hits it. Breaking cover, and crews and machines that hunt each other, are work of their own and can follow.
 
+## Hard, never by numbers (owner, 2026-12-25)
+Both players have finished Elden Ring and the like and want it hardcore, but not by a mass of enemies to shoot down. So it gets harder by who stands where, who
+works with whom and what the place does, never by more of the same. More than one foreign crew on a map; more places than the six of the first sketch of the yard, and some height.
+
 ## Hints
 Only when the players ask for one, never by themselves, however long they are stuck (owner, 2026-12-25: a hint that comes when one has nearly got it spoils the fun).
 
@@ -52,4 +56,4 @@ A bot shows that a map can be finished, not that it is fun: the numbers are set 
 ## Our defaults, not confirmed by the owner yet
 - Machines warn only naturally: an engine is heard, lamps are seen, no signs on the screen.
 - One player down can be picked up by the other; both down: back to the last finished step.
-- Three to five knockdowns a level for the pair at the usual difficulty, at most two of them at the boss.
+- How many knockdowns are right is open: three to five a level was our first guess, too soft for what the owner wants.
