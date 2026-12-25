@@ -9,6 +9,7 @@ This file is open to the owner. **Nothing about a secret level ever goes in here
 - The place itself holds the thing: it lies under a load, under water, behind something that still runs. To get it one has to understand how the place
   works and interfere. That is the puzzle, and the boss is the answer to it.
 - One main mechanic a level, met three times: in peace, under fire, and to break the armour of the boss.
+- The shape is that of a metroidvania (owner, 2026-12-25: Dark Souls or Hollow Knight, only without bonfires): one connected place, one comes back to a door seen earlier once there is a way to open it.
 - Goals to choose from: take it; start a dead place up, step by step; shut a place down, where every switch changes the map; carry a load out, one carries, the other covers.
 - Rejected: quarantine (needs living models with animations, and such creatures ask for a crowd, which the owner does not want); a robbery (easiest, but all enemies alike and a boss who is only a thick man).
 
@@ -23,6 +24,9 @@ They do not shoot. Each one breaks one habit of the player. One or two at a time
 - **Repairer** (later): repairs **machines only**, never the shields of people. A loader that is down gets up again while a repairer is alive, so find it first. Pointless without other machines near by.
 
 First version of the loader: cover does not break, it drives round it or hits it. Breaking cover, and crews and machines that hunt each other, are work of their own and can follow.
+
+## Hints
+Only when the players ask for one, never by themselves, however long they are stuck (owner, 2026-12-25: a hint that comes when one has nearly got it spoils the fun).
 
 ## How a map is built
 Eight stages, each with a check. A failed check goes back to the stage where the fault came in; it is not patched later. The examples are the trial level, the yard with the crane.
@@ -47,6 +51,5 @@ A bot shows that a map can be finished, not that it is fun: the numbers are set 
 
 ## Our defaults, not confirmed by the owner yet
 - Machines warn only naturally: an engine is heard, lamps are seen, no signs on the screen.
-- After about five minutes without progress the place itself gives a hint, for example the lamp of the right switch flickers.
 - One player down can be picked up by the other; both down: back to the last finished step.
 - Three to five knockdowns a level for the pair at the usual difficulty, at most two of them at the boss.
