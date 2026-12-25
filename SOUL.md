@@ -67,7 +67,7 @@ Picture and sound
 - The two machines of two players need the same `VERSION` (`js/together.js`): raise it when packets or the rules of a run change, or one plays on an old page and nobody is told.
 - The reticle has one `transform`, the SVG attribute: a CSS transform on the same group switches it off.
 - `figure()` draws the player, the other player and enemies alike: a new field of `Foe` must not have a name it reads.
-- The friend's machine is Windows, where Chrome draws through Direct3D: corners never as plain integers, or programs are made anew in a run (“When the picture is lost” in `notes/light.md`).
+- The friend's machine is Windows, where Chrome draws through Direct3D: a shader that works on the Mac may take the whole picture away there. No shadow map in a vertex shader (“When the picture is lost” in `notes/light.md`).
 - Every new field of a plan is optional: a plan without it runs step for step as before.
 
 ## Decisions

@@ -18,7 +18,7 @@ The owner's reference is ARC Raiders. The owner wants a steady 100 fps (4K scree
 - Fixed views of a site and their frame times: `tools/look.mjs`.
 
 ## When the picture is lost
-- The friend plays on Windows (2026-12-26): in the Freight Yard Chrome said “Error compiling dynamic vertex executable”, lost the graphics card and left a white page. There WebGL runs on Direct3D 11, which makes a vertex program anew at the first draw if corners come as plain bytes. Only the people did (`slots` in `js/people.js`); now they are shares of 1 and the shader multiplies by 255. No new plain integers for `vertexAttribPointer`. Whether that was the whole cause is not proven: it cannot be tried on the Mac; a card that hangs from too much work (Ultra) can end in the same words.
+- The friend plays on Windows, where Chrome draws through Direct3D 11. In the Freight Yard the page went white (2026-12-26, issue 3): the flakes read the shadow map of the moon in their vertex shader, which Direct3D cannot do (X4532). The program failed at its first draw and Chrome gave up the whole card. Shadow maps are read only in fragment shaders; `tests/shaders.test.mjs` checks it, because the Mac draws such a shader without a word.
 - A lost picture is made anew when the browser gives the card back (`webglcontextrestored` in `js/main.js`). If it has not after 3 s, the page offers a reload, which leads back to the friend. `tests/lost.test.mjs`.
 
 ## Older places (`?old`, own shaders `js/gl.js`, `js/glsl.js`)
