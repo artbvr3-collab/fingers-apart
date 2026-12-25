@@ -21,3 +21,5 @@
 - `js/strides.js`: "The 100STYLE Dataset" by Ian Mason, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), https://www.ianxmason.com/100style/
   (files from https://zenodo.org/records/8127870, downloaded 2026-12-24). Changed: the mean of the straight strides of Neutral, SwingShoulders and Proud running and of SwingShoulders walking,
   left and right alike, kept as a few waves for hips, shoulders and arms (`tools/moves.mjs`).
+
+- The vault (`vault` in `js/core/climbs.js`): "0012_SpeedVault002" of the SFU Motion Capture Database (mocap.cs.sfu.ca), Simon Fraser University and National University of Singapore. Its terms: free for research, not for commercial products or resale.

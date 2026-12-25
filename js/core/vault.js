@@ -18,6 +18,7 @@ import { hits, support, zones } from './world.js';
 import { zoneAt } from './site.js';
 import { clamp, lerp, smooth } from './util.js';
 import { clipAt } from './clip.js';
+import { CLIPS } from './climbs.js';
 
 const GRAIN = .02, SKIN = .005, STAND = 1.7, SPARE = .1;   // metres: between two looks ahead; a wall one touches is not in the way; how much of the body has to pass; the thing goes on so far beside the way
 const PLANT = [.26, .18, .1], IN = .1, UNDER = .35, DROP = .4;   // metres: from the middle to the hand, the first that finds a place; from an edge to the hand; the floor behind is so far below the top; falling begins so far down
@@ -172,7 +173,18 @@ export function through(keys, k, v0 = 0, v1 = 0) {
    feet: metres [up from the top, forward from the edge] where they really are; else the way says it. The other player's move comes without its way */
 export function bodyOf(m, k, feet) {
   const { high, fall } = m; if (m.climb) return high > FEEL.vaultTo ? played(m, k, pulled(m, k), feet) : played(m, k, { hip: through([[0, HIPS], [.20, .86], [.70, HIPS], [1, HIPS]], k), lean: through([[0, .17], [.20, .60], [.80, .08], [1, .08]], k), over: 0 }, feet);
+  if (feet) return vaulted(m, k, feet);
   const flat = Math.min(HIPS, high + .42 - Math.max(.1, high - FEEL.vaultLow)); return { hip: through([[0, HIPS], [.2, .9], [UP, flat], [fall, flat], [.9, .89], [1, .85]], k), lean: through([[0, .30], [.2, .85], [.34, 1.12], [fall, .72], [1, .28]], k), over: through([[.06, 0], [UP, .98], [fall, 1], [.95, 0]], k) };   // the knees give a little in the end
+}
+/* The recorded vault (tools/vaults.mjs). Its moment is the one in which its hips were as far before or behind the planted hand as hers are now, so its feet do not slide; over something deep it takes
+   longer. The recorded thing was TOP high: what is higher needs a higher jump, first for the leg that goes first, last for the one that pushes off, and the body passes closer over it (LOWER); before it she is that much ahead (EARLY, metres), and goes by its front, which the recorded hand was SHORT behind, so the knee is up in time.
+   → besides what played() gives: lift: metres for the hips, the first leg (B) and the other one (A) that they are higher than recorded, from the feet of the game; hips: where the recorded ones are */
+const TOP = CLIPS.vault.top, LONG = CLIPS.vault.hip.length / 3 / CLIPS.vault.rate - .04, OFF = .46, LOWER = .15, JUMPS = { hip: [.30, .66, 1.12, 1.40], B: [.10, .44, 1.02, 1.22], A: [.52, .76, 1.20, 1.44] }, EARLY = .24, SHORT = .35, HOLD = .34;
+function vaulted(m, k, [up, on]) {
+  const { near = .3, far = .3, high } = m, slow = Math.min(1, OFF / (far + .06)), tall = clamp((high - TOP) / .6, 0, 1), deep = Math.max(near, .45), lead = Math.max(0, near - SHORT) + EARLY * tall, goal = through([[-3 - deep, -3 - deep + lead], [-deep - .9, -deep - .9 + lead], [-deep, -deep + lead], [0, 0], [far, far * slow], [far + 3, far * slow + 3.75]], on); let a = 0, z = LONG; for (let i = 0; i < 18; i++) { const t = (a + z) / 2; if (clipAt('vault', 'hip', t, -1)[2] < goal) a = t; else z = t; }
+  const t = (a + z) / 2, more = high - TOP, less = LOWER * tall, fell = Math.min(0, up + high), lift = Object.fromEntries(Object.entries(JUMPS).map(([id, [b, c, d, e]]) => [id, fell - more + (more - less) * smooth(b, c, t) * smooth(e, d, t) - up])), h = clipAt('vault', 'hip', t, m.e), n = clipAt('vault', 'neck', t, m.e);
+  const w = smooth(0, .15, k) * smooth(1, .84, k), lean = lerp(.30, .22, k), own = [0, .43 * Math.cos(lean) + .16 * Math.cos(lean * .6), .43 * Math.sin(lean) + .16 * Math.sin(lean * .6)];
+  return { hip: lerp(lerp(HIPS, .87, k), h[1] + lift.hip, w), lean: lerp(lean, Math.atan2(n[2], n[1]), w), over: 0, side: h[0] * w, fore: -HOLD * smooth(.02, .07, k) * smooth(.32, .16, k) * smooth(-.70, -.35, on + near) /* close to it she waits a moment, until the knee is up */, neck: own.map((v, i) => lerp(v, n[i], w)), roll: 0, bow: 0, w, t, e: m.e, clip: 'vault', lift, hips: h };
 }
 /* The recorded body (clip.js) over the posture made by hand. While it plays, its hand and its foot are on the real edge; from where she comes and to where she stands the
    hips stay with the feet of the game: `off`, metres [up, forward] that they are from the clip's, also for all that touches nothing. in, out: shares of the time in which it takes over and gives back; times: seconds of the clip at shares
