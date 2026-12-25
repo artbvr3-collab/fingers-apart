@@ -10,7 +10,7 @@ import { DEEDS } from './core/commands.js';
 import { freshMatch, merge } from './modes/versus.js';
 import { SKINS } from './skins.js';
 
-const RATE = 60, VERSION = 9, PULSE = 1000, KEY = 'fingers-apart-room';   // packets a second; both need the same version; ms between two signs of life
+const RATE = 60, VERSION = 10, PULSE = 1000, KEY = 'fingers-apart-room';   // packets a second; both need the same version; ms between two signs of life
 export const TROUBLE = { nobody: 'Nobody answers there yet. Is the page of your friend still open?', blocked: 'You two found each other, but your networks let no direct line through. Trying again…', server: 'The page of your friend cannot be reached. Trying again…', version: 'You two have different versions of the game. Reload both pages.' };
 const skinOf = v => Number.isInteger(v) && SKINS[v] ? v : 0, seconds = () => performance.now() / 1000;
 /* the room this tab was in before a reload, or null */
@@ -28,8 +28,10 @@ export class Together {
   /* the password for the friend, '' while there is none */
   get pass() { return this.host ? this.link.pass : ''; }
   say(q) { return this.link.send('word', JSON.stringify(q)); }
+  /* a picture of what moves in the yard: the next one replaces it, so it may get lost */
+  show(q) { if (this.up) this.link.send('state', JSON.stringify(q)); }
   open() { this.up = true; this.left = false; this.said = null; this.mate.reset(); this.lastSkin = this.app.settings.skin; this.say({ k: 'hello', version: VERSION, skin: this.lastSkin, match: this.match, room: this.room }); }
-  state(text) { try { this.mate.take(JSON.parse(text), seconds()); } catch { /* no packet of ours */ } }
+  state(text) { let q; try { q = JSON.parse(text); } catch { return; } if (Array.isArray(q)) this.mate.take(q, seconds()); else if (q?.y === 1 && this.met) this.fight?.seen?.(q); }
   word(text) {
     let q; try { q = JSON.parse(text); } catch { return; } if (!q || typeof q !== 'object') return; const { mate } = this;
     if (q.k === 'hello') { if (q.version !== VERSION) { this.said = 'version'; return; } mate.skin = skinOf(q.skin); this.hear(q.room); merge(this.match, q.match); this.known = this.met = true; this.fight?.joined?.(); }

@@ -48,9 +48,9 @@ export class Fight extends Mode {
 
   /* a bullet of an enemy: it flies, so whoever moves is harder to hit */
   shoot(f, y) {
-    const { P, k } = { P: f.wild ? { p: { ...f.at, y: f.at.y || 0 }, v: { x: 0, z: 0 }, speed: 0 } : this.eng.player, k: this.foe }, { p } = f, far = Math.hypot(P.p.x - p.x, P.p.z - p.z) || 1, lead = k.lead * far / BULLET, wide = k.error * (f.wild ? BLIND : 1) * (f.eye < 1.2 ? k.first : 1) * (1 + f.speed * .12) * (1 + P.speed * .09), g = () => (this.rand() + this.rand() - 1) * 2 * wide, from = p.y + f.height - .12;
+    const { P, k } = { P: f.wild ? { p: { ...f.at, y: f.at.y || 0 }, v: { x: 0, z: 0 }, speed: 0 } : f.prey || this.eng.player, k: this.foe }, { p } = f, far = Math.hypot(P.p.x - p.x, P.p.z - p.z) || 1, lead = k.lead * far / BULLET, wide = k.error * (f.wild ? BLIND : 1) * (f.eye < 1.2 ? k.first : 1) * (1 + f.speed * .12) * (1 + P.speed * .09), g = () => (this.rand() + this.rand() - 1) * 2 * wide, from = p.y + f.height - .12;
     const yaw = Math.atan2(P.p.x + P.v.x * lead - p.x, p.z - P.p.z - P.v.z * lead) + g(), rise = (P.p.y + y - from) / far + g() * .5, n = Math.hypot(1, rise), v = BULLET / n;
-    this.shots.push({ x: p.x, y: from, z: p.z, vx: Math.sin(yaw) * v, vy: rise * v, vz: -Math.cos(yaw) * v, t: 0, near: false, weapon: f.weapon, by: f }); this.eng.emit('foeShot', { far, weapon: f.weapon, at: { x: p.x, y: from, z: p.z } });
+    this.shots.push({ x: p.x, y: from, z: p.z, vx: Math.sin(yaw) * v, vy: rise * v, vz: -Math.cos(yaw) * v, t: 0, near: false, weapon: f.weapon, by: f }); const ear = this.eng.player.p; this.eng.emit('foeShot', { far: f.prey ? Math.hypot(ear.x - p.x, ear.y - p.y, ear.z - p.z) : far, weapon: f.weapon, at: { x: p.x, y: from, z: p.z } });
   }
   fly(h) {
     const P = this.eng.player, { p } = P;

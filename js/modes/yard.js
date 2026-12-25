@@ -2,7 +2,7 @@
    (field.js) without areas to clear: what is open, switched and done is told by its own record.
    Everybody moves only themselves. The page of the host (or of whoever is alone) keeps what both share and runs everything that moves by itself.
      mate: the other one (core/mate.js) or null; say(q): a word to them. together.js calls obey, deed, harmed, took and lob, as with modes/versus.js */
-import { Field } from './field.js';
+import { War, DOWN } from './yard-war.js';
 import { Duo } from './duo.js';
 import { Versus, freshMatch } from './versus.js';
 import { ITEMS, HOOK, FRAG, SMOKE } from '../core/heal.js';
@@ -22,12 +22,12 @@ const TELL = 4, KEEP = 1.5, NAMES = { flood: 'Floodlights', gates: 'Gates', vent
 const LEAST = 2, RISE = 9, CLEAR = 5, TOXIC = .4, TICK = .45, BITE = 25, DIM = 1.6;   // magazines for each gun one never gets up with less than; the gas: seconds until the tunnel is full, until it is clear, from where on it bites, how often, how much; seconds the floodlights take
 export { NAMES as LINE_NAMES };
 
-export class Yard extends Field {
+export class Yard extends War {
   yard = true; duo = true;
   constructor(eng, { seed = 1 + Math.floor(Math.random() * 1e9), side = -1, mate = null, rules = freshRules(), match = freshMatch(), say = () => {}, status, ping, keep = null, ...o }) {
-    super(eng, { ...o, rand: rng(seed) }); Object.assign(this, { seed, side, mate, say, status, ping, match, keep, life: 0, host: side < 0, way: null, log: freshLog(seed), mine: new Set(), told: 0, kept: 0, breath: 0, sick: 0, jumps: 0 }); if (mate) eng.mate = mate; this.crew = { step() {}, reset() {}, roams: () => false };
+    super(eng, { ...o, rand: rng(seed) }); Object.assign(this, { seed, side, mate, say, status, ping, match, keep, life: 0, host: side < 0, way: null, log: freshLog(seed), mine: new Set(), told: 0, kept: 0, breath: 0, sick: 0, jumps: 0 }); if (mate) eng.mate = mate; this.crew = { step() {}, reset() {}, roams: () => false }; this.send = o.show;
     const p = eng.player.p, { level } = this; if (mate) p.x += BESIDE * side; p.y = support(p.x, p.z, p.y + .3, .1); eng.snap(); this.obey(rules); level.flood = 1; level.gas = 0; this.reachable = this.uses();
-    this.intro = 'A container stands under the crane, buried under two others. What is in it is yours'; this.recall(); this.follow(true); if (mate) this.joined(true);
+    this.intro = 'A container stands under the crane, buried under two others. What is in it is yours'; this.recall(); this.falls = this.log.falls; this.arm(); this.follow(true); if (mate) this.joined(true);
   }
   /* What lies around. The dice are the same on both sides, so it lies in the same places for both; rounds are for the guns of whoever looks at them */
   fill() {
@@ -35,7 +35,6 @@ export class Yard extends Field {
     const own = i => rng(1 + (this.seed0 = this.seed0 || 1 + Math.floor(this.rand() * 1e6)) * 31 + i * 7919); plan.shelves.forEach(([x, v, y], i) => { const r = own(i), there = r() < FILLED, kind = r(); if (there) level.loot.push({ x, y, z: -v, id: i, ...(kind < NADES ? { item: r() < .55 ? FRAG : SMOKE, n: 1 } : shelf(r, P.slots)), taken: false }); });
     level.chests.forEach((c, i) => { c.id = i; c.holds = i === HOOKS ? [{ item: HOOK, n: 1 }] : crate(own(100 + i), P.slots); }); const free = level.chests.filter(c => c.id !== HOOKS), r = own(200), all = treasure(r, P.slots); for (let i = 0; i < all.length && free.length; i++) free.splice(Math.floor(r() * free.length), 1)[0].holds.push(...all[i]);
   }
-  people() { this.eng.foes = []; this.eng.enemy = null; this.eng.valid = this.eng.on = false; }
   /* the rules of two players; friendly fire and points mean nothing here */
   obey(rules) { this.rules = rules; const P = this.eng.player; P.heft = rules.gravity; this.pace(); }
   pace() { }
@@ -52,13 +51,13 @@ export class Yard extends Field {
   heard(q) {
     if (q.log) { const l = cleanLog(q.log); if (l && l.seed === this.seed && (this.host ? l.n > this.log.n : l.n > this.log.n || l.n === this.log.n && JSON.stringify(l) !== JSON.stringify(this.log))) this.adopt(l); }
     if (q.ask === true) this.say({ k: 'yard', log: this.log });
-    if (this.host && q.op) { const op = cleanOp(q.op); if (op && !this.change(op)) this.tell(); } if (this.host && Number.isInteger(q.step) && STEPS[q.step]) this.leap(q.step);
+    this.heardWar(q); if (this.host && q.op) { const op = cleanOp(q.op); if (op && !this.change(op)) this.tell(); } if (this.host && Number.isInteger(q.step) && STEPS[q.step]) this.leap(q.step);
   }
   /* the level as the record says */
   follow(now = false, was = null) {
     const { level, log, mine } = this; if (was && was.jumps !== log.jumps) mine.clear(); const gone = new Set([...log.taken, ...mine]); level.loot = level.loot.filter(l => !l.drop || gone.has(l.id) || log.drops.some(d => d.id === l.id));
-    for (const l of level.loot) if (l.id !== undefined) l.taken = gone.has(l.id); for (const c of level.chests) c.open = c.open || log.chests.includes(c.id); let shift = now; for (const s of Y.slots) { const g = level.gates.find(q => q.id === `slot-${s.id}`), k = +!holder(log, s.id); if (g.k !== k) { g.k = k; g.open = !!k; shift = true; } }
-    if (shift) { close(level); this.nav.gates(); } this.gates(now); if (now) { level.flood = +on(log, 'flood'); level.gas = +!on(log, 'vent'); } if (log.jumps !== this.jumps) { this.jumps = log.jumps; this.place(); } if (log.done) this.over = true;
+    const me = this.host ? 0 : 1; for (const d of log.drops) { if (gone.has(d.id) || d.of !== undefined && d.of !== me) continue; const l = level.loot.find(q => q.id === d.id); if (l) l.n = d.n; else level.loot.push({ ...d, drop: true, taken: false }); } for (const l of level.loot) if (l.id !== undefined) l.taken = gone.has(l.id); for (const c of level.chests) c.open = c.open || log.chests.includes(c.id); let shift = now; for (const s of Y.slots) { const g = level.gates.find(q => q.id === `slot-${s.id}`), k = +!holder(log, s.id); if (g.k !== k) { g.k = k; g.open = !!k; shift = true; } }
+    if (shift) { close(level); this.nav.gates(); } this.gates(now); if (now) { level.flood = +on(log, 'flood'); level.gas = +!on(log, 'vent'); } if (log.jumps !== this.jumps) { this.jumps = log.jumps; this.falls = log.falls; this.lies = 0; this.eng.player.down = 0; this.place(); if (this.ready && this.host) this.people(); } else if (log.falls !== this.falls) { this.falls = log.falls; this.regroup(); } else this.muster(was); if (log.done) this.over = true;
   }
   /* what has just changed, for the ears and the notes on the screen */
   news(was, l) {
@@ -89,12 +88,15 @@ export class Yard extends Field {
   uses() {
     const { plan } = this, list = Y.levers.map(({ line, x, v, y, way }) => ({ x, y, z: -v, way, line, time: .35, say: () => on(this.log, line) ? `Switch off: ${NAMES[line]}` : `Switch on: ${NAMES[line]}${this.log.lines.length > 1 ? ` (${NAMES[this.log.lines[0]]} goes off)` : ''}`, use: () => this.change({ do: 'line', line }) }));
     for (const [id, from] of Object.entries(Y.bolts)) { const g = this.level.gates.find(q => q.id === id); list.push({ x: g.x, y: g.y || 0, z: g.z, far: 1.9, time: .9, when: () => !this.log.doors.includes(id), say: () => this.at(this.eng.player.p) === from ? 'Pull the bolt' : null, no: 'Bolted from the other side', use: () => this.change({ do: 'bolt', id }) }); }
+    if (this.mate) { const M = this.mate; list.push({ get x() { return M.p.x; }, get y() { return M.p.y; }, get z() { return M.p.z; }, far: 1.9, time: DOWN.help, when: () => M.here && !!M.down, say: () => 'Help your friend up', use: () => this.say({ k: 'yard', up: true }) }); }
     return list;
   }
   find() {
     const best = super.find(); if (best) return best; const { p, yaw } = this.eng.player, s = Math.sin(yaw), c = -Math.cos(yaw); let near = null, score = Infinity;
     for (const q of this.reachable) { if (q.when && !q.when()) continue; const x = q.x - p.x, z = q.z - p.z, d = Math.hypot(x, z); if (d > (q.far || 1.5) || Math.abs(q.y - p.y) > 1.2 || d > .5 && (x * s + z * c) / d < .55) continue; const k = d - (x * s + z * c) / (d || 1); if (k < score) { score = k; near = q; } } return near;
   }
+  /* something out of the own pack lies there for both */
+  drop(q) { super.drop(q); const l = this.level.loot.at(-1); l.id = this.fresh(); l.drop = true; this.change({ do: 'drop', thing: { id: l.id, x: l.x, y: l.y, z: l.z, item: l.item, n: l.n, left: true } }); }
   takes(to) { return to.use ? to.time : super.takes(to); }
   take(to) {
     if (to.use) { if (to.say()) to.use(); else this.eng.emit('locked', { why: to.no }); return; }
@@ -106,7 +108,7 @@ export class Yard extends Field {
   collect() { super.collect(); for (const l of this.loot) if (l.taken && l.id !== undefined && !this.mine.has(l.id) && !this.log.taken.includes(l.id)) this.gone(l.id); }
 
   step(h, pressed) {
-    super.step(h, pressed); const { rules, heal, hook, level, log, eng: { player: P } } = this; for (const [k, to, up, down] of [['flood', +on(log, 'flood'), DIM, DIM / 3], ['gas', +!on(log, 'vent'), RISE, CLEAR]]) level[k] = clamp(level[k] + (to > level[k] ? h / up : -h / down), Math.min(to, level[k]), Math.max(to, level[k]));
+    super.step(h, pressed); this.lying(h); const { rules, heal, hook, level, log, eng: { player: P } } = this; for (const [k, to, up, down] of [['flood', +on(log, 'flood'), DIM, DIM / 3], ['gas', +!on(log, 'vent'), RISE, CLEAR]]) level[k] = clamp(level[k] + (to > level[k] ? h / up : -h / down), Math.min(to, level[k]), Math.max(to, level[k]));
     if ((this.told += h) > TELL && this.host) this.tell(); if ((this.kept += h) > KEEP) { this.kept = 0; this.store(); } if (this.t < 0 || this.over) return; if (rules.ammo) P.ammo = P.arms.map(w => w.mag); if (rules.items) { heal.stock.forEach((n, i) => { if (i !== HOOK) heal.stock[i] = ITEMS[i].max; }); hook.charge = 1; } this.choke(h);
   }
   /* is there gas at this point? */
@@ -122,7 +124,6 @@ export class Yard extends Field {
   }
   lead() { if (this.mate && this.rules?.arrow) Duo.prototype.lead.call(this); else this.way = null; }
   lob(d) { Duo.prototype.lob.call(this, d); }
-  blast(at, n) { return n?.mate ? 0 : super.blast(at); }
   save() { this.saved = { ...this.heal.save(), pack: this.pack.save() }; }
   /* on the feet again where the last step begins, with everything one has and never with less than a start */
   again() { this.save(); this.shots = []; this.nades.clear(); this.hook.clear(); const { pack, eng: { player: P } } = this; this.place(); for (const g of P.slots) { const k = FEEDS[g], n = LEAST * GUNS[g].mag; if (pack.count(k) < n) pack.put(k, n); } if (!this.heal.stock[0]) this.heal.stock[0] = 1; this.heal.settle(); }
@@ -130,7 +131,7 @@ export class Yard extends Field {
 
   /* ---- noclip and the console ---- */
   ghost(on = !flying(this.eng.player)) {
-    const { eng, level, nav } = this, P = eng.player; if (on === flying(P)) return; if (on) { this.shut(); this.hook.clear(); this.nades.away(); this.heal.stop(); fly(P, true); } else { fly(P, false); P.p = land(P.p, nav, level.bounds); P.hp = Math.max(P.hp, 1); eng.snap(); } eng.emit('ghost', { on });
+    const { eng, level, nav } = this, P = eng.player; if (on === flying(P)) return; if (on) { this.shut(); this.hook.clear(); this.nades.away(); this.heal.stop(); fly(P, true); } else { fly(P, false); P.p = land(P.p, nav, level.bounds); P.hp = Math.max(P.hp, 1); eng.snap(); } eng.emit('ghost', { on }); if (this.mate) this.say({ k: 'yard', ghost: on });
   }
   /* what the console does; gives a line if it cannot be done now */
   deed(name, item = '') {

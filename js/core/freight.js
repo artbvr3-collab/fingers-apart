@@ -123,7 +123,7 @@ export const FREIGHT_YARD = {
 const slotBox = ({ id, x, v, y, along }) => { const [l, w, h] = BOX, a = along === 'x' ? l / 2 : w / 2, b = along === 'x' ? w / 2 : l / 2; return { id: `slot-${id}`, kind: 'container', at: [x - a, v - b, x + a, v + b, y, y + h] }; };
 export const FREIGHT = {
   id: 'freight', name: 'Freight Yard', text: 'For two, one to two hours: a dead crane, and a container buried under two others', goal: '', big: true, pack: true, bare: true, yardWorks: FREIGHT_YARD,
-  zones: ZONES, holes: HOLES, links: [['yard-apron', 'yard-gate'], ['yard-tunnel', 'yard-sub'], ['yard-tunnel', 'yard-sidings'], ['yard-stairs', 'yard-control']], optional: [], shut: 0, walls: WALLS, moving: FREIGHT_YARD.slots.map(slotBox),
+  zones: ZONES, holes: HOLES, links: [['yard-apron', 'yard-gate'], ['yard-tunnel', 'yard-sub'], ['yard-tunnel', 'yard-sidings'], ['yard-stairs', 'yard-control']], optional: [], shut: 0, roam: { from: 'yard-lane', rooms: ['yard-yard'] }, walls: WALLS, moving: FREIGHT_YARD.slots.map(slotBox),
   roofs: [[-11, 66, 11, 77, HUT], [-3.3, -4.4, 11, 0, 4.4], [-19.8, V, -13.2, V + 4.4, UP]], ground: [[-W, 0, W, V], [-3.3, -4.4, 11, 0], [-19.8, V, -13.2, V + 4.4]], dug: DUG, open: OPEN, air: [-W, 0, W, V],
   decks: DECKS, gaps: [[FLIGHT, 72.6, -1.8, 77, TOP]], stairs: STAIRS, rails: RAILS, panes: PANES, things: THINGS, loose: [], chests: CHESTS, shelves: SHELVES, checkpoints: STARTS,
   start: { x: 0, y: 0, z: 2.8 }, yard: { x: 6.6, y: 0, z: 2.8 }, floors: [BASE, 0, UP, TOP], layered: true, high: HUT, bounds: { x0: -W - .4, x1: W + .4, z0: -V - 4.8, z1: 4.8 }, loud: [], crew: { zone: 'yard-lane', at: [-1, 1, 0], watch: { x: 0, y: 0, z: -40 } },

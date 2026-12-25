@@ -3,6 +3,7 @@
 import { hex } from './shapes.js';
 import { FREIGHT_YARD as Y, TOP } from './core/freight.js';
 import { on, holder } from './core/yard-log.js';
+import { BEAM, beamOf } from './core/yard-foes.js';
 
 export const LINE = { flood: [1.9, 1.95, 2.1], gates: [2.6, 1.35, .2], vent: [.25, 2.3, .7], crane: [.3, .95, 3] };
 const PAINT = { a: hex('#8a4a33'), b: hex('#3d6a78'), goal: hex('#c8a53a') }, IRON = hex('#33383c'), PALE = hex('#a9aeb2'), YELLOW = hex('#d9a520'), FAR = 60, UPON = .02;
@@ -24,6 +25,11 @@ export function yardThings(items, scene, eng) {
   /* the crane: a beam across the yard, a trolley on it, ropes and the frame that grips a container */
   const { bridge } = Y, at = lift?.at || { x: 9, v: bridge.v, y: 5.2 }, bz = -at.v; for (const s of [-1, 1]) box(0, (bridge.y0 + bridge.y1) / 2, bz + s * .5, 43, bridge.y1 - bridge.y0, .22, { tint: YELLOW }); for (const s of [-1, 1]) { box(s * 21, 7.95, bz, .5, 1.1, 2.6, { tint: IRON }); box(s * 21, 7.1, bz, .4, .6, 3, { tint: IRON }); }
   box(at.x, bridge.y1 + .2, bz, 1.6, .4, 1.7, { tint: IRON }); const low = at.y + 2.75, long = bridge.y0 - low; if (long > .05) for (const s of [-1, 1]) for (const q of [-1, 1]) box(at.x + s * .5, low + long / 2, bz + q * .4, .04, long, .04, { tint: PALE }); box(at.x, low + .06, bz, at.along === 'v' ? .5 : 2.4, .16, at.along === 'v' ? 2.4 : .5, { tint: YELLOW }); shine('crane', at.x, bridge.y1 + .5, bz, .2);
+  /* the beam of the sniper: thin while it follows somebody, bright when it stands still; the line of his shot for a moment */
+  const ray = ({ from: a, dir: d, far }, thick, glow) => items.push({ mesh: scene.cap, a: [a.x, a.y, a.z], b: [a.x + d.x * far, a.y + d.y * far, a.z + d.z * far], r: [thick, thick], glow, alpha: glow[3], noShadow: true });
+  const until = l => { for (const q of [eng.player, eng.mate]) if (q?.p && !(q.down > 0)) { const x = q.p.x - l.from.x, y = q.p.y + 1.1 - l.from.y, z = q.p.z - l.from.z, s = x * l.dir.x + y * l.dir.y + z * l.dir.z; if (s > 0 && s < l.far && Math.hypot(x - l.dir.x * s, z - l.dir.z * s) < .3) l.far = s - .2; } return l; };   // it ends on a body
+  for (const f of eng.foes) if (f.sniper && f.dead <= 0 && f.low < .5 && !f.moving) { const lock = f.charge > 1 - BEAM.lock / BEAM.time; ray(until(beamOf(f)), lock ? .015 : .006, lock ? [6, .5, .2, 1] : [2.4 * (.35 + f.charge), .1, .06, .5]); }
+  for (const s of eng.mode.traces || []) { s.t0 ??= T; const k = 1 - (T - s.t0) / .3; if (k > 0) ray(s, .03 * k, [5 * k, 4 * k, 2.6 * k, k]); }
   if (lift?.off) body(lift.box, at.x, at.y, bz, at.along || 'x');
 }
 /* with the smoke that is there already */

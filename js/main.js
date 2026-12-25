@@ -69,7 +69,7 @@ const app = {
   /* the run both have agreed on begins, or somebody is back in it. A friend may also come later */
   both() {
     const { mates } = this, { room: { run: { place, seed }, rules }, mate, host } = mates; if (mates.running) mate.reset(); mates.running = seed; this.place = place; if (SITES.some(s => s.id === place)) this.pick = place;
-    this.eng = new Engine(this.settings); new (siteOf(place).yardWorks ? Yard : siteOf(place).range ? Proving : Versus)(this.eng, { place, seed, side: host ? -1 : 1, mate, rules, status: () => mates.trouble, ping: () => mates.ping, match: mates.match, say: q => mates.say(q), keep: own }); scene.reset(); this.go(); this.wait = 0;
+    this.eng = new Engine(this.settings); new (siteOf(place).yardWorks ? Yard : siteOf(place).range ? Proving : Versus)(this.eng, { place, seed, side: host ? -1 : 1, mate, rules, status: () => mates.trouble, ping: () => mates.ping, match: mates.match, say: q => mates.say(q), show: q => mates.show(q), keep: own }); scene.reset(); this.go(); this.wait = 0;
   },
   /* one of the two has changed something: `lines` say what */
   agreed(was, { rules, place }, theirs, lines) {
@@ -111,6 +111,7 @@ const blurred = () => { if (changing()) setTimeout(blurred, 200); else if (!docu
 canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); app.pause('The graphics card reset the picture.'); }); canvas.addEventListener('webglcontextrestored', () => { scene = new Scene(canvas); scene.dress(app.settings.skin); app.behind = null; app.still = true; });
 addEventListener('keydown', e => { if (e.key === 'Escape') app.state === 'play' ? app.pause() : ui.back?.(); else if (e.key?.startsWith('Arrow') && app.state !== 'play') { const k = e.key.slice(5).toLowerCase(); if (document.activeElement?.type !== 'range' || k === 'up' || k === 'down') { e.preventDefault(); const lock = ui.lock; ui.lock = false; ui.calm = 0; ui.stale = null; ui.nav([k], 0, {}); ui.lock = lock; } } });
 
+const IDLE = { lx: 0, ly: 0, rx: 0, ry: 0, held: {}, pressed: [] };
 const SOON = performance.now() + 350;   // the menu first, then the light of the chosen site
 let last = performance.now(); const steps = new Steps();
 function frame(now) {
@@ -126,7 +127,8 @@ function frame(now) {
       listen(eng.player.p, eng.player.yaw); if (eng.mode.hums) hum(eng.mode.hums()); app.mates?.tell(eng.events); for (const e of eng.events.splice(0)) { scene.event(e); hud.event(e, eng.mode); play(e); const r = app.settings.rumble && RUMBLE[e.name]?.(e); if (r) input.rumble(...r); }
       if (eng.mode.over) eng.mode.yard ? app.through() : app.finish(); else { size(); scene.draw(eng, dt, { torch: app.torch }); steps.after(eng, scene).forEach(play); hud.draw(eng, dt, input, app.wait); show(app.pace.play(real * 1000)); }
     }
-  } else { const next = app.mates?.room.place || app.pick; if (scene && now > SOON && scene.wants(next) && scene.prepare(next)) app.still = true; if (scene && app.state === 'menu') behind(); app.pace.rest(real * 1000); ui.nav(input.nav, dt, input.navHeld); ui.tick?.(dt); if (app.still && scene && app.state !== 'play') { app.still = false; still(); } }
+  } else { const { eng } = app; if (eng?.mode?.yard && eng.mode.mate && !eng.mode.over && app.wait <= 0) { eng.frame(dt, IDLE); eng.events.length = 0; }   // what is shared goes on: the friend is still in there
+    const next = app.mates?.room.place || app.pick; if (scene && now > SOON && scene.wants(next) && scene.prepare(next)) app.still = true; if (scene && app.state === 'menu') behind(); app.pace.rest(real * 1000); ui.nav(input.nav, dt, input.navHeld); ui.tick?.(dt); if (app.still && scene && app.state !== 'play') { app.still = false; still(); } }
 }
 /* does a bullet from a to b pass close by this head? */
 function near(p, a, b) { const d = { x: b.x - a.x, y: b.y - a.y, z: b.z - a.z }, l = d.x * d.x + d.y * d.y + d.z * d.z || 1, q = { x: p.x - a.x, y: p.y + 1.6 - a.y, z: p.z - a.z }, k = Math.max(0, Math.min(1, (q.x * d.x + q.y * d.y + q.z * d.z) / l)), off = Math.hypot(q.x - d.x * k, q.y - d.y * k, q.z - d.z * k); return off > .35 && off < 1.05; }
