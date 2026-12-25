@@ -63,6 +63,19 @@ Three crews of two or three (warehouse; one that roams and comes to noise; contr
 Equal health, shield and guns for all people, as everywhere. Every ambush can be noticed beforehand; the way back after a knockdown is short. Hints only on request, in three steps
 (where to look, what is wrong, what to do).
 
+## The boss: a fight that lives on the gait (the owner likes the gait as it is in the sketch: "walks and turns super cool")
+It turns slowly with its legs, and that stays so: slow legs are what one plays against. What makes it dangerous all round is the rest of it.
+- **The arm** on its back turns by itself, fast, all the way round: a sweep of the hook at chest height. Crouch, jump, or stand under the belly.
+- **The gun in the cabin** covers about 120° to the front and follows one player; behind it one is out of its sight. So one is hunted, the other works.
+- **The snap turn**: with somebody behind or beside it for about three seconds it presses its legs down, the hydraulics howl for .6 s, and it swings round by 120° to 180° in under a second;
+  the legs hit whoever stands close. Never twice within eight seconds. This is the quick turn the owner asked for, as an attack one can see coming.
+- **Under the belly** the gun and the arm do not reach, but after two seconds the hull drops and slams down. Out in time, and the vents on top stay open for a moment.
+- **The charge**: a short gallop in a straight line, through crates; at a wall it gets stuck and shows its back.
+- It chooses whom to hunt by who hurt it last, changes after 8 to 12 s, and never uses two heavy attacks at once. Every heavy one is told by movement and sound, no signs on the screen.
+- **A broken joint limps for real**: the gait goes on with that leg dragging, turning to that side gets slower. After the second one it goes down on that corner, and the plates over the core hang open: phase 3.
+- Dark phase: only the cabin lamp, the glow of the vents and the steps, which are heard and felt, tell where it is.
+First the gait, the gun, the arm and the snap turn; slam and charge after that, if there is time.
+
 ## Order of work: after every step there is something to play, committed
 1. The grey map, walkable for two from start to exit, and noclip. 2. The shared record: lines, switches, gates, gas, dark. 3. The hook to be found, shortcuts, progress that is kept.
 4. Common enemies: crews and sniper, loot, being picked up. 5. Crane and containers. 6. Loader and watchers. 7. The boss. 8. The test of all states, balance, hints.
@@ -89,6 +102,7 @@ Looks, new sounds and light beyond the grey are not part of this.
 - Work in this folder on `main`, small commits, everything additive: a plan without the new fields runs as before. No push, no `TASKS.md`: that comes after the owner's «ок».
 - One main agent decides; `coder` agents may take separate files. Never more than three test files with Chrome at once.
 - Watch the limits (`get_usage`): every step is committed before the next one begins, and this file gets a line on where the work stands (`## State of the run`, at the end).
-  At 90 % of the five-hour limit: commit, set **one** one-time scheduled task for five minutes after `resetsAt` that goes on from this file and the git log in this folder, and stop.
+  The run has a goal set (`/goal`): at the five-hour limit it pauses. So at 85 % of that limit commit, then set **one** one-time scheduled task for five minutes after `resetsAt`. All that task
+  does: look at this session by its id (`get_session` with "self" gives it); if it is not working, send it "Go on with the goal". It changes no files itself, so there are never two who write here.
   At 98 % of the weekly limit: stop with a clean, playable state and write the report.
 - The report, in Russian: what can be played now and how to start it, what is missing, what was decided, what he should pay attention to while playing.
