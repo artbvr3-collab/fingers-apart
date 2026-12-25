@@ -107,3 +107,6 @@ Nothing of a person is drawn inside the crate, stack, floor or rail of a vault o
 - The shader (`pressed` in `js/glsl-people.js`, the same in `clear.js` for the tests) moves every corner that is still inside to the nearest side. What was deeper stays nearer to the box, else both sides of a cloth flicker on one plane.
 - `tests/clear.test.mjs` films 19 moves with four skins and both shoulders: no corner is inside. The pose alone is up to 10 cm in, the coat of the Detective 17 cm as she lands behind a crate; there a big triangle still cuts its edge by up to 5 cm for about .05 s.
 - Only while climbing and vaulting: a gun held at a wall is another matter.
+- The source of most of it was the clip of the pull-up: recorded at an edge with nothing under it, its hips stay .2 m from the edge and its knees go .29 m through a wall. `tools/mantle.mjs` makes it again for a wall
+  (after `tools/climbs.mjs`): the hips go .5 m back while the arms press, a foot walks up the wall and steps on top, then the hips come over. Turning knees outwards and clamping feet were removed for it. Over a tall rail `BACK` in vault.js does the same.
+  A new clip: look at it alone against its edge first, before anything is corrected in `figure()`.

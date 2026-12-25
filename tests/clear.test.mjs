@@ -32,3 +32,10 @@ for (const skin of SKINS) test(`${skin.id}: nothing is seen inside a crate, a st
   const few = body(skin); for (const [name, M] of Object.entries(MOVES)) for (const side of [1, -1]) { const w = film(M, skin, few, side), text = `${skin.id}, ${name}, shoulder ${side}: ${JSON.stringify(w)}`; if (process.env.SHOW) console.log(name.padEnd(18), side, 'pose', (w.pose * 100).toFixed(1), 'at', w.at.toFixed(2), 'drawn', (w.corner * 100).toFixed(2), (w.middle * 100).toFixed(2)); assert.ok(w.corner < .001, text); assert.ok(w.middle < .06, text); }
 });
 test('the shader has the same boxes: their place on the sheet, and as many', () => { assert.equal(ROW, BONES * 3 + 2 + BOXES * 2); assert.match(VERT, /vP = pressed\(/); assert.equal(packed([{ x0: 0, z0: 0, x1: 1, z1: 1, y0: 0, y1: 1 }]).length, 8); assert.equal(packed(null).length, 0); });
+test('the recorded pull-up goes over a wall by itself: no hip, knee or foot in it, no knee at the shoulders or far out to the side', async () => {
+  const { clipAt } = await import('../js/core/clip.js'), { LEG, add, unit, dot } = await import('../js/bones.js');
+  for (let t = .1; t <= 2.5; t += .02) for (const [n, e] of [['A', 1], ['B', -1]]) {
+    const c = id => clipAt('pull', id, t, -1), hip = c('hip'), j = add(hip, [e * .1, 0, 0]), foot = c('foot' + n), d = add(foot, j, -1), long = Math.min(Math.hypot(...d), LEG[0] + LEG[1]), u = unit(d), pole = c('knee' + n), knee = add(add(j, u, long / 2), unit(add(pole, u, -dot(pole, u))), Math.sqrt(Math.max(0, LEG[0] ** 2 - long * long / 4)));
+    for (const [what, p, r] of [['hip', hip, .1], ['knee', knee, .065], ['foot', foot, .05]]) assert.ok(Math.min(p[2] + r, r - p[1]) < .02, `${what} ${n} at ${t.toFixed(2)} s: ${p}`); assert.ok(knee[1] < hip[1] + c('neck')[1] + .05, `knee ${n} over the shoulders at ${t.toFixed(2)} s`); assert.ok(e * knee[0] < .4, `knee ${n} far out at ${t.toFixed(2)} s`);
+  }
+});
