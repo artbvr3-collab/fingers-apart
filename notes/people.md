@@ -99,3 +99,11 @@ Only the picture: hit shapes, aim and what enemies hear are the same, speeds too
 - The coat: crouched it folds up near the floor and no longer stands out as a bell; on the way down a stair the back of it is lifted by the leg behind, at most .85 (`HIGH`).
 - Enemies fired with hanging arms for 4 s after every hit, about a third of all their shots, since the gun can go on the back (T-543): `Foe` had a field `bare` of its own, seconds, and `figure()` read it as “the gun is on the back”. It is `exposed` now. `figure()` draws the player, the other player and enemies alike: a new field of `Foe` must not have a name that it reads (`P.…` in `js/figure.js`).
 - Some enemies were invisible and fired (2026-12-25 build and before, since T-529): the sheet of bones had room for 16 people, `take` cut the list there, and a run has up to 25 enemies alive at once, plus the player and the dying. The sheet grows now (`room` in `js/people.js`), nobody is cut. The same for the capsules in the mirrors on the floor (`LIMBS`, 256 → 1024, 17 a person). No cost seen: 1080p on the Institute, 60 frames a second before and after. Test: “nobody is left out …” in `tests/light.test.mjs`.
+
+## Out of what they climb (2026-12-25)
+Nothing of a person is drawn inside the crate, stack, floor or rail of a vault or a climb. Two steps, for every move and skin, no numbers per move:
+- `js/clear.js`, used by `figure()`: `boxesOf` keeps the real boxes of the place from the first moment of a move until the pose has forgotten it; trunk, gun, hands and feet are moved out of them the shortest way (`freed`), quickly
+  but never faster than `HASTY`. The coat trails higher where it would hang in one. Knees keep their own rule (`kneeling`): a knee that may turn all the way round its limb looks broken.
+- The shader (`pressed` in `js/glsl-people.js`, the same in `clear.js` for the tests) moves every corner that is still inside to the nearest side. What was deeper stays nearer to the box, else both sides of a cloth flicker on one plane.
+- `tests/clear.test.mjs` films 19 moves with four skins and both shoulders: no corner is inside. The pose alone is up to 10 cm in, the coat of the Detective 17 cm as she lands behind a crate; there a big triangle still cuts its edge by up to 5 cm for about .05 s.
+- Only while climbing and vaulting: a gun held at a wall is another matter.

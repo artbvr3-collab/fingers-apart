@@ -81,7 +81,7 @@ const PRESETS = {
   front: { yaw: Math.PI - 0.22, pitch: 0.22 },
   top: { yaw: 0.35, pitch: 1.25 },
 };
-let cam = { ...PRESETS[now.view], dist: 4.8, pan: [0, 0, 0] }, showDots = true, film = null, at = 0, playing = true;
+let cam = { ...PRESETS[now.view], dist: 4.8, pan: [0, 0, 0] }, showDots = false, film = null, at = 0, playing = true;
 const resetCam = (view = now.view) => { const high = Math.max(...MOVES[now.move].solid.map(b => b.y1)); Object.assign(cam, PRESETS[view] || PRESETS.side, { dist: now.focus === 'body' ? 4.6 + high * .55 : 2.35, pan: [0, 0, 0] }); };
 
 for (const [k, [label, list]] of [...Object.entries(CHOICES), ['play', ['', [['play', 'Pause'], ['less', '◀'], ['more', '▶'], ['reset', 'Reset cam'], ['dots', 'Hits']]]]]) {
@@ -211,8 +211,8 @@ function draw(dt) {
   $('line').value = at / (film.length - 1) * 1000;
   $('clock').innerHTML = `${f.t.toFixed(2)} s<small>${film.length_ ? `duration ${film.length_.toFixed(2)} s` : 'plain jump'}${film.worstD > .02 ? ` · worst ${(film.worstD * 100).toFixed(1)} cm` : ''}</small>`;
   const hEl = $('hit');
-  if (f.hits.length) { hEl.className = 'bad'; hEl.textContent = `HIT ${f.hits[0].kind}: ${(f.hits[0].d * 100).toFixed(1)} cm (${f.hits.length} pts)`; }
-  else { hEl.className = ''; hEl.textContent = 'CLEAR (<= 2 cm)'; }
+  if (f.hits.length) { hEl.className = ''; hEl.textContent = `Pose ${f.hits[0].kind} ${(f.hits[0].d * 100).toFixed(1)} cm, pushed out when drawn`; }
+  else { hEl.className = ''; hEl.textContent = 'Pose clear'; }
 
   const k = Math.min(devicePixelRatio || 1, 2, Math.sqrt(3.2e6 / (innerWidth * innerHeight)));
   scene.r.size(innerWidth * k, innerHeight * k, 1);

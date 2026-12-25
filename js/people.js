@@ -7,6 +7,7 @@ import { ALL, guns } from './models.js';
 import { SKINS } from './skins.js';
 import { sculpting } from './maker.js';
 import { BONES } from './bones.js';
+import { BOXES, packed } from './clear.js';
 
 export const CROWD = 32, SIZE = 1.35, FAR = 6;   // people the sheet has room for at first, it grows with them; metres around the belt in which all of a person is; metres from which fewer corners are enough
 const SKIN = 15;   // the texture unit of a painted figure
@@ -72,7 +73,7 @@ export class People {
   }
   /* list: [{ look, gun, bones, at, glow [r, g, b, k], alpha, visor, lamps [left, right], own }] */
   take(list, eye) {
-    const { gl } = this; this.list = list.filter(p => this.model(p.look)); if (this.list.length > this.rows) this.room(this.list.length * 2); const { data } = this; this.list.forEach((p, i) => { let o = i * ROW * 4; data.set(p.bones, o); o += BONES * 12; data.set(p.glow || [0, 0, 0, 0], o); data[o + 4] = p.alpha ?? 1; data[o + 5] = p.visor ?? 1; data[o + 6] = p.lamps?.[0] ?? 0; data[o + 7] = p.lamps?.[1] ?? 0; p.row = i; p.mesh = this.model(p.look); p.far = Math.hypot(...eye.map((v, k) => v - p.at[k])) > FAR; });
+    const { gl } = this; this.list = list.filter(p => this.model(p.look)); if (this.list.length > this.rows) this.room(this.list.length * 2); const { data } = this; this.list.forEach((p, i) => { let o = i * ROW * 4; data.set(p.bones, o); o += BONES * 12; data.set(p.glow || [0, 0, 0, 0], o); data[o + 4] = p.alpha ?? 1; data[o + 5] = p.visor ?? 1; data[o + 6] = p.lamps?.[0] ?? 0; data[o + 7] = p.lamps?.[1] ?? 0; data.fill(0, o + 8, o + 8 + BOXES * 8); if (p.boxes) data.set(packed(p.boxes), o + 8); p.row = i; p.mesh = this.model(p.look); p.far = Math.hypot(...eye.map((v, k) => v - p.at[k])) > FAR; });
     if (this.list.length) { gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, this.sheet); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, ROW, this.list.length, gl.RGBA, gl.FLOAT, data, 0); gl.bindTexture(gl.TEXTURE_2D, null); }
   }
   /* which: who is drawn; how: fine or coarse; at, reach: a lamp, which needs only those near it */

@@ -4,18 +4,24 @@
 import { HEAD } from './glsl.js';
 import { BONES } from './bones.js';
 import { FOES } from './models.js';
+import { BOXES, SOFT } from './clear.js';
 
-export const ROW = BONES * 3 + 2;   // numbers of one person on the sheet of bones: three rows per bone | light on the edges, share of the own colour that is always there or, above 0, how much the glow covers | see-through, glow of the visor, left and right lamp
+export const ROW = BONES * 3 + 2 + BOXES * 2;   // numbers of one person on the sheet of bones: three rows per bone | light on the edges, share of the own colour that is always there or, above 0, how much the glow covers | see-through, glow of the visor, left and right lamp | the boxes she climbs, two for each (packed() in clear.js)
 export const VERT = `${HEAD}
 layout(location=0) in vec3 aP; layout(location=1) in vec3 aN; layout(location=2) in vec3 aC; layout(location=3) in vec4 aQ; layout(location=4) in vec4 aW;   // packed by people.js
  layout(location=5) in vec3 aO;
 uniform mat4 uVP; uniform highp sampler2D uBones; uniform int uRow;
 out vec3 vP, vN, vC, vU, vR, vQ, vO; out vec2 vW; flat out float vM; flat out vec4 vG, vS; flat out float vA; invariant gl_Position;
 vec4 row(int b, int r){ return texelFetch(uBones, ivec2(b * 3 + r, uRow), 0); }
+/* nothing of her is drawn inside what she climbs: pressed() in clear.js */
+vec3 pressed(vec3 p){
+  for (int n = 0; n < ${BOXES * 2}; n++) { int i = ${BONES * 3 + 2} + n % ${BOXES} * 2; vec4 a = texelFetch(uBones, ivec2(i, uRow), 0); if (a.x >= a.z) continue; vec4 b = texelFetch(uBones, ivec2(i + 1, uRow), 0); vec2 l = p.xz - a.xy, h = a.zw - p.xz; float t = b.y + dot(b.zw, p.xz) - p.y, m = min(t, min(min(l.x, h.x), min(l.y, h.y))); if (m < -.1 || p.y < b.x) continue; float go = (m + sqrt(m * m + ${(4 * SOFT * SOFT).toFixed(6)})) * .5;
+    if (m == t) p.y += go; else if (m == l.x) p.x -= go; else if (m == h.x) p.x += go; else if (m == l.y) p.z -= go; else p.z += go; } return p;
+}
 void main(){
   int a = int(aW.x + .5), b = int(aW.y + .5); float share = aQ.w / 255.; vec4 x = row(a, 0), y = row(a, 1), z = row(a, 2); if (share > .001) { x = mix(x, row(b, 0), share); y = mix(y, row(b, 1), share); z = mix(z, row(b, 2), share); }
   if (aW.w > .5) { int c = int(aW.z + .5); share = aW.w / 255.; x = mix(x, row(c, 0), share); y = mix(y, row(c, 1), share); z = mix(z, row(c, 2), share); }   // a third bone, for cloth (tools/coat.mjs)
-  vec4 p = vec4(aP, 1); vP = vec3(dot(x, p), dot(y, p), dot(z, p)); vN = vec3(dot(x.xyz, aN), dot(y.xyz, aN), dot(z.xyz, aN)); vO = vec3(dot(x.xyz, aO), dot(y.xyz, aO), dot(z.xyz, aO)); vC = aC * aC; vU = vec3(0); vW = aO.xy; if (aQ.x > 8.5) vO = vN; vR = aP;   // a painted figure has its place in the picture there instead
+  vec4 p = vec4(aP, 1); vP = pressed(vec3(dot(x, p), dot(y, p), dot(z, p))); vN = vec3(dot(x.xyz, aN), dot(y.xyz, aN), dot(z.xyz, aN)); vO = vec3(dot(x.xyz, aO), dot(y.xyz, aO), dot(z.xyz, aO)); vC = aC * aC; vU = vec3(0); vW = aO.xy; if (aQ.x > 8.5) vO = vN; vR = aP;   // a painted figure has its place in the picture there instead
   vQ = vec3(aQ.x, aQ.y / 255., aQ.z / 127. - 1.); vM = 20.; vG = texelFetch(uBones, ivec2(${BONES * 3}, uRow), 0); vS = texelFetch(uBones, ivec2(${BONES * 3 + 1}, uRow), 0); vA = vS.x;
   gl_Position = uVP * vec4(vP, 1);
 }`;
