@@ -29,6 +29,7 @@
 - [ ] T-552 Levels to be played blind — one prompt, a whole level with a puzzle and a boss that the owner knows nothing of; first the parts and an open trial level; the plan: `notes/plan-T-552.md`
 - [ ] T-554 Inventory, ammunition, crates — slots for two guns, a shield, six quick slots and a backpack, two special loads, crates; only on the test map; open until the owner has played it, then tune shields, supply and slots (`js/core/pack.js`, `js/modes/bag.js`, `notes/big.md`)
 - [ ] T-558 Trial level: the freight yard with the crane — for two, from start to boss in one long run: built, painted, with sounds and music; open until both have played it, then tune; notes: `notes/yard.md`, `notes/music.md`, brief: `notes/plan-T-558.md`
+- [ ] T-562 Three contests for two — Front line (The Marrow), Last lift (Vantry's), The drill (The Ark), each on a map of its own; everything is in, open until the owner has played them with the friend and heard the ten sounds and two pieces of music; then tune times and scores (`js/core/bout.js`, `notes/bouts.md`)
 
 ## Next
 - [ ] T-555 Two against common enemies — enemies, loot, crates, doors and falls shared by both players; what the yard needs of it is made in T-558, here is what is left (T-552, step 3)
