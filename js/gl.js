@@ -132,7 +132,7 @@ export class Renderer {
       this.fill(this.lots[3], rough); W.mirror(this.half2, bare(), rough, this.lots[3], light, eye, (w, small) => { deep(w, small); if (w.uInv) { gl.uniformMatrix4fv(w.uInv, false, inv); gl.uniform3fv(w.uEye, eye); } });
     }
     const part = W && haze && this.samples && spread(haze, VP, eye); if (part) { this.puff ??= this.flat(Math.max(1, Math.ceil(width / 4)), Math.max(1, Math.ceil(height / 4)), [gl.RGBA16F, gl.RGBA, gl.HALF_FLOAT], gl.NEAREST); W.smoke(haze, this.puff, bare(), detail > 0 ? this.calm : null, part, light, time, (w, small) => { deep(w, small && detail > 0); if (w.uInv) { gl.uniformMatrix4fv(w.uInv, false, inv); gl.uniform3fv(w.uEye, eye); } }); }
-    if (W?.roofs) W.snowing(bare(), light, detail, time, 2 * tan / height, w => { deep(w); gl.uniformMatrix4fv(w.uInv, false, inv); gl.uniform3fv(w.uEye, eye); });
+    if (W?.roofs) W.snowing(bare(), light, detail, time, 2 * tan / height, VP, w => { deep(w); gl.uniformMatrix4fv(w.uInv, false, inv); gl.uniform3fv(w.uEye, eye); });
     powder?.draw({ to: bare(), VP, f, inside, lights, deep: w => deep(w, detail > 0) });
     let from = this.done; this.glow.forEach((t, i) => { this.pass(this.down, t, w => { this.bind(7, gl.TEXTURE_2D, from.tex, w.uT); gl.uniform1f(w.uCut, i ? 0 : inside ? W ? .8 : 1.1 : 1.7); }); from = t; });
     gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE); for (let i = MIPS - 1; i > 0; i--) this.pass(this.up, this.glow[i - 1], w => this.bind(7, gl.TEXTURE_2D, this.glow[i].tex, w.uT), true); gl.disable(gl.BLEND);

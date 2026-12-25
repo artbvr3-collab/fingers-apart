@@ -5,7 +5,7 @@ import { VERT, FRAG, frag, NIGHT, AIR, LAST, MANY, SPOTS, AIRY, PEOPLE, LIMBS, S
 import { MIRROR, LAY } from './glsl-mirror.js';
 import { FULL } from './glsl.js';
 import { HAZE, OVER, PUFFS, GRAIN, grain } from './glsl-smoke.js';
-import { SNOW, ROOFS } from './glsl-snow.js';
+import { SNOW, FLAKES, ROOFS } from './glsl-snow.js';
 import { SIZE, W, H, CLOUD } from './core/smoke.js';
 import * as folk from './glsl-people.js';
 import { lookAlong, perspective, mul, lampView, LENS } from './gl.js';
@@ -13,15 +13,15 @@ import { airy } from './bake.js';
 import { chosen } from './flares.js';
 
 const STILL = 768, MOVE = 512, LIVE = 1024, MOONLIT = 2048, WIDE = 70, TORCH = perspective(80 * Math.PI / 180, 1, .1, 40), AROUND = 9;   // sizes of the shadow maps; what the flashlight sees; metres around the player in which people throw a shadow in the moonlight
-const SHARED = ['main', 'folk', 'night', 'air', 'last', 'glass', 'lay', 'table', 'ubo', 'limbs', 'move', 'live', 'blank', 'haze', 'over', 'full', 'grain', 'slots', 'snow'];
+const SHARED = ['main', 'folk', 'night', 'air', 'last', 'glass', 'lay', 'table', 'ubo', 'limbs', 'move', 'live', 'blank', 'haze', 'over', 'full', 'grain', 'slots', 'snow', 'flakes'];
 const BYTES = new Uint8Array(W * W * H * 2);
 export class Works {
   /* `other`: a site that is there already */
   constructor(r, other = null) {
     const gl = this.gl = r.gl; this.r = r; this.ready = 0; this.trace = this.field = null;   // the traced light: how much of it is shown, its sheet, its points in the air
     if (other) { for (const k of SHARED) this[k] = other[k]; return; }
-    this.main = r.program(VERT, FRAG); this.folk = r.program(folk.VERT, frag(folk.BODY, folk.NOISE)); for (const [k, s] of Object.entries({ night: NIGHT, air: AIR, last: LAST, glass: MIRROR, lay: LAY, haze: HAZE, over: OVER, snow: SNOW })) this[k] = r.program(FULL, s);
-    this.table = new Float32Array(MANY * 12); this.ubo = gl.createBuffer(); gl.bindBuffer(gl.UNIFORM_BUFFER, this.ubo); gl.bufferData(gl.UNIFORM_BUFFER, this.table.byteLength, gl.DYNAMIC_DRAW); for (const p of [this.main, this.folk, this.air, this.glass, this.haze, this.snow]) this.block(p);
+    this.main = r.program(VERT, FRAG); this.folk = r.program(folk.VERT, frag(folk.BODY, folk.NOISE)); for (const [k, s] of Object.entries({ night: NIGHT, air: AIR, last: LAST, glass: MIRROR, lay: LAY, haze: HAZE, over: OVER, snow: SNOW })) this[k] = r.program(FULL, s); this.flakes = r.program(FLAKES.VERT, FLAKES.FRAG);
+    this.table = new Float32Array(MANY * 12); this.ubo = gl.createBuffer(); gl.bindBuffer(gl.UNIFORM_BUFFER, this.ubo); gl.bufferData(gl.UNIFORM_BUFFER, this.table.byteLength, gl.DYNAMIC_DRAW); for (const p of [this.main, this.folk, this.air, this.glass, this.haze, this.flakes]) this.block(p);
     this.limbs = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, this.limbs); gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA32F, 4, LIMBS); for (const k of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D, k, gl.NEAREST);   // the people in a reflection
     this.move = r.depths(MOVE, r.lampFb.length, gl.DEPTH_COMPONENT16); this.live = r.depths(LIVE, SPOTS, gl.DEPTH_COMPONENT24);
     const cube = (kind, w, h, d, a, data, wrap) => { const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_3D, t); gl.texStorage3D(gl.TEXTURE_3D, 1, kind, w, h, d); if (data) gl.texSubImage3D(gl.TEXTURE_3D, 0, 0, 0, 0, w, h, d, a, gl.UNSIGNED_BYTE, data); for (const k of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_3D, k, gl.LINEAR); for (const k of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T, gl.TEXTURE_WRAP_R]) gl.texParameteri(gl.TEXTURE_3D, k, wrap); return t; }; this.full = cube(gl.RG8, W, W, H * CLOUD.most, gl.RG, null, gl.CLAMP_TO_EDGE); this.grain = cube(gl.RGBA8, GRAIN, GRAIN, GRAIN, gl.RGBA, grain(), gl.REPEAT); this.slots = [];
@@ -37,9 +37,10 @@ export class Works {
     const lay = (to, k) => r.pass(this.over, to, u => { set(u); where(u); r.bind(9, gl.TEXTURE_2D, small.tex, u.uT); gl.uniform1f(u.uCut, k); }, true); gl.enable(gl.BLEND); cut(over, 0); gl.blendFunc(gl.ONE, gl.SRC_ALPHA); lay(over, 0); if (calm) { cut(calm, 0); gl.blendFuncSeparate(gl.ZERO, gl.SRC_COLOR, gl.ONE, gl.ONE_MINUS_SRC_ALPHA); lay(calm, 1); } gl.disable(gl.BLEND); gl.disable(gl.SCISSOR_TEST);
   }
   /* snow that falls through the picture (glsl-snow.js), only where `out.snow` of the dress lists what is under a roof: [x0, v0, x1, v1, how high] */
-  snowing(to, light, detail, time, pixel, set) {
-    const { gl, r, roofs } = this; if (!roofs) return; gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
-    r.pass(this.snow, to, u => { this.lights(u, light); set(u); gl.uniform1f(u.uTime, time % 3600); gl.uniform1f(u.uPixel, pixel); gl.uniform1f(u.uSteps, [10, 16, 24, 32][detail]); gl.uniform1i(u.uRoofs, Math.min(ROOFS, roofs.length)); gl.uniform4fv(u.uRoof, roofs.slice(0, ROOFS).flatMap(([x0, v0, x1, v1]) => [x0, -v1, x1, -v0])); gl.uniform1fv(u.uTop, roofs.slice(0, ROOFS).map(q => q[4])); }, true); gl.disable(gl.BLEND);
+  snowing(to, light, detail, time, pixel, VP, set) {
+    const { gl, r, roofs } = this; if (!roofs) return; const some = roofs.slice(0, ROOFS), under = u => { gl.uniform1i(u.uRoofs, some.length); gl.uniform4fv(u.uRoof, some.flatMap(([x0, v0, x1, v1]) => [x0, -v1, x1, -v0])); gl.uniform1fv(u.uTop, some.map(q => q[4])); };
+    gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); r.pass(this.snow, to, u => { this.lights(u, light); set(u); under(u); }, true);
+    const { p, u } = this.flakes; gl.useProgram(p); this.lights(u, light); set(u); under(u); gl.uniformMatrix4fv(u.uVP, false, VP); gl.uniform1f(u.uTime, time % 3600); gl.uniform1f(u.uPixel, pixel); gl.bindVertexArray(r.empty); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, FLAKES.count[detail]); gl.disable(gl.BLEND);
   }
   block({ p }) { const { gl } = this, i = gl.getUniformBlockIndex(p, 'Lamps'); if (i !== gl.INVALID_INDEX) gl.uniformBlockBinding(p, i, 1); }
   /* the building: its mesh, its lamps and what site-trace.js found out about it. Draws the shadows that never change, a lamp at a time.
