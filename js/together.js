@@ -10,7 +10,7 @@ import { DEEDS } from './core/commands.js';
 import { freshMatch, merge } from './modes/versus.js';
 import { SKINS } from './skins.js';
 
-const RATE = 60, VERSION = 11, PULSE = 1000, KEY = 'fingers-apart-room';   // packets a second; both need the same version; ms between two signs of life
+const RATE = 60, VERSION = 12, PULSE = 1000, KEY = 'fingers-apart-room';   // packets a second; both need the same version, raise it with every change of packets or of the rules of a run; ms between two signs of life
 export const TROUBLE = { nobody: 'Nobody answers there yet. Is the page of your friend still open?', blocked: 'You two found each other, but your networks let no direct line through. Trying again…', server: 'The page of your friend cannot be reached. Trying again…', version: 'You two have different versions of the game. Reload both pages.' };
 const skinOf = v => Number.isInteger(v) && SKINS[v] ? v : 0, seconds = () => performance.now() / 1000;
 /* the room this tab was in before a reload, or null */

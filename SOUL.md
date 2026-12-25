@@ -64,7 +64,7 @@ Picture and sound
 ## Traps
 - What enemies hear and see, hit shapes and aim are the game; falls, gaits, the gun at the wall, smoke of the muzzle are only picture. Do not mix the two.
 - A new random thing in the building of a map takes the `rand` of `Site`, or two players stand in different rooms. Items have dice of their own, so old seeds stay comparable.
-- The two machines of two players need the same `VERSION` (`js/together.js`): raise it when packets change.
+- The two machines of two players need the same `VERSION` (`js/together.js`): raise it when packets or the rules of a run change, or one plays on an old page and nobody is told.
 - The reticle has one `transform`, the SVG attribute: a CSS transform on the same group switches it off.
 - `figure()` draws the player, the other player and enemies alike: a new field of `Foe` must not have a name it reads.
 - Every new field of a plan is optional: a plan without it runs step for step as before.
