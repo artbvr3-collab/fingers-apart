@@ -54,7 +54,9 @@ export class People {
   model(look) { return this.models[this.skinOf(look) || look]; }
   get done() { return !this.next; }
   load({ fine, far, coarse }) { const a = this.mesh(fine), or = m => m === fine ? a : this.mesh(m); return { fine: a, far: or(far), coarse: or(coarse) }; }
-  get slots() { const { gl } = this; return [[3, gl.FLOAT, false, 0], [3, gl.BYTE, true, 12], [3, gl.UNSIGNED_BYTE, true, 16], [4, gl.UNSIGNED_BYTE, false, 20], [4, gl.UNSIGNED_BYTE, false, 24], [3, gl.BYTE, true, 28]]; }
+  /* bytes only as shares of 1 (`true`), the shader makes them whole again: as plain numbers Direct3D cannot read them, so Chrome on Windows would
+     have to make the program anew in the middle of a run, and there that has failed and taken the picture with it */
+  get slots() { const { gl } = this; return [[3, gl.FLOAT, false, 0], [3, gl.BYTE, true, 12], [3, gl.UNSIGNED_BYTE, true, 16], [4, gl.UNSIGNED_BYTE, true, 20], [4, gl.UNSIGNED_BYTE, true, 24], [3, gl.BYTE, true, 28]]; }
   slot([n, type, unit, at], i) { const { gl } = this; gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, n, type, unit, 32, at); }
   /* 32 bytes for a corner: place, normal, root of the colour, [material, openness, edge, share of the second bone], two bones, a third one and its share (only in files), normal of the whole figure */
   mesh({ data, index }) {
