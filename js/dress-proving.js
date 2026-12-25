@@ -1,4 +1,4 @@
-/* How the Proving Ground looks: the materials of the factory, a colour for each of its three parts, and the distances on the wall of the lane. */
+/* How the shooting range looks: the materials of the factory, a colour for each of its three parts, and the distances on the wall of the lane. */
 import { box, hex, SHEET } from './shapes.js';
 import { pipe } from './house.js';
 import { factoryDress } from './dress-factory.js';

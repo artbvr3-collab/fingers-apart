@@ -21,7 +21,7 @@ The way there: `notes/plan-T-552.md`; world, machines and how a level is built: 
 - The rest of `js/` is the page: picture (`scene`, `gl*`, `plant`, `figure`, `people`), `input` pad, `ui` screens, `hud`, `audio`, `store`.
 - A map ("site") is a plan (`js/core/factory.js` …, listed in `js/core/sites.js`) and a look (`js/dress-*.js`); everything else is shared and comes out of the plan. How to add one: `notes/sites.md`.
 - Saves: `localStorage`, key `gamepad-trainer-v1` (the old name), bindings per pad id. Changed defaults reach old saves through `upgrade()` in `settings.js`.
-- URL: `?fps` shows frame times, `?old` brings the older buildings back into the menu.
+- URL: `?fps` shows frame times, `?old` brings the older buildings back into “Play alone”.
 - Running, tests and tools: `AGENTS.md`.
 
 ## What is in the game
@@ -35,8 +35,9 @@ The way there: `notes/plan-T-552.md`; world, machines and how a level is built: 
 - **Two players** over a direct line, on every map but the test map: lobby with a password, rules both may change, friendly fire, a console, the arena Cross Dock. `notes/together.md`.
 - **Three contests for two**, each with a map of its own, all about shooting: Front line (The Marrow, a stranded ship), Last lift (Vantry's, an auction house), The drill (The Ark, an overgrown seed vault). `notes/bouts.md`.
 - **Shooting range** with bots that stand still and an obstacle course: `notes/proving.md`.
-- **Training**: shooting balls (`balls`) and its three drills in the menu, the older modes under “Other modes”; how the button tax is measured: `notes/drills.md`.
-- **Characters**: Scavenger, Detective, Astronaut, Andromeda, only looks: `notes/people.md`. Light: `notes/light.md`. Sound: `notes/sound.md`. Music follows the fight, in the menu and the buildings: `notes/music.md`. Menu, full screen, pads: `notes/menu.md`.
+- **Training**: shooting balls (`balls`) and its three drills, five modes for one skill each; how the button tax is measured: `notes/drills.md`.
+- **Characters**: Scavenger, Detective, Astronaut, Andromeda, only looks: `notes/people.md`. Light: `notes/light.md`. Sound: `notes/sound.md`. Music follows the fight, in the menu and the buildings: `notes/music.md`.
+- **Menu**: Play alone, Play with a friend, Training; what each thing is and for how many comes from `js/core/catalogue.js`, where everything new needs an entry. Settings, full screen, pads: `notes/menu.md`.
 
 ## Rules of the owner
 Fights

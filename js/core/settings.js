@@ -6,15 +6,14 @@ export const UNIT = 2.5;
 /* js/core/combat.js, in their order */
 const GUNS = ['Stitcher', 'Anvil', 'Il Toro', 'Ferro'];
 const px = v => v ? `${v} px` : 'Hidden';
-/* the settings screen shows one block at a time */
-export const BLOCKS = [['game', 'Game'], ['aim', 'Aim'], ['reticle', 'Reticle'], ['picture', 'Picture'], ['sound', 'Sound']];
+/* the settings screen shows one block at a time: its id, its name, what is in it */
+export const BLOCKS = [['game', 'Game', 'How hard the enemies are and how well you see them'], ['you', 'Character and guns', 'Who you are and what you carry at the start'], ['aim', 'Gamepad', 'How the sticks turn the view, vibration, what each button does'], ['reticle', 'Reticle', 'The circle and the dot in the middle of the screen'], ['picture', 'Picture', 'Full screen, field of view, brightness, how smooth it runs'], ['sound', 'Sound', 'How loud the game and its music are']];
 export const SETTINGS = [
   { id: 'level', block: 'game', name: 'Difficulty', hint: 'Stays where you put it. Enemies react and aim better, more of them shoot at once. How many there are is dealt at the start of a run.', min: 0, max: 10, step: .5, def: 3, show: v => v.toFixed(1) },
   { id: 'marks', block: 'game', name: 'Enemy highlight', hint: 'A thin edge of light on enemies, and the reticle turns yellow on them. Off: only real light shows them, in the dark you can miss one.', bool: true, def: true },
-  { id: 'skin', block: 'game', name: 'Character', hint: 'Only looks: size, speed and what can be hit stay the same. Models, all CC BY 4.0: Detective by Nilo AI, Astronaut by Charles Cloutier with a helmet by infectedfury, Andromeda by Joe-Louis.', pick: true, min: 0, max: SKINS.length - 1, step: 1, def: 0, show: v => SKINS[v] },
-  { id: 'gun1', other: 'gun2', block: 'game', name: 'First gun', hint: 'In your hands at the start, in the buildings and against a friend. Stitcher: fast, for short range. Anvil: heavy revolver. Il Toro: pump shotgun. Ferro: rifle with a single round.', pick: true, min: 0, max: GUNS.length - 1, step: 1, def: 0, show: v => GUNS[v] },
-  { id: 'gun2', other: 'gun1', block: 'game', name: 'Second gun', hint: 'The one the swap button brings.', pick: true, min: 0, max: GUNS.length - 1, step: 1, def: 1, show: v => GUNS[v] },
-  { id: 'rumble', block: 'game', name: 'Vibration', bool: true, def: true },
+  { id: 'skin', block: 'you', name: 'Character', hint: 'Only looks: size, speed and what can be hit stay the same. Models, all CC BY 4.0: Detective by Nilo AI, Astronaut by Charles Cloutier with a helmet by infectedfury, Andromeda by Joe-Louis.', pick: true, min: 0, max: SKINS.length - 1, step: 1, def: 0, show: v => SKINS[v] },
+  { id: 'gun1', other: 'gun2', block: 'you', name: 'First gun', hint: 'In your hands at the start, in the buildings and against a friend. Stitcher: fast, for short range. Anvil: heavy revolver. Il Toro: pump shotgun. Ferro: rifle with a single round.', pick: true, min: 0, max: GUNS.length - 1, step: 1, def: 0, show: v => GUNS[v] },
+  { id: 'gun2', other: 'gun1', block: 'you', name: 'Second gun', hint: 'The one the swap button brings.', pick: true, min: 0, max: GUNS.length - 1, step: 1, def: 1, show: v => GUNS[v] },
   { id: 'sensX', block: 'aim', name: 'Horizontal sensitivity', hint: `The number of ARC Raiders. 1 is ${UNIT}° a second with the stick all the way over.`, min: 10, max: 400, step: 1, def: 115, show: v => `${v}` },
   { id: 'sensY', block: 'aim', name: 'Vertical sensitivity', hint: 'The number of ARC Raiders, in the same units.', min: 10, max: 400, step: 1, def: 115, show: v => `${v}` },
   { id: 'sensAds', block: 'aim', name: 'Zoom sensitivity', hint: 'The zoom multiplier of ARC Raiders: this share of the two above while you aim.', min: .01, max: 2, step: .01, def: .25, show: v => `${Math.round(v * 100)}%` },
@@ -22,6 +21,7 @@ export const SETTINGS = [
   { id: 'deadRight', block: 'aim', name: 'Right stick dead zone', hint: 'The inner dead zone of ARC Raiders. Raise it if your aim drifts.', min: 0, max: .9, step: .01, def: 0, show: v => `${Math.round(v * 100)}%` },
   { id: 'deadLeft', block: 'aim', name: 'Left stick dead zone', hint: 'The inner dead zone of ARC Raiders. Raise it if the character walks on its own.', min: 0, max: .9, step: .01, def: 0, show: v => `${Math.round(v * 100)}%` },
   { id: 'invertY', block: 'aim', name: 'Invert vertical', bool: true, def: false },
+  { id: 'rumble', block: 'aim', name: 'Vibration', bool: true, def: true },
   { id: 'ringSize', block: 'reticle', name: 'Circle size', hint: 'Radius when it does not show the spread. 0 hides the circle.', min: 0, max: 40, step: 1, def: 12, show: px },
   { id: 'ringWidth', block: 'reticle', name: 'Circle thickness', min: .5, max: 5, step: .5, def: 2, show: px },
   { id: 'ringSpread', block: 'reticle', name: 'Circle shows spread', hint: 'Every bullet lands inside it. It gets smaller when you crouch, larger on the move and in long bursts. Off: always one size.', bool: true, def: true },

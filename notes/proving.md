@@ -1,6 +1,6 @@
 # The shooting range (T-549, 2026-12-25)
 
-Asked for by the owner: a place with AFK bots and all kinds of obstacles to test animations and movement, for one or for two at once. Menu → “Shooting range” (alone) or Play with a friend and the map Proving Ground (`notes/together.md`). The map is called Proving Ground.
+Asked for by the owner: a place with AFK bots and all kinds of obstacles to test animations and movement, for one or for two at once. Menu → Training → Shooting range (alone) or the map of that name in the lobby (`notes/together.md`).
 
 - **Plan** `js/core/proving.js`, look `js/dress-proving.js`, mode `js/modes/proving.js` (`Proving`, a `Duo` that also works without a partner). It is in `RANGES`, not in `SITES`: no record, no choice of a building, the menu keeps the one chosen before.
 - **Firing lane** (west): bots 5, 10, 15, 20 and 30 m from the counter, the distances on both walls; one crouched behind a crate, one half behind a stack; one near the start for the baton.

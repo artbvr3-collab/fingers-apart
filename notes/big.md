@@ -1,6 +1,6 @@
 # The big levels: size, crates, what is carried
 
-For levels made to be played through once by two players (T-552). So far there is one plan of this kind, **Grey Field** (`js/core/greyfield.js`, menu: Test map), 88 x 99 m, grey on purpose, for one player.
+For levels made to be played through once by two players (T-552). So far there is one plan of this kind, **Grey Field** (`js/core/greyfield.js`, menu: Play alone), 88 x 99 m, grey on purpose, for one player.
 A plan switches all of this on with `pack: true`; the older maps know nothing of it: seven places on the wheel, rounds that never run out.
 
 ## The place

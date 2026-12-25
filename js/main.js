@@ -1,6 +1,6 @@
 /* The page: one loop that reads the pad, moves the game and draws. In menus the arena is a
    still picture, drawn once, so an open tab does not heat the machine.
-   URL: ?fps shows frame times, ?old puts the older buildings (Baths, Station, Lab, Depot) back into the menu. */
+   URL: ?fps shows frame times, ?old puts the older buildings (Baths, Station, Lab, Depot) back into “Play alone”. */
 import { store } from './store.js';
 import { Input } from './input.js';
 import { Engine } from './core/engine.js';
@@ -92,7 +92,8 @@ const app = {
   pause(why) { if (this.state !== 'play') return; this.state = 'pause'; this.stop(); ui.pause(this.eng.mode.id, why, !!this.mates); ui.settle(); },
   paused() { ui.pause(this.eng.mode.id, '', !!this.mates); },
   resume() { if (!this.input.raw) return; this.eng.mode.heal?.relax(); this.go(); this.wait = 1; },
-  quit() { this.part(); this.state = 'menu'; this.eng = null; this.stop(); document.body.classList.remove('lit'); ui.menu(); },
+  /* to: the screen after it, 'menu', 'solo' or 'training' */
+  quit(to = 'menu') { this.part(); this.state = 'menu'; this.eng = null; this.stop(); document.body.classList.remove('lit'); ui[to](); },
   /* a level that is played through once: what it was like, for both */
   through() { this.state = 'results'; this.stop(); play({ name: 'end' }); ui.through(this.eng.mode.result(), this.mates); ui.settle(); },
   finish() { const m = this.eng.mode, run = { at: Date.now(), ...m.result() }; if (m.id !== 'rooms') store.levels[m.id] = m.diff.level; store.addRun(run); this.state = 'results'; this.stop(); play({ name: 'end' }); ui.results(run); ui.settle(); },

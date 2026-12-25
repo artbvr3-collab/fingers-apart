@@ -124,7 +124,7 @@ export const FREIGHT_YARD = {
 };
 const slotBox = ({ id, x, v, y, along }) => { const [l, w, h] = BOX, a = along === 'x' ? l / 2 : w / 2, b = along === 'x' ? w / 2 : l / 2; return { id: `slot-${id}`, kind: 'container', at: [x - a, v - b, x + a, v + b, y, y + h] }; };
 export const FREIGHT = {
-  id: 'freight', name: 'Freight Yard', text: 'For two, one to two hours: a dead crane, and a container buried under two others', goal: '', big: true, pack: true, bare: true, yardWorks: FREIGHT_YARD,
+  id: 'freight', name: 'Freight Yard', text: 'A long level made for two, played through once, one to two hours', goal: '', big: true, pack: true, bare: true, yardWorks: FREIGHT_YARD,
   zones: ZONES, holes: HOLES, links: [['yard-apron', 'yard-gate'], ['yard-tunnel', 'yard-sub'], ['yard-tunnel', 'yard-sidings'], ['yard-stairs', 'yard-control']], optional: [], shut: 0, roam: { from: 'yard-lane', rooms: ['yard-yard'] }, walls: WALLS, moving: FREIGHT_YARD.slots.map(slotBox),
   roofs: [[-11, 66, 11, 77, HUT], [-3.3, -4.4, 11, 0, 4.4], [-19.8, V, -13.2, V + 4.4, UP]], ground: [[-W, 0, W, V], [-3.3, -4.4, 11, 0], [-19.8, V, -13.2, V + 4.4]], dug: DUG, open: OPEN, air: [-W, 0, W, V],
   decks: DECKS, gaps: [[FLIGHT, 72.6, -1.8, 77, TOP]], stairs: STAIRS, rails: RAILS, panes: PANES, things: THINGS, loose: [], chests: CHESTS, shelves: SHELVES, checkpoints: STARTS,

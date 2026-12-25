@@ -7,7 +7,7 @@ const text = p => p.eval('document.getElementById("ui").innerText'), playing = p
 const walk = (p, tasks) => p.eval(`__walker(${JSON.stringify(tasks)})`), there = (p, ms, what) => until(async () => { const s = await p.eval('[__pad.bot.stuck, __pad.bot.idle || trainer.state !== "play"]'); if (s[0]) throw new Error(`${what}: ${s[0]}`); return s[1]; }, ms, what);
 
 test('one alone starts it from the menu, flies, and leaves by the exit', opt, async () => {
-  await click(a, 'Freight Yard'); await playing(a); assert.equal(await a.eval('trainer.eng.level.place'), 'freight'); await type(a, 'foes off'); await type(a, 'noclip'); assert.equal(await a.eval('trainer.eng.mode.score'), 'Noclip'); await a.eval('trainer.eng.player.p = { x: 7, y: 6, z: -40 }; 0'); await type(a, 'noclip'); await until(() => a.eval('trainer.eng.player.p.y < 1.3'), 4000, 'something to stand on');
+  await click(a, 'Play alone'); await click(a, 'Freight Yard'); await playing(a); assert.equal(await a.eval('trainer.eng.level.place'), 'freight'); await type(a, 'foes off'); await type(a, 'noclip'); assert.equal(await a.eval('trainer.eng.mode.score'), 'Noclip'); await a.eval('trainer.eng.player.p = { x: 7, y: 6, z: -40 }; 0'); await type(a, 'noclip'); await until(() => a.eval('trainer.eng.player.p.y < 1.3'), 4000, 'something to stand on');
   await type(a, 'step 9'); await a.eval('trainer.eng.player.p = { x: 7, y: 0, z: -4 }; 0'); await walk(a, [{ x: 7, v: -3.8 }]); await there(a, 15000, 'the exit'); await until(() => a.eval('trainer.state !== "play"'), 4000, 'the end'); assert.match(await text(a), /Freight Yard/); assert.deepEqual(a.errors, []);
 });
 test('two from the lobby walk there together and see each other; they leave together: whoever is first waits at the gate', opt, async () => {

@@ -1,4 +1,4 @@
-/* The Proving Ground: the shooting range, a place to try guns and movement in, alone or with a friend, as data (site.js says what the tables
+/* The shooting range, a place to try guns and movement in, alone or with a friend, as data (site.js says what the tables
    mean). A firing lane with bots at measured distances along the west side; east of it a course over, under and through things, and behind that
    one that goes up: boxes of every height she can climb, gaps to jump, a balcony with and without a rail. The bots, `bots`, only stand there:
    [x, v, y, 'low' if crouched]; they look at where a run begins or at `watch`. What happens to them: modes/proving.js. */
@@ -65,7 +65,7 @@ const LAMPS = [
 ];
 
 export const PROVING = {
-  id: 'proving', name: 'Proving Ground', text: 'Bots that stand still, and things to climb', goal: '', range: true, bots: BOTS,
+  id: 'proving', name: 'Shooting range', text: 'Bots that stand still, and things to climb', goal: '', range: true, bots: BOTS,
   zones: ZONES, holes: HOLES, links: [], optional: [], shut: 0, walls: WALLS, roofs: [[WEST, 0, EAST, V, TOP], [-3.3, -4.4, 3.3, 0, 3.2], [-1.1, V, 1.1, V + 2.2, 3.2]], ground: [[WEST, 0, EAST, V], [-3.3, -4.4, 3.3, 0], [-1.1, V, 1.1, V + 2.2]], dug: [], open: [],
   decks: [[IN, DECK, EAST, V]], gaps: [], stairs: STAIRS, rails: RAILS, things: THINGS, loose: [], shelves: [], checkpoints: [[0, 1.6, 0], [-11, 3, 0], [3.8, 23.4, 0]], start: { x: 0, y: 0, z: 2.8 }, yard: { x: 0, y: 0, z: -V - 1.1 }, floors: [0, UP],
   high: TOP, bounds: { x0: WEST - .4, x1: EAST + .4, z0: -V - 2.6, z1: 4.8 }, loud: [], crew: { zone: 'proving-climbs', at: [0], watch: { x: 0, y: 0, z: 0 } },

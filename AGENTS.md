@@ -8,6 +8,7 @@ Read `SOUL.md` first. Global rules are in the global instructions (`~/ai-kit/cor
 - Tests: `node --test tests/*.test.mjs` (the page tests need Chrome and take about seven minutes, the light tests about one a site; run files side by side, but not more than three with Chrome at once, or they time out).
 - A test or tool that is cut off (Ctrl+C, a timeout, `kill -9`) stops its own server and Chrome within a few seconds (`guard` in `tools/chrome.mjs`). Whatever starts a server or a browser goes through it.
 - The Freight Yard: `node --test tests/yard-*.test.mjs` in parts (four with Chrome: page, together, light, finish; the last plays the whole level in real time, about four minutes, `SHOW=DIR` for progress and pictures). Two engines without a browser: `tests/yard-two.mjs`. Pictures of a state: `STEP=5 POWER=gates,crane FOES=1 node tools/look.mjs DIR freight/yardS`; the walking crane: `tools/strider.mjs`.
+- The screens around the game: `node --test tests/menu.test.mjs` (Chrome, 20 s) and `tests/catalogue.test.mjs`; a new map or mode needs an entry in `js/core/catalogue.js`.
 - Two players: `notes/together.md`; two pages in one Chrome: `tests/together.test.mjs`. `tools/share.py` makes the game public: only the owner starts it.
 - A test file can be split with `--test-name-pattern` and its parts run side by side.
 - Frame times: `node tools/measure.mjs track 15`. Never measure while tests run.

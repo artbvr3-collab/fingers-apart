@@ -16,7 +16,7 @@ The world is **after the end**: everything was left behind by people long gone. 
 - Both fall within `GRACE`: a draw. In Front line and in the drill the duel is fought again, in Last lift each gets what the other one carried.
 - Nobody can hide for good: after `SEEK` seconds of a duel on the ship an arrow leads both to each other.
 - Same guns, health and pocket for both at the beginning of every duel.
-- The rule “Mode of the map” switched off makes a plain duel of any of the three maps (`modes/versus.js`).
+- The rule “Contest of the map” switched off makes a plain duel of any of the three maps (`modes/versus.js`).
 
 ## How it works
 - One numbered record, as in the Freight Yard: the page of the host changes it, the guest asks (`{ k: 'bout', op }`), the higher number counts. Clocks are not in the record: with it goes how old the phase is.
@@ -28,7 +28,7 @@ The world is **after the end**: everything was left behind by people long gone. 
 - Holding Reload uses the same line on the screen as the big levels (`#reach` in `js/hud.js`), a short press still reloads.
 
 ## Maps
-All three are arenas (`ARENAS` in `js/core/sites.js`), so only the lobby offers them. Bounds, symmetry, that every place can be reached and that nobody sees the other one from where they begin: `tests/arenas.test.mjs`.
+All three are arenas (`ARENAS` in `js/core/sites.js`), so only the lobby offers them; there the contest stands beside the name of its map. Bounds, symmetry, that every place can be reached and that nobody sees the other one from where they begin: `tests/arenas.test.mjs`.
 - **The Marrow** (`js/core/marrow.js`, `js/dress-marrow.js`): deck, cabins, hold with a bridge, berths, bow deck. Deck: long shots around a windlass; cabins: corners at arm's length; hold: middle distance on two levels. The evening sun stands over the bow, in nobody's eyes; its white paint is darker than it looks, or the stern burns out.
 - **Vantry's** (`js/core/vantry.js`, `js/dress-vantry.js`): hall in the middle, a ring of rooms around it on two floors, four stairs. Landings: the hall and two galleries. Pictures on the walls are drawn by dice of their own from the place they hang at.
 - **The Ark** (`js/core/ark.js`, `js/dress-ark.js`): airlock, garden with the tree, seed racks left (magenta) and right (cold), Cells A and B behind them, roots at the back where the defender begins. Leaves and roots of the look stop nobody; whatever is cover is in `things`.

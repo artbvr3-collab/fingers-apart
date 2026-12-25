@@ -1,6 +1,6 @@
 # Training: balls, drills, the button tax
 
-`balls` is the main training mode (owner: shooting balls is fun, the rest dull); the others sit under “Other modes”. `track` and `duel` meter the tax, `hold`, `precise`, `dodge` drill one skill each (asked for by the owner), `free` is for tuning settings.
+`balls` is the main training mode (owner: shooting balls is fun, the rest dull); all of them are under Training in the menu. `track` and `duel` meter the tax, `hold`, `precise`, `dodge` drill one skill each (asked for by the owner), `free` is for tuning settings.
 
 ## Balls (`js/modes/balls.js`)
 It makes the new buttons necessary instead of ordering them: striped far balls take only the pistol, yellow near ones only the SMG, some striped ones hide behind a pillar raised for them (`setCover` in `world.js`) that only one shoulder sees past while the body stays hidden; leaving cover loses the ball.
