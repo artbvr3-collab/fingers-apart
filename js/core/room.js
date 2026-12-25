@@ -8,7 +8,7 @@ const times = v => `× ${v}`;
 /* `list`: the values there are, `def`: the usual one; fight: it only means something with friendly fire */
 export const RULES = [
   { id: 'ff', name: 'Friendly fire', hint: 'Shots, grenades and the baton hurt your friend, and every knockdown is a point.', def: false },
-  { id: 'bout', name: 'Contest of the map', hint: 'The Marrow, Vantry’s and the Ark each have a contest of their own. Off: a plain duel for points.', def: true },
+  { id: 'bout', name: 'Contest of the map', hint: 'The Marrow, Vantry’s and the Ark each have a contest of their own. Off: a plain duel for points. Counts from the next start.', def: true },
   { id: 'goal', name: 'Points to win', hint: 'You begin at the two ends of the map. No limit: side by side, and it never ends. The shooting range has no end either.', list: [0, 1, 3, 5, 10, 15, 20, 30], def: 10, show: v => v ? `${v}` : 'No limit', fight: true },
   { id: 'damage', name: 'Damage', hint: 'What a hit on each other costs.', list: [.25, .5, 1, 2, 5, 20], def: 1, show: times, fight: true },
   { id: 'arrow', name: 'Arrow to your friend', hint: 'Off: you have to hear and see each other.', def: true },

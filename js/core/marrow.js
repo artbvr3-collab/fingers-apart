@@ -49,7 +49,7 @@ export const MARROW = {
   zones: ZONES, holes: HOLES, links: [], optional: [], shut: 0, walls: WALLS,
   roofs: [[-W, 11, W, 18.7, LOW], [-W, 18.7, W, 27.5, TOP], [-W, 27.5, W, 35.2, LOW], [-3.3, -4.4, 3.3, 0, UP], [-3.3, V, 3.3, V + 4.4, UP], [-8, 5.3, 8, 5.7, BOOM], [-8, V - 5.7, 8, V - 5.3, BOOM]], ground: [[-W, 0, W, V], [-3.3, -4.4, 3.3, 0], [-3.3, V, 3.3, V + 4.4]], dug: [], open: [], air: [-W, 0, W, V],
   decks: [[-EDGE, 18.7, EDGE, 27.5]], gaps: [], stairs: STAIRS, rails: RAILS, things: THINGS, loose: [], shelves: [], checkpoints: CHECKPOINTS, start: { x: 0, y: 0, z: 2.8 }, yard: { x: 0, y: 0, z: -V - 2.8 }, floors: [0, UP],
-  high: TOP, bounds: { x0: -W - .4, x1: W + .4, z0: -V - 4.8, z1: 4.8 }, loud: [], crew: { zone: 'marrow-hold', at: [0], watch: { x: 0, y: 0, z: 0 } },
+  drop: -1.2, high: TOP, bounds: { x0: -W - .4, x1: W + .4, z0: -V - 4.8, z1: 4.8 }, loud: [], crew: { zone: 'marrow-hold', at: [0], watch: { x: 0, y: 0, z: 0 } },
   lamps: LAMPS, sky: both([[-6.6, 20.6, -3.6, 24.4]], turn), bars: { x: 1.5, z: 2 },
   light: { sun: unit([.10, .42, .62]), sunny: [3.1, 1.75, .85], sky: [.42, .36, .50], fog: .006, fill: [.036, .033, .038] },   // an evening that does not end; the sun stands over the bow, so it is in nobody's eyes in a duel
 };

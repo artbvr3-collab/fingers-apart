@@ -21,6 +21,7 @@ The game
 - `hook.md`: snap hook
 - `arc-raiders.md`: look, camera, speeds, roll, vaults and climbs, buttons
 - `together.md`: two players: lobby, console, line, friendly fire, safety
+- `bouts.md`: the three contests for two and their maps: rules, how it works, what is to be tuned
 - `proving.md`: the shooting range
 - `drills.md`: balls, the three drills, how the button tax is measured
 

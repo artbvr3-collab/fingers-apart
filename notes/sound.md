@@ -45,3 +45,5 @@ How to add one:
 5. The page test “sound files” in `tests/page.test.mjs` loads every file.
 
 How the owner works: listens and describes in plain words, wants short rounds and no long test runs. Claude cannot hear, only measure: say so. Generating takes seconds; cutting and balance take the time.
+
+The ten sounds of the contests for two (lift, trophy, gavel, drill, cell, horn; 2026-12-25) were chosen by numbers alone and wait for the owner's ear.

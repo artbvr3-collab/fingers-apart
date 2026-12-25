@@ -62,3 +62,6 @@ test('the drill: the one who attacks sets it, it works by itself, the other one 
 test('the host waits for a friend who is away, and the duel begins anew when they are back', () => {
   const g = pair('ark'), [a, b] = g.sides; g.until(() => b.m.bout.phase === 'fight', 6, 'fight'); g.gone = true; g.go(DRILL.limit + 5); assert.equal(a.m.bout.phase, 'fight'); assert.equal(a.m.bout.host + a.m.bout.guest, 0); g.gone = false; a.m.joined(); b.m.joined(); g.go(.5); g.same(); assert.equal(a.m.bout.phase, 'ready'); assert.ok(near(a.P, ARK.bout.attack)); g.until(() => b.m.bout.phase === 'fight', 6, 'again');
 });
+test('whoever jumps over the side of the ship has lost the duel, in a plain duel it is a point', () => {
+  const g = pair(MARROW.id), { sides: [a, b] } = g; g.until(() => a.m.bout.phase === 'fight' && b.m.bout.phase === 'fight', 6, 'the fight'); g.put(1, [13, 23, -1]); g.until(() => a.m.bout.won !== null && b.m.bout.won !== null, 4, 'decided'); assert.equal(b.m.bout.won, 'host'); g.same();
+});

@@ -63,7 +63,8 @@ export class Versus extends Duo {
   home() { const { plan, level } = this, at = this.side < 0 ? plan.start : plan.yard; this.fallen = false; this.eng.player.down = 0; this.nades.clear(); this.hook.clear(); this.swing(false, ...level.gates.filter(g => g.id === 'start' || g.id === 'exit')); this.stand({ ...at }, this.side < 0 ? 0 : Math.PI); this.life++; }
 
   step(h, pressed) {
-    super.step(h, pressed); const { match, rules } = this; if (this.t < 0) return; this.endless();
+    super.step(h, pressed); const { match, rules, plan: { drop } } = this, P = this.eng.player; if (this.t < 0) return; this.endless();
+    if (drop !== undefined && P.p.y < drop && !(P.down > 0)) this.suffer(1000, { x: P.p.x, y: 0, z: P.p.z + 1 });   // overboard: nobody comes back from there
     this.judge(match, rules);
   }
   /* what the points decide */

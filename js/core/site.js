@@ -24,6 +24,8 @@
        (the factory does without, its ways are tuned as they are)
      loud: areas that are never quiet; crew: who comes in through the exit at the end: into which area, where they stand (x), where they look
      dark: black between the lamps; only tests ask for it: they allow less light and want places where nobody is noticed without the highlight and the flashlight
+     drop: whoever is lower than this in a game against each other has gone overboard and lost (the ship)
+     bout: the contest of a map for two (modes/bout.js): { kind, text, … }
      roam: { from, rooms }: the enemies of this area are one team that also walks through these rooms, falls back into them and comes from there (roam.js) */
 import { Index } from './world.js';
 import { CAMERA, SIZE } from './rooms.js';
