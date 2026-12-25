@@ -1,6 +1,7 @@
 /* One run of the game without any picture or sound: player, enemy, camera, reticle.
    frame(dt, input) may be called at any rate; inside, time goes in equal steps of 1/240 s.
-   The mode gets step(h, pressed) after everybody has moved and never touches the drawing. */
+   The mode gets step(h, pressed) after everybody has moved and never touches the drawing. `claim(input)`: a mode with something open on the
+   screen keeps everything the pad says for itself, and the game gets what it returns. */
 import { Player, OUT, cameraOf, follow, spreadOf } from './player.js';
 import { cast, clear, setCover, setLevel } from './world.js';
 import { veiled } from './smoke.js';
@@ -22,7 +23,7 @@ export class Engine {
 
   frame(dt, input) {
     setLevel(this.level); const P = this.player, dead = P.down > 0;
-    this.input = input; const rate = dead || this.mode?.heal?.still ? { yaw: 0, pitch: 0 } : lookRate(input.rx, input.ry, this.s, P.ads);
+    input = this.mode?.claim?.(input) || input; this.input = input; const rate = dead || this.mode?.heal?.still ? { yaw: 0, pitch: 0 } : lookRate(input.rx, input.ry, this.s, P.ads);
     const y0 = P.yaw, p0 = P.pitch, y1 = y0 + rate.yaw * dt, p1 = clamp(p0 + rate.pitch * dt, LOOK_DOWN, LOOK_UP); let up = 0;
     const m = deadzone(input.lx, input.ly, this.s.deadLeft), move = { x: m.x, y: m.y, held: input.held, pressed: input.pressed };
     this.moving = m.m > .3; this.left += dt; this.shift = 0;

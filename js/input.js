@@ -18,13 +18,13 @@ export class Input {
     this.pressed = this.buttons.read(pad, this.profile.actions); this.held = this.buttons.held;
     const s = this.profile.sticks; this.sticks = { lx: stick(pad, s.lx), ly: stick(pad, s.ly), rx: stick(pad, s.rx), ry: stick(pad, s.ry) };
     const b = i => !!pad.buttons[i]?.pressed, st = this.standard, { lx, ly } = this.sticks, big = Math.abs(lx) > Math.abs(ly) ? 'x' : 'y';
-    const now = { up: st && b(12) || big === 'y' && ly < -.6, down: st && b(13) || big === 'y' && ly > .6, left: st && b(14) || big === 'x' && lx < -.6, right: st && b(15) || big === 'x' && lx > .6, ok: st ? b(0) : !!this.held.jump, back: st ? b(1) : !!this.held.slide, menu: !!this.held.pause, prev: st && b(4), next: st && b(5) };
+    const now = { up: st && b(12) || big === 'y' && ly < -.6, down: st && b(13) || big === 'y' && ly > .6, left: st && b(14) || big === 'x' && lx < -.6, right: st && b(15) || big === 'x' && lx > .6, ok: st ? b(0) : !!this.held.jump, back: st ? b(1) : !!this.held.slide, drop: st ? b(2) : !!this.held.reload, move: st ? b(3) : !!this.held.swap, menu: !!this.held.pause, prev: st && b(4), next: st && b(5) };
     for (const [k, v] of Object.entries(now)) {
       if (v && !this.navHeld[k]) { this.nav.push(k); this.navTime[k] = REPEAT_FIRST; } else if (v && 'updownleftright'.includes(k) && (this.navTime[k] -= dt) <= 0) { this.nav.push(k); this.navTime[k] = REPEAT; }
     }
     this.navHeld = now;
-    /* the same for the backpack, where the left stick goes on moving the legs: the D-pad, and Reload drops something */
-    const arrow = { up: b(12), down: b(13), left: b(14), right: b(15) }; this.arrows = this.nav.filter(k => k in arrow ? !st || arrow[k] : k === 'ok' || k === 'back'); if (this.pressed.includes('reload')) this.arrows.push('drop');
+    /* the same for the inventory, which is shut by the button that opened it as well; the menus know nothing of `drop` and `move` */
+    this.arrows = this.nav.filter(k => k !== 'menu' && k !== 'prev' && k !== 'next'); if (this.pressed.includes('pack')) this.arrows.push('shut'); this.nav = this.nav.filter(k => k !== 'drop' && k !== 'move');
   }
   reload() { this.profile = this.id === undefined ? null : store.profile(this.id); }
   rumble(strong, ms, weak = strong * .6) { try { this.raw?.vibrationActuator?.playEffect?.('dual-rumble', { duration: ms, strongMagnitude: strong, weakMagnitude: weak })?.catch?.(() => {}); } catch { /* not every pad can */ } }

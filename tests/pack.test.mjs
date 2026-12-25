@@ -6,7 +6,9 @@ import { defaultSettings } from '../js/core/settings.js';
 import { Field, TAP, OPEN } from '../js/modes/field.js';
 import { Site } from '../js/modes/site.js';
 import { Foe } from '../js/core/foe.js';
-import { Pack, SLOTS, STUFF, LIGHT, HEAVY, SHELLS, PIERCE, SHOCK, FEEDS, LASTS, spoils } from '../js/core/pack.js';
+import { SLOTS, QUICK, STUFF, LIGHT, HEAVY, SHELLS, PIERCE, SHOCK, ARMS, VEST, VESTS, FEEDS, LASTS, spoils } from '../js/core/pack.js';
+import { CELLS, beside } from '../js/modes/bag.js';
+import { FRAG, SMOKE, HOOK } from '../js/core/heal.js';
 import { GUNS, STITCHER, ANVIL, TORO, FERRO, wound, damageOf, HEALTH, SHIELD } from '../js/core/combat.js';
 import { GREYFIELD } from '../js/core/greyfield.js';
 import { rng } from '../js/core/util.js';
@@ -46,22 +48,57 @@ test('a crate opens to a held button, a short press is a reload, whoever walks o
   const { e, m, P, pack } = start(), c = m.level.chests[0]; assert.equal(m.level.chests.length, GREYFIELD.chests.length); for (const c of m.level.chests) { before(e, c); assert.equal(m.target, c, `${c.x} ${c.z}`); }
   before(e, c); P.ammo[STITCHER] = 3; go(e, TAP / 2, { held: { reload: true }, pressed: ['reload'] }); assert.equal(P.reload, 0); go(e, .1); assert.ok(P.reload > 0); assert.ok(!c.open); go(e, 2.5); assert.equal(P.ammo[STITCHER], 30);
   go(e, .6, { held: { reload: true }, pressed: ['reload'] }); assert.ok(m.part > 0 && !c.open); go(e, .2); assert.equal(m.part, null); go(e, .5, { held: { reload: true }, pressed: ['reload'] }); go(e, .1, { held: { reload: true, fire: true }, pressed: ['fire'] }); assert.equal(m.grab, null); go(e, 1); assert.ok(!c.open);
-  const holds = c.holds.map(q => ({ ...q })), had = holds.map(q => pack.count(q.item)); go(e, TAP + OPEN + .1, { held: { reload: true }, pressed: ['reload'] }); assert.ok(c.open); assert.equal(c.holds.length, 0); holds.forEach((q, i) => assert.ok(pack.count(q.item) >= had[i] + q.n)); assert.equal(m.target, null); assert.equal(heard(e, 'chest').length, 1);
+  const holds = c.holds.map(q => ({ ...q })), had = holds.map(q => pack.count(q.item)); go(e, TAP + OPEN + .1, { held: { reload: true }, pressed: ['reload'] }); assert.ok(c.open); assert.equal(c.holds.length, 0); holds.forEach((q, i) => assert.ok(pack.count(q.item) >= had[i] + q.n || pack.has(q.item))); assert.equal(m.target, null); assert.equal(heard(e, 'chest').length, 1);
 });
 test('what does not fit stays in the crate', () => {
   const { e, m, pack } = start(), c = m.level.chests[1]; c.holds = [{ item: SHOCK, n: 1 }]; pack.add(SHELLS, 1e4); before(e, c); go(e, 1.3, { held: { reload: true }, pressed: ['reload'] }); assert.ok(c.open); assert.deepEqual(c.holds, [{ item: SHOCK, n: 1 }]); pack.put(SHELLS, 0); go(e, .1); assert.equal(m.target, c); go(e, .7, { held: { reload: true }, pressed: ['reload'] }); assert.equal(pack.count(SHOCK), 1); assert.equal(c.holds.length, 0);
 });
-test('the backpack: walking goes on, its buttons do nothing else, a shot closes it, a thing put down lies there until it is taken', () => {
-  const { e, m, P, pack } = start(); Object.assign(P.p, { x: 0, y: 0, z: -24 }); e.face(0); go(e, .1); go(e, .1, { pressed: ['pack'] }); assert.ok(m.bag); const z = P.p.z; go(e, .5, { ly: -1, pressed: ['jump', 'grenade', 'light', 'rounds', 'slide', 'reload'] }); assert.ok(P.p.z < z - 1); assert.ok(P.grounded && !P.nade && !P.want && !P.reload);
-  const i = pack.stacks.findIndex(q => q.k === LIGHT), n = pack.count(LIGHT); for (let k = 0; k < i % 4; k++) m.browse('right'); for (let k = 0; k < Math.floor(i / 4); k++) m.browse('down'); assert.equal(m.bag.i, i); m.browse('drop'); go(e, .5, { pressed: ['reload'] }); assert.equal(pack.count(LIGHT), 0); const l = m.level.loot.at(-1); assert.deepEqual([l.item, l.n, l.left], [LIGHT, n, true]); go(e, 1); assert.equal(pack.count(LIGHT), 0, 'not picked up by itself');
-  m.browse('back'); go(e, .2, { pressed: ['slide'] }); assert.equal(m.bag, null); assert.ok(!P.want, 'the button that closes it is no crouch'); assert.equal(m.target, l); go(e, .7, { held: { reload: true }, pressed: ['reload'] }); assert.equal(pack.count(LIGHT), n); assert.ok(l.taken);
-  go(e, .1, { pressed: ['pack'] }); const shots = P.shots; go(e, .2, { held: { fire: true }, pressed: ['fire'] }); assert.equal(m.bag, null); assert.ok(P.shots > shots);
+const cell = (part, i) => CELLS.findIndex(c => c.part === part && c.i === i), on = (m, k) => { m.bag.cell = cell('pack', m.pack.stacks.findIndex(q => q.k === k)); assert.equal(m.bag.thing(m.bag.place).k, k); };
+test('while the inventory is open the pad belongs to it alone, and what is held has to be let go first', () => {
+  const { e, m, P } = start(); Object.assign(P.p, { x: 0, y: 0, z: -24 }); e.face(0); go(e, .1); go(e, .1, { pressed: ['pack'] }); assert.ok(m.bag); const was = { ...P.p }, { yaw, pitch, weapon } = P, all = ['aim', 'fire', 'jump', 'slide', 'roll', 'reload', 'swap', 'melee', 'sprint', 'shoulder', 'light', 'heal', 'grenade', 'rounds'];
+  const { shoulder } = P; e.events.length = 0; go(e, 1, { lx: .9, ly: -1, rx: 1, ry: .7, held: Object.fromEntries(all.map(a => [a, true])), pressed: all }); assert.ok(Math.hypot(P.p.x - was.x, P.p.z - was.z) < .02); assert.deepEqual([P.yaw, P.pitch, P.weapon, P.shoulder, P.shots, P.reload, P.want, P.nade, P.melee, P.healing, m.heal.open], [yaw, pitch, weapon, shoulder, 0, 0, 0, null, null, null, false]); assert.deepEqual(e.events, []); assert.ok(m.bag, 'no shot shuts it');
+  m.browse('back'); assert.ok(!m.bag); go(e, .5, { held: { fire: true, slide: true, aim: true }, pressed: ['slide'] }); assert.deepEqual([P.shots, P.want, P.zoom], [0, 0, 0], 'still held from before'); go(e, .1); go(e, .3, { held: { fire: true }, pressed: ['fire'] }); assert.ok(P.shots > 0);
 });
-test('things to use come out of the pack by the wheel, by a tap and by hand, and free their slot', () => {
-  const { e, m, P, pack } = start(), used = pack.used; P.hp = 20; go(e, .1, { pressed: ['pack'] }); m.browse('ok'); assert.equal(m.bag, null); go(e, 4); assert.ok(P.hp > 90); assert.equal(pack.count(0), 0); assert.equal(pack.used, used - 1);
+test('a grenade in the hand is not thrown by opening the inventory', () => {
+  const { e, m, P, pack } = start(); go(e, .6, { pressed: ['grenade'] }); go(e, .3, { held: { fire: true }, pressed: ['fire'] }); go(e, .05, { held: { fire: true }, pressed: ['pack'] }); go(e, 1.5); assert.equal(pack.count(FRAG), 1); assert.ok(P.nade); m.browse('back'); go(e, 1); assert.equal(pack.count(FRAG), 1);
+});
+test('the cursor gets to every place and back, and never jumps sideways', () => {
+  const seen = new Set([cell('pack', 0)]), next = [...seen]; while (next.length) { const c = next.pop(); for (const w of ['up', 'down', 'left', 'right']) { const t = beside(c, w); if (!seen.has(t)) { seen.add(t); next.push(t); } } } assert.equal(seen.size, CELLS.length);
+  assert.equal(beside(cell('pack', 5), 'right'), cell('pack', 6)); assert.equal(beside(cell('pack', 5), 'down'), cell('pack', 9)); assert.equal(beside(cell('pack', 0), 'left'), cell('gun', 0)); assert.equal(beside(cell('pack', 8), 'left'), cell('gun', 1)); assert.equal(beside(cell('gun', 1), 'down'), cell('vest', 0)); assert.equal(beside(cell('vest', 0), 'right'), cell('quick', 0)); assert.equal(beside(cell('quick', 2), 'right'), cell('quick', 3)); assert.equal(beside(cell('quick', 5), 'up'), cell('pack', 11)); assert.equal(beside(cell('gun', 0), 'up'), cell('gun', 0));
+});
+test('the wheel is the quick slots: what is not in one is used only out of the pack', () => {
+  const { e, m, P, pack } = start(), { heal } = m; assert.deepEqual(pack.quick.map(k => STUFF[k].name), ['Medkit', 'Frag', 'Snap hook', 'Bandage', 'Shield recharger', 'Smoke']); assert.equal(pack.add(1, 2), 2); assert.deepEqual(pack.stacks.filter(q => q.k <= HOOK), [{ k: 1, n: 2 }], 'a stim takes a slot of the pack');
+  const wheel = deg => { const a = deg * Math.PI / 180; go(e, .4, { held: { heal: true }, pressed: ['heal'] }); go(e, .1, { held: { heal: true }, rx: Math.sin(a), ry: -Math.cos(a) }); go(e, .05); }; wheel(120); assert.ok(P.hook, 'the hook lies at four o\'clock'); go(e, .6, { pressed: ['swap'] }); assert.equal(P.hook, null);
+  go(e, .1, { pressed: ['pack'] }); on(m, 1); m.browse('move'); assert.equal(m.bag.choosing, 1); assert.equal(m.bag.place.part, 'quick'); m.browse('up'); assert.equal(m.bag.place.part, 'quick', 'only a quick slot can be chosen'); m.browse('right'); m.browse('ok'); assert.deepEqual([pack.quick[1], pack.stacks.some(q => q.k === FRAG)], [1, true]); m.browse('back'); assert.ok(!m.bag);
+  go(e, .1); P.hp = 40; wheel(60); go(e, 1); assert.equal(P.hp, 65, 'the stim now lies where the frag was'); go(e, .3, { pressed: ['grenade'] }); assert.equal(P.nade?.i, SMOKE, 'the button finds the grenade that is within reach');
+  go(e, .5, { pressed: ['swap'] }); go(e, .1, { pressed: ['pack'] }); m.bag.cell = cell('quick', 5); m.browse('move'); assert.equal(pack.quick[5], null); m.browse('back'); go(e, .2); assert.equal(heal.ready(SMOKE), 0); go(e, .3, { pressed: ['grenade'] }); assert.equal(P.nade, null); assert.equal(pack.count(SMOKE), 1); wheel(300); assert.equal(P.nade, null, 'an empty place does nothing');
+});
+test('more than a quick slot holds lies in the pack and moves up by itself; a full pack takes nothing out of a quick slot', () => {
+  const { m, pack } = start(); pack.add(2, 5); assert.deepEqual([pack.inQuick(3), pack.stacks.filter(q => q.k === 2)], [{ k: 2, n: 5 }, [{ k: 2, n: 2 }]]); pack.put(2, 6); assert.deepEqual([pack.inQuick(3).n, pack.stacks.find(q => q.k === 2).n], [5, 1]); pack.put(2, 0); assert.deepEqual(pack.inQuick(3), { k: 2, n: 0 }, 'the place stays its own'); assert.equal(pack.add(2, 1), 1); assert.equal(pack.inQuick(3).n, 1);
+  pack.add(LIGHT, 1e4); assert.equal(pack.free, 0); assert.ok(!pack.stow(0)); assert.equal(pack.quick[0], 0); pack.quick[1] = null; assert.equal(m.pack.stacks.length, pack.used); assert.equal(QUICK, pack.quick.length);
+});
+test('another gun is carried instead of the one in the hand, and shoots its own rounds', () => {
+  const { e, m, P, pack } = start(); pack.add(ARMS + TORO, 1); pack.add(SHELLS, 10); const used = pack.used; go(e, .1, { pressed: ['pack'] }); on(m, ARMS + TORO); assert.equal(m.bag.acts.ok, 'Swap for the Stitcher'); m.browse('ok'); assert.deepEqual([P.slots, P.weapon, pack.used, pack.count(ARMS + STITCHER)], [[TORO, ANVIL], TORO, used, 1]);
+  m.browse('back'); go(e, 1); go(e, .1, { held: { fire: true }, pressed: ['fire'] }); assert.equal(P.ammo[TORO], GUNS[TORO].mag - 1); go(e, 3, { pressed: ['reload'] }); assert.equal(pack.count(SHELLS), 9); go(e, 1, { pressed: ['swap'] }); assert.equal(P.weapon, ANVIL); go(e, 1, { pressed: ['swap'] }); assert.equal(P.weapon, TORO);
+  go(e, .1, { pressed: ['pack'] }); m.bag.cell = cell('gun', 1); m.browse('drop'); assert.deepEqual(P.slots, [TORO, ANVIL], 'a carried gun is not put down'); m.browse('ok'); go(e, 1); assert.equal(P.weapon, ANVIL);
+});
+test('a shield: heavier holds more and is slower, a change brings no charge', () => {
+  const { e, m, P, pack } = start(); assert.deepEqual([P.plate, P.haste], [SHIELD, 1]); assert.equal(VESTS[1].holds, SHIELD); const run = () => { Object.assign(P.p, { x: 0, y: 0, z: -14 }); P.v = { x: 0, y: 0, z: 0 }; e.face(0); go(e, .1); const { z } = P.p; go(e, 1.5, { ly: -1 }); return z - P.p.z; }, plain = run(); pack.add(VEST + 2, 1); pack.add(VEST, 1); P.shield = 50;
+  go(e, .1, { pressed: ['pack'] }); on(m, VEST + 2); m.browse('ok'); assert.deepEqual([P.plate, P.shield, pack.count(VEST + 1)], [95, 50, 1]); m.heal.choose(3); go(e, 13); assert.equal(Math.round(P.shield), 90); m.browse('back'); go(e, .1); assert.ok(run() < plain * .96); assert.ok(pack.change(0)); assert.deepEqual([P.plate, P.shield], [45, 45]); assert.ok(run() > plain * 1.02); assert.ok(pack.change(2)); assert.equal(P.shield, 45);
+});
+test('every gun she did not bring and both other shields lie in the crates, each once, with rounds; a second one is taken apart', () => {
+  for (let seed = 1; seed < 9; seed++) { const { m, P } = start({}, seed), all = m.level.chests.flatMap(c => c.holds.map(q => q.item)); for (const k of [ARMS + TORO, ARMS + FERRO, VEST, VEST + 2]) assert.equal(all.filter(q => q === k).length, 1); assert.ok(!all.includes(ARMS + P.slots[0])); assert.ok(m.level.chests.find(c => c.holds.some(q => q.item === ARMS + TORO)).holds.some(q => q.item === SHELLS)); }
+  const { m, pack } = start(), n = pack.count(LIGHT), got = []; assert.equal(m.put({ item: ARMS + STITCHER, n: 1 }, got), 1); assert.deepEqual([pack.count(ARMS + STITCHER), pack.count(LIGHT), got[0].item], [0, n + 30, LIGHT]);
+});
+test('what is put down lies there until it is taken; the hook stays', () => {
+  const { e, m, P, pack } = start(); Object.assign(P.p, { x: 0, y: 0, z: -24 }); e.face(0); go(e, .1); const n = pack.count(LIGHT); go(e, .1, { pressed: ['pack'] }); on(m, LIGHT); m.browse('drop'); assert.equal(pack.count(LIGHT), 0); const l = m.level.loot.at(-1); assert.deepEqual([l.item, l.n, l.left], [LIGHT, n, true]); go(e, 1); assert.equal(pack.count(LIGHT), 0, 'not picked up by itself');
+  m.bag.cell = cell('quick', 2); assert.equal(m.bag.acts.drop, undefined); m.browse('drop'); assert.equal(pack.count(HOOK), 1); m.browse('back'); go(e, .2); assert.ok(m.target === l); go(e, .7, { held: { reload: true }, pressed: ['reload'] }); assert.equal(pack.count(LIGHT), n); assert.ok(l.taken);
+});
+test('healing goes on behind the open inventory, a grenade shuts it and comes into the hand', () => {
+  const { e, m, P, pack } = start(); P.hp = 20; go(e, .1, { pressed: ['pack'] }); m.bag.cell = cell('quick', 0); m.browse('ok'); go(e, 4); assert.ok(m.bag); assert.equal(P.hp, 95); assert.equal(pack.count(0), 0); assert.equal(m.bag.acts.ok, undefined); m.bag.cell = cell('quick', 1); m.browse('ok'); assert.ok(!m.bag); assert.equal(P.nade.i, FRAG);
 });
 test('after a knockdown pack, crates and things are those of the last save', () => {
-  const { e, m, P, pack } = start(), c = m.level.chests[0], was = JSON.stringify([pack.stacks, c.holds]), n = m.level.loot.length; before(e, c); go(e, 1.3, { held: { reload: true }, pressed: ['reload'] }); pack.put(HEAVY, 1); m.drop({ k: 2, n: 1 }); m.fallen = true; m.again(); assert.equal(JSON.stringify([pack.stacks, c.holds]), was); assert.ok(!c.open); assert.equal(m.level.loot.length, n);
+  const { e, m, P, pack } = start(), c = m.level.chests[0], was = JSON.stringify([pack.stacks, c.holds]), n = m.level.loot.length; before(e, c); go(e, 1.3, { held: { reload: true }, pressed: ['reload'] }); pack.put(HEAVY, 1); m.drop({ k: 2, n: 1 }); pack.own[ARMS + TORO] = 1; pack.carry(TORO, STITCHER); pack.stow(0); pack.own[VEST] = 1; pack.change(0); m.fallen = true; m.again(); assert.equal(JSON.stringify([pack.stacks, c.holds]), was); assert.ok(!c.open); assert.equal(m.level.loot.length, n); assert.deepEqual([P.slots, P.weapon, P.plate, P.shield, pack.quick[0]], [[STITCHER, ANVIL], STITCHER, SHIELD, SHIELD, 0]);
   c.open = true; c.holds = []; m.save(); m.fallen = true; m.again(); assert.ok(c.open);
 });
 test('there is more ammunition on the way than the enemies cost, with every pair of guns', () => {

@@ -12,9 +12,9 @@ function bar(o, a, b, r, q, c) {
   const z = unit(b.map((v, i) => v - a[i])), x = unit(cross(Math.abs(z[1]) > .9 ? [1, 0, 0] : [0, 1, 0], z)), y = cross(z, x), at = (p, s, u, v) => p.map((k, i) => k + (x[i] * u + y[i] * v) * s), neg = v => v.map(k => -k); for (const [u0, v0, u1, v1, n] of [[-1, -1, 1, -1, neg(y)], [1, -1, 1, 1, x], [1, 1, -1, 1, y], [-1, 1, -1, -1, neg(x)]]) quad(o, at(a, r, u0, v0), at(a, r, u1, v1), at(b, q, u1, v1), at(b, q, u0, v0), n, c);
 }
 /* a lathe lies along z, or along x */
-const lying = (o, axis, [dx, dy, dz] = [0, 0, 0]) => { const out = [...o]; for (let i = 0; i < out.length; i += 10) for (const k of [0, 3]) { const [x, y, z] = [out[i + k], out[i + k + 1], out[i + k + 2]], p = axis === 'z' ? [x, -z, y] : [y, -x, z]; for (let j = 0; j < 3; j++) out[i + k + j] = p[j] + (k ? 0 : [dx, dy, dz][j]); } return out; };
+export const lying = (o, axis, [dx, dy, dz] = [0, 0, 0]) => { const out = [...o]; for (let i = 0; i < out.length; i += 10) for (const k of [0, 3]) { const [x, y, z] = [out[i + k], out[i + k + 1], out[i + k + 2]], p = axis === 'z' ? [x, -z, y] : [y, -x, z]; for (let j = 0; j < 3; j++) out[i + k + j] = p[j] + (k ? 0 : [dx, dy, dz][j]); } return out; };
 /* the hand is around the grip, just under 0; the rope comes out ahead, at z .17 */
-function launcher() {
+export function launcher() {
   const o = []; box(o, -.017, -.13, -.030, .017, -.005, .018, DARK); box(o, -.024, -.006, -.075, .024, .040, .075, IRON); box(o, -.019, .040, -.055, .019, .050, .045, RED); box(o, -.004, -.055, .032, .004, -.006, .040, IRON); box(o, -.004, -.060, .018, .004, -.054, .040, IRON);
   o.push(...lying(lathe([[0, -.030, IRON], [.040, -.030, IRON], [.043, -.026, STEEL], [.043, -.020, STEEL], [.030, -.018, ROPE], [.030, .018, ROPE], [.043, .020, STEEL], [.043, .026, STEEL], [.040, .030, IRON], [0, .030, IRON]], 18), 'x', [0, -.002, -.085]));
   o.push(...lying(lathe([[0, .07, IRON], [.019, .07, IRON], [.019, .150, STEEL], [.024, .152, SUN], [.024, .166, SUN], [.012, .168, DARK], [0, .160, DARK]], 14), 'z', [0, .015, 0])); return o;

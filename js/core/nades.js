@@ -65,7 +65,7 @@ export class Nades {
 
   hold(h, pressed, { held }) {
     const { P, heal } = this; if (P.toss && (P.toss.t += h) > AFTER) P.toss = null; if (P.down > 0) { P.nade = P.toss = null; return; }
-    if (pressed.includes('grenade')) { if (P.nade) this.away(); else { const i = heal.stock[heal.nade] ? heal.nade : [FRAG, SMOKE].find(q => heal.stock[q]) ?? heal.nade; if (heal.stock[i]) this.take(i); else this.eng.emit('healNo', { why: 'none', item: i }); return; } }
+    if (pressed.includes('grenade')) { if (P.nade) this.away(); else { const i = heal.ready(heal.nade) ? heal.nade : [FRAG, SMOKE].find(q => heal.ready(q)) ?? heal.nade; if (heal.ready(i)) this.take(i); else this.eng.emit('healNo', { why: 'none', item: i }); return; } }
     const n = P.nade; if (!n) return;
     if (pressed.includes('swap') || pressed.includes('melee')) { this.away(); return; } if (pressed.includes('reload')) { this.away(); P.buf.reload = AWAY; return; }
     if (P.swap) return; n.t += h; if (pressed.includes('fire')) { n.armed = true; n.free = false; }
@@ -73,7 +73,7 @@ export class Nades {
     if (!n.armed || n.t < DRAW) return; if (!held.fire) n.free = true; n.arm += h; if (n.free && n.arm >= BACK && (n.go += h) >= SWING) this.launch(n.i);
   }
   launch(i) {
-    const { P, heal } = this; heal.stock[i]--; this.thrown++; if (!heal.stock[i]) heal.nade = [FRAG, SMOKE].find(q => heal.stock[q]) ?? i;
+    const { P, heal } = this; heal.stock[i]--; this.thrown++; if (!heal.stock[i]) heal.nade = [FRAG, SMOKE].find(q => heal.ready(q)) ?? i;
     P.nade = null; P.toss = { i, t: 0 }; P.unready = Math.max(P.unready, AFTER); const n = { ...this.aim(i), id: this.thrown }; this.live.push(n); this.eng.emit('toss', { item: i, at: [n.x, n.y, n.z], v: [n.v.x, n.v.y, n.v.z] });
   }
 }

@@ -113,8 +113,9 @@ function frame(now) {
     if (!input.raw) app.pause('Gamepad connection lost.'); else if (input.pressed.includes('pause')) app.pause();
     else if (!scene.ready()) hud.say('Getting ready', 'info', .1);   // started right after the page was opened: the countdown waits for a moment
     else {
-      const { eng } = app; if (input.pressed.includes('light') && eng.level?.zones && eng.player.down <= 0) { app.torch = !app.torch; play({ name: 'light', on: app.torch }); }
-      if (eng.mode.bag) for (const n of input.arrows) eng.mode.browse(n); if (app.wait > 0) app.wait -= dt; else eng.frame(dt, { ...input.sticks, held: input.held, pressed: input.pressed.filter(a => a !== 'light') });
+      const { eng } = app, own = !!eng.mode.bag; if (own) for (const n of input.arrows) n === 'shut' ? eng.mode.shut() : eng.mode.browse(n);   // the inventory is open: nothing else hears the pad
+      if (!own && input.pressed.includes('light') && eng.level?.zones && eng.player.down <= 0) { app.torch = !app.torch; play({ name: 'light', on: app.torch }); }
+      if (app.wait > 0) app.wait -= dt; else eng.frame(dt, { ...input.sticks, held: input.held, pressed: input.pressed.filter(a => a !== 'light') });
       listen(eng.player.p, eng.player.yaw); app.mates?.tell(eng.events); for (const e of eng.events.splice(0)) { scene.event(e); hud.event(e, eng.mode); play(e); const r = app.settings.rumble && RUMBLE[e.name]?.(e); if (r) input.rumble(...r); }
       if (eng.mode.over) app.finish(); else { size(); scene.draw(eng, dt, { torch: app.torch }); steps.after(eng, scene).forEach(play); hud.draw(eng, dt, input, app.wait); show(app.pace.play(real * 1000)); }
     }

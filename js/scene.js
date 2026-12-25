@@ -27,7 +27,8 @@ import { floor, cast, clear, support } from './core/world.js';
 import { WAVE, BLAST } from './modes/duel.js';
 import { clamp, ease, lerp, smooth } from './core/util.js';
 import { HOOK } from './core/heal.js';
-import { LIGHT as LIGHT_ROUNDS, HEAVY, SHELLS, PIERCE, SHOCK } from './core/pack.js';
+import { LIGHT as LIGHT_ROUNDS, HEAVY, SHELLS, PIERCE, SHOCK, ARMS, VEST } from './core/pack.js';
+import { thing } from './things.js';
 import { verticalFov } from './core/settings.js';
 
 const WARN = { burst: hex('#ff4a22'), low: hex('#ffb400'), high: hex('#0d3fd0'), bomb: hex('#e0208a') }, RING = 72, MANY = 130, SLICE = 2, IRON = hex('#2b2f33'), SHUT = hex('#a86a24');   // SLICE: milliseconds of a frame for the bounced light
@@ -200,6 +201,7 @@ export class Scene {
     }); this.lying(dt, night, marks);
     const T = performance.now() / 1000, c = Math.cos(T * 1.4), s = Math.sin(T * 1.4), block = (l, sx, sy, sz, y, tint, dy = 0) => items.push({ mesh: this.cap2, m: new Float32Array([c * sx, 0, s * sx, 0, 0, sy, 0, 0, -s * sz, 0, c * sz, 0, l.x, y + dy, l.z, 1]), size: [sx, sy, sz], tint });
     const level = eng.level, loot = level.loot || level.rooms.flatMap(r => r.loot); for (const l of loot) if (!l.taken) { const h = l.y || 0, y = h + .42 + Math.sin(T * 2 + l.x) * .05; items.push({ mesh: this.cap, a: [l.x, h + .03, l.z], b: [l.x, h + .031, l.z], r: [.34, .34], glow: [1.6, 1.25, .3, .5], alpha: .35, noShadow: true });   // the same things as on the wheel
+      if (l.item >= ARMS || l.item === HOOK) { const k = l.item < VEST && l.item > HOOK ? 1.25 : 2; items.push({ mesh: (this.big ??= {})[l.item] ??= this.r.mesh(thing(l.item)), m: new Float32Array([c * k, 0, s * k, 0, 0, k, 0, 0, -s * k, 0, c * k, 0, l.x, y, l.z, 1]) }); continue; }
       if (l.item > HOOK) { this.rounds(block, l, y); continue; }
       if (l.item > 3) { this.thrown.put(items, l.item, [l.x, y, l.z], [c * .3, 1, s * .3], 2.5); continue; }
       if (l.item === 0) { block(l, .46, .32, .2, y, C.red); block(l, .2, .06, .22, y, C.white); block(l, .06, .2, .22, y, C.white); } else if (l.item === 1) { items.push({ mesh: this.cap, a: [l.x - c * .14, y - .1, l.z - s * .14], b: [l.x + c * .14, y + .1, l.z + s * .14], r: [.07, .07], tint: C.sun }, { mesh: this.cap, a: [l.x + c * .14, y + .1, l.z + s * .14], b: [l.x + c * .24, y + .17, l.z + s * .24], r: [.02, .012], tint: C.steel }); } else if (l.item === 3) { block(l, .26, .34, .22, y, C.aqua); block(l, .28, .06, .24, y, C.white, .06); block(l, .12, .06, .12, y, C.steel, .2); } else { items.push({ mesh: this.cap, a: [l.x - c * .1, y, l.z - s * .1], b: [l.x + c * .1, y, l.z + s * .1], r: [.14, .14], tint: C.white }); block(l, .05, .3, .3, y, C.red); } }

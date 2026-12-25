@@ -94,6 +94,7 @@ export class Player {
     this.buf = { jump: 0, roll: 0, slide: 0, fire: 0, swap: 0, reload: 0, melee: 0 }; this.tap = { left: 0, speed: 0, sprint: false }; this.heard = []; this.from = this.rest = 0; this.flow = false;   // the last press of crouch; the speed before a double press; what was pressed, a double press as a roll; the pause after a roll; running on out of one
     this.move = null; this.stay = null; this.leapt = false; this.loose = null;                                             // the way over something low (vault.js); `back`: a gate has closed where it ends; leapt: Jump brought her into the air; loose: the edge she has let go, { hand, dir, left: seconds }
     this.soon = null; this.looked = this.kept = 0; this.wide = this.widens = this.widening = 0;                                                       // the edge she is about to catch, as caught() gives it; seconds until she looks again, and that it is kept without being seen; how far the camera is out for that, 0…1, and the seconds it stays there
+    this.plate = 70;                                              // as much charge as the shield she wears holds (pack.js)
     this.haste = this.heft = 1;                                   // rules of two players (room.js): times as fast on the feet, times as heavy in the air; a jump leaves the floor as quickly as ever
     this.airTime = 0; this.hp = 100; this.shield = 0; this.hurt = 9; this.down = 0;
   }

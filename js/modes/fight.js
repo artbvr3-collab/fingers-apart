@@ -18,7 +18,7 @@ export class Fight extends Mode {
   /* how many things of heal.js there are here */
   get items() { return HEALS; }
   constructor(eng, o) {
-    super(eng, { length: Infinity, ...o }); const P = eng.player; P.arms = GUNS; P.strict = true; P.slots = slotsOf(eng.s); P.weapon = P.slots[0]; P.ammo = GUNS.map(w => w.mag); P.hp = HEALTH; P.shield = SHIELD; P.mend = 0;
+    super(eng, { length: Infinity, ...o }); const P = eng.player; P.arms = GUNS; P.strict = true; P.slots = slotsOf(eng.s); P.weapon = P.slots[0]; P.ammo = GUNS.map(w => w.mag); P.hp = HEALTH; P.shield = P.plate = SHIELD; P.mend = 0;
     Object.assign(this, { shots: [], deaths: 0, taken: 0, kills: 0, time: 0, fired: 0, landed: 0, heads: 0, blows: 0 }); this.heal = new Heal(P, eng.emit, this.items); this.saved = this.heal.save();
   }
   /* other guns were chosen in the settings: the one in the hand stays if it is still one of them */
@@ -65,10 +65,10 @@ export class Fight extends Mode {
   atHead(s) { const { p, tall } = this.eng.player, x = p.x - s.x, z = p.z - s.z, v = Math.hypot(s.vx, s.vz) || 1, run = (x * s.vx + z * s.vz) / v, y = s.y + s.vy * run / v - p.y; return Math.abs(x * s.vz - z * s.vx) / v < .15 && y > tall * (1 - HEAD) && y < tall + .03; }
   wound(n, s, head = false) {
     if (this.over) return; const P = this.eng.player, had = P.hp, { lost, broke } = wound(P, n); this.taken += Math.min(lost, had); P.hurt = 0; if (broke) this.eng.emit('crack', { own: true }); this.eng.emit('hurt', { n: lost, head, from: { x: s.x - s.vx * .1, z: s.z - s.vz * .1 } });
-    if (P.hp <= 0) { this.killer = s.by; P.hp = HEALTH; P.shield = SHIELD; P.down = 1.5; P.sprint = false; P.want = 0; this.fallen = true; this.deaths++; this.eng.emit('down'); }
+    if (P.hp <= 0) { this.killer = s.by; P.hp = HEALTH; P.shield = P.plate; P.down = 1.5; P.sprint = false; P.want = 0; this.fallen = true; this.deaths++; this.eng.emit('down'); }
   }
   /* on the feet again: here, looking there, with everything of the last save */
-  stand(at, yaw) { const { eng } = this, P = eng.player; P.p = at; P.v = { x: 0, y: 0, z: 0 }; P.hp = HEALTH; P.shield = SHIELD; P.hurt = 9; P.ammo = GUNS.map(w => w.mag); P.melee = P.flung = null; P.bare = false; P.keep = -1; P.reload = P.swap = P.drawing = P.low = P.want = P.goal = P.spring = 0; P.grounded = true; P.go('run'); P.punch = { x: 0, y: 0 }; P.reach = null; P.heat = 0; this.heal.restore(this.saved); eng.face(yaw); eng.snap(); }
+  stand(at, yaw) { const { eng } = this, P = eng.player; P.p = at; P.v = { x: 0, y: 0, z: 0 }; P.hp = HEALTH; P.shield = P.plate; P.hurt = 9; P.ammo = GUNS.map(w => w.mag); P.melee = P.flung = null; P.bare = false; P.keep = -1; P.reload = P.swap = P.drawing = P.low = P.want = P.goal = P.spring = 0; P.grounded = true; P.go('run'); P.punch = { x: 0, y: 0 }; P.reach = null; P.heat = 0; this.heal.restore(this.saved); eng.face(yaw); eng.snap(); }
   alarm() { const P = this.eng.player; for (const f of this.eng.foes) if (f.dead <= 0) f.hear(P.p, false, true); }
   /* hits: how many pellets of one shot; again: somebody else was hit by the same shot already */
   hitEnemy(damage, weapon, far, head, hits = 1, again = false) {
