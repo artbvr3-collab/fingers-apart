@@ -23,7 +23,7 @@ const SQUARE = 11, EDGE = 1.1, FEET = 1.2;
 const dark = hex('#24282b'), iron = hex('#4a5157'), grey = hex('#8d8a82');
 
 /* How a box of the tracer gives light back: the mean colour of what is drawn there */
-const MEAN = { 5: .78, 6: .78, 10: .74, 11: .72, 16: .8, 7: .85, 9: .85, 8: .85, 19: .9, 21: .95, 15: .8, 22: .8, 23: .86 };
+const MEAN = { 5: .78, 6: .78, 10: .74, 11: .72, 16: .8, 7: .85, 9: .85, 8: .85, 19: .9, 21: .95, 15: .8, 22: .8, 23: .86, 24: .72, 25: .72, 26: .85 };
 export function tone(level, b, side, at) {
   const D = dressOf(level.place), L = D.look[zoneAt(level.zones, at)] || D.plain, of = ([c, m]) => c.map(v => v * MEAN[m]); if (b.kind === 'ground' || ['earth', 'deck', 'lid'].includes(b.kind) && side === 3) return of(L.floor); if (['wall', 'sill', 'earth'].includes(b.kind)) return of(L.wall); return D.body[b.kind] || (b.kind === 'deck' || b.kind === 'lid' ? [.12, .12, .115] : D.metal); }
 

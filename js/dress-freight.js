@@ -7,18 +7,18 @@ import { factoryDress } from './dress-factory.js';
 import { quayDress } from './dress-quay.js';
 import { rooms } from './dress-freight-rooms.js';
 
-const UP = 3.4, TOP = 6.8, W = 49.5, V = 99, SNOW = 19, WOOD = 15, E = 21, TILE = 23;   // materials of glsl.js
-const snow = hex('#7f8fa3'), trod = hex('#5f6d7e'), asphalt = hex('#4d5359'), concrete = hex('#85857f'), dark = hex('#20262a'), iron = hex('#454d53'), rust = hex('#7a4329'), steel = hex('#8b979d'), sun = hex('#d9a520'), cream = hex('#d8ceb4');
+const UP = 3.4, TOP = 6.8, W = 49.5, V = 99, SNOW = 26, ROAD = 24, BRICK = 25, WOOD = 15, E = 21, TILE = 23;   // materials of glsl.js
+const snow = hex('#90959c'), trod = hex('#747a82'), asphalt = hex('#4d5359'), concrete = hex('#85857f'), dark = hex('#20262a'), iron = hex('#454d53'), rust = hex('#7a4329'), steel = hex('#8b979d'), sun = hex('#d9a520'), cream = hex('#d8ceb4');
 const oak = hex('#7d5c3a'), pine = hex('#a07a4a'), brick = hex('#8c6a55'), soot = hex('#5f5750'), umber = hex('#75604f'), teal = hex('#2f6f70'), ochre = hex('#b98a35'), red = hex('#9a3f2b'), moss = hex('#4a6350');
 const LAMP = [2.2, 1.25, .45], ROOM = [.95, .55, .2], NIGHT = [.022, .036, .062], LINES = { flood: hex('#c9ccd2'), gates: hex('#d98a1e'), vent: hex('#2f9a55'), crane: hex('#2f62b5') };
 
 /* what an area is made of: wall and floor, [colour, material] */
 const LOOK = {
-  'yard-gate': { wall: [hex('#cdbb8d'), E], floor: [hex('#7d6a52'), 22] }, 'yard-ware': { wall: [brick, 10], floor: [hex('#7c766b'), 6] }, 'yard-sub': { wall: [hex('#7fa09c'), TILE], floor: [hex('#6a7572'), 6] },
-  'yard-depot': { wall: [soot, 10], floor: [hex('#66605a'), 6] }, 'yard-store': { wall: [hex('#a88a62'), WOOD], floor: [oak, WOOD] }, 'yard-tunnel': { wall: [hex('#6f8776'), TILE], floor: [hex('#59615a'), 6] },
+  'yard-gate': { wall: [hex('#cdbb8d'), E], floor: [hex('#7d6a52'), 22] }, 'yard-ware': { wall: [brick, BRICK], floor: [hex('#7c766b'), 6] }, 'yard-sub': { wall: [hex('#7fa09c'), TILE], floor: [hex('#6a7572'), 6] },
+  'yard-depot': { wall: [soot, BRICK], floor: [hex('#66605a'), 6] }, 'yard-store': { wall: [hex('#a88a62'), WOOD], floor: [oak, WOOD] }, 'yard-tunnel': { wall: [hex('#6f8776'), TILE], floor: [hex('#59615a'), 6] },
   'yard-stairs': { wall: [hex('#c2ad88'), TILE], floor: [hex('#80634c'), 22] }, 'yard-control': { wall: [hex('#a9bab6'), 7], floor: [hex('#6f7a78'), 9] },
-  'yard-yard': { wall: [umber, 10], floor: [asphalt, 6] }, 'yard-apron': { wall: [hex('#80695c'), 10], floor: [hex('#5c5f62'), 6] }, 'yard-sidings': { wall: [hex('#6d7276'), 11], floor: [hex('#5d5953'), 5] }, 'yard-lane': { wall: [hex('#6f5d50'), 10], floor: [trod, SNOW] },
-  'yard-roofs': { wall: [hex('#747b80'), 11], floor: [hex('#6b7a8d'), SNOW] },
+  'yard-yard': { wall: [umber, BRICK], floor: [asphalt, ROAD] }, 'yard-apron': { wall: [hex('#80695c'), BRICK], floor: [hex('#55585b'), ROAD] }, 'yard-sidings': { wall: [hex('#6d7276'), 11], floor: [hex('#55524d'), ROAD] }, 'yard-lane': { wall: [hex('#6f5d50'), BRICK], floor: [trod, SNOW] },
+  'yard-roofs': { wall: [hex('#747b80'), 11], floor: [hex('#7d838b'), SNOW] },
 };
 const PLAIN = { wall: [hex('#7b7d7b'), 5], floor: [concrete, 6] }, OPEN = new Set(['yard-yard', 'yard-apron', 'yard-sidings', 'yard-lane', 'yard-roofs']);
 /* does it lie under the open sky: by the middle of a box and the floor it stands on */
@@ -90,7 +90,6 @@ const OWN = {
 const snowed = f => (o, b, how) => { f(o, b, how); if (!outside(b, how?.floor)) return; const h = b.y1, s = .03 + luck(b, 5) * .05; box(o, b.x0 + s, h - .03, b.z0 + .03, b.x1 - .03, h + .02, b.z1 - s, snow, SNOW); };
 const made = Object.fromEntries(Object.entries({ ...DRAW, ...MADE, ...OWN }).map(([k, f]) => [k, HANG.has(k) || k === 'chest' || k === 'column' ? f : snowed(f)]));
 
-const dugAt = (x, v, r) => x > 26.4 - r && x < 33 + r && v > 50.6 - r && v < 53.9 + r;
 /* ---- what hangs, lies flat or stands beyond the walls. { at(x, z): the list of corners of that square; upright: a standing rectangle } */
 function extras(kit) {
   const { level, at, upright } = kit; rooms(kit);
@@ -117,9 +116,12 @@ function extras(kit) {
   const ice = (x0, v0, x1, v1, y) => { const l = Math.hypot(x1 - x0, v1 - v0); for (let q = .3; q < l; q += .34) { const k = luck({ x0: x0 + q, z0: v0 + q }); if (k < .45) continue; const x = x0 + (x1 - x0) * q / l, z = -(v0 + (v1 - v0) * q / l), h = .12 + k * k * .5; pipe(at(x, z), [x, y - h * .55, z], [x, y, z], .022, hex('#a9c6d6'), E, 5); pipe(at(x, z), [x, y - h, z], [x, y - h * .55, z], .011, hex('#a9c6d6'), E, 4); } };
   ice(-19.75, 23, -19.75, 65, TOP - .3); ice(19.75, 23, 19.75, 65, TOP - .3); ice(-39, 30.75, -31, 30.75, TOP - .3);
   /* snow blown against the walls outside, trodden ways between them */
-  const drift = (x0, v0, x1, v1) => flat(x0, v0, x1, v1, .012, snow, SNOW);
+  const drift = (x0, v0, x1, v1) => {   // highest at the wall, with an edge the wind has made
+    const long = x1 - x0 > v1 - v0, [a, e, p, q] = long ? [x0, x1, v0, v1] : [v0, v1, x0, x1], walls = long ? [0, 22, 33, 55, 66, 99] : [-49.5, -22, -11, 11, 22, 49.5], gap = c => Math.min(...walls.map(w => Math.abs(w - c))), [base, dir] = gap(p) < gap(q) ? [p, 1] : [q, -1], n = Math.max(3, Math.round((e - a) / .45)), wave = (t, k) => Math.sin(t * .9 + k) * .5 + Math.sin(t * 2.3 + k * 2) * .3 + Math.sin(t * 5.1 + k * 3) * .2;
+    const at3 = (i, r) => { const t = a + (e - a) * i / n, end = Math.min(1, Math.min(i, n - i) / 2.5), w = (q - p) * (.95 + .35 * wave(t, base)) * (.25 + .75 * end), h = (.13 + .05 * wave(t, base + 4)) * end + .006, c = base - dir * .06 + dir * w * r, y = r === 1 ? .003 : h * (1 - r) ** 1.6 + .006; return long ? [t, y, -c] : [c, y, -t]; };
+    for (let i = 0; i < n; i++) for (const [r0, r1] of [[0, .3], [.3, .65], [.65, 1]]) { const P = [at3(i, r0), at3(i + 1, r0), at3(i + 1, r1), at3(i, r1)], u = P[1].map((v, k) => v - P[0][k]), w = P[3].map((v, k) => v - P[0][k]); let m = [u[1] * w[2] - u[2] * w[1], u[2] * w[0] - u[0] * w[2], u[0] * w[1] - u[1] * w[0]]; const l = Math.hypot(...m) || 1; m = m.map(v => v / l * (m[1] < 0 ? -1 : 1)); quad(at(P[0][0], P[0][2]), ...P, m, snow, SNOW); }
+  };
   drift(-21.8, 31, -20.6, 52); drift(20.7, 22.3, 21.8, 38); drift(20.7, 44.4, 21.8, 56.6); drift(-21.6, 22.2, -2.6, 23.4); drift(2.6, 22.2, 21.7, 23.6); drift(1.6, 64.6, 12.4, 65.8); drift(-14, 64.7, -1.6, 65.8); drift(-49.3, .2, -45.8, 32.8); drift(-45.8, .2, -11.2, 1.6); drift(-45, 31.6, -42.2, 32.8); drift(-38, 31.6, -28.4, 32.8); drift(47.4, .2, 49.3, 54.8); drift(11.2, .2, 47.4, 1.5); drift(11.2, 20, 12.2, 38); drift(11.2, 53.4, 26, 54.8); drift(32.9, 9, 37.4, 19); drift(-13, 10, -11.2, 13.8); drift(-13, 17, -11.2, 32);
-  for (const [x0, v0, x1, v1, n] of [[-21, 24, 21, 64, 46], [-46, 3, -13, 31, 34], [13, 3, 47, 53, 46]]) for (let i = 0; i < n; i++) { const q = k => luck({ x0: x0 + i * 3.1, z0: v0 + k }, i), x = x0 + (x1 - x0) * q(1), v = v0 + (v1 - v0) * q(2), a = .7 + q(3) * 1.9, b = .5 + q(4) * 1.3, t = q(5) * 3, o = at(x, -v), y = .003 + i * .00008, P = Array.from({ length: 12 }, (_, k) => { const w = k / 12 * 6.2832, r = .72 + .28 * luck({ x0: x, z0: v }, k), c = Math.cos(w) * a * r, d = Math.sin(w) * b * r; return [x + c * Math.cos(t) - d * Math.sin(t), y, -v + c * Math.sin(t) + d * Math.cos(t)]; }); if (dugAt(x, v, 2.6)) continue; for (let k = 0; k < 12; k++) for (const p of [[x, y, -v], P[(k + 1) % 12], P[k]]) o.push(...p, 0, 1, 0, ...trod, SNOW); }
   /* painted on the ground: ways for people, bays of the lorries, the reach of the crane */
   const line = (x0, v0, x1, v1, col = hex('#a88a35')) => flat(x0, v0, x1, v1, .008, col, 5); for (const x of [-19.2, 18.9]) line(x, 24, x + .16, 64); for (const x of [-36.6, -31, -45.2, -41.6]) line(x, 2, x + .14, 18, cream); for (let v = 24; v < 64; v += 2) line(-.08, v, .08, v + 1.1, cream); for (let i = 0; i < 9; i++) line(-2 + i * .48, 22.4, -1.76 + i * .48, 24.4, cream);
   /* rails: two tracks in the sidings, one through the gate into the depot, over the pit's edge */
@@ -140,10 +142,10 @@ function extras(kit) {
 
 export const freightDress = {
   ...factoryDress, look: LOOK, plain: PLAIN, made, body: { ...BODY, container: [.2, .12, .09], crate: [.2, .15, .09], shelf: [.17, .12, .08], tank: [.08, .19, .19], train: [.14, .12, .09], rack: [.15, .22, .21], console: [.18, .26, .25] }, metal: METAL, glass: quayDress.glass, crown: undefined, extras,
-  out: { floor: [snow, SNOW] }, top: [snow, SNOW],
+  out: { floor: [snow, SNOW], snow: [[-11.1, 0, 11.1, 22.1, 6.7], [-11.1, 65.9, 11.1, 77.1, 9.8], [-49.6, 32.9, -21.9, 99.1, 6.7], [21.9, 54.9, 49.6, 99.1, 6.7], [11, 65.9, 22, 99.1, 6.7], [-3.4, -4.6, 11.1, 0, 4.5]] }, top: [snow, SNOW],
   /* a painted band indoors; outside a plinth of concrete with snow lying at it */
   foot(put, f, tint, id) { if (OPEN.has(id)) { put(f, f + .16, [snow, SNOW], .035); put(f + .16, f + .62, [hex('#6f706c'), 5], .02); return; } put(f, f + .12, [dark, 8], .02); put(f + .12, f + 1.2, [tint, id === 'yard-store' ? WOOD : 8]); put(f + 1.2, f + 1.27, [cream, 8], .012); },
   paint: { ...factoryDress.paint, sill: concrete, top: snow, deckUnder: [hex('#5a4f46'), 11], lidUnder: [hex('#5f5c56'), 5], deckEdge: hex('#c65f22'), lidEdge: iron, step: iron, treads: [hex('#7d868a'), hex('#6b7478')], hand: sun, bar: iron, roof: [hex('#5d5349'), WOOD], hole: rust, frame: hex('#3c464c'), sign: cream },
   shine: [[-22, 22, 22, 66, 0, -1], [-W, 0, W, V, 0, -1], [-W, 0, W, V, -3.4, -1], [-11, 66, 11, 77, TOP, .3]],
-  grade: { much: 1.14, cold: [.86, .97, 1.16], warm: [1.05, 1, .92] },
+  grade: { much: .94, cold: [.95, .99, 1.05], warm: [1.03, 1, .95] },
 };

@@ -5,6 +5,7 @@
 import { HEAD, SKY, DEPTH, TOOLS, GGX, SURFACE } from './glsl.js';
 import { NONE, MOON } from './core/site-trace.js';
 import { FOES } from './models.js';
+import { OVERCAST } from './glsl-overcast.js';
 
 export const SHINES = 12, MANY = 128, SPOTS = 5, AIRY = 6, PEOPLE = 8, LIMBS = 1024, SOLIDS = 6;   // floors that are mirrors; lamps; the flashlight, up to three shots, blasts or signal rockets, and the moon; lamps whose light hangs in the air; people in a reflection, the capsules of everybody on the map (17 each) and loose boxes in a reflection
 const f = v => { const s = String(v); return /[.e]/.test(s) ? s : s + '.'; }, vec = a => `vec3(${a.map(f)})`;
@@ -74,7 +75,7 @@ ${body ? '' : `  if (m == 17) { o = vec4(c * uL[int(vU.x) * 3 + 1].z, 1); return
   /* light that has bounced: from the points in the air, and on the building itself from the traced sheet */
   vec4 r, g, b; grid(vP + gn * .3, r, g, b); vec4 q = vec4(1, n); vec3 E = max(vec3(dot(r, q), dot(g, q), dot(b, q)), vec3(0));
   if (map) { vec4 t = texture(uTrace, vU.xy); int w = lampOf(near4, 7); vec3 e = t.rgb; if (w != ${NONE}) e += t.a * uL[w * 3 + 2].rgb; E = mix(E, max(e, vec3(0)), uReady); }
-  vec3 diff = E, spec = vec3(0); vec4 qr = vec4(1, R * mix(1.25, .8, rough)); float F = f0 + (1. - f0) * pow(1. - nv, 5.) * (1. - rough * .7); { float wet = gn.y < .9 || uMirror <= 0. ? 0. : m == 6 ? clamp((.5 - rough) / .43, 0., 1.) : m == 9 || m == 22 ? max(shineAt(vP, .02), 0.) : 0.; spec += max(vec3(dot(r, qr), dot(g, qr), dot(b, qr)), vec3(0)) * F * (1. - rough * .5) * (1. - wet * mirrorAt(dist) * uMirror); }   // what glsl-mirror.js draws there is not counted twice
+  vec3 diff = E, spec = vec3(0); vec4 qr = vec4(1, R * mix(1.25, .8, rough)); float F = f0 + (1. - f0) * pow(1. - nv, 5.) * (1. - rough * .7); { float wet = gn.y < .9 || uMirror <= 0. ? 0. : m == 6 || m == 24 ? clamp((.5 - rough) / .43, 0., 1.) : m == 9 || m == 22 ? max(shineAt(vP, .02), 0.) : 0.; spec += max(vec3(dot(r, qr), dot(g, qr), dot(b, qr)), vec3(0)) * F * (1. - rough * .5) * (1. - wet * mirrorAt(dist) * uMirror); }   // what glsl-mirror.js draws there is not counted twice
   for (int i = 0; i < ${MOON}; i++) {
     int id = lampOf(near4, i); if (id == ${NONE}) continue; vec4 a0 = uL[id * 3], a1 = uL[id * 3 + 1], a2 = uL[id * 3 + 2]; vec3 L = a0.xyz - vP; float d = length(L); if (d > a0.w) continue; vec3 l = L / d; float k = cone(l.y) * reach(d, a0.w), nl = dot(gn, l); if (k * max(a2.x, a2.y) < .0015 || nl <= 0.) continue;
     vec3 off = gn * (.025 + .045 * (1. - nl)) - L; float s = 1., wide0 = (2.2 + 9. / (d + .5)) / 1024.; vec3 z = lens(off) - vec3(0, 0, .0002);
@@ -113,8 +114,10 @@ vec3 dawn(vec3 d, float s){
   if (e < .012) { float z = 1. / max(-e, .004), g = n2(vec2(side * z * 5. + uTime * .3, z * 7. - uTime * .5)) * .55 + n2(vec2(side * z * 17. - uTime * .5, z * 19.)) * .45; vec3 sea = mix(vec3(.030, .065, .105), haze * .62, .25 + .75 * exp(e * 7.)); sea *= .78 + .44 * g; sea += vec3(3.4, 2.0, 1.0) * smoothstep(.985 - .10 * clamp(-e * 2.5, 0., 1.), 1., to) * smoothstep(.50, .78, g) * exp(e * 2.); c = mix(c, sea, smoothstep(.004, -.004, e)); }
   if (to > .2 && side > .05 && side < .62 && e < .055) { float top = .008 + .003 * n2(vec2(side * 90., 1.)); float light = step(abs(side - .60), .0035) * step(e, .044) + step(abs(side - .60), .0055) * step(abs(e - .036), .002); if ((e > -.012 && e < top) || light > 0. && e > -.01) c = mix(vec3(.09, .10, .13), haze, .35); c += vec3(3., 1.6, .7) * smoothstep(.0045, .001, length(vec2(side - .60, e - .040))) * step(.5, fract(uTime * .22)); }
   return c; }
+${OVERCAST}
 void main(){ vec4 q = uInv * vec4(uv * 2. - 1., 1, 1); vec3 d = normalize(q.xyz / q.w - uEye); float s = max(dot(d, uSun), 0.);
   if (uOut < .5) { float cloud = n2(d.xz / (d.y + .2) * 2.) * .6 + n2(d.xz / (d.y + .2) * 5.) * .4; vec3 c = mix(vec3(.035,.055,.10), vec3(.10,.15,.25), cloud) + vec3(.35,.5,.8) * (pow(s, 12.) * .5 + pow(s, 200.) * 1.5) + vec3(5., 6., 7.5) * smoothstep(.9990, .9994, s); o = vec4(c, 1); return; }
+  if (uOut > 2.5) { o = vec4(overcast(d, s), 1); return; }
   if (uOut > 1.5) { o = vec4(dawn(d, s), 1); return; }
   float a = atan(d.x, -d.z), e = d.y / max(length(d.xz), .001); vec2 b = normalize(d.xz), w = d.xz / (max(d.y, 0.) + .22) + uTime * vec2(.012, .006); float cloud = n2(w * 1.6) * .5 + n2(w * 3.7) * .3 + n2(w * 8.) * .2, gap = smoothstep(.60, .42, cloud);
   vec3 mist = vec3(.020, .034, .062), c = mix(vec3(.010, .017, .034), vec3(.034, .054, .096), cloud) * (1. - gap * .5) + vec3(.35, .5, .8) * (pow(s, 8.) * .16 + pow(s, 90.) * .5) * (.4 + .6 * gap); c += vec3(5., 6., 7.5) * smoothstep(.9988, .9993, s) * (.35 + .65 * gap); c += vec3(.5, .62, .8) * step(.9965, h1(floor(d.xz / (d.y + .6) * 90.))) * gap * .3 * smoothstep(.15, .5, d.y); c = mix(mist * 1.6, c, smoothstep(.0, .5, e));
@@ -134,7 +137,7 @@ void main(){ vec4 a = uInv * vec4(uv * 2. - 1., 1, 1); vec3 d = a.xyz / a.w - uE
   /* the beam is narrow: its own steps, only between the places where the look enters and leaves the cone */
   { const float C = .9216, C2 = C * C; vec3 w = uEye - uTP; float dv = dot(d, uTD), wv = dot(w, uTD), A = dv * dv - C2, B = 2. * (dv * wv - dot(d, w) * C2), K = wv * wv - dot(w, w) * C2, det = B * B - 4. * A * K, t0 = 0., t1 = 0.;
     if (det > 0.) { float h = sqrt(det), u0 = (-B - h) / (2. * A), u1 = (-B + h) / (2. * A); if (u0 > u1) { float x = u0; u0 = u1; u1 = x; } bool in0 = wv > 0. && K > 0.; if (A < 0.) { t0 = max(u0, 0.); t1 = u1; if (wv + dv * .5 * (max(u0, 0.) + u1) < 0.) t1 = t0; } else { if (in0) { t0 = 0.; t1 = u0 > 0. ? u0 : 1e3; } else { t0 = u1 > 0. && wv + dv * u1 > 0. ? u1 : u0 > 0. && wv + dv * u0 > 0. ? u0 : 1e3; t1 = 1e3; } } }
-    else if (A > 0. && wv > 0.) t1 = 1e3; t1 = min(t1, min(far0, 24.)); if (t1 > t0) { float n = uSteps, h = (t1 - t0) / n; vec3 e = vec3(0); for (float i = 0.; i < n; i++) { float x = t0 + h * (i + dith); vec3 q = uEye + d * x, L = uTP - q; float r = length(L), k = torch(L, r) * smoothstep(.25, 1.6, r); vec3 z = spotUV(0, q); e += uTC * k * dust(q * 1.7) * texture(uLive, vec4(z.xy, 0., z.z - .0004)); } s += e * h * .34; } }
+    else if (A > 0. && wv > 0.) t1 = 1e3; t1 = min(t1, min(far0, 24.)); if (t1 > t0) { float n = uSteps, h = (t1 - t0) / n; vec3 e = vec3(0); for (float i = 0.; i < n; i++) { float x = t0 + h * (i + dith); vec3 q = uEye + d * x, L = uTP - q; float r = length(L), k = torch(L, r) * smoothstep(.25, 1.6, r); if (uOut > 2.5) k *= pow(smoothstep(.9216, .992, dot(-L, uTD) / r), 1.5) * .8; vec3 z = spotUV(0, q); e += uTC * k * dust(q * 1.7) * texture(uLive, vec4(z.xy, 0., z.z - .0004)); } s += e * h * .34; } }
   for (int i = 0; i < ${SPOTS - 1}; i++) { if (i >= uFN) break; vec3 w = uFP[i].xyz - uEye; float x = clamp(dot(w, d), 0., far0), r = length(w - d * x); s += uFC[i].rgb * .35 / (1. + uFC[i].a * 1.6) * exp(-r * 1.6 / (1. + uFC[i].a * .25)) * step(length(w) - .6, far0 + r); }
   vec4 r, g, b; grid(uEye + d * D * .5, r, g, b); o = vec4((s + vec3(r.x, g.x, b.x) * .10 * D * open) * uFog, 1); }`;
 /* the last pass: deep blacks, shadows and lights in the tones of the place, never quite black where something can be */

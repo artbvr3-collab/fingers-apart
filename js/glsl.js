@@ -36,6 +36,8 @@ void main(){
 export const TOOLS = `float line(float x, float every, float w){ float d = abs(fract(x / every + .5) - .5) * every, a = fwidth(x) * .75 + 1e-5; return (1. - smoothstep(w - a, w + a, d)) * min(1., w / a); }
 float band(float x, float at, float w){ float a = fwidth(x) + 1e-5; return 1. - smoothstep(w - a, w + a, abs(x - at)); }
 float fbm(vec2 p){ return n2(p) * .5 + n2(p * 2.1 + 7.) * .3 + n2(p * 4.7 + 3.) * .2; }
+/* the normal of a surface with a relief of height h (metres), from how h changes on the screen */
+vec3 bump(vec3 n, vec3 p, float h){ vec3 a = dFdx(p), b = dFdy(p), r = cross(b, n), q = cross(n, a); float d = dot(a, r); return normalize(abs(d) * n - sign(d) * (dFdx(h) * r + dFdy(h) * q) + n * 1e-9); }
 const vec2 DISC[9] = vec2[9](vec2(0), vec2(.53,.14), vec2(-.41,.38), vec2(.07,-.58), vec2(-.62,-.34), vec2(.34,.79), vec2(.86,-.33), vec2(-.89,.29), vec2(-.21,-.93));
 `, GGX = `float ggx(vec3 n, vec3 v, vec3 l, float rough, float wide){ vec3 h = normalize(l + v); float a = rough * rough, a2 = a * a, nh = max(dot(n, h), 0.), q = nh * nh * (a2 - 1.) + 1., k = a / 2. + .001, nv = max(dot(n, v), .02), nl = max(dot(n, l), .02); return a2 / (q * q) / (4. * (nv * (1. - k) + k) * (nl * (1. - k) + k)) * nl * wide; }
 `, SURFACE = `  int m = int(vM + .5); vec3 n = normalize(vN), c = vC, V = uEye - vP; float dist = length(V); vec3 v = V / dist, an = abs(n); float rough = .55, f0 = .04, metal = 0., near = smoothstep(26., 6., dist); vec3 self = vec3(0); float foot = vP.y < 0. && uIn ? vP.y + 3.4 : vP.y;   // height over the floor; the factory has tunnels
@@ -85,6 +87,19 @@ const vec2 DISC[9] = vec2[9](vec2(0), vec2(.53,.14), vec2(-.41,.38), vec2(.07,-.
   }
   if (m == 21) { float s = fbm(u * 1.6), g = n2(vec2(u.x * 3., u.y * 40.)); c *= .9 + s * .16; c *= 1. - .10 * smoothstep(.72, .95, g) * near; if (!flatUp) c *= mix(.8, 1., smoothstep(0., .22, foot + s * .08)); rough = .26 + s * .2; }   // enamel: clean, a little scuffed
   if (m == 19) { float s = fbm(u * 2.3), g = n2(u * 60.); c *= .86 + s * .2; n = normalize(n + (vec3(n2(u * 7.), 0, n2(u * 7. + 30.)) - vec3(.5, 0, .5)) * .35 * near); self = vec3(.5, .7, 1.) * smoothstep(.93, .99, g * (.8 + .2 * n2(u * 60. + 9.))) * .05 * near; rough = .85; }   // snow
+  if (m == 24) {                                                                 // asphalt out of doors: grit, cracks, the puddles of material 6, and snow blown over it, thin where wheels and boots went
+    vec2 px = fwidth(u); float a = max(px.x, px.y), f1 = smoothstep(.012, .004, a), f2 = smoothstep(.034, .010, a), s = fbm(u * .7), g = mix(.5, n2(u * 62.), f1), g2 = mix(.5, n2(u * 23. + 9.), f2), wet = smoothstep(.47, .60, fbm(u * .42 + 5.)), k = abs(n2(u * .55 + n2(u * 2.3) * .9) - .5); c *= .62 + s * .5 + (g - .5) * .5 * near + (g2 - .5) * .22; c *= 1. - .55 * smoothstep(.013, .002, k) * near; c *= 1. - wet * .45;
+    float lay = fbm(u * .30 + 20.) + (n2(u * 1.7 + 3.) - .5) * .20 + (g2 - .5) * .13 + (g - .5) * .08, snow = smoothstep(.52, .68, lay) * (1. - wet), dust = smoothstep(.42, .62, lay) * (1. - wet) * .28 * (.5 + g);
+    c = mix(c, vec3(.265, .285, .310) * (.74 + .34 * s + .12 * g2), max(snow * .94, dust)); n = bump(n, vP, ((snow * .016 + g2 * .0022 + g * .0009) * (1. - wet) - smoothstep(.013, .002, k) * .003) * f2 * near); rough = mix(mix(.62, .07, wet), .88, snow);
+  }
+  if (m == 25) {                                                                 // old brick in the weather: joints one can feel, soot, runs of water from the eaves, bricks of many burnings
+    vec2 q = vec2(.24, .08); if (flatUp) q = vec2(.24, .12); float row = floor(u.y / q.y); vec2 w = vec2(u.x + q.x * .5 * mod(row, 2.), u.y), f = (abs(fract(w / q) - .5) * -1. + .5) * q; vec2 px = fwidth(u); float a = max(px.x, px.y), id = h1(floor(w / q + .001)), s = fbm(u * .8), g = mix(.5, n2(u * 41.), smoothstep(.016, .005, a)), far = smoothstep(.040, .012, a), joint = smoothstep(.010 + a * .5, .004 - a * .1, min(f.x, f.y) + (g - .5) * .004) * far, chip = smoothstep(.80, .90, n2(u * 9.) * .7 + g * .3) * far;
+    vec3 clay = c * (.62 + s * .5 + (id - .5) * .62 * far + (g - .5) * .24 * near); clay = mix(clay, clay * vec3(.52, .50, .54), step(.86, id) * far * .8); c = mix(clay, vec3(.175, .165, .150) * (.7 + .5 * g), joint * .8); c = mix(c, c * 1.35 + .02, chip * .5);
+    if (!flatUp) { float run = smoothstep(.50, .82, n2(vec2(u.x * 1.9, u.y * .16)) * .7 + n2(vec2(u.x * 7., u.y * .4)) * .3); c *= 1. - .42 * run; c *= mix(.45, 1., smoothstep(0., .8, foot + s * .5)); c = mix(c, vec3(.25, .265, .285), smoothstep(.55, .75, fbm(u * vec2(1.1, 2.6) + 4.)) * .30 * smoothstep(1.7, .0, foot)); } n = bump(n, vP, (-joint * .0045 + (g - .5) * .0016 + (id - .5) * .0015 - chip * .002) * smoothstep(.012, .004, a)); rough = .86;
+  }
+  if (m == 26) {                                                                 // snow that has lain for days: crusts, hollows, trodden dirt
+    float s = fbm(u * .55), d = fbm(u * 1.9 + 11.), a = max(fwidth(u.x), fwidth(u.y)), g = mix(.5, n2(u * 34.), smoothstep(.022, .007, a)), g2 = mix(.5, n2(u * 90.), smoothstep(.009, .003, a)), dirt = smoothstep(.56, .80, fbm(u * .37 + 30.)); c *= .80 + s * .26 + (g - .5) * .10 * near; c = mix(c, c * vec3(.66, .62, .57), dirt * .55); n = bump(n, vP, (d * .075 + s * .06 + g * .006 + g2 * .0016) * mix(.25, 1., near)); rough = .80 - .22 * smoothstep(.6, .9, g2) * near;
+  }
   if (m == 20) rough = .62;
 
 `;
