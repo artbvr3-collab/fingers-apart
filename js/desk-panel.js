@@ -2,7 +2,7 @@
 import { FREIGHT_YARD as Y, BOX } from './core/freight.js';
 import { bindingName } from './core/bindings.js';
 
-const NS = 'http://www.w3.org/2000/svg', HUE = { a: '#8a4a33', b: '#3d6a78', goal: '#c8a53a', load: '#777d82' }, el = (tag, cls, ...kids) => { const e = document.createElement(tag); if (cls) e.className = cls; e.append(...kids); return e; };
+const NS = 'http://www.w3.org/2000/svg', HUE = { a: '#a04a35', b: '#3d7088', goal: '#d6d8d2', load: '#777d82' }, el = (tag, cls, ...kids) => { const e = document.createElement(tag); if (cls) e.className = cls; e.append(...kids); return e; };
 export class DeskPanel {
   constructor(root) { this.root = root; this.was = ''; this.title = el('h3'); this.name = el('p'); this.keys = el('div', 'keys'); this.map = document.createElementNS(NS, 'svg'); this.map.setAttribute('viewBox', '-23 -67 46 46'); root.replaceChildren(el('div', 'board', this.title, this.map, el('footer', '', this.name, this.keys))); }
   draw(desk, input) {

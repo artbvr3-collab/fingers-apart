@@ -10,6 +10,7 @@ import { shelf, crate, treasure, FEEDS } from '../core/pack.js';
 import { HOOKS, LINES, TOP, BOX, FREIGHT_YARD as Y } from '../core/freight.js';
 import { Crane, craneOf, under, LATE } from '../core/crane.js';
 import { Desk } from './desk.js';
+import { PAPERS, LAST } from '../core/yard-papers.js';
 import { Hints, hint, STAGES } from '../core/yard-hints.js';
 import { Boss, BOSS, SHED, shoved } from '../core/boss.js';
 import { unpackStrider, SIZE } from '../core/strider.js';
@@ -170,10 +171,13 @@ export class Yard extends War {
     for (const [id, from] of Object.entries(Y.bolts)) { const g = this.level.gates.find(q => q.id === id); list.push({ x: g.x, y: g.y || 0, z: g.z, far: 1.9, time: .9, when: () => !this.log.doors.includes(id), say: () => this.at(this.eng.player.p) === from ? 'Pull the bolt' : null, no: 'Bolted from the other side', use: () => this.change({ do: 'bolt', id }) }); }
     list.push({ x: Y.desk.x, y: Y.desk.y, z: -Y.desk.v, far: 1.7, time: .2, say: () => this.log.goal === 'free' || this.log.goal === 'taken' ? null : 'Steer the crane', no: 'Nothing left to lift', use: () => { this.bag = new Desk(this); this.grab = null; this.heal.relax(); const { buf } = this.eng.player; for (const a in buf) buf[a] = 0; } });
     list.push({ x: Y.pull.x, y: Y.pull.y, z: -Y.pull.v, far: 1.7, time: .3, when: () => this.log.goal === 'up', say: () => !this.power('crane') ? null : this.lift?.held ? 'Let the ballast fall' : 'Bring ballast', no: 'No power for the crane', use: () => this.pull() });
-    { const s = Y.slots[0], yard = this; list.push({ get x() { return yard.wreck?.p.x ?? s.x; }, y: 0, get z() { return yard.wreck?.p.z ?? -s.v; }, far: 4.2, wide: true, time: 1.2, when: () => this.log.goal === 'free', say: () => 'Open the yellow container', use: () => this.change({ do: 'goal' }) }); }
+    { const s = Y.slots[0], yard = this; list.push({ get x() { return yard.wreck?.p.x ?? s.x; }, y: 0, get z() { return yard.wreck?.p.z ?? -s.v; }, far: 4.2, wide: true, time: 1.2, when: () => this.log.goal === 'free', say: () => 'Open the white container', use: () => { this.change({ do: 'goal' }); this.read(LAST); } }); }
+    PAPERS.forEach(({ at, title }, id) => { if (at) { const [x, v, y] = at; list.push({ x, y, z: -v, far: 1.7, time: .15, say: () => this.sheet === id ? 'Put it back' : `Read: ${title}`, use: () => this.sheet === id ? this.sheet = null : this.read(id) }); } });
     if (this.mate) { const M = this.mate; list.push({ get x() { return M.p.x; }, get y() { return M.p.y; }, get z() { return M.p.z; }, far: 1.9, time: DOWN.help, when: () => M.here && !!M.down, say: () => 'Help your friend up', use: () => this.say({ k: 'yard', up: true }) }); }
     return list;
   }
+  /* a sheet of paper: held before the eyes until one goes away from it; found once, for both */
+  read(id) { this.sheet = id; const { x, z } = this.eng.player.p; this.sheetAt = { x, z }; if (!this.log.papers.includes(id)) this.change({ do: 'paper', id }); }
   find() {
     const best = super.find(); if (best) return best; const { p, yaw } = this.eng.player, s = Math.sin(yaw), c = -Math.cos(yaw); let near = null, score = Infinity;
     for (const q of this.reachable) { if (q.when && !q.when()) continue; const x = q.x - p.x, z = q.z - p.z, d = Math.hypot(x, z); if (d > (q.far || 1.5) || Math.abs(q.y - p.y) > 1.2 || d > .5 && !q.wide && (x * s + z * c) / d < .55) continue; const k = d - (x * s + z * c) / (d || 1); if (k < score) { score = k; near = q; } } return near;
@@ -191,7 +195,7 @@ export class Yard extends War {
   collect() { super.collect(); for (const l of this.loot) if (l.taken && l.id !== undefined && !this.mine.has(l.id) && !this.log.taken.includes(l.id)) this.gone(l.id); }
 
   step(h, pressed) {
-    super.step(h, pressed); this.lying(h); this.hoist(h); if (this.t > 0) this.course(h); this.menace(h); if (this.bag?.desk && Math.hypot(this.eng.player.p.x - Y.desk.x, this.eng.player.p.z + Y.desk.v) > 2.6) this.shut(); const { rules, heal, hook, level, log, eng: { player: P } } = this; for (const [k, to, up, down] of [['flood', +on(log, 'flood'), DIM, DIM / 3], ['gas', +!on(log, 'vent'), RISE, CLEAR]]) level[k] = clamp(level[k] + (to > level[k] ? h / up : -h / down), Math.min(to, level[k]), Math.max(to, level[k]));
+    super.step(h, pressed); if (this.sheet != null) { const { p, down } = this.eng.player; if (down > 0 || Math.hypot(p.x - this.sheetAt.x, p.z - this.sheetAt.z) > 1.6) this.sheet = null; } this.lying(h); this.hoist(h); if (this.t > 0) this.course(h); this.menace(h); if (this.bag?.desk && Math.hypot(this.eng.player.p.x - Y.desk.x, this.eng.player.p.z + Y.desk.v) > 2.6) this.shut(); const { rules, heal, hook, level, log, eng: { player: P } } = this; for (const [k, to, up, down] of [['flood', +on(log, 'flood'), DIM, DIM / 3], ['gas', +!on(log, 'vent'), RISE, CLEAR]]) level[k] = clamp(level[k] + (to > level[k] ? h / up : -h / down), Math.min(to, level[k]), Math.max(to, level[k]));
     if ((this.told += h) > TELL && this.host) this.tell(); if ((this.kept += h) > KEEP) { this.kept = 0; this.store(); } if (this.t < 0 || this.over) return; if (rules.ammo) P.ammo = P.arms.map(w => w.mag); if (rules.items) { heal.stock.forEach((n, i) => { if (i !== HOOK) heal.stock[i] = ITEMS[i].max; }); hook.charge = 1; } this.choke(h);
   }
   /* is there gas at this point? */
@@ -227,5 +231,5 @@ export class Yard extends War {
   beside(p, yaw) { Versus.prototype.beside.call(this, p, yaw); }
 
   get score() { const fly = flying(this.eng.player) ? 'Noclip' : ''; if (!this.mate) return fly; const ms = this.ping?.(); return this.status?.() || fly || (ms ? `Together, ${ms} ms there and back` : 'Together'); }
-  result() { return { ...super.result(), place: this.plan.id, falls: this.log.falls, kills: this.log.gone.length + (this.log.boss > 3 || this.log.goal === 'taken' ? 1 : 0) }; }   // whoever is down is down for both
+  result() { return { ...super.result(), place: this.plan.id, falls: this.log.falls, papers: this.log.papers.length, ofPapers: PAPERS.length, kills: this.log.gone.length + (this.log.boss > 3 || this.log.goal === 'taken' ? 1 : 0) }; }   // whoever is down is down for both
 }

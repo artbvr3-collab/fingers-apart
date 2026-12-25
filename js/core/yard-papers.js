@@ -1,0 +1,20 @@
+/* What the people of the Freight Yard left behind on paper: twelve sheets that tell what happened there. Whoever finds one has found it for both; how many were
+   found is told at the end. They hang on walls: [x, v, height of the floor, which way they look (degrees, 0 north)]. The last one lies in the white container. */
+import { TOP } from './freight.js';
+import { UP, BASE } from './site.js';
+
+export const PAPERS = [
+  { at: [-10.85, 3.4, 0, 90], title: 'To all shifts', text: ['The line closes tonight. The last train takes people, not freight.', 'Leave your tools where they are. Leave the yard running: the timetable switches it off when the last load is out.', 'Hand in your keys here.'], by: 'The station master' },
+  { at: [-37.4, 32.85, 0, 180], title: 'Bay 3', text: ['Lorry will not start. Load stays on it.', 'Somebody has to tell the machine that nobody is coming for these. It keeps asking me for the next one.'], by: 'Mirek, loading' },
+  { at: [-22.15, 70, UP, 270], title: 'Stock list, last page', text: ['Row 1 blankets, row 2 stoves, row 3 lamp oil, row 4 stoves again.', 'All of it for Hallen Head, up where the line ends. Four hundred people and one boiler, and the boiler is cracked.', 'The new one is in the white container.'], by: 'Ottla, stores' },
+  { at: [-42.4, 98.85, 0, 180], title: 'READ THIS FIRST', text: ['The old transformer carries two lines. Not three. Switch a third one on and the oldest goes out.', 'White is light, orange the gates, green the air, blue the crane. Follow the cable if you do not believe the label.'], by: 'Jonna, substation' },
+  { at: [5, 64.88, BASE, 180], title: 'Scratched on a tin lid', text: ['Air is off again. We sat here through two shifts with a wet scarf each.', 'If you can read this, the green line is on. Say thank you to Jonna.'], by: 'no name' },
+  { at: [49.35, 84, 0, 270], title: 'About the loader', text: ['It does not see you. It hears you, and then it drives where you were.', 'Nothing gets through the front. The battery is at the back, and I have asked for a cover for it since spring.', 'It cannot get down into the pit. Neither do I, any more.'], by: 'Teo, depot' },
+  { at: [46.4, 98.85, 0, 180], title: 'Riggers only', text: ['Two hooks, two lines, checked on Monday. For work on the roofs and the crane rails.', 'They hold on any edge. They do not hold on glass, so stay away from the fence.', 'Bring them BACK.'], by: 'Ottla, stores' },
+  { at: [49.35, 40, 0, 270], title: 'Waggon 7', text: ['It was to be coupled on last. We waited forty minutes for the white one.', 'Then the crane stopped, the power went, and the driver would not wait any longer. I could see the foreman up there in the glass, still pulling at the levers.'], by: 'Sanne, shunting' },
+  { at: [-44, 33.15, TOP, 0], title: 'From the roof', text: ['One can see Hallen Head from here when it is clear. It is the small light, not the star.', 'It was there on the first night and on the second.', 'I did not look on the third.'], by: 'Sanne, shunting' },
+  { at: [1.5, 76.85, TOP, 180], title: 'Crane log', text: ['Day 2. Everybody gone. Red and blue were put on top of the white one, by the timetable. I did not order that.', 'Day 5. No crane, so I take the walker. It can carry one. It cannot lift one out from under two.', 'Day 9. People with guns in the warehouse. They want the white one too. They may not have it. It is not mine to give away.'], by: 'Brandt, foreman' },
+  { at: [-11.15, 93, 0, 270], title: 'Found in a glove', text: ['Two crews are in already, a third is coming through the north gate when it hears the crane.', 'Whatever is in that box, somebody pays more for it than for all the rest of the yard. Do not talk to the old man in the machine. He does not listen any more.'], by: 'no name' },
+  { at: null, title: 'Tied to the boiler', text: ['HALLEN HEAD. HEATING. DO NOT DROP.', 'If you have come this far you have met me, and I was wrong about you or I was right.', 'The rails are clear as far as the bridge. After that follow the light. Not the star.'], by: 'Brandt, foreman' },
+];
+export const LAST = PAPERS.length - 1;

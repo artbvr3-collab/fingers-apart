@@ -194,7 +194,7 @@ export class UI {
   /* the end of a level that is played through once (modes/yard.js); mates: both see it, and either of them ends it for both */
   through(run, mates) {
     const { app } = this, pad = this.padLine(), fact = (v, t) => h('div', {}, h('b', {}, v), h('span', {}, t)), end = mates ? btn('Back to the lobby', () => mates.end()) : btn('Once more', () => app.restart());
-    this.show('through', h('section.sign.wide', {}, h('h2', {}, `${siteOf(run.place).name}: out`), h('p.lead', {}, 'You got it, and you got out.'), h('.facts', {}, fact(clock(run.seconds), 'time'), fact(run.deaths, 'times knocked down'), fact(run.kills, 'enemies down'), run.fired > 0 && fact(`${Math.round(run.landed / run.fired * 100)}%`, 'shots that hit'), fact(`${run.chests} of ${run.ofChests}`, 'crates opened')), pad.el, h('.bar', {}, end, btn('Main menu', () => app.quit(), true))), { tick: pad.tick, focus: end });
+    this.show('through', h('section.sign.wide', {}, h('h2', {}, `${siteOf(run.place).name}: out`), h('p.lead', {}, 'You got it, and you got out.'), h('.facts', {}, fact(clock(run.seconds), 'time'), fact(run.deaths, 'times knocked down'), fact(run.kills, 'enemies down'), run.fired > 0 && fact(`${Math.round(run.landed / run.fired * 100)}%`, 'shots that hit'), run.ofPapers && fact(`${run.papers} of ${run.ofPapers}`, 'papers found'), fact(`${run.chests} of ${run.ofChests}`, 'crates opened')), pad.el, h('.bar', {}, end, btn('Main menu', () => app.quit(), true))), { tick: pad.tick, focus: end });
   }
   taxBlock(runs) {
     const { baseline, rows } = taxTable(runs.map(r => r.tax)), worst = rows.find(r => r.sure), top = Math.max(30, ...rows.filter(r => r.enough).map(r => r.tax)), box = h('.tax');

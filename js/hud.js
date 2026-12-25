@@ -8,6 +8,7 @@ import { MAX } from './core/difficulty.js';
 import { STUFF, FEEDS } from './core/pack.js';
 import { Satchel } from './satchel.js';
 import { DeskPanel } from './desk-panel.js';
+import { PAPERS } from './core/yard-papers.js';
 import { picture } from './pictures.js';
 import { label } from './modes/field.js';
 import { dec } from './ui.js';
@@ -19,7 +20,7 @@ const GOAL = { track: 'Track the buoy and keep moving. A command counts only if 
 /* what the walking crane of the Freight Yard is up to */
 const GIANT = { 0: ['The crane lifts the last container', 'info', 2.4], 1: ['It has the container. No shot goes through its plates', 'bad', 3.4], 2: ['A leg is broken', 'ok', 2], cut: ['It has torn out the power. Only the substation can bring the crane back', 'bad', 4.5], 3: ['The plates are open: shoot at its sides', 'ok', 3], free: ['It is down. The container is yours', 'ok', 3] };
 export class Hud {
-  constructor() { this.el = $('#hud'); this.seen = new Map(); this.note = 0; this.pain = 0; this.side = 0; this.from = null; this.mark = 0; this.big = 0; this.dot = makeReticle($('#reticle')); this.wheel = null; this.satchel = new Satchel($('#bag')); this.panel = new DeskPanel($('#desk')); }
+  constructor() { this.el = $('#hud'); this.seen = new Map(); this.note = 0; this.pain = 0; this.side = 0; this.from = null; this.mark = 0; this.big = 0; this.dot = makeReticle($('#reticle')); this.wheel = null; this.satchel = new Satchel($('#bag')); this.panel = new DeskPanel($('#desk')); this.sheet = null; }
   set(q, prop, v) { const k = q + prop; if (this.seen.get(k) === v) return; this.seen.set(k, v); const e = $(q); if (prop === 'text') e.textContent = v; else if (prop === 'scale') e.style.transform = `scaleX(${v})`; else if (prop === 'grow') e.style.transform = `scale(${v})`; else if (prop === 'turn') e.style.transform = `rotate(${v}deg)`; else if (prop === 'hidden') e.hidden = v; else if (prop === 'opacity') e.style.opacity = v; else e.classList.toggle(prop, v); }
   say(text, kind, time = .8) { const n = $('#note'); n.textContent = text; n.className = kind; this.note = time; }
   event(e, mode) {
@@ -49,7 +50,7 @@ export class Hud {
   }
   /* the big levels: what is in the backpack for this gun, the special load in it, what the hands could reach, and the pack itself */
   field(m, P, input) {
-    const { pack, bag } = m, on = !!pack; this.set('#ammo i', 'hidden', !on); this.set('#hot', 'hidden', !on); this.set('#reach', 'hidden', !on || !m.target || !!bag || m.heal.open || m.t < 0); this.set('#bag', 'hidden', !bag || !!bag.desk); this.set('#desk', 'hidden', !bag?.desk); this.set('#hud', 'packed', !!bag); this.set('#hud', 'steering', !!bag?.desk); if (!on) return;
+    const { pack, bag } = m, on = !!pack, sheet = m.sheet ?? null; if (sheet !== this.sheet) { this.sheet = sheet; const el = $('#paper'); el.hidden = sheet === null; if (sheet !== null) { const { title, text, by } = PAPERS[sheet], put = (tag, t) => { const q = document.createElement(tag); q.textContent = t; return q; }; el.replaceChildren(put('h3', title), ...text.map(t => put('p', t)), put('footer', by)); } } this.set('#ammo i', 'hidden', !on); this.set('#hot', 'hidden', !on); this.set('#reach', 'hidden', !on || !m.target || !!bag || m.heal.open || m.t < 0); this.set('#bag', 'hidden', !bag || !!bag.desk); this.set('#desk', 'hidden', !bag?.desk); this.set('#hud', 'packed', !!bag); this.set('#hud', 'steering', !!bag?.desk); if (!on) return;
     const hot = pack.hot[P.weapon], next = hot?.k ?? pack.next; this.set('#ammo i', 'text', P.nade || P.hook ? '' : ` / ${pack.left(P.weapon)}`); this.set('#ammo i', 'none', !pack.left(P.weapon)); this.set('#hot', 'on', !!hot); this.set('#hot', 'none', next === null); this.set('#hot kbd', 'text', this.key('rounds', input)); this.set('#hot span', 'text', next === null ? 'No special load' : STUFF[next].name); this.set('#hot b', 'text', hot ? `${hot.n}` : next === null ? '' : `× ${pack.count(next)}`);
     if (m.target) { this.set('#reach kbd', 'text', this.key('reload', input)); this.set('#reach span', 'text', `Hold: ${label(m.target).replace(/^./, c => c.toLowerCase())}`); this.set('#reach u', 'scale', (m.part || 0).toFixed(3)); this.set('#reach', 'busy', m.part !== null); }
     if (bag?.desk) this.panel.draw(bag, input); else if (bag) this.satchel.draw(bag, P, m.heal, input); else { this.satchel.was = ''; if (m.t < 0) this.satchel.warm(); }

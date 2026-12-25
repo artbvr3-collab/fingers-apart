@@ -2,6 +2,7 @@
    crane, signs at the doors that hang on a line, the mist of the gas. The colours of the lines are those of the cables on the walls (dress-freight.js). */
 import { hex } from './shapes.js';
 import { FREIGHT_YARD as Y, TOP } from './core/freight.js';
+import { PAPERS } from './core/yard-papers.js';
 import { on, holder } from './core/yard-log.js';
 import { striderThings, striderLights, striderReady } from './strider-look.js';
 import { TIME } from './core/boss.js';
@@ -27,6 +28,8 @@ export function yardThings(items, scene, eng, flashes) {
   for (const { line, x, v, y, way } of Y.levers) if (near(x, -v, 40)) { const live = on(log, line), s = way === 180 ? 1 : -1, z = -v - .45 * s; box(x, y + 1.35, z, .5, .9, .1, { tint: IRON }); box(x, y + (live ? 1.5 : 1.15), z + .14 * s, .09, .34, .09, { tint: YELLOW }); box(x, y + (live ? 1.68 : .97), z + .16 * s, .2, .09, .12, { tint: YELLOW }); box(x, y + 1.95, z, .34, .14, .14, { glow: live ? [...LINE[line], 1] : dark(LINE[line]), noShadow: true }); }
   for (const [line, x, v, y] of LAMPS) if (near(x, -v)) shine(line, x, y, -v);
   { const { x, v, y } = Y.pull; if (near(x, -v)) { box(x - .4, y + 1.1, -v, .5, 1.6, .7, { tint: IRON }); box(x - .1, y + 1.35, -v, .1, .4, .1, { tint: YELLOW }); shine('crane', x - .1, y + 2.05, -v, .14); } }
+  /* the sheets of paper on the walls; one that nobody has read yet catches the light */
+  PAPERS.forEach(({ at }, id) => { if (!at) return; const [x, v, y, way] = at; if (!near(x, -v, 26)) return; const flat = way % 180 === 0, l = log.papers.includes(id) ? .12 : .5; box(x, y + 1.5, -v, flat ? .34 : .014, .46, flat ? .014 : .34, { tint: hex('#e6dcc0'), glow: [.9 * l, .8 * l, .55 * l, 1], noShadow: true }); });
   { const { x, y, z, holds } = level.chests[0]; if (holds.length && near(x, z, 40)) box(x, y + .95 + Math.sin(T * 2) * .04, z, .5, .07, .5, { glow: [2.4, 1.7, .4, .8], noShadow: true }); }   // the chest with the hooks
   /* containers: where they stand, and the one that hangs on the hook */
   const body = (who, x, y, z, along) => { const l = 6, w = 2.4, h = 2.6, [sx, sz] = along === 'x' ? [l, w] : [w, l]; box(x, y + h / 2, z, sx - .1, h - .1, sz - .1, { tint: PAINT[who] }); for (const s of [-1, 1]) { for (const q of [-1, 1]) box(x + s * (sx / 2 - .07), y + h / 2, z + q * (sz / 2 - .07), .16, h, .16, { tint: PAINT[who].map(c => c * .6) }); for (const e of [.08, h - .08]) along === 'x' ? box(x, y + e, z + s * (sz / 2 - .05), sx, .16, .12, { tint: PAINT[who].map(c => c * .6) }) : box(x + s * (sx / 2 - .05), y + e, z, .12, .16, sz, { tint: PAINT[who].map(c => c * .6) }); }
