@@ -1,8 +1,9 @@
 /* The fights of Hallam Ridge, for tests/bench.mjs, without the one in the hall. The numbers of the crews are those of core/ridge-foes.js and core/ridge-machines.js (owner: nothing to read here before you have played it) */
 import { Ridge } from '../../js/modes/ridge.js'; import { MIRRORS } from '../../js/core/ridge-log.js';
 export const LEVEL = { place: 'ridge', Level: Ridge };
+const AIM = .5;   // machines are big and near: with the aim of 1 that hits two shots in five in the yard they would hit three in four here
 const B = -3.4, T = 6.8, turn = (a, o) => { for (const [id, to] of Object.entries(o)) a.m.change({ do: 'mirror', id, to: MIRRORS[id].names.indexOf(to) }); }, won = ids => a => ids.every(i => a.m.log.gone.includes(i));
-const fight = (name, step, ids, start, more = {}) => ({ name, step, ids, start, won: won(ids), ...more });
+const fight = (name, step, ids, start, more = {}) => ({ name, step, ids, start, aim: AIM, won: won(ids), ...more });
 export const FIGHTS = [
   /* the first meeting with a kind, alone: it shows what it is, so it may be over sooner and hurt less */
   fight('1', 0, [41], [[-2.6, 3.4], [-1.4, 4.4]], { bounds: { long: [15, 120], first: .5, hard: .2, wins: [.7, 1] } }),

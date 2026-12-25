@@ -11,8 +11,8 @@ import { clamp, ease, lerp, wrap } from './util.js';
 
 export const CUTTERS = [41, 42, 43, 47, 48, 49], MENDER = 44, GLINTS = [45, 46];
 export const CUT = { hp: 400, hunt: 4.2, turn: 5, wind: .5, lunge: 9.5, steer: 1.3, long: .75, jam: 1.6, rest: .8, near: 4.2, hurt: 16, every: .3, reach: .75, front: 55, share: .4, wake: 14 };   // health; m/s, radians a second; seconds; metres from where it lunges; what the disc takes, how often, how near; degrees the disc covers; the share of its health one jam may take; metres it is woken from, if its place says nothing else
-export const MEND = { hp: 120, fast: 3.6, time: 7, back: .3, shy: 7 };   // seconds beside a wreck; the share of its health that comes back; metres it keeps from people
-export const RAY = { hp: 240, line: 6, fast: 4.4, hum: 1.4, ray: 2, rest: 3, cool: 2, turn: 35, hurt: 14, every: .25, see: 26, front: 62, share: .4, open: 4 };   // metres to a line it can use; seconds; degrees a second its ray follows with; the first seconds of its rest, and after a fall, in which it lies open, and the share of its health one of these may take
+export const MEND = { hp: 200, fast: 3.6, time: 5, back: .3, shy: 7 };   // seconds beside a wreck; the share of its health that comes back; metres it keeps from people
+export const RAY = { hp: 240, line: 6, fast: 4.4, hum: 1.8, ray: 2, rest: 3, cool: 2, turn: 35, hurt: 12, every: .25, see: 26, front: 62, share: .4, open: 4 };   // metres to a line it can use; seconds; degrees a second its ray follows with; the first seconds of its rest, and after a fall, in which it lies open, and the share of its health one of these may take
 const DEG = Math.PI / 180, flat = (a, b) => Math.hypot(a.x - b.x, a.z - b.z), r3 = v => Math.round(v * 1000) / 1000, chest = q => ({ x: q.p.x, y: q.p.y + q.tall * .6, z: q.p.z }), to = (a, b) => Math.atan2(b.x - a.x, a.z - b.z);
 
 /* what goes on the floor: by the ways everybody walks (nav.js) */

@@ -48,7 +48,7 @@ export const FOLK = [
   { id: 8, crew: 'c', kind: 'camper', weapon: FERRO, zone: 'ridge-gallery', at: [41.4, 24, UP], watch: [22, 24], free: true, sniper: true, posts: [24, 19] },
   { id: 9, crew: 'c', kind: 'pusher', weapon: TORO, zone: 'ridge-gallery', at: [38.4, 32.2, TOP], watch: [20, 28], hunt: true, make: Bearer, puppet: Bearing },
   { id: 10, crew: 'd', kind: 'camper', weapon: ANVIL, zone: 'ridge-cut', at: [-5.1, 30, 0], watch: [6, 18] },
-  { id: 11, crew: 'd', kind: 'runner', weapon: STITCHER, zone: 'ridge-cut', at: [12.6, 30.2, 0], watch: [6, 18] },
+  { id: 11, crew: 'd', kind: 'runner', weapon: STITCHER, zone: 'ridge-cut', at: [5.4, 30.6, 0], watch: [16, 20] },
   { id: 12, crew: 'e', kind: 'pusher', weapon: TORO, zone: 'ridge-salt', at: [-8.2, 44.6, 0], watch: [8, 36], make: Bearer, puppet: Bearing },
   { id: 13, crew: 'e', kind: 'runner', weapon: STITCHER, zone: 'ridge-salt', at: [9.4, 47, 0], watch: [8, 36] },
   { id: 14, crew: 'e', kind: 'pusher', weapon: ANVIL, zone: 'ridge-salt', at: [17, 44, 0], watch: [10, 36] },
