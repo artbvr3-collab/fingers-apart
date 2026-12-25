@@ -17,5 +17,9 @@ The owner's reference is ARC Raiders. The owner wants a steady 100 fps (4K scree
 - With “Enemy highlight” off (T-536, the owner's wish) nothing on an enemy shines by itself, the reticle does not turn yellow on one, and in the dark they can be missed.
 - Fixed views of a site and their frame times: `tools/look.mjs`.
 
+## When the picture is lost
+- The friend plays on Windows (2026-12-26): in the Freight Yard Chrome said “Error compiling dynamic vertex executable”, lost the graphics card and left a white page. There WebGL runs on Direct3D 11, which makes a vertex program anew at the first draw if corners come as plain bytes. Only the people did (`slots` in `js/people.js`); now they are shares of 1 and the shader multiplies by 255. No new plain integers for `vertexAttribPointer`. Whether that was the whole cause is not proven: it cannot be tried on the Mac; a card that hangs from too much work (Ultra) can end in the same words.
+- A lost picture is made anew when the browser gives the card back (`webglcontextrestored` in `js/main.js`). If it has not after 3 s, the page offers a reload, which leads back to the friend. `tests/lost.test.mjs`.
+
 ## Older places (`?old`, own shaders `js/gl.js`, `js/glsl.js`)
 `js/core/lamps.js` hangs the lamps, opens roofs and computes the bounced light into a grid of points; up to 10 lamps and the sun have real-time shadow maps. Numbers in `LIGHT`. Nobody may hide in the dark there (tested); a red alarm room keeps one cold lamp because the enemies wear red; muzzle flashes stay weak enough to aim through.
