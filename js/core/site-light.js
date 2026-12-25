@@ -4,7 +4,7 @@
    The direct light of a lamp is drawn by gl-site.js from the lists of site-trace.js, the bounced light is traced once by
    bake.js; the grid of points computed here stands in for it in the first seconds. Loose cover and gates are left out of both. */
 import { CONE, SOFT } from './lamps.js';
-import { lightBoxes } from './site-trace.js';
+import { cellsOf, inAir, lightBoxes } from './site-trace.js';
 import { clamp } from './util.js';
 
 export const unit = v => { const l = Math.hypot(...v); return v.map(k => k / l); };
@@ -19,7 +19,7 @@ const RAYS = Array.from({ length: 40 }, (_, i) => { const y = 1 - 2 * (i + .5) /
 const STEP = { x: 1.1, y: 3.4 / 3, z: 1.1 };
 /* An empty grid: points in the middle between the main walls and just above every floor; full of the light that is always there */
 export function grid(level) {
-  const LIGHT = level.plan.light, n = [42, 12, 52], count = n[0] * n[1] * n[2]; return { x: -22.55, y: -3.2, z: -51.15, n, size: [(n[0] - 1) * STEP.x, (n[1] - 1) * STEP.y, (n[2] - 1) * STEP.z], sheets: [0, 1, 2].map(c => { const s = new Float32Array(count * 4); for (let i = 0; i < count; i++) s[i * 4] = LIGHT.fill[c] * 3; return s; }) };
+  const LIGHT = level.plan.light, c = cellsOf(level), n = [c.n[0], 12, c.n[2]], count = n[0] * n[1] * n[2]; return { x: c.x + STEP.x / 2, y: -3.2, z: c.z + STEP.z / 2, n, size: [(n[0] - 1) * STEP.x, (n[1] - 1) * STEP.y, (n[2] - 1) * STEP.z], sheets: [0, 1, 2].map(c => { const s = new Float32Array(count * 4); for (let i = 0; i < count; i++) s[i * 4] = LIGHT.fill[c] * 3; return s; }) };
 }
 /* Fills the grid, one row of points after another from the start inwards; yields the layer it is in and whether that is finished. */
 export function* bake(level, g) {
@@ -39,17 +39,17 @@ export function* bake(level, g) {
   };
   /* direct light on a surface; neighbouring rays ask for nearly the same place, so answers are kept per half metre */
   const seen = new Map(), direct = (x, y, z, nx, ny, nz, key) => {
-    const id = ((key * 7 + nx + 2 * ny + 3 * nz + 3) * 128 + Math.round(x * 2) + 50) * 32768 + (Math.round(-z * 2) + 12) * 32 + Math.round(y * 2) + 8, was = seen.get(id); if (was) return was; const c = [...LIGHT.fill]; x += nx * .02; y += ny * .02; z += nz * .02;
+    const id = ((key * 7 + nx + 2 * ny + 3 * nz + 3) * 1024 + Math.round(x * 2) + 512) * 32768 + (Math.round(-z * 2) + 12) * 32 + Math.round(y * 2) + 8, was = seen.get(id); if (was) return was; const c = [...LIGHT.fill]; x += nx * .02; y += ny * .02; z += nz * .02;
     for (const l of level.lamps) { if (l.dead) continue; const dx = l.x - x, dy = l.y - .06 - y, dz = l.z - z, d = Math.hypot(dx, dy, dz); if (d > l.reach || dy / d < CONE) continue; const nl = (dx * nx + dy * ny + dz * nz) / d; if (nl <= 0) continue; const far = (d / l.reach) ** 2, k = l.power * nl * clamp((dy / d - CONE) / (SOFT - CONE), 0, 1) * (1 - far * far) ** 2 / (d * d + .3); if (k < .01 || cast(x, y, z, dx / d, dy / d, dz / d, d - .1, true)) continue; for (let j = 0; j < 3; j++) c[j] += l.colour[j] * k; }
     const nl = nx * LIGHT.sun[0] + ny * LIGHT.sun[1] + nz * LIGHT.sun[2]; if (nl > 0 && !cast(x, y, z, ...LIGHT.sun, 40, true)) for (let j = 0; j < 3; j++) c[j] += LIGHT.sunny[j] * nl; seen.set(id, c); return c;
   };
-  const [nx, ny, nz] = g.n, at = (a, b, c) => (c * ny + b) * nx + a, [R, G, Bl] = g.sheets, bad = [], done = new Uint8Array(nx * ny * nz);
+  const [nx, ny, nz] = g.n, at = (a, b, c) => (c * ny + b) * nx + a, [R, G, Bl] = g.sheets, bad = [], done = new Uint8Array(nx * ny * nz), air = inAir(level.plan);
   for (let c = nz - 1; c >= 0; c--) {
     for (let a = 0; a < nx; a++) {
       for (let b = 0; b < ny; b++) {
         const x = g.x + a * STEP.x, y = g.y + b * STEP.y, z = g.z + c * STEP.z, o = at(a, b, c) * 4, sq = squares[clamp(Math.floor((z - W.z0) / SQUARE), 0, h - 1) * w + clamp(Math.floor((x - W.x0) / SQUARE), 0, w - 1)];
         /* outside, above the roof or in something solid */
-        if (!level.solid.some(q => q.kind === 'roof' && x > q.x0 && x < q.x1 && z > q.z0 && z < q.z1 && q.y0 > y) || sq.some(k => { const q = k * 6; return x > B[q] - .02 && x < B[q + 1] + .02 && y > B[q + 2] - .02 && y < B[q + 3] + .02 && z > B[q + 4] - .02 && z < B[q + 5] + .02; })) { bad.push([a, b, c]); continue; }
+        if (!air(x, z) && !level.solid.some(q => q.kind === 'roof' && x > q.x0 && x < q.x1 && z > q.z0 && z < q.z1 && q.y0 > y) || sq.some(k => { const q = k * 6; return x > B[q] - .02 && x < B[q + 1] + .02 && y > B[q + 2] - .02 && y < B[q + 3] + .02 && z > B[q + 4] - .02 && z < B[q + 5] + .02; })) { bad.push([a, b, c]); continue; }
         const s = new Float64Array(12);
         for (const [dx, dy, dz] of RAYS) {
           const found = cast(x, y, z, dx, dy, dz, 60, false), down = dy < 0 ? (level.base - y) / dy : Infinity; let c0, c1, c2;

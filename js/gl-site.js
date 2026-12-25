@@ -8,12 +8,10 @@ import { HAZE, OVER, PUFFS, GRAIN, grain } from './glsl-smoke.js';
 import { SIZE, W, H, CLOUD } from './core/smoke.js';
 import * as folk from './glsl-people.js';
 import { lookAlong, perspective, mul, lampView, LENS } from './gl.js';
-import { CELLS } from './core/site-trace.js';
-import { AIRY as POINTS } from './bake.js';
+import { airy } from './bake.js';
 import { chosen } from './flares.js';
 
-const STILL = 768, MOVE = 512, LIVE = 1024, MOONLIT = 2048, TORCH = perspective(80 * Math.PI / 180, 1, .1, 40), AROUND = 9;   // sizes of the shadow maps; what the flashlight sees; metres around the player in which people throw a shadow in the moonlight
-const AT = [...POINTS.zero, 0, ...POINTS.n.map((n, i) => (n - 1) * POINTS.step[i]), 0];   // where the traced points in the air lie
+const STILL = 768, MOVE = 512, LIVE = 1024, MOONLIT = 2048, WIDE = 70, TORCH = perspective(80 * Math.PI / 180, 1, .1, 40), AROUND = 9;   // sizes of the shadow maps; what the flashlight sees; metres around the player in which people throw a shadow in the moonlight
 const SHARED = ['main', 'folk', 'night', 'air', 'last', 'glass', 'lay', 'table', 'ubo', 'limbs', 'move', 'live', 'blank', 'haze', 'over', 'full', 'grain', 'slots'];
 const BYTES = new Uint8Array(W * W * H * 2);
 export class Works {
@@ -41,17 +39,20 @@ export class Works {
   /* the building: its mesh, its lamps and what site-trace.js found out about it. Draws the shadows that never change, a lamp at a time.
      look: { shine, grade } of its dress */
   *load(house, level, survey, sun, look) {
-    const { gl, r } = this; Object.assign(this, { house, level, survey, sun, grade: look.grade, outside: look.out ? look.out.dawn ? 2 : 1 : 0, moon: r.depths(MOONLIT, 0, gl.DEPTH_COMPONENT16), shine: look.shine.map(([x0, v0, x1, v1]) => [x0, -v1, x1, -v0]).flat(), shineY: look.shine.map(q => q.slice(4)).flat() }); if (look.shine.length > SHINES) throw new Error('too many mirrors'); this.cells = gl.createTexture(); gl.bindTexture(gl.TEXTURE_3D, this.cells); gl.texImage3D(gl.TEXTURE_3D, 0, gl.RG32UI, ...CELLS.n, 0, gl.RG_INTEGER, gl.UNSIGNED_INT, survey.cells.data); for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.NEAREST], [gl.TEXTURE_MAG_FILTER, gl.NEAREST], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_R, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_3D, k, v);
+    const { gl, r } = this; Object.assign(this, { house, level, survey, sun, grade: look.grade, outside: look.out ? look.out.dawn ? 2 : 1 : 0, moon: null, cellAt: null, shine: look.shine.map(([x0, v0, x1, v1]) => [x0, -v1, x1, -v0]).flat(), shineY: look.shine.map(q => q.slice(4)).flat() }); if (look.shine.length > SHINES) throw new Error('too many mirrors'); this.cells = gl.createTexture(); gl.bindTexture(gl.TEXTURE_3D, this.cells); gl.texImage3D(gl.TEXTURE_3D, 0, gl.RG32UI, ...survey.cells.box.n, 0, gl.RG_INTEGER, gl.UNSIGNED_INT, survey.cells.data); for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.NEAREST], [gl.TEXTURE_MAG_FILTER, gl.NEAREST], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_R, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_3D, k, v);
+    { const { x, y, z, size, n } = survey.cells.box, p = this.points = airy(survey.cells.box); this.cellAt = [x, y, z, 0, ...size, 0]; this.at = [...p.zero, 0, ...p.n.map((n, i) => (n - 1) * p.step[i]), 0];   // the cells, and where the traced points in the air lie
+    this.moon = r.depths(n[0] * n[2] > 5000 ? MOONLIT * 2 : MOONLIT, 0, gl.DEPTH_COMPONENT16); }
     this.still = r.depths(STILL, level.lamps.length, gl.DEPTH_COMPONENT16); const b = level.bounds, V = lookAlong([0, 0, 0], sun.map(k => -k)), q = [1e9, 1e9, 1e9, -1e9, -1e9, -1e9]; for (let i = 0; i < 8; i++) { const p = [i & 1 ? b.x1 : b.x0, i & 2 ? level.high + .4 : -3.5, i & 4 ? b.z1 : b.z0]; for (let k = 0; k < 3; k++) { const v = V[k] * p[0] + V[4 + k] * p[1] + V[8 + k] * p[2]; q[k] = Math.min(q[k], v); q[3 + k] = Math.max(q[3 + k], v); } }
     this.moonM = mul(new Float32Array([2 / (q[3] - q[0]), 0, 0, 0, 0, 2 / (q[4] - q[1]), 0, 0, 0, 0, -2 / (q[5] - q[2]), 0, -(q[3] + q[0]) / (q[3] - q[0]), -(q[4] + q[1]) / (q[4] - q[1]), (q[5] + q[2]) / (q[5] - q[2]), 1]), V); this.view = V;
+    { const [w, d] = [Math.max(q[3] - q[0], q[4] - q[1]), q[5] - q[2]]; this.moonK = level.plan.air ? [.0016 * Math.min(1, WIDE / w), .0009 * Math.min(1, WIDE / d)] : [.0016, .0009]; }   // in a big place the same metres are a smaller share of the map
     const none = { n: 0 }, still = f => { gl.bindVertexArray(null); gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(1.5, 2); gl.useProgram(r.dark.p); f(); gl.disable(gl.POLYGON_OFFSET_FILL); gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.bindVertexArray(null); };
     still(() => { this.into(this.moon, 0); r.draw(r.dark, this.moonM, [house], none, 'coarse'); }); for (const [i, l] of level.lamps.entries()) if (!l.dead) { yield; const at = [l.x, l.y - .06, l.z]; still(() => { this.into(this.still, i); r.draw(r.dark, lampView(at), [house], none, 'coarse', { at, reach: l.reach }); }); }
   }
   into({ fbs, size }, i) { const { gl } = this; gl.bindFramebuffer(gl.FRAMEBUFFER, fbs[i]); gl.viewport(0, 0, size, size); gl.clear(gl.DEPTH_BUFFER_BIT); }
   /* shows the traced light; k: how much of it. While it comes in, its points in the air are laid over the rough ones, which lie at `box` */
   take(bake, k, box) {
-    const { gl } = this; if (!this.trace) { this.trace = { sheet: bake.sheet, masks: bake.masks, all: bake.all, tree: bake.tree, sides: bake.sides, nodes: bake.nodes, sky: bake.light.sky }; if (k < 1) { const tex = [0, 1, 2].map(() => bake.solid(POINTS.n)); bake.over(tex, this.r.grid, 1, box); this.field = this.shown = { tex, box: AT }; } }
-    if (k < 1) bake.over(this.shown.tex, bake.points, (k - this.ready) / (1 - this.ready)); else { this.field = { tex: bake.points, box: AT }; if (this.shown) for (const t of this.shown.tex) gl.deleteTexture(t); this.shown = null; } this.ready = k;
+    const { gl } = this; if (!this.trace) { this.trace = { sheet: bake.sheet, masks: bake.masks, all: bake.all, tree: bake.tree, sides: bake.sides, nodes: bake.nodes, sky: bake.light.sky }; if (k < 1) { const tex = [0, 1, 2].map(() => bake.solid(this.points.n)); bake.over(tex, this.r.grid, 1, box); this.field = this.shown = { tex, box: this.at }; } }
+    if (k < 1) bake.over(this.shown.tex, bake.points, (k - this.ready) / (1 - this.ready)); else { this.field = { tex: bake.points, box: this.at }; if (this.shown) for (const t of this.shown.tex) gl.deleteTexture(t); this.shown = null; } this.ready = k;
   }
   /* what stands on a wet floor and moves: people as groups of capsules, [middle, radius, from, to] */
   groups(list, eye) {
@@ -80,7 +81,7 @@ export class Works {
   lights(u, light) {
     const { gl, r } = this, B = (...a) => r.bind(...a); B(0, gl.TEXTURE_2D_ARRAY, this.still.tex, u.uStill); B(1, gl.TEXTURE_2D_ARRAY, this.move.tex, u.uMove); B(2, gl.TEXTURE_2D_ARRAY, this.live.tex, u.uLive); (this.field?.tex || r.grid).forEach((t, i) => B(3 + i, gl.TEXTURE_3D, t, u['uG' + i])); B(11, gl.TEXTURE_2D, this.moon.tex, u.uMoon); B(12, gl.TEXTURE_3D, this.cells, u.uCells);
     if (u.uTrace) { const t = this.trace; B(13, gl.TEXTURE_2D, t?.sheet || this.blank, u.uTrace); B(14, gl.TEXTURE_2D, t?.masks[0] || this.blank, u.uMask0); B(15, gl.TEXTURE_2D, t?.masks[1] || this.blank, u.uMask1); gl.uniform1f(u.uReady, this.ready); gl.uniform1f(u.uMirror, light.mirrors ? this.ready : 0); }
-    gl.uniformMatrix4fv(u.uMoonM, false, this.moonM); gl.uniform3fv(u.uSun, light.sun); gl.uniform3fv(u.uSunC, light.sunny); const g = light.grid; gl.uniform4fv(u.uGrid, this.field?.box || [g.x, g.y, g.z, 0, ...g.size, 0]); gl.uniformMatrix4fv(u.uSpotM, false, this.spots);
+    gl.uniformMatrix4fv(u.uMoonM, false, this.moonM); if (u.uMoonK) gl.uniform2fv(u.uMoonK, this.moonK); if (u.uCell) gl.uniform4fv(u.uCell, this.cellAt); gl.uniform3fv(u.uSun, light.sun); gl.uniform3fv(u.uSunC, light.sunny); const g = light.grid; gl.uniform4fv(u.uGrid, this.field?.box || [g.x, g.y, g.z, 0, ...g.size, 0]); gl.uniformMatrix4fv(u.uSpotM, false, this.spots);
     const t = light.torch; gl.uniform3fv(u.uTP, t ? t.at : [0, 99, 0]); gl.uniform3fv(u.uTD, t ? t.dir : [0, 1, 0]); gl.uniform3fv(u.uTC, t ? t.colour : [0, 0, 0]); if (u.uBounce) { gl.uniform4fv(u.uBounce, t ? [...t.hit, .35] : [0, 99, 0, 1]); gl.uniform4fv(u.uBounceC, t ? [...t.back, 0] : [0, 0, 0, 0]); }
     if (u.uShine) { gl.uniform1i(u.uShines, this.shineY.length / 2); gl.uniform4fv(u.uShine, this.shine); gl.uniform2fv(u.uShineY, this.shineY); }
     const fl = this.flashes; gl.uniform1i(u.uFN, fl.length); if (fl.length) { gl.uniform4fv(u.uFP, fl.flatMap(q => [...q.at, q.reach])); gl.uniform4fv(u.uFC, fl.flatMap(q => [...q.colour, q.soft || 0])); }

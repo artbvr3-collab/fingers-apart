@@ -3,20 +3,20 @@
    On walls, floors and machines the traced light of bake.js takes over (`uReady`): uTrace, the light that arrives after one or more
    bounces, and uMask0/1, how much of each lamp is seen from there. The flashlight and the shots are always live (uLive). */
 import { HEAD, SKY, DEPTH, TOOLS, GGX, SURFACE } from './glsl.js';
-import { CELLS, NONE, MOON } from './core/site-trace.js';
+import { NONE, MOON } from './core/site-trace.js';
 import { FOES } from './models.js';
 
-export const SHINES = 12, MANY = 64, SPOTS = 5, AIRY = 6, PEOPLE = 8, LIMBS = 1024, SOLIDS = 6;   // floors that are mirrors; lamps; the flashlight, up to three shots, blasts or signal rockets, and the moon; lamps whose light hangs in the air; people in a reflection, the capsules of everybody on the map (17 each) and loose boxes in a reflection
+export const SHINES = 12, MANY = 128, SPOTS = 5, AIRY = 6, PEOPLE = 8, LIMBS = 1024, SOLIDS = 6;   // floors that are mirrors; lamps; the flashlight, up to three shots, blasts or signal rockets, and the moon; lamps whose light hangs in the air; people in a reflection, the capsules of everybody on the map (17 each) and loose boxes in a reflection
 const f = v => { const s = String(v); return /[.e]/.test(s) ? s : s + '.'; }, vec = a => `vec3(${a.map(f)})`;
 /* per lamp: place, reach | size, half of the tube, brightness now (1 is full), layer of the moving shadows or −1 | light now, strength of those shadows */
 export const LAMP = `
 layout(std140) uniform Lamps { vec4 uL[${MANY * 3}]; };
-uniform highp usampler3D uCells;
+uniform highp usampler3D uCells; uniform vec4 uCell[2];   // where the cells begin, how big one is
 float cone(float c){ return smoothstep(.3420, .8829, c); }
 float reach(float d, float far){ float k = d / far; k *= k; k = clamp(1. - k * k, 0., 1.); return k * k / (d * d + .3); }
 /* what a lamp sees that looks down with 148°: the matrix of gl.js written out, d from the lamp */
 vec3 lens(vec3 d){ float h = max(-d.y, .01); return vec3(.5 - .143373 * d.x / h, .5 + .143373 * d.z / h, 1.004637 - .1205565 / h); }
-uvec2 lampsAt(vec3 p){ ivec3 c = ivec3(floor((p - ${vec([CELLS.x, CELLS.y, CELLS.z])}) / ${vec(CELLS.size)})); return any(lessThan(c, ivec3(0))) || any(greaterThanEqual(c, ivec3(${CELLS.n}))) ? uvec2(0xffffffffu) : texelFetch(uCells, c, 0).rg; }
+uvec2 lampsAt(vec3 p){ ivec3 c = ivec3(floor((p - uCell[0].xyz) / uCell[1].xyz)); return any(lessThan(c, ivec3(0))) || any(greaterThanEqual(c, textureSize(uCells, 0))) ? uvec2(0xffffffffu) : texelFetch(uCells, c, 0).rg; }
 int lampOf(uvec2 q, int c){ return int((c < 4 ? q.x : q.y) >> uint((c & 3) * 8) & 255u); }`;
 /* how wet a floor is (the formula of material 6 in glsl.js) or how polished, and how much of a mirror it is at that distance.
    uShine: x0, z0, x1, z1 of a floor; uShineY: its height, and how polished it is, less than 0: it has puddles */
@@ -25,7 +25,7 @@ uniform vec4 uShine[${SHINES}]; uniform vec2 uShineY[${SHINES}]; uniform int uSh
 float shineAt(vec3 p, float e){ for (int i = 0; i < uShines; i++) { vec4 r = uShine[i]; if (abs(p.y - uShineY[i].x) < e && p.x > r.x && p.z > r.y && p.x < r.z && p.z < r.w) return uShineY[i].y; } return 0.; }
 vec2 wetAt(vec3 p, float dist){ float w = shineAt(p, .02 + dist * .0015); if (w < 0.) { vec2 q = p.xz * .42 + 5.; w = smoothstep(.47, .60, n2(q) * .5 + n2(q * 2.1 + 7.) * .3 + n2(q * 4.7 + 3.) * .2); } return vec2(w, mirrorAt(dist)); }`;
 export const LIVE = `
-uniform highp sampler2DArrayShadow uStill, uMove, uLive; uniform highp sampler2DShadow uMoon; uniform mat4 uMoonM; uniform vec3 uSunC;
+uniform highp sampler2DArrayShadow uStill, uMove, uLive; uniform highp sampler2DShadow uMoon; uniform mat4 uMoonM; uniform vec3 uSunC; uniform vec2 uMoonK;   // how wide the edge of its shadow is on the map, and how far a place lies before itself
 uniform vec4 uGrid[2]; uniform sampler3D uG0, uG1, uG2;
 uniform vec3 uTP, uTD, uTC; uniform mat4 uSpotM[${SPOTS}];
 void grid(vec3 p, out vec4 r, out vec4 g, out vec4 b){ vec3 N = vec3(textureSize(uG0, 0)), q = ((p - uGrid[0].xyz) / uGrid[1].xyz * (N - 1.) + .5) / N; r = texture(uG0, q); g = texture(uG1, q); b = texture(uG2, q); }
@@ -58,7 +58,7 @@ ${TOOLS}${GGX}${WET}
 uniform float uMirror;
 /* four places on the rim first: where they agree there is no edge of a shadow, and that is nearly everywhere */
 float soft(highp sampler2DArrayShadow m, vec3 q, float layer, float r){ if (q.x < 0. || q.y < 0. || q.x > 1. || q.y > 1.) return 0.; float s = 0.; for (int k = 5; k < 9; k++) s += texture(m, vec4(q.xy + DISC[k] * r, layer, q.z)); if (s < .001 || s > 3.999 || uTaps < 6.) return s * .25; for (int k = 0; k < 5; k++) s += texture(m, vec4(q.xy + DISC[k] * r, layer, q.z)); return s / 9.; }
-float moon(vec3 p){ vec3 q = (uMoonM * vec4(p, 1)).xyz * .5 + .5; float s = 0.; for (int k = 5; k < 9; k++) s += texture(uMoon, vec3(q.xy + DISC[k] * .0016, q.z - .0009)); return s * .25; }
+float moon(vec3 p){ vec3 q = (uMoonM * vec4(p, 1)).xyz * .5 + .5; float s = 0.; for (int k = 5; k < 9; k++) s += texture(uMoon, vec3(q.xy + DISC[k] * uMoonK.x, q.z - uMoonK.y)); return s * .25; }
 ${more}
 void main(){
 ${body || SURFACE}
