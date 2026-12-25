@@ -51,6 +51,15 @@ When its way lies behind it, it swings round as in its snap turn (`ASTRAY`): on 
 
 Its wreck pushes only with the hull: with its feet as well, 3 of 250 resting places beside a crate shut somebody in. The floors (nav.js) know nothing of it; whoever walks goes round it.
 
+## The look (`js/dress-freight.js`; what moves: `js/yard-shapes.js`, `js/yard-look.js`)
+A snowy winter night. Each place has walls, floor and one strong colour of its own; what stands under the open sky carries snow, 2 cm over its box at most. The four lines are cables in their colours on the walls, from the levers of the
+substation to the gates, the tunnel and the crane. The goal is the only white container. Windows, trusses, pipes, icicles and what stands beyond the outer walls (silos, chimneys, sheds, poles) come from `extras()` and stop nobody.
+Snow is darker than one thinks (#7f8fa3): the moon and the floodlights wash anything lighter out to plain white. Lamps in the halls are `SODIUM`, not `WARM`: with that every wall turned the same orange.
+
+## What happened there (`js/core/yard-papers.js`)
+Twelve sheets of paper on the walls, the last one in the white container. They tell why everybody left, what is in the container and why the foreman sits in the walking crane; some help with the puzzle. One reads by the same button as
+a lever, and lays the sheet down by going away. Found once for both (`papers` in the record), counted in the results. `tests/yard-papers.test.mjs`: each hangs on a wall with room before it.
+
 ## Hints (`js/core/yard-hints.js`)
 Never by themselves. Pause → Ask for a hint, or `hint` in the console; with two only when both have asked. Three for every step: where to look, what is wrong there, what to do.
 
@@ -75,6 +84,6 @@ Never by themselves. Pause → Ask for a hint, or `hint` in the console; with tw
 made when it came, they cost one frame of 112 ms.
 
 ## Open
-- Grey boxes, machines apart. No secret, no story, few things on the roofs. Ballast has no quiet first use (rule 6).
+- Few things on the roofs. Ballast has no quiet first use (rule 6).
 - Nobody but scripts has played it: how hard it is for two people is a guess. `foes damage 0.5`, `foes aim 0.5` in the console, for both and kept.
 - The host's tab must stay visible, or the yard stands still for the friend.

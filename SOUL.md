@@ -10,7 +10,7 @@ shooter for two friends**: connected levels in the way of a metroidvania, each w
 knowing what is in them. The training modes stay.
 
 Where it stands (2026-12-25): the shooter, four maps with enemies for one player, a grey test map with a backpack and crates, two players on one map, and the
-first level of the new kind, playable but still grey: the **Freight Yard**, for two with common enemies, a puzzle and a boss. `notes/yard.md`, brief `notes/plan-T-558.md`.
+first level of the new kind, with a look and a story of its own: the **Freight Yard**, for two with common enemies, a puzzle and a boss. `notes/yard.md`, brief `notes/plan-T-558.md`.
 The way there: `notes/plan-T-552.md`; world, machines and how a level is built: `notes/levels.md`.
 
 ## How it works
