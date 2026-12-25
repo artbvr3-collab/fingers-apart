@@ -1,5 +1,5 @@
 /* What moves and shines in the Freight Yard besides people, drawn from its record (core/yard-log.js): levers and the lamps of their lines, containers, the
-   crane, signs at the doors that hang on a line, the mist of the gas. Grey boxes; colours only where they mean something: one per line. */
+   crane, signs at the doors that hang on a line, the mist of the gas. The colours of the lines are those of the cables on the walls (dress-freight.js). */
 import { hex } from './shapes.js';
 import { FREIGHT_YARD as Y, TOP } from './core/freight.js';
 import { on, holder } from './core/yard-log.js';
@@ -9,7 +9,7 @@ import { machineThings } from './machine-look.js';
 import { BEAM, beamOf } from './core/yard-foes.js';
 
 export const LINE = { flood: [1.9, 1.95, 2.1], gates: [2.6, 1.35, .2], vent: [.25, 2.3, .7], crane: [.3, .95, 3] };
-const PAINT = { a: hex('#8a4a33'), b: hex('#3d6a78'), goal: hex('#c8a53a') }, IRON = hex('#33383c'), PALE = hex('#a9aeb2'), YELLOW = hex('#d9a520'), FAR = 60, UPON = .02;
+const PAINT = { a: hex('#7d3b2a'), b: hex('#2f5a6c'), goal: hex('#d6d8d2') }, IRON = hex('#33383c'), PALE = hex('#a9aeb2'), YELLOW = hex('#d9a520'), FAR = 60, UPON = .02;
 /* lamps that show whether a line is on: [line, x, v, y], beside the doors, at the mouths of the tunnel, on the crane */
 const LAMPS = [['gates', -21.7, 22.7, 3.4], ['gates', -21.7, 30.3, 3.4], ['gates', 39.1, 54.7, 3.4], ['gates', 46.7, 54.7, 3.4], ['vent', -28.2, 80.8, 1.3], ['vent', 26, 52.2, 1.3], ['crane', -19.6, 43.8, 2.6], ['crane', -2.2, 68.2, TOP + 1.3], ['flood', -19.6, 22.4, 5.8], ['flood', 19.6, 22.4, 5.8]];
 

@@ -35,7 +35,7 @@ What is switched, opened, moved and beaten is one small numbered object; the hos
 either page goes on in the same place. `leap`/`step N` in the console jump to a step. Enemies, crane, machines and boss run on the page of the host; everybody decides on the own page whether they are hit.
 
 ## The order of the locks
-Gates line → depot (loader) → store: the chest with the hooks → roofs and control room → crane → two containers away → lift the yellow one → the walking crane takes it → ballast → it tears the
+Gates line → depot (loader) → store: the chest with the hooks → roofs and control room → crane → two containers away → lift the white one → the walking crane takes it → ballast → it tears the
 power out, back only in the substation → ballast → its open sides → open the container → out by the main gate, both together. With a hook from the start the gates can be skipped, nothing after that.
 - `tests/yard-states.test.mjs` cuts the map into pieces and goes through every record that can come about (7,664), from every place, with and without a hook: no dead end, no way round.
 - That test takes for granted that the hook gets one up. Until step 8 it mostly did not: hands take no `wall` (vault.js), and here nearly every roof ends in one. Now `ledge` of a plan marks walls that carry a

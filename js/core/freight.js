@@ -82,13 +82,14 @@ const RAILS = [
 const FEET = [22.4, 36.4, 50.4, 65.2];
 const THINGS = [...AREAS.flatMap(a => a.cover.map(([t]) => t)).filter(t => t[0] !== 'desk'), ...FEET.flatMap(v => [['column', -20.4, v, -20, v + .4, TOP - SLAB], ['column', 20, v, 20.4, v + .4, TOP - SLAB]]), ...[45, 56, 65].flatMap(v => [['column', -45.5, v, -45.1, v + .4, LOW], ['column', -26.4, v, -26, v + .4, LOW]]), ...[82, 90].map(v => ['column', 26, v, 26.4, v + .4, LOW]),
   ['column', -39.4, 31, -39, 31.4, TOP - SLAB], ['column', -31.4, 31, -31, 31.4, TOP - SLAB], ['column', -14.1, 68.4, -13.7, 68.8, TOP - SLAB], ['column', -14.1, 74.2, -13.7, 74.6, TOP - SLAB]];
+const SODIUM = [1, .74, .43];   // warm, but not so orange that every wall looks alike
 const LAMPS = [
-  [-5.5, 6, 5.6, 'bell', WARM, 189, 11], [5.5, 14, 5.6, 'bell', PALE, 189, 11], [1, -2.2, 3.6, 'tube', PALE, 27, 8], [7, -2.2, 3.6, 'tube', DIMMED(), 27, 8],
-  [-39, 43, 5.8, 'bell', PALE, 189, 11], [-34.6, 56, 5.8, 'bell', WARM, 210, 12], [-39, 68, 5.8, 'bell', PALE, 189, 11], [-29, 40, 5.8, 'bell', WARM, 147, 10], [-24, 66, 6, 'tube', COLD, 44, 8],
-  [-37, 88, 5.8, 'bell', COLD, 210, 12], [-26, 86, 5.8, 'bell', PALE, 147, 10], [-46, 94, 5.8, 'bell', COLD, 126, 9],
-  [29, 61, 5.8, 'bell', WARM, 168, 11], [43, 60, 5.8, 'bell', PALE, 189, 11], [30.6, 82, 5.8, 'bell', WARM, 189, 12], [45.6, 80, 5.8, 'bell', PALE, 168, 11], [33, 94, 5.8, 'bell', WARM, 168, 11], [44, 94, 5.6, 'bell', COLD, 189, 10],
-  [4, 69, 5.8, 'bell', WARM, 126, 9], [4, 70.6, 9.4, 'tube', COLD, 44, 8], [-5, 70, 9.4, 'tube', PALE, 37, 8],
-  [-20, 80.8, -.55, 'tube', PALE, 27, 8], [-6, 80.8, -.55, 'tube', COLD, 24, 8], [1.6, 70, -.55, 'tube', PALE, 27, 8], [1.6, 56, -.55, 'tube', PALE, 27, 8], [14, 52.2, -.55, 'tube', COLD, 27, 8], [6, 62.7, -.55, 'cage', WARM, 12, 6],
+  [-5.5, 6, 5.6, 'bell', SODIUM, 187, 13], [5.5, 14, 5.6, 'bell', SODIUM, 187, 13], [1, -2.2, 3.6, 'tube', PALE, 34, 8], [7, -2.2, 3.6, 'tube', DIMMED(), 34, 8],
+  [-39, 43, 5.8, 'bell', SODIUM, 245, 15], [-34.6, 56, 5.8, 'bell', SODIUM, 274, 16], [-39, 68, 5.8, 'bell', SODIUM, 245, 15], [-29, 41, 5.8, 'bell', PALE, 202, 14], [-29, 67, 5.8, 'bell', PALE, 202, 14], [-47.4, 55, 5.9, 'tube', PALE, 60, 9], [-24, 60, 5.9, 'tube', PALE, 70, 10], [-47.4, 38, 5.9, 'tube', PALE, 70, 10], [-24, 47, 5.9, 'tube', PALE, 70, 10], [-36, 35.2, 5.9, 'tube', PALE, 70, 10], [24.2, 88, 5.9, 'tube', PALE, 60, 9], [-35, 74.8, 5.9, 'tube', WARM, 60, 9],
+  [-37, 88, 5.8, 'bell', COLD, 245, 15], [-26, 86, 5.8, 'bell', PALE, 187, 13], [-45, 95, 5.8, 'bell', COLD, 187, 13],
+  [29, 61, 5.8, 'bell', SODIUM, 216, 14], [43, 60, 5.8, 'bell', SODIUM, 216, 14], [30.6, 82, 5.8, 'bell', SODIUM, 230, 15], [45.6, 80, 5.8, 'bell', PALE, 202, 14], [32, 94, 5.8, 'bell', SODIUM, 202, 14], [44, 94, 5.6, 'bell', SODIUM, 166, 11],
+  [4, 69, 5.8, 'bell', SODIUM, 137, 11], [4, 70.6, 9.4, 'tube', PALE, 64, 10], [-5, 70, 9.4, 'tube', PALE, 64, 10],
+  [-20, 80.8, -.55, 'tube', PALE, 34, 9], [-6, 80.8, -.55, 'tube', COLD, 32, 9], [1.6, 70, -.55, 'tube', PALE, 34, 9], [1.6, 56, -.55, 'tube', PALE, 34, 9], [14, 52.2, -.55, 'tube', COLD, 34, 9], [6, 62.7, -.55, 'cage', WARM, 16, 6],
 ];
 function DIMMED() { return [1, .5, .3]; }
 /* over the outer walls: x0, v0, x1, v1, y, height */

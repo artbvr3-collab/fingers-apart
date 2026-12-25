@@ -7,7 +7,7 @@ import { factoryDress } from './dress-factory.js';
 import { quayDress } from './dress-quay.js';
 
 const UP = 3.4, TOP = 6.8, W = 49.5, V = 99, SNOW = 19, WOOD = 15, E = 21, TILE = 23;   // materials of glsl.js
-const snow = hex('#aebccb'), trod = hex('#8494a5'), asphalt = hex('#4d5359'), concrete = hex('#85857f'), dark = hex('#20262a'), iron = hex('#454d53'), rust = hex('#7a4329'), steel = hex('#8b979d'), sun = hex('#d9a520'), cream = hex('#d8ceb4');
+const snow = hex('#7f8fa3'), trod = hex('#5f6d7e'), asphalt = hex('#4d5359'), concrete = hex('#85857f'), dark = hex('#20262a'), iron = hex('#454d53'), rust = hex('#7a4329'), steel = hex('#8b979d'), sun = hex('#d9a520'), cream = hex('#d8ceb4');
 const oak = hex('#7d5c3a'), pine = hex('#a07a4a'), brick = hex('#8c6a55'), soot = hex('#5f5750'), umber = hex('#75604f'), teal = hex('#2f6f70'), ochre = hex('#b98a35'), red = hex('#9a3f2b'), moss = hex('#4a6350');
 const LAMP = [2.2, 1.25, .45], ROOM = [.95, .55, .2], NIGHT = [.022, .036, .062], LINES = { flood: hex('#c9ccd2'), gates: hex('#d98a1e'), vent: hex('#2f9a55'), crane: hex('#2f62b5') };
 
@@ -17,7 +17,7 @@ const LOOK = {
   'yard-depot': { wall: [soot, 10], floor: [hex('#66605a'), 6] }, 'yard-store': { wall: [hex('#a88a62'), WOOD], floor: [oak, WOOD] }, 'yard-tunnel': { wall: [hex('#6f8776'), TILE], floor: [hex('#59615a'), 6] },
   'yard-stairs': { wall: [hex('#c2ad88'), TILE], floor: [hex('#80634c'), 22] }, 'yard-control': { wall: [hex('#a9bab6'), 7], floor: [hex('#6f7a78'), 9] },
   'yard-yard': { wall: [umber, 10], floor: [asphalt, 6] }, 'yard-apron': { wall: [hex('#80695c'), 10], floor: [hex('#5c5f62'), 6] }, 'yard-sidings': { wall: [hex('#6d7276'), 11], floor: [hex('#5d5953'), 5] }, 'yard-lane': { wall: [hex('#6f5d50'), 10], floor: [trod, SNOW] },
-  'yard-roofs': { wall: [hex('#747b80'), 11], floor: [snow, SNOW] },
+  'yard-roofs': { wall: [hex('#747b80'), 11], floor: [hex('#6b7a8d'), SNOW] },
 };
 const PLAIN = { wall: [hex('#7b7d7b'), 5], floor: [concrete, 6] }, OPEN = new Set(['yard-yard', 'yard-apron', 'yard-sidings', 'yard-lane', 'yard-roofs']);
 /* does it lie under the open sky: by the middle of a box and the floor it stands on */
@@ -89,6 +89,7 @@ const OWN = {
 const snowed = f => (o, b, how) => { f(o, b, how); if (!outside(b, how?.floor)) return; const h = b.y1, s = .03 + luck(b, 5) * .05; box(o, b.x0 + s, h - .03, b.z0 + .03, b.x1 - .03, h + .02, b.z1 - s, snow, SNOW); };
 const made = Object.fromEntries(Object.entries({ ...DRAW, ...MADE, ...OWN }).map(([k, f]) => [k, HANG.has(k) || k === 'chest' || k === 'column' ? f : snowed(f)]));
 
+const dugAt = (x, v, r) => x > 26.4 - r && x < 33 + r && v > 50.6 - r && v < 53.9 + r;
 /* ---- what hangs, lies flat or stands beyond the walls. { at(x, z): the list of corners of that square; upright: a standing rectangle } */
 function extras({ level, at, upright }) {
   const T = .15, flat = (x0, v0, x1, v1, y, col, m = 0) => { const n = Math.max(1, Math.ceil((v1 - v0) / 8)), k = Math.max(1, Math.ceil((x1 - x0) / 8)); for (let i = 0; i < n; i++) for (let j = 0; j < k; j++) { const a = x0 + (x1 - x0) * j / k, b = x0 + (x1 - x0) * (j + 1) / k, c = -(v0 + (v1 - v0) * i / n), d = -(v0 + (v1 - v0) * (i + 1) / n); quad(at((a + b) / 2, (c + d) / 2), [a, y, d], [a, y, c], [b, y, c], [b, y, d], [0, 1, 0], col, m); } };
@@ -116,6 +117,7 @@ function extras({ level, at, upright }) {
   /* snow blown against the walls outside, trodden ways between them */
   const drift = (x0, v0, x1, v1) => flat(x0, v0, x1, v1, .012, snow, SNOW);
   drift(-21.8, 31, -20.6, 52); drift(20.7, 22.3, 21.8, 38); drift(20.7, 44.4, 21.8, 56.6); drift(-21.6, 22.2, -2.6, 23.4); drift(2.6, 22.2, 21.7, 23.6); drift(1.6, 64.6, 12.4, 65.8); drift(-14, 64.7, -1.6, 65.8); drift(-49.3, .2, -45.8, 32.8); drift(-45.8, .2, -11.2, 1.6); drift(-45, 31.6, -42.2, 32.8); drift(-38, 31.6, -28.4, 32.8); drift(47.4, .2, 49.3, 54.8); drift(11.2, .2, 47.4, 1.5); drift(11.2, 20, 12.2, 38); drift(11.2, 53.4, 26, 54.8); drift(32.9, 9, 37.4, 19); drift(-13, 10, -11.2, 13.8); drift(-13, 17, -11.2, 32);
+  for (const [x0, v0, x1, v1, n] of [[-21, 24, 21, 64, 46], [-46, 3, -13, 31, 34], [13, 3, 47, 53, 46]]) for (let i = 0; i < n; i++) { const q = k => luck({ x0: x0 + i * 3.1, z0: v0 + k }, i), x = x0 + (x1 - x0) * q(1), v = v0 + (v1 - v0) * q(2), a = .7 + q(3) * 1.9, b = .5 + q(4) * 1.3, t = q(5) * 3, o = at(x, -v), y = .003 + i * .00008, P = Array.from({ length: 12 }, (_, k) => { const w = k / 12 * 6.2832, r = .72 + .28 * luck({ x0: x, z0: v }, k), c = Math.cos(w) * a * r, d = Math.sin(w) * b * r; return [x + c * Math.cos(t) - d * Math.sin(t), y, -v + c * Math.sin(t) + d * Math.cos(t)]; }); if (dugAt(x, v, 2.6)) continue; for (let k = 0; k < 12; k++) for (const p of [[x, y, -v], P[(k + 1) % 12], P[k]]) o.push(...p, 0, 1, 0, ...trod, SNOW); }
   /* painted on the ground: ways for people, bays of the lorries, the reach of the crane */
   const line = (x0, v0, x1, v1, col = hex('#a88a35')) => flat(x0, v0, x1, v1, .008, col, 5); for (const x of [-19.2, 18.9]) line(x, 24, x + .16, 64); for (const x of [-36.6, -31, -45.2, -41.6]) line(x, 2, x + .14, 18, cream); for (let v = 24; v < 64; v += 2) line(-.08, v, .08, v + 1.1, cream); for (let i = 0; i < 9; i++) line(-2 + i * .48, 22.4, -1.76 + i * .48, 24.4, cream);
   /* rails: two tracks in the sidings, one through the gate into the depot, over the pit's edge */
