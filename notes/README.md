@@ -28,4 +28,5 @@ Picture, sound, page
 - `light.md`: light, frame budget
 - `people.md`: figures, characters, finished models, gaits, falling
 - `sound.md`: sampled sounds, footsteps, sides, how to add one
+- `music.md`: the five loops, when which plays, how they are made with Lyria
 - `menu.md`: menu, settings, full screen, start of the sound, gamepads

@@ -35,7 +35,7 @@ The way there: `notes/plan-T-552.md`; world, machines and how a level is built: 
 - **Two players** over a direct line, on every map but the test map: lobby with a password, rules both may change, friendly fire, a console, the arena Cross Dock. `notes/together.md`.
 - **Shooting range** with bots that stand still and an obstacle course: `notes/proving.md`.
 - **Training**: shooting balls (`balls`) and its three drills in the menu, the older modes under “Other modes”; how the button tax is measured: `notes/drills.md`.
-- **Characters**: Scavenger, Detective, Astronaut, Andromeda, only looks: `notes/people.md`. Light: `notes/light.md`. Sound: `notes/sound.md`. Menu, full screen, pads: `notes/menu.md`.
+- **Characters**: Scavenger, Detective, Astronaut, Andromeda, only looks: `notes/people.md`. Light: `notes/light.md`. Sound: `notes/sound.md`. Music follows the fight, in the menu and the buildings: `notes/music.md`. Menu, full screen, pads: `notes/menu.md`.
 
 ## Rules of the owner
 Fights

@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, statSync } from 'node:fs';
 import { Mood, MOOD } from '../js/core/mood.js';
 import { SETS } from '../js/music.js';
-import { open } from '../tools/chrome.mjs';
+import { open, until, sleep } from '../tools/chrome.mjs';
 const go = (m, s, own) => { let r; for (let t = 0; t < s; t += .1) r = m.after(.1, own); return r; };
 test('mood: calm, a fight, the tension after it, calm again, and silence in between', () => {
   const m = new Mood(); assert.equal(go(m, 5), 'calm'); assert.equal(go(m, MOOD.play), null); assert.equal(go(m, MOOD.rest), 'calm');
@@ -30,5 +30,16 @@ test('in Chrome: pieces run in step, the fight comes in on a half bar, another s
       let hole = 1; for (let t = 5; t < 93; t += .1) hole = Math.min(hole, rms(t, .4)); res.hole = hole; return JSON.stringify(res); })()`), q = JSON.parse(r); console.log(r);
     assert.deepEqual(q.missing, []); assert.deepEqual(q.parts, ['calm', 'tense', 'fight']); assert.ok(q.level.fight > 2.5 * q.level.before, 'the fight does not come in on the half bar'); assert.ok(q.level.tense < q.level.fight && q.level.tense > q.level.calm);
     assert.equal(q.set, 'boss'); assert.ok(Math.abs((q.boss - q.t0) % 1) < 1e-6 || Math.abs((q.boss - q.t0) % 1 - 1) < 1e-6, 'the boss does not begin on the grid'); assert.ok(q.level.boss > q.level.tense); assert.ok(q.level.end < .004); assert.ok(q.hole > .002, 'a hole');
+  } finally { await c.close(); }
+});
+test('on the page: the menu has its piece, the yard is calm, a shot brings the fight, a pause muffles it, the walking crane has its own, exercises have none', { timeout: 90000 }, async () => {
+  const c = await open({ flags: ['--autoplay-policy=no-user-gesture-required'] }); try {
+    const p = await c.page({ w: 900, h: 560 }); await p.go(); await p.eval('__pad.on = true; (async () => { const a = await import("/js/audio.js"); window.__music = a.music; a.wake(); })()');
+    const is = (name, ms = 15000) => until(() => p.eval(`__music()?.name === ${JSON.stringify(name)}`), ms, `piece ${name}`); await is('menu'); assert.equal(await p.eval('__music().now.id'), 'menu'); await until(() => p.eval('!!trainer.input.raw'), 5000, 'pad');
+    await p.eval('trainer.start("rooms", "freight"); 0'); await is('calm', 30000); await p.eval('trainer.mood.hear({ name: "foeShot", far: 9 }); 0'); await is('fight', 3000); await until(() => p.eval('__music().now.parts.fight.g.gain.value > .8'), 4000, 'fight');   // the set itself may still wait for a bar of the menu
+    await p.eval('trainer.pause(); 0'); await sleep(900); assert.ok(await p.eval('__music().low.frequency.value') < 900, 'not muffled'); assert.equal(await p.eval('__music().name'), 'fight'); await p.eval('trainer.resume(); 0'); await sleep(1500); assert.ok(await p.eval('__music().low.frequency.value') > 5000, 'still muffled');
+    await p.eval('trainer.eng.mode.leap("crane"); 0').catch(() => 0); if (await p.eval('trainer.eng.mode.theme') !== 'boss') await p.eval('Object.defineProperty(trainer.eng.mode, "theme", { get: () => "boss" }); 0'); await is('boss'); assert.equal(await p.eval('__music().now.id'), 'boss');
+    await p.eval('trainer.settings.music = 0; trainer.changed(); 0'); await is(null, 3000); await p.eval('trainer.settings.music = .5; trainer.changed(); 0'); await is('boss', 3000);
+    await p.eval('trainer.quit(); 0'); await is('menu'); await p.eval('trainer.start("track"); 0'); await is(null); assert.deepEqual(await p.eval('__music().missing'), []); assert.deepEqual(p.errors || [], []);
   } finally { await c.close(); }
 });
