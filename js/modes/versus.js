@@ -64,6 +64,10 @@ export class Versus extends Duo {
 
   step(h, pressed) {
     super.step(h, pressed); const { match, rules } = this; if (this.t < 0) return; this.endless();
+    this.judge(match, rules);
+  }
+  /* what the points decide */
+  judge(match, rules) {
     if (this.ended) { if (match.n === this.ended) { merge(match, { n: match.n + 1, host: 0, guest: 0 }); this.tell(); } this.ended = 0; }
     if (!this.contest) return; this.level.gates.find(g => g.id === 'exit').open = true; if (Math.max(match.host, match.guest) >= rules.goal) this.finish();
   }
@@ -88,8 +92,10 @@ export class Versus extends Duo {
   }
   suffer(n, from, head = false) {
     const P = this.eng.player, held = P.shield; this.wound(n * this.rules.damage, { x: from.x, z: from.z, vx: 0, vz: 0, by: null }, head); const down = P.down > 0;
-    if (down) { P.down = FALL; this.match[this.you]++; this.life++; } this.say({ k: 'took', broke: held > 0 && !down && P.shield <= 0, down, head, match: { ...this.match } });
+    if (down) { P.down = FALL; this.beaten(); this.life++; } this.say({ k: 'took', broke: held > 0 && !down && P.shield <= 0, down, head, match: { ...this.match } });
   }
+  /* a point for the other one */
+  beaten() { this.match[this.you]++; }
   /* what became of it over there */
   took(q) {
     const at = { ...this.mate.p }; if (q.match) merge(this.match, q.match); if (q.down === true) { this.kills++; this.eng.emit('kill', { at, head: q.head === true }); } else if (q.broke === true) this.eng.emit('crack', { at }); if (q.blast === true) this.eng.emit('stung', {});

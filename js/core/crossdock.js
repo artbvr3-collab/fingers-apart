@@ -41,7 +41,7 @@ const LAMPS = [
 const SKY = [[-5.2, 8, -2.6, 10.6], [2.6, V - 10.6, 5.2, V - 8]];
 
 export const CROSSDOCK = {
-  id: 'crossdock', name: 'Cross Dock', text: 'One against one, three lanes and a bridge', goal: '', arena: true,
+  id: 'crossdock', name: 'Cross Dock', text: 'One against one, three lanes and a bridge', goal: '', arena: true, about: 'Three lanes and a bridge, made for one against one',
   zones: ZONES, holes: HOLES, links: [], optional: [], shut: 0, walls: WALLS, roofs: [[-W, 0, W, V, TOP], [-3.3, -4.4, 3.3, 0, 3.2], [-3.3, V, 3.3, V + 4.4, 3.2]], ground: [[-W, 0, W, V], [-3.3, -4.4, 3.3, 0], [-3.3, V, 3.3, V + 4.4]], dug: [], open: [],
   decks: [[-W, FROM, W, TO]], gaps: [], stairs: STAIRS, rails: RAILS, things: THINGS, loose: [], shelves: [], checkpoints: CHECKPOINTS, start: { x: 0, y: 0, z: 2.8 }, yard: { x: 0, y: 0, z: -V - 2.8 }, floors: [0, UP],
   high: TOP, bounds: { x0: -W - .4, x1: W + .4, z0: -V - 4.8, z1: 4.8 }, loud: [], crew: { zone: 'cross-mid', at: [0], watch: { x: 0, y: 0, z: 0 } },

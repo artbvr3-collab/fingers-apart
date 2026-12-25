@@ -10,7 +10,7 @@ import { DEEDS } from './core/commands.js';
 import { freshMatch, merge } from './modes/versus.js';
 import { SKINS } from './skins.js';
 
-const RATE = 60, VERSION = 10, PULSE = 1000, KEY = 'fingers-apart-room';   // packets a second; both need the same version; ms between two signs of life
+const RATE = 60, VERSION = 11, PULSE = 1000, KEY = 'fingers-apart-room';   // packets a second; both need the same version; ms between two signs of life
 export const TROUBLE = { nobody: 'Nobody answers there yet. Is the page of your friend still open?', blocked: 'You two found each other, but your networks let no direct line through. Trying again…', server: 'The page of your friend cannot be reached. Trying again…', version: 'You two have different versions of the game. Reload both pages.' };
 const skinOf = v => Number.isInteger(v) && SKINS[v] ? v : 0, seconds = () => performance.now() / 1000;
 /* the room this tab was in before a reload, or null */
@@ -37,7 +37,7 @@ export class Together {
     if (q.k === 'hello') { if (q.version !== VERSION) { this.said = 'version'; return; } mate.skin = skinOf(q.skin); this.hear(q.room); merge(this.match, q.match); this.known = this.met = true; this.fight?.joined?.(); }
     else if (!this.met) return;   // another version of the game
     else if (q.k === 'here') { if (Number.isFinite(q.t)) this.last = { t: q.t, at: seconds() }; const trip = seconds() - q.echo - q.held; if (trip >= 0 && trip < 5) this.trip = trip; }
-    else if (q.k === 'room') this.hear(q.room); else if (q.k === 'skin') mate.skin = skinOf(q.skin); else if (q.k === 'score') merge(this.match, q.match); else if (q.k === 'hurt') this.fight?.harmed(q); else if (q.k === 'took') this.fight?.took(q); else if (q.k === 'yard') this.fight?.heard?.(q); else if (q.k === 'bot') this.range?.theirs(q);
+    else if (q.k === 'room') this.hear(q.room); else if (q.k === 'skin') mate.skin = skinOf(q.skin); else if (q.k === 'score') merge(this.match, q.match); else if (q.k === 'hurt') this.fight?.harmed(q); else if (q.k === 'took') this.fight?.took(q); else if (q.k === 'yard' || q.k === 'bout') { if (this.fight && !!this.fight.bout === (q.k === 'bout')) this.fight.heard?.(q); } else if (q.k === 'bot') this.range?.theirs(q);
     else if (q.k === 'did') { if (Object.hasOwn(DEEDS, q.name)) { this.app.told(q.name); if (q.name === 'bring') this.fight?.deed('goto'); } } else if (q.k === 'bye') { this.left = true; mate.reset(); } else mate.hear(q);
   }
 

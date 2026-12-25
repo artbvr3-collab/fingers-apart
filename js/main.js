@@ -18,6 +18,7 @@ import { SITES, siteOf } from './core/sites.js';
 import { PLACES } from './core/plans.js';
 import { Free } from './modes/free.js';
 import { Versus } from './modes/versus.js';
+import { Bout } from './modes/bout.js';
 import { Proving } from './modes/proving.js';
 import { Field } from './modes/field.js';
 import { Yard } from './modes/yard.js';
@@ -76,7 +77,7 @@ const app = {
   /* the run both have agreed on begins, or somebody is back in it. A friend may also come later */
   both() {
     const { mates } = this, { room: { run: { place, seed }, rules }, mate, host } = mates; if (mates.running) mate.reset(); mates.running = seed; this.place = place; if (SITES.some(s => s.id === place)) this.pick = place;
-    this.mood = new Mood(); this.eng = new Engine(this.settings); new (siteOf(place).yardWorks ? Yard : siteOf(place).range ? Proving : Versus)(this.eng, { place, seed, side: host ? -1 : 1, mate, rules, status: () => mates.trouble, ping: () => mates.ping, match: mates.match, say: q => mates.say(q), show: q => mates.show(q), keep: own }); scene.reset(); this.go(); this.wait = 0;
+    this.mood = new Mood(); this.eng = new Engine(this.settings); new (siteOf(place).yardWorks ? Yard : siteOf(place).range ? Proving : siteOf(place).bout && rules.bout ? Bout : Versus)(this.eng, { place, seed, side: host ? -1 : 1, mate, rules, status: () => mates.trouble, ping: () => mates.ping, match: mates.match, say: q => mates.say(q), show: q => mates.show(q), keep: own }); scene.reset(); this.go(); this.wait = 0;
   },
   /* one of the two has changed something: `lines` say what */
   agreed(was, { rules, place }, theirs, lines) {
