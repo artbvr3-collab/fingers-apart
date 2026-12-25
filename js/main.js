@@ -117,7 +117,10 @@ const PIXELS = { rooms: [.85e6, 1.05e6, 1.8e6, 8.3e6], pool: [1.5e6, 2e6, 2.6e6,
 function size() { if (scene) { const most = PIXELS[app.eng?.level ? 'rooms' : 'pool'][app.settings.detail], k = Math.min(devicePixelRatio || 1, 2, Math.sqrt(most / (innerWidth * innerHeight))); scene.r.size(innerWidth * k, innerHeight * k, app.sharp); } }
 addEventListener('resize', () => { app.still = true; }); document.addEventListener('visibilitychange', () => { if (document.hidden) app.pause('The tab was hidden.'); app.still = true; });
 const blurred = () => { if (changing()) setTimeout(blurred, 200); else if (!document.hasFocus()) lost(); }, lost = () => app.pause('The window lost focus, and the browser only reads the gamepad in a focused window.'); addEventListener('blur', () => changing() ? blurred() : lost()); onLeave(() => app.pause());
-canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); app.pause('The graphics card reset the picture.'); }); canvas.addEventListener('webglcontextrestored', () => { scene = new Scene(canvas); scene.dress(app.settings.skin); app.behind = null; app.still = true; });
+/* The graphics card has dropped everything. Mostly the browser gives it back at once and the picture is made anew; if it does not, only a reload helps, and the page says so */
+const RESET = 'The graphics card reset the picture.', PATIENCE = 3000; let dead = 0;   // since when there is no picture
+canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); dead = performance.now(); app.pause(RESET); });
+canvas.addEventListener('webglcontextrestored', () => { scene = new Scene(canvas); scene.dress(app.settings.skin); app.behind = null; app.still = true; dead = 0; ui.found(); });
 addEventListener('keydown', e => { if (e.key === 'Escape') app.state === 'play' ? app.pause() : ui.back?.(); else if (e.key?.startsWith('Arrow') && app.state !== 'play') { const k = e.key.slice(5).toLowerCase(); if (document.activeElement?.type !== 'range' || k === 'up' || k === 'down') { e.preventDefault(); const lock = ui.lock; ui.lock = false; ui.calm = 0; ui.stale = null; ui.nav([k], 0, {}); ui.lock = lock; } } });
 
 const IDLE = { lx: 0, ly: 0, rx: 0, ry: 0, held: {}, pressed: [] };
@@ -126,6 +129,7 @@ let last = performance.now(); const steps = new Steps();
 function frame(now) {
   requestAnimationFrame(frame); const real = (now - last) / 1000, dt = Math.min(.1, Math.max(0, real)); last = now; app.sing(dt); app.input.poll(dt); const { input } = app; if (input.touched) { wake(); press(); }
   if (app.mates) { const { mates } = app, seed = mates.room.run?.seed || 0; if (seed !== mates.running && mates.known) { if (!seed) app.lobby(); else if (input.raw) app.both(); } done(mates.beat(mates.running ? app.eng : null, { torch: app.torch, still: app.state !== 'play' }), mates.mate); }
+  if (dead) { app.pause(RESET); if (now - dead > PATIENCE && ui.name !== 'gone') ui.gone(!!app.mates); }
   if (app.state === 'play') {
     if (!input.raw) app.pause('Gamepad connection lost.'); else if (input.pressed.includes('pause')) app.pause();
     else if (!scene.ready()) hud.say('Getting ready', 'info', .1);   // started right after the page was opened: the countdown waits for a moment
@@ -137,7 +141,7 @@ function frame(now) {
       if (eng.mode.over) eng.mode.yard ? app.through() : app.finish(); else { size(); scene.draw(eng, dt, { torch: app.torch }); steps.after(eng, scene).forEach(play); hud.draw(eng, dt, input, app.wait); show(app.pace.play(real * 1000)); }
     }
   } else { const { eng } = app; if (eng?.mode?.yard && eng.mode.mate && !eng.mode.over && app.wait <= 0) { eng.frame(dt, IDLE); eng.events.length = 0; }   // what is shared goes on: the friend is still in there
-    const next = app.mates?.room.place || app.pick; if (scene && now > SOON && scene.wants(next) && scene.prepare(next)) app.still = true; if (scene && app.state === 'menu') behind(); app.pace.rest(real * 1000); ui.nav(input.nav, dt, input.navHeld); ui.tick?.(dt); if (app.still && scene && app.state !== 'play') { app.still = false; still(); } }
+    const next = app.mates?.room.place || app.pick; if (scene && !dead && now > SOON && scene.wants(next) && scene.prepare(next)) app.still = true; if (scene && !dead && app.state === 'menu') behind(); app.pace.rest(real * 1000); ui.nav(input.nav, dt, input.navHeld); ui.tick?.(dt); if (app.still && scene && !dead && app.state !== 'play') { app.still = false; still(); } }
 }
 /* does a bullet from a to b pass close by this head? */
 function near(p, a, b) { const d = { x: b.x - a.x, y: b.y - a.y, z: b.z - a.z }, l = d.x * d.x + d.y * d.y + d.z * d.z || 1, q = { x: p.x - a.x, y: p.y + 1.6 - a.y, z: p.z - a.z }, k = Math.max(0, Math.min(1, (q.x * d.x + q.y * d.y + q.z * d.z) / l)), off = Math.hypot(q.x - d.x * k, q.y - d.y * k, q.z - d.z * k); return off > .35 && off < 1.05; }
