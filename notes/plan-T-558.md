@@ -3,6 +3,11 @@
 The owner goes to sleep and wants to find **something he can walk through and play** when he wakes up. Read `SOUL.md`, `notes/levels.md` (world, machines, hints,
 difficulty), `notes/plan-T-552.md`, `notes/big.md`, `notes/sites.md`, `notes/enemies.md` first. This file decides what they leave open.
 
+## What the owner wants of it (his words, put together)
+Something **good** to play, not a list of features ticked off. Two friends who like Elden Ring and Hollow Knight, who want to be lost a little, find out by themselves how the place works, come back stronger
+and beat something that looked impossible. Hard, but every knockdown is one's own fault. Use the known rules of level design (`notes/levels.md`, "Rules of level design") and check the grey map against them one by one.
+When two ways are possible, take the one that is more fun to play, not the one that is easier to test. Before each commit ask: would I want to walk through this again?
+
 ## Goal
 One level **for two players from the start** (owner, 2026-12-25), in the grey look of the test map, chosen in the lobby like every map, as `Freight Yard`: from the gatehouse to the
 container and out again. With knockdowns and time spent puzzled it should take two good players one to two hours, never more than three (owner).
@@ -44,14 +49,14 @@ At the start floodlights and ventilation are on.
 
 ## Noclip and trying things out
 - A command `noclip` in the console, also on a pad: fly through everything, fast and slow, enemies take no notice; off again where one stands. The console opens on this map also for one player.
-- With it: `line` to switch a line, `step N` to go to a step of the level with everything that belongs to it, `foes off`. In a lobby they are told to the other one like every command.
+- With it: `line` to switch a line, `step N` to go to a step of the level with everything that belongs to it, `foes off`, `foes aim N` and `foes damage N` (1 = as built), so the owner can turn the difficulty while playing. In a lobby they are told to the other one like every command.
 
 ## The way through
 1. Gatehouse: the goal in view under two containers, the crane dead, the beam over the yard.
 2. Apron and Warehouse: the first crew. A door high up that cannot be reached yet.
 3. Substation: first switching, in peace. The depot needs the gates; whoever adds ventilation goes through the tunnel, whoever adds floodlights crosses a lit and watched yard.
-4. Depot: the loader, met alone. In the store lies the **hook, which one does not have on this map until then**. A shortcut from the sidings to the gatehouse.
-5. Back with the hook: up to the high door, over the roofs, the sniper on the rails, down into the control room and its crew.
+4. Depot: the loader, met alone. In the store stands a **chest with two snap hooks**, one for each. **On this map nobody has one before** (owner: with the hook in the bag from the start the whole idea is gone). A shortcut from the sidings to the gatehouse.
+5. Back with the hook, which now reaches almost everything within 20 m, and that is the fun of it: up to the high door, over the roofs, the sniper on the rails, down into the control room and its crew.
 6. The crane puts containers on a few marked places only, and every move can be taken back. Each free place is good for something: one shuts the way reinforcements come,
    one gives cover in the yard, one shuts the depot. The first move is made in peace, the second under fire.
 7. The goal is lifted and the walking crane comes, the foreman in it. (1) No shot goes through its plates: one lures it under the yard crane, the other drops a container, which breaks a leg joint open; a lever in the yard does it too,
@@ -60,12 +65,12 @@ At the start floodlights and ventilation are on.
 
 ## Who is there
 Three crews of two or three (warehouse; one that roams and comes to noise; control room), one sniper, one loader, two watchers, the boss. **Hard by who stands where, never by numbers.**
-Equal health, shield and guns for all people, as everywhere. Every ambush can be noticed beforehand; the way back after a knockdown is short. Hints only on request, in three steps
+Equal health, shield and guns for all people, as everywhere. If it is too easy or too hard, turn how well they aim and how hard they hit (owner), one pair of numbers for the map, never how many there are. Every ambush can be noticed beforehand; the way back after a knockdown is short. Hints only on request, in three steps
 (where to look, what is wrong, what to do).
 
 ## The boss: a fight that lives on the gait (the owner likes the gait as it is in the sketch: "walks and turns super cool")
 It turns slowly with its legs, and that stays so: slow legs are what one plays against. What makes it dangerous all round is the rest of it.
-- **The arm** on its back turns by itself, fast, all the way round: a sweep of the hook at chest height. Crouch, jump, or stand under the belly.
+- **The arm** on its back turns by itself, fast, all the way round: a sweep of the heavy load block at chest height. Crouch, jump, or stand under the belly.
 - **The gun in the cabin** covers about 120° to the front and follows one player; behind it one is out of its sight. So one is hunted, the other works.
 - **The snap turn**: with somebody behind or beside it for about three seconds it presses its legs down, the hydraulics howl for .6 s, and it swings round by 120° to 180° in under a second;
   the legs hit whoever stands close. Never twice within eight seconds. This is the quick turn the owner asked for, as an attack one can see coming.
@@ -74,6 +79,7 @@ It turns slowly with its legs, and that stays so: slow legs are what one plays a
 - It chooses whom to hunt by who hurt it last, changes after 8 to 12 s, and never uses two heavy attacks at once. Every heavy one is told by movement and sound, no signs on the screen.
 - **A broken joint limps for real**: the gait goes on with that leg dragging, turning to that side gets slower. After the second one it goes down on that corner, and the plates over the core hang open: phase 3.
 - Dark phase: only the cabin lamp, the glow of the vents and the steps, which are heard and felt, tell where it is.
+- The snap hook is the way out: up onto containers and the crane rails, away from the charge and the snap turn. Its half charge a shot is the limit, so it saves one twice, not always.
 First the gait, the gun, the arm and the snap turn; slam and charge after that, if there is time.
 
 ## Order of work: after every step there is something to play, committed
@@ -96,6 +102,9 @@ Looks, new sounds and light beyond the grey are not part of this.
 - Gates already open and shut during a run for bodies, shots and ways (`close` in `js/core/site.js`, `gates()` in `js/core/nav.js`). Containers on a few set places can probably be made the same way: boxes that are there or not.
 - `roam`, squads, searching and hearing exist. Lamps have a strength per frame (`light.now`), the bounced light is baked: check what the dark yard really looks like.
 - Bots do not use levers, crates or the hook.
+- The snap hook is a normal thing of the pocket today: everybody starts with one (`start: 1` in `ITEMS`, `js/core/heal.js`; `FIRST` in `js/core/pack.js` gives it a quick slot) and it cannot be put down.
+  This map needs a plan field that starts without it, an empty quick slot kept for it, and a crate that gives it. Check the wheel, saving after a knockdown, a reload of the page and the second player. What it can hold on to: `notes/hook.md`.
+- Enemies' aim comes from `foeTune` (`js/core/foe.js`), the damage from the common table of guns (`js/core/combat.js`), which players use too: put the map's factor where an enemy's bullet hits a player, do not change the table.
 
 ## Rules for the run
 - Work as the skill `oneshot` says: no questions, sane defaults, one line each in the report. Never wait for an approval: if a step is refused, leave it out, do the rest and report it.
