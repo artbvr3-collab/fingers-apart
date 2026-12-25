@@ -31,9 +31,11 @@
 
 ## Next
 - [ ] T-555 Two against common enemies — enemies, loot, crates, doors and falls shared by both players (T-552, step 3; continues step 2 of T-545)
+- [ ] T-560 Two machines for the yard: loader and watcher — the loader rams and is open from behind while it is stuck in a wall, the watcher sweeps a beam and calls whoever is near; no guns, one or two at a time; after T-555 (T-552, `notes/levels.md`)
 - [ ] T-556 Parts for levels — levers, keys, power, moving platforms, doors with a condition, progress that is kept (T-552, step 4)
 - [ ] T-557 Parts for a boss — phases, armour, weak places, one boss to try (T-552, step 5)
 - [ ] T-558 Trial level: the yard with the crane — grey first, then looks; played by both, then tuned (T-552, step 6)
 - [ ] T-559 The prompt for a secret level — rules, checks, a tester without hints, silence about what is in it (T-552, step 7)
 
 ## Ideas
+- [ ] T-561 Two more machines: cutter and repairer — the cutter comes through low passages to whoever stays in one place, the repairer gets machines up again; after the yard has been played (T-552, `notes/levels.md`)

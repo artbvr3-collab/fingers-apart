@@ -15,15 +15,17 @@ from them, which the owner and a friend play **without knowing what is in it**.
 - His looks: a finished model with a free licence, three to choose from before anything is downloaded (for the trial level; the secret one picks by itself from what is there).
 - About 15 minutes; after a fall one goes on from the last finished step.
 - The yard with the crane and the power lines was told to the owner, so it is the **trial** level, never the secret one.
+- The world of these levels is forgotten automation, with four machines that do not shoot; the yard gets the loader and the watcher, the cutter and the repairer come later (owner, 2026-12-25). World, machines and the eight stages of building a map: `notes/levels.md`.
 
 ## Steps
 1. T-553 A big open place: done (`notes/big.md`).
 2. T-554 Inventory, ammunition, crates: in, open until the owner has played it.
 3. T-555 Both against common enemies: enemies, loot, crates, doors, falls.
-4. T-556 Parts for levels: levers, keys, power, moving platforms, doors with a condition, progress that is kept.
+4. T-556 Parts for levels: levers, keys, power, moving platforms, doors with a condition, progress that is kept; with the check that walks through every state of a level.
+   T-560 The loader and the watcher: any time after step 3, before step 6. T-561 The cutter and the repairer: after the yard has been played.
 5. T-557 Parts for a boss: phases, armour, weak places; one boss to try.
 6. T-558 The trial level: grey first, then looks.
-7. T-559 The prompt for the secret level, its checks and its silence.
+7. T-559 The prompt for the secret level, its checks and its silence; it follows the stages in `notes/levels.md`.
 
 ## Silence (T-559)
 Nothing of a secret level goes into replies, tasks, commit messages or notes the owner reads: only “ready, so long, checks passed”.
