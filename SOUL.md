@@ -9,8 +9,9 @@ It began as a gamepad trainer (pressing buttons must not disturb the aim of the 
 shooter for two friends**: connected levels in the way of a metroidvania, each with a puzzle and a boss, which an agent builds and the two play without
 knowing what is in them. The training modes stay.
 
-Where it stands (2026-12-25): the shooter, four maps with enemies for one player, a grey test map with a backpack and crates, two players on one map, and the
+Where it stands (2026-12-26): the shooter, four maps with enemies for one player, a grey test map with a backpack and crates, two players on one map, and the
 first level of the new kind, with a look and a story of its own: the **Freight Yard**, for two with common enemies, a puzzle and a boss. `notes/yard.md`, brief `notes/plan-T-558.md`.
+Both played it on 2026-12-26: the boss is what they want, people were too easy, the map too square. Next is a second level, played blind: `notes/plan-T-564.md` (T-564).
 The way there: `notes/plan-T-552.md`; world, machines and how a level is built: `notes/levels.md`.
 
 ## How it works
@@ -46,7 +47,7 @@ Fights
 - Only the player changes the difficulty; nothing gets easier or harder by itself. The training modes stay adaptive.
 - Enemies shoot without any warning signal; no one-shot deaths of somebody unhurt; health only through items. Under fire nobody just stands there.
 - Hints only when the players ask for one.
-- Nothing about a secret level is ever told: not in replies, tasks, commits or notes.
+- Nothing about a secret level is ever told: not in replies, tasks, commits or open notes; what has to be written down goes into `notes/sealed/`.
 
 Feel
 - Look and trigger answer at once, the body has weight: every stance change has a duration and is finished before the next, a press meanwhile is buffered.

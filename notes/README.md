@@ -1,8 +1,10 @@
 # notes/
 
-Details that do not fit in `SOUL.md`. Newest decisions win: `plan-T-558.md` and `levels.md` stand over everything else about the big levels.
+Details that do not fit in `SOUL.md`. Newest decisions win: `plan-T-564.md` and `levels.md` stand over everything else about the big levels.
 
 Where the game is going
+- `plan-T-564.md`: brief for the second level, played blind: how good it has to be, its checks, silence; `prompt-T-564.txt` starts it
+- `sealed/`: what is in a level that is played blind; written by the run. **Not for the owner** until both have played it
 - `plan-T-558.md`: brief for the freight yard, the first level for two with a puzzle and a boss, and the state of the run
 - `yard.md`: how the Freight Yard is built: places, locks, record, enemies, hints, the rules of level design one by one
 - `levels.md`: world and machines of the big levels, how hard, the eight stages of building one

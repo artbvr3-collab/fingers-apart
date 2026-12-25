@@ -21,13 +21,14 @@ from them, which the owner and a friend play **without knowing what is in it**. 
 3. T-558 The yard, in one go and grey first. It takes in what it needs of the next four; what is left of them follows:
    T-555 both against common enemies (the largest part, everything else leans on it); T-556 parts for levels, with the check that walks through every state;
    T-560 loader and watcher; T-557 parts for a boss.
-4. T-561 Cutter and repairer: after the yard has been played.
-5. T-559 The prompt for the secret level, its checks and its silence; it follows the stages in `levels.md`.
+   Both have played it on 2026-12-26: the boss was very good, people too easy, the map too much of a square (`levels.md`, "What the first play taught").
+4. T-559 The prompt for a level played blind, its checks and its silence: done, `plan-T-564.md` and `prompt-T-564.txt`.
+5. T-564 The second level, the first one played blind. It takes in T-561, cutter and repairer.
 
 Every step only adds: a plan without the new fields runs as before.
 
-## Silence (T-559)
-Nothing of a secret level goes into replies, tasks, commit messages or notes the owner reads: only “ready, so long, checks passed”.
+## Silence
+Nothing of a secret level goes into replies, tasks, commit messages or notes the owner reads: only “ready, so long, checks passed”. What has to be written down stands in `notes/sealed/`, which the owner does not open.
 
 ## Rejected
 - Levels put together by dice at every start: walkable, but no idea in them, and nobody has looked at the result before the players do.

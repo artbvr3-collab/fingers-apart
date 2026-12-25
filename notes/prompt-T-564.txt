@@ -1,0 +1,17 @@
+/goal Build the second level for two (T-564) as described in notes/plan-T-564.md: finished, painted and tested, ready for the owner and a friend to play blind. Read SOUL.md, AGENTS.md, that brief and notes/levels.md first and follow the brief's rules for the run; the skill oneshot applies. You are the orchestrator: you choose theme, place, puzzle and boss, decide, commit and check; give bounded pieces with files of their own to coder subagents where that helps. Ask nothing, never wait for an approval, take the sane default. A level that is good to play matters more than ticking off features, and a grey or half-finished one is not a result.
+
+SILENCE: the owner reads this chat, the commits, the tasks and the open notes, and plays blind. Never write there what is in the level: no theme, place, puzzle, enemies, boss or story, not in titles of subagents or tests either. All of that goes only into notes/sealed/T-564.md. In the chat: which step, commit ids, counts, pass or fail, frame times.
+
+Work through the eight steps of the brief in order. After each one: run the tests it touches, commit, add a line to the sealed file, and show in the chat the commit id and the test counts.
+
+The goal is met when the chat shows all of this:
+1. Steps 1 to 7 are done and committed.
+2. At least three full rounds of step 8 are done, each with all checks run anew, every sheet of pictures looked at and a fresh critic; the last critic found nothing serious, or six rounds are done. Show for each round how many findings there were, how many serious, how many mended.
+3. The four new checks (fights, holes, pictures of the whole way, blind tester) each found their known fault in the Freight Yard first, and pass on the new level.
+4. Two pages in Chrome play it from the lobby to the end in a test; the test of all puzzle states passes: no dead end, no way round the puzzle.
+5. The tests of the Freight Yard and the older maps pass, the worst view is under 10 ms a frame, git status is clean.
+6. The final report in Russian is in the chat, without a word about what is in the level: its name, how to start it, how long it should take, numbers of the checks, noclip and difficulty commands, what is not done, what to try first on Windows.
+
+Do not stop because everything works: rounds of polish are part of the goal. Constraints: work in this folder on main, commit locally, do not push, do not edit TASKS.md, download nothing, leave the older maps as they are.
+
+Or stop when the weekly usage limit reaches 98%: leave a clean, committed, playable state and write the report.
