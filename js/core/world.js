@@ -45,6 +45,8 @@ export function stairAt(x, z, y) {
   if (level?.ramps) for (const q of level.ramps) { const h = q.n ? rampAt(q, x, z) : -Infinity; if (Math.abs(h - y) > 1) continue; const k = Math.max(0, Math.min(q.n, Math.ceil(((q.along === 'x' ? x : z) - q.a) / (q.b - q.a) * q.n - .5))); return { q, k, y: q.y0 + (q.y1 - q.y0) * k / q.n }; }
   return null;
 }
+/* all slopes of the place in force */
+export const ramps = () => level?.ramps || [];
 /* the middle of step k along the stair */
 export const stepMid = (q, k) => q.a + (q.b - q.a) * k / q.n;
 
@@ -117,16 +119,16 @@ export function cast(ox, oy, oz, dx, dy, dz, max, pad = 0, walls = true) {
   }
   return best;
 }
-/* What a small ball of radius r meets on its way from p along d: { k: share of the way, axis, sign: where the side looks }, or null. Unlike a
+/* What a small ball of radius r meets on its way from p along d: { k: share of the way, axis, sign: where the side looks, box: what it is, null for the ground under everything }, or null. Unlike a
    look it meets glass as well; railings let it through. Whoever starts inside the padding of a box may leave it, but not go deeper. */
 export function meet(p, d, r) {
-  let best = 1, axis = '', sign = 0; if (d.y < 0) { const k = (floor(p.x, p.z) + r - p.y) / d.y; if (k < best) { best = Math.max(0, k); axis = 'y'; sign = 1; } }   // the ground under everything
+  let best = 1, axis = '', sign = 0, box = null; if (d.y < 0) { const k = (floor(p.x, p.z) + r - p.y) / d.y; if (k < best) { best = Math.max(0, k); axis = 'y'; sign = 1; } }   // the ground under everything
   const near = b => {
     if (b.thin && b.kind !== 'glass') return; let a = -Infinity, z = Infinity, on = ''; for (const c of AXES) { const lo = b[c + '0'] - r - p[c], hi = b[c + '1'] + r - p[c], v = d[c]; if (v > -1e-12 && v < 1e-12) { if (lo > 0 || hi < 0) return; continue; } const u = (v > 0 ? lo : hi) / v, w = (v > 0 ? hi : lo) / v; if (u > a) { a = u; on = c; } if (w < z) z = w; if (a > z || z < 0 || a >= best) return; }
-    if (a >= 0) { best = a; axis = on; sign = d[on] > 0 ? -1 : 1; return; } let deep = Infinity, c0 = '', s = 0; for (const c of AXES) { const lo = p[c] - b[c + '0'] + r, hi = b[c + '1'] + r - p[c]; if (lo < deep) { deep = lo; c0 = c; s = -1; } if (hi < deep) { deep = hi; c0 = c; s = 1; } } if (deep <= r && d[c0] * s < 0) { best = 0; axis = c0; sign = s; }
+    if (a >= 0) { best = a; box = b; axis = on; sign = d[on] > 0 ? -1 : 1; return; } let deep = Infinity, c0 = '', s = 0; for (const c of AXES) { const lo = p[c] - b[c + '0'] + r, hi = b[c + '1'] + r - p[c]; if (lo < deep) { deep = lo; c0 = c; s = -1; } if (hi < deep) { deep = hi; c0 = c; s = 1; } } if (deep <= r && d[c0] * s < 0) { best = 0; box = b; axis = c0; sign = s; }
   };
   if (level?.index) { for (const b of level.index.at(p.x, p.z)) near(b); for (const b of level.shut) near(b); } else for (const b of level ? level.solid : SOLID) near(b);
-  return axis ? { k: best, axis, sign } : null;
+  return axis ? { k: best, axis, sign, box } : null;
 }
 const AXES = ['x', 'y', 'z'];
 /* is this point inside something solid? */

@@ -11,7 +11,7 @@ export const ROW = BONES * 3 + 2 + BOXES * 2 + 1;   // numbers of one person on 
 export const VERT = `${HEAD}
 layout(location=0) in vec3 aP; layout(location=1) in vec3 aN; layout(location=2) in vec3 aC; layout(location=3) in vec4 aQ; layout(location=4) in vec4 aW;   // packed by people.js
  layout(location=5) in vec3 aO;
-uniform mat4 uVP; uniform highp sampler2D uBones; uniform int uRow;
+uniform mat4 uVP; uniform highp sampler2D uBones; uniform int uRow, uOn;   // uOn: bones further on, for the second gun
 out vec3 vP, vN, vC, vU, vR, vQ, vO; out vec2 vW; flat out float vM; flat out vec4 vG, vS; flat out float vA; flat out float vL; invariant gl_Position;
 vec4 row(int b, int r){ return texelFetch(uBones, ivec2(b * 3 + r, uRow), 0); }
 /* the three points of the net a corner of the coat hangs on: hung() in cloth.js */
@@ -27,7 +27,7 @@ vec3 pressed(vec3 p){
     if (m == t) p.y += go; else if (m == l.x) p.x -= go; else if (m == h.x) p.x += go; else if (m == l.y) p.z -= go; else p.z += go; } return p;
 }
 void main(){
-  int a = int(aW.x + .5), b = int(aW.y + .5); float share = aQ.w / 255.; vec4 x = row(a, 0), y = row(a, 1), z = row(a, 2); if (share > .001) { x = mix(x, row(b, 0), share); y = mix(y, row(b, 1), share); z = mix(z, row(b, 2), share); }
+  int a = int(aW.x + .5) + uOn, b = int(aW.y + .5); float share = aQ.w / 255.; vec4 x = row(a, 0), y = row(a, 1), z = row(a, 2); if (share > .001) { x = mix(x, row(b, 0), share); y = mix(y, row(b, 1), share); z = mix(z, row(b, 2), share); }
   if (aW.w > .5) { int c = int(aW.z + .5); share = aW.w / 255.; x = mix(x, row(c, 0), share); y = mix(y, row(c, 1), share); z = mix(z, row(c, 2), share); }   // a third bone, for cloth (tools/coat.mjs)
   vL = 0.; if (aW.x == ${BONE.coat[2]}. || aW.y == ${BONE.coat[2]}.) { vL = texelFetch(uBones, ivec2(${ROW - 1}, uRow), 0).x; if (vL > 0.) hung(aP, x, y, z, vL); }
   vec4 p = vec4(aP, 1); vP = pressed(vec3(dot(x, p), dot(y, p), dot(z, p))); vN = vec3(dot(x.xyz, aN), dot(y.xyz, aN), dot(z.xyz, aN)); vO = vec3(dot(x.xyz, aO), dot(y.xyz, aO), dot(z.xyz, aO)); vC = aC * aC; vU = vec3(0); vW = aO.xy; if (aQ.x > 8.5) vO = vN; vR = aP;   // a painted figure has its place in the picture there instead

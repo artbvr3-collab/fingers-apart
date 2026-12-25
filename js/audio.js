@@ -57,6 +57,9 @@ const SOUND = {
   hiss: e => { const g = Math.max(.15, 1 - e.far / 22); tone(420, 160, .1, .35 * g, 'triangle'); for (let i = 0; i < 5; i++) hiss(2400 - i * 220, .6, .48, .42 * g * (1 - i * .16), i * .3); },
   /* the baton: a whoosh; the click with which it opens before the first blow; a slap with a crackle of current */
   swing: e => { hiss(700, .9, .16, .5, .05); if (!e.n) { hiss(3600, 5, .03, .5); hiss(4200, 6, .025, .4, .04); } }, zap: () => { tone(170, 60, .1, .8, 'triangle'); hiss(500, .7, .08, .8, 0, 'lowpass'); for (let i = 0; i < 6; i++) { hiss(5200 - i * 260, 2, .02, .7, i * .032); tone(118, 112, .024, .3, 'square', i * .032); } },
+  /* the snap hook: a pop of compressed air with the line running out, a clank, a winch that gathers speed, the click with which it lets go */
+  hookDraw: () => { hiss(1500, 2, .09, .3); tone(1300, 1100, .03, .14, 'square', .1); }, hook: () => { hiss(2600, .6, .06, 1); tone(300, 90, .08, .6, 'triangle'); hiss(5200, 3, .32, .3, .04); }, hookOn: e => { const g = 1 / (1 + (e.far / 14) ** 1.5); bell(620, .22, .5 * g); hiss(3400, 2, .04, .8 * g); },
+  hookPull: () => { tone(150, 520, 1.1, .16, 'sawtooth'); hiss(2100, 2, .48, .2); hiss(2700, 2, .48, .2, .45); }, hookOff: () => { hiss(4200, 5, .03, .6); tone(900, 1500, .12, .12, 'triangle', .02); }, mateHook: e => hiss(2600, .6, .06, 1 / (1 + (e.far / 12) ** 1.5)), hookNo: () => tone(230, 190, .1, .22, 'square'),
   bare: () => { hiss(1200, 2, .1, .3); hiss(2600, 5, .03, .3, .12); }, unstow: () => { hiss(1700, 3, .08, .35, .08); hiss(3000, 5, .04, .35, .2); },
   healStart: () => { hiss(1300, 1.5, .16, .45); hiss(2300, 2, .1, .3, .16); }, healStop: () => tone(360, 200, .16, .22, 'triangle'), healed: () => { tone(523, 523, .12, .22, 'triangle'); tone(784, 784, .22, .24, 'triangle', .09); }, healNo: () => tone(230, 190, .1, .22, 'square'), pickup: () => { tone(660, 660, .07, .22, 'triangle'); tone(990, 990, .12, .22, 'triangle', .06); },
   hurt: e => { const g = e.head === undefined ? 1 : Math.min(1, .35 + e.n / 25); tone(150, 38, .26 * g, g, 'triangle'); hiss(420, .7, .16 * g, .9 * g, 0, 'lowpass'); hiss(2600, 2, .05, .4 * g); if (e.head) tone(1250, 1100, .2, .45, 'triangle'); }, whiz: () => { hiss(3000, 5, .09, .5); hiss(1500, 4, .12, .4, .05); }, lob: () => tone(900, 260, .5, .12), boom: e => { const g = Math.max(.25, 1.1 - e.far / 16); tone(110, 28, .5, g, 'triangle'); hiss(700, .4, .4, g, 0, 'lowpass'); hiss(2400, .6, .06, g * .6); }, lost: () => tone(300, 190, .14, .2), down: () => tone(300, 50, .8, .4, 'triangle'), kill: e => { hiss(1100, .4, e.small ? .14 : .34, .9, .02, 'lowpass'); if (!e.small) tone(130, 36, .34, .9, 'triangle', .02); tone(620, 620, .07, .26, 'triangle', .05); tone(1240, 1240, .16, .26, 'triangle', .11); }, dodge: () => tone(700, 1000, .09, .14), end: () => [523, 659, 784].forEach((f, i) => tone(f, f, .3, .2, 'triangle', i * .12)),
@@ -87,6 +90,8 @@ const REAL = {
   crouch: () => files.hit('cloth', { rate: .92 }), stand: () => files.hit('cloth', { rate: 1.08, gain: .8 }), shoulder: () => files.hit('cloth', { rate: 1.35, gain: .6 }),
   empty: () => files.hit('empty'), swap: () => files.hit('swap'), draw: () => files.hit('draw'), stow: () => files.hit('stow'), swing: e => { if (!files.hit('swing', { delay: .05, rate: e.n % 2 ? 1.08 : 1 })) return false; if (!e.n) files.hit('baton'); return true; }, zap: () => files.hit('zap', { vary: .05 }),
   bare: () => files.hit('stow', { rate: .85 }), unstow: () => files.hit('swap', { delay: .06 }), toss: () => files.hit('toss', { rate: .8 }), healStart: () => files.hit('heal', { hold: true }),
+  hookDraw: () => files.hit('draw', { rate: .85 }), hook: () => files.hit('hook'), hookOn: e => files.hit('hook-on', { at: e.at, gain: 1.5 / (1 + (e.far / 16) ** 1.5), low: 16000 / (1 + e.far / 18) }), hookPull: () => files.hit('hook-pull', { hold: true }), hookOff: () => { files.cut(); return files.hit('hook-off'); },
+  mateHook: e => files.hit('hook', { at: e.at, gain: 1 / (1 + (e.far / 12) ** 1.5), low: 15000 / (1 + e.far / 12) }),
   foeReload: e => files.hit('foe-reload', { at: e.at, gain: 1 / (1 + (e.far / 12) ** 1.5), low: 14000 / (1 + e.far / 12) }),
   /* a can of smoke is lighter and duller than a frag */
   clink: e => files.hit('clink', { rate: e.item === SMOKE ? .78 : 1, gain: Math.min(1, .25 + e.v / 9) / (1 + (e.far / 12) ** 1.5), low: 15000 / (1 + e.far / 14) }),
@@ -99,7 +104,7 @@ const REAL = {
   boom: e => files.hit('blast', { rate: 1.25, gain: .6 * Math.max(.25, 1.1 - e.far / 16), low: 16000 / (1 + e.far / 12) }),
 };
 const BREAKS = new Set(['swap', 'swing', 'healStart', 'healStop', 'draw', 'down']);   // these end a reload
-const PLACED = new Set(['foeShot', 'foeReload', 'whiz', 'step']);   // these come from a side
+const PLACED = new Set(['foeShot', 'foeReload', 'whiz', 'step', 'hookOn', 'mateHook']);   // these come from a side
 export function play(e) { if (!audible()) return; if (BREAKS.has(e.name)) files.cut(); if (real && REAL[e.name]?.(e)) return; way = e.at && PLACED.has(e.name) ? ears.way(e.at, out, 2) : null; SOUND[e.name]?.(e); way = null; }
 /* where the player is and which way they look, for every frame of a run */
 export function listen(p, yaw) { ears?.turn({ x: p.x, y: p.y + 1.6, z: p.z, f: { x: Math.sin(yaw), z: -Math.cos(yaw) } }); }

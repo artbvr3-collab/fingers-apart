@@ -21,8 +21,11 @@
 - [ ] T-540 Better looking people — the hero without the edge light, three finished models (Detective, Astronaut, Andromeda) beside the Scavenger, the picture is sharper; open until the owner has played with them; next, if wanted: finished models for the enemies (`notes/people.md`)
 - [ ] T-541 New menu, full screen, sound without a click — the chosen building with the player behind the menu, settings in blocks, full screen and sound with the first press; open until the owner has tried it with a real pad in their browser (`notes/menu.md`)
 - [ ] T-544 Footsteps — the player and the enemies, five floors, heard 20 m away as in Counter-Strike, silent when slow, crouched or aiming; open until the owner has heard them (loudness: `tread` in `js/audio.js`, reach: `STEP` in `js/steps.js`, `notes/sound.md`)
-- [ ] T-545 Two players on one map — step 1 is in: a link from the menu, both see and hear each other on an empty site; the owner has tried it from Thailand to Ukraine, the delay is fine; open: the Ultra level on the friend's card, then step 2: common enemies, damage, items, doors, knockdowns (`notes/together.md`)
+- [ ] T-545 Two players on one map — step 1 is in: both see and hear each other on an empty site; the owner has tried it from Thailand to Ukraine, the delay is fine; open: the Ultra level on the friend's card, then step 2: common enemies, damage, items, doors, knockdowns (`notes/together.md`)
 - [ ] T-547 Weapons: Stitcher weaker far away, Il Toro and Ferro — four guns, two are chosen in the menu; crouching is a little more exact; open until the owner has played and heard them (cones and fall-off are our estimates: `notes/weapons.md`)
+- [ ] T-549 Shooting range — bots that stand still and an obstacle course, alone or with a friend, are in; also Il Toro and the Stitcher scatter less, the Ferro loads faster; open until the owner has played it (`js/core/proving.js`, `notes/proving.md`)
+- [ ] T-550 Snap hook as in ARC Raiders — in the wheel, RT launches, LT lets go, also for the second player; open until the owner has played it, then tune speed, range and charge (`js/core/rope.js`, `notes/hook.md`)
+- [ ] T-551 Lobby for two — a one-time password in place of links, map and rules (friendly fire and more) for both, also during a run, a console; open until the owner has played it with the friend over the internet (`js/core/room.js`, `notes/together.md`)
 
 ## Next
 

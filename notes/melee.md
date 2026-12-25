@@ -7,7 +7,16 @@ The owner: “put the gun away completely”, run without it, and a melee, “bu
   would come up (.25 s) does it matter that the button is still down. Held for `stow` (.42 s) the same gun goes on the back; let go in between, the swap goes on.
 - Aim, fire, reload or a press of swap bring the same gun back, the shot waits `unstow` (.38 s). Healing, grenades and the baton leave it there. A knockdown puts it into the hands.
 - `P.bare`: jog and sprint are 1.12 times as fast (`bare` in `FEEL`; ours, ARC Raiders was not measured). Aimed and crouched speeds stay.
-- The picture: over the shoulder, never through the chest; the hand goes along and lets go there. `sling` in `js/skins.js` is how far behind the chest it lies (the Scavenger has a pack).
+- The picture: a long gun goes over the shoulder, never through the chest, the pistol to the right hip; the hand goes along and lets go there. `sling` in `js/skins.js` is how far behind the chest a gun lies (the Scavenger has a pack), `hip` how far to the side the pistol.
+
+### Both guns on the body (2026-12-25)
+The owner: “both guns always on the character, and they really take them off themselves”. Only a picture: a swap takes as long as before, and nobody is hit differently.
+- `stowed()` in `figure.js` has the places: the pistol at the right hip, a long gun across the back, of two long ones the second across the first. The second gun is drawn with two bones of its own (`BONE.spare`, `uOn` in the shader), and it is `P.other`; enemies have none. The other player's comes over the line (`other` in `mate.js`), so both sides need the same version (`VERSION` in `together.js`).
+- A swap (`stowing()`, `STOW`): the old gun is on the body after .22 s, the new one leaves it .27 s before the end. Always the right hand does it, also when the gun is carried on the left.
+- Between the two the hand goes past the ribs, not behind the back, and `wrist()` never lets it bend more than 60°: the owner saw at once a hand that stuck out of the forearm at a right angle.
+- The hand must not come near the shoulder: the elbow of a folded arm whips round (30 m/s). Hence the wide arc over the shoulder, and `steady()`, which limits how fast the elbow turns.
+- The short cape does not follow an arm that is raised (`raised` in `cape.js`), else it flew over the head.
+- To look at: “Swap guns” and “Slow” on http://127.0.0.1:8819/people/gaits.html.
 
 ## The shock baton
 - `js/core/melee.js` has the numbers and whom a blow meets, `blow()` in `player.js` its clock, `clubbed()` in `js/modes/fight.js` what it does, `BLOWS` in `figure.js` the motion, `js/baton.js` the picture. Button RB (`melee`), D-pad left is still free.

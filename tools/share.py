@@ -4,8 +4,9 @@
   python3 tools/share.py [--port 8819]     Ctrl+C closes it again
 
 It starts a quick tunnel of Cloudflare (`cloudflared`, no account, a new random address every time) to the
-server of the game, which gives out only the files of the page (`SERVED` in serve.py). While it runs, "Play
-together" in the menu makes links with that address. The game itself goes from browser to browser.
+server of the game, which gives out only the files of the page (`SERVED` in serve.py). While it runs, the
+lobby shows that address with its password: the friend opens it and types the password, as often as you like
+with the same address. The game itself goes from browser to browser.
 """
 from __future__ import annotations
 
@@ -47,7 +48,7 @@ def main(argv=None) -> int:
             if not open_now and (found := ADDRESS.search(line)):
                 open_now = True
                 SHARE.write_text(f"{os.getpid()} {found[0]}\n")
-                print(f"Open to the outside: {found[0]}\nIn the game: Play together, then send the link. Ctrl+C closes it.", flush=True)
+                print(f"Open to the outside: {found[0]}\nSend this address to your friend once. Then, in the game: Play with a friend, and tell them the password. Ctrl+C closes it.", flush=True)
         print(f"cloudflared has stopped: {last}", file=sys.stderr)
         return 1
     except KeyboardInterrupt:

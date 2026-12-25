@@ -77,7 +77,7 @@ The owner: as in ARC Raiders, one hand when there has been no shooting for a whi
 - Only a picture: the first shot is as quick and goes to the same place as ever. Fired out of the hanging hand, the gun is up with the same frame (`shot` in `js/scene.js`); aiming brings it up in about .2 s.
 - In the drills it stays up while the reticle is on a target; not in the buildings, where that would tell of somebody unseen.
 
-- In a walk it hangs close to the body, the barrel down beside the leg (`near` in `LADEN`; owner, 2026-12-25: running it is right far away, walking it has to be closer). It goes over between 1.6 and 2.6 m/s; crouched it is held out as before, else it would be in the knee.
+- In a walk it hangs close to the body, the barrel down beside the leg (`near` in `LADEN`; owner, 2026-12-25: running it is right far away, walking it has to be closer). It goes over between 1.6 and 2.6 m/s; crouched too it hangs close now (`low`; the owner, the same day: “crouched the pistol is too far to the side”), .39 m from the middle at its muzzle, clear of knee and floor.
 
 ## The men's gait (2026-12-25)
 The owner wanted one of their own for the men: the Scavenger and Andromeda (`STRIDE` in `js/moves.js`); the women keep the trot, the enemies their `MARCH`.
@@ -99,6 +99,17 @@ Only the picture: hit shapes, aim and what enemies hear are the same, speeds too
 - The coat: crouched it folds up near the floor and no longer stands out as a bell; on the way down a stair the back of it is lifted by the leg behind, at most .85 (`HIGH`).
 - Enemies fired with hanging arms for 4 s after every hit, about a third of all their shots, since the gun can go on the back (T-543): `Foe` had a field `bare` of its own, seconds, and `figure()` read it as “the gun is on the back”. It is `exposed` now. `figure()` draws the player, the other player and enemies alike: a new field of `Foe` must not have a name that it reads (`P.…` in `js/figure.js`).
 - Some enemies were invisible and fired (2026-12-25 build and before, since T-529): the sheet of bones had room for 16 people, `take` cut the list there, and a run has up to 25 enemies alive at once, plus the player and the dying. The sheet grows now (`room` in `js/people.js`), nobody is cut. The same for the capsules in the mirrors on the floor (`LIMBS`, 256 → 1024, 17 a person). No cost seen: 1080p on the Institute, 60 frames a second before and after. Test: “nobody is left out …” in `tests/light.test.mjs`.
+
+## Falling (2026-12-25)
+The owner's wish: a fall by physics, “a step or two the way they are going, then down”. Before, whoever was shot down went on their knees and sank through the floor.
+- `js/fall.js`, only a picture: the game still takes an enemy out after 0.7 s and the player still lies 1.5 s; nobody is held up or shielded by a body. It holds for the enemies, the player and the other player.
+- 24 balls joined by lengths, in steps of 1/240 s, against the floors, boxes and stairs of the place. For about 0.7 s `figure()` walks a ghost of the person on and springs pull the balls after it, weaker and weaker from the head downwards; the gun leaves the hand after about half of that; then only weight, floor and walls are left.
+- Whoever stood still staggers away from the shot. A head shot leaves about one step, somebody crouched just slumps, a frag throws (`throws` in `LIES`, `scene.js`). In the air, in a roll, on the way up something there are no steps.
+- The joints of a loose body (2026-12-25, after the video “Improving ragdolls forever” by Lincoln Margison, youtube yY6vck8SuCY; the owner's choice, the living are left alone): a joint brakes in the last 10 cm before its limit instead of stopping dead; a weak pull leads back to the relaxed posture NASA measured (`RELAXED`), far too weak to lift a limb; an upper arm does not go up over the head; a frag throws arms and legs on top of the body, the arms with it, the legs against it, every limb by another amount. All in `JOINT`.
+- Two faults of the first version went with it: an elbow somebody fell on used to jump round within one picture (20 to 30 cm, about one fall in twelve), now it goes round (`turn`), and floor and lengths cannot make a part faster than the body already was.
+- Bodies lie 20 s, at most six at once, then fade; when the player gets up again all are gone, because the area begins anew. They carry no highlight, so the living and the dead are never mixed up.
+- Numbers: `FALL`, `JOINT`, `SPRING` and `LINKS`. Cost: the simulation alone takes about 0.13 to 0.14 ms a frame, 0.01 of it for the joints, for a body that still moves (in Node, an estimate; frames in the game were not measured), nothing for one at rest, besides drawing it.
+- To look at: `node tools/strip.mjs OUT.png factory/hall kill=1 fire=0 near=5 go=2.8,0 step=100 n=17` (`head=1`, `low=1`, `frag=0.8` a frag did it, `die=1` for the player); open floor: `quay/hall`. Tests: `tests/fall.test.mjs`, which lets one fall at every hiding place of every site.
 
 ## Out of what they climb (2026-12-25)
 Nothing of a person is drawn inside the crate, stack, floor or rail of a vault or a climb. Two steps, for every move and skin, no numbers per move:

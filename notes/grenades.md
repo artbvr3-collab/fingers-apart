@@ -3,7 +3,7 @@
 Owner's wish (2026-12-23): variety in the run, after the item wheel of ARC Raiders. Only the player throws.
 
 ## Hands
-- The wheel (hold LB) has six places: bandage, medkit, stim, shield, frag, smoke. Heals keep their directions; a tap on LB
+- The wheel (hold LB) has seven places: bandage, medkit, stim, shield, frag, smoke, snap hook. Heals keep their directions; a tap on LB
   still uses the last heal at once.
 - D-pad up takes the last grenade into the hand, again (or swap) puts it away; reload puts it away and reloads. The arc
   shows as soon as it is in the hand. Hold RT: the arm goes back; let go: it flies. No cooking: the 3 s begin when it leaves the hand. A pause never throws.

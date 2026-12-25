@@ -42,13 +42,14 @@
    live capsule/coat overlap highlights (red markers), and Jump-to-worst frame.
    URL: ?move=climb&view=side&skin=detective&speed=0.25&box=ghost&sun=cam&focus=hips */
 import { Scene } from './js/scene.js';
-import { Player } from './js/core/player.js';
+import { Player, FEEL } from './js/core/player.js';
 import { setLevel } from './js/core/world.js';
 import { figure } from './js/figure.js';
 import { SKINS } from './js/skins.js';
 import { BONE, REST } from './js/bones.js';
 import { DAY } from './js/gl.js';
 
+FEEL.railFloor = 9;   // “High rail”: in the game she takes no hold there, here it can still be seen
 const H = 1 / 240, FPS = 120, HEM = .52, BAR = .06, $ = id => document.getElementById(id), canvas = $('view'), scene = new Scene(canvas), q = new URLSearchParams(location.search);
 const box = (kind, z0, z1, y0, y1, more = {}) => ({ kind, x0: -2, x1: 2, z0, z1, y0, y1, ...more }), rail = (z, floor) => box('rail', z - .04, z + .04, floor, floor + 1.1, { thin: true });
 const MOVES = {
@@ -171,7 +172,7 @@ function shoot() {
     if (P.state !== 'run' && begun === null) begun = i;
     if (begun !== null && end === null && P.state === 'run') end = i;
     if (i % 2 === 0) {
-      figure(P, { ...P.p }, 2 * H, Object.assign(pose, { manner: worn.manner, sling: worn.sling, caped: worn.cape }));
+      figure(P, { ...P.p }, 2 * H, Object.assign(pose, { manner: worn.manner, sling: worn.sling, hip: worn.hip, caped: worn.cape }));
       if (begun !== null ? true : done || P.p.z < M.press + .9) {
         const B = pose.bones.slice(), rough = pose.rough?.map(r => r && { ...r, a: r.a.slice(), b: r.b.slice() }) || [];
         const coat = pose.caped ? [] : BONE.coat.map((cb, idx) => { const r = REST.coat[idx]; return [atBone(B, cb, r.o), atBone(B, cb, [r.o[0], r.o[1] - HEM, r.o[2]])]; });

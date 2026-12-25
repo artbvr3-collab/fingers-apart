@@ -14,6 +14,8 @@ import { siteOf } from '../core/sites.js';
 import { ITEMS, FRAG, SMOKE } from '../core/heal.js';
 import { lerp, rng } from '../core/util.js';
 import { Nades } from '../core/nades.js';
+import { Hook } from '../core/hook.js';
+import { SNAP } from '../core/rope.js';
 import { cast, clear } from '../core/world.js';
 
 const OPEN = .45, HEARD = [16, 9], SEARCHED = .6, LOST = 7, COME = 20, SPARE = 8, PUSH = 6, HINT = 8;   // seconds a gate takes; metres a shot is heard in the same area and in another one; share of the hiding places of a quiet area; seconds without a contact until `way` shows the last ones, until they come; metres another area must be nearer to become the next; seconds in an area before a pusher comes by itself, and between two such hints
@@ -22,7 +24,7 @@ const QUIET = [1, 2], LOOT = { quiet: [2, 3], other: .75, nade: .25 }, APART = 7
 export class Site extends Fight {
   constructor(eng, o) {
     super(eng, o); const plan = this.plan = siteOf(o?.place) || siteOf('factory'), level = this.level = site(plan, this.rand); eng.player.p = { ...plan.start }; eng.enter(level);
-    Object.assign(this, { nav: new Floors(level), cleared: 0, final: null, way: null, look: 0, idle: 0, inside: 0, next: null, nades: new Nades(eng, this.heal), blasted: 0 }); this.nades.blast = (at, n) => this.blast(at, n); this.fill(); this.crew = new Crew(level, this.nav, this.rand); this.people([]); this.save();
+    Object.assign(this, { nav: new Floors(level), cleared: 0, final: null, way: null, look: 0, idle: 0, inside: 0, next: null, nades: new Nades(eng, this.heal), hook: new Hook(eng, this.heal), blasted: 0 }); this.hook.noise = () => this.near(SNAP.noise); this.nades.blast = (at, n) => this.blast(at, n); this.fill(); this.crew = new Crew(level, this.nav, this.rand); this.people([]); this.save();
   }
   get items() { return ITEMS.length; }
   get loot() { return this.level.loot; }
@@ -52,7 +54,7 @@ export class Site extends Fight {
     const live = super.step(h, pressed), { eng, level } = this, P = eng.player;
     for (const g of level.gates) if (g.open ? g.k < 1 : g.k > 0) { const was = g.k; g.k = g.open ? Math.min(1, g.k + h / OPEN) : Math.max(0, g.k - h / OPEN); if ((was < .6) !== (g.k < .6)) { close(level); this.nav.gates(); } }
     if (this.t < 0) { P.ammo = GUNS.map(w => w.mag); P.reloads = P.quicks = 0; if ((this.look -= h) < 0) { this.look = .2; this.lead(); } return; }
-    if (!live) return; level.gates.find(g => g.id === 'start').open = true; this.heal.step(h, pressed, eng.input); this.nades.step(h, pressed, eng.input); if (P.down <= 0) this.collect();
+    if (!live) return; level.gates.find(g => g.id === 'start').open = true; this.heal.step(h, pressed, eng.input); this.nades.step(h, pressed, eng.input); this.hook.step(h, pressed, eng.input); if (P.down <= 0) this.collect();
     this.fly(h); if (this.fallen && P.down <= 0) this.again();
     this.crew.step(h, P, eng.foes, this.foe); this.act(h, { nav: this.nav, crew: this.crew, spots: [], frags: this.nades.live.filter(n => n.i === FRAG), clouds: level.clouds }); this.progress(h);
   }
@@ -94,7 +96,7 @@ export class Site extends Fight {
   }
   /* on the feet again at the nearest place that is out of sight */
   again() {
-    this.fallen = false; const { eng, level, nav } = this, { p } = eng.player, by = this.final ? null : this.killer?.zone; this.shots = []; this.nades.clear();
+    this.fallen = false; const { eng, level, nav } = this, { p } = eng.player, by = this.final ? null : this.killer?.zone; this.shots = []; this.nades.clear(); this.hook.clear();
     for (const c of this.final || level.zones.filter(z => z === by || z.id === this.at(p)).flatMap(z => z.cast)) c.gone = false;
     this.people([]); this.loot.forEach((l, i) => { l.taken = this.saved.loot[i]; });
     const from = { ...p }, at = this.checkpoint(from); this.stand({ ...at }, 0); this.idle = this.inside = 0; this.lead(); const w = this.way; if (w?.to) eng.face(Math.atan2(w.x - at.x, at.z - w.z)); else { const q = nav.ahead(nav.field(from.x, from.z, from.y), at.x, at.z, at.y); if (q) eng.face(Math.atan2(q.x - at.x, at.z - q.z)); }
@@ -112,12 +114,14 @@ export class Site extends Fight {
   /* A frag has gone off. Returns how many enemies it hit. Walls, floors and crates protect, glass does not, as with bullets. It is not a shot: hits and misses stay what they were. */
   blast(at) {
     const { eng } = this, P = eng.player; if (this.t < 0 || this.over) return;
-    let hits = 0; for (const e of eng.foes) if (e.dead <= 0) { const n = this.dealt(at, e.p, lerp(TALL, 1.1, e.low)); if (!n) continue; e.hit(); if (wound(e, n).broke) eng.emit('crack', { at: { ...e.p } }); hits++; if (e.hp <= 0) this.fell(e); }
+    let hits = 0; for (const e of eng.foes) if (e.dead <= 0 && !e.mate) { const n = this.dealt(at, e.p, lerp(TALL, 1.1, e.low)); if (!n) continue; e.hit(); if (wound(e, n).broke) eng.emit('crack', { at: { ...e.p } }); hits++; if (e.hp <= 0) this.fell(e); }
     if (P.down <= 0) { const n = spare(P, this.dealt(at, P.p, P.tall) * BLAST.own); if (n > 0) this.wound(n, { x: at.x, z: at.z, vx: 0, vz: 0, by: null }); }
     this.alarm(at); this.blasted += hits; return hits;
   }
   /* a shot is heard near by, not in the whole building, and by whoever it was meant for */
   alarm(p = this.eng.player.p) { const here = this.at(p); for (const f of this.eng.foes) if (f.dead <= 0 && (p === this.eng.player.p && f === this.eng.enemy || Math.hypot(f.p.x - p.x, (f.p.y - p.y) * 1.5, f.p.z - p.z) < HEARD[+((this.crew.roams(f) ? this.at(f.p) : f.zone.id) !== here)])) f.hear(p, false, true); }
+  /* a sound that is no shot: only who is so near hears it */
+  near(far) { const { p } = this.eng.player; for (const f of this.eng.foes) if (f.dead <= 0 && Math.hypot(f.p.x - p.x, f.p.y - p.y, f.p.z - p.z) < far) f.hear?.(p); }
   get score() { return this.final ? 'All clear, get out' : `${this.cleared} of ${this.level.zones.length} areas clear`; }
   result() { return { ...super.result(), place: this.plan.id, thrown: this.nades.thrown, blasted: this.blasted, rooms: this.cleared, of: this.level.zones.length }; }
 }

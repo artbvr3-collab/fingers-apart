@@ -2,7 +2,8 @@
    them, against the real boxes; every kind of move, every skin, both shoulders. And how little is left to the shader: the pose alone has to be nearly out of it. No Chrome.
    SHOW=1: how deep each move is, in the pose and as drawn */
 import test from 'node:test'; import assert from 'node:assert/strict'; import { readFileSync } from 'node:fs';
-import { Player } from '../js/core/player.js'; import { setLevel } from '../js/core/world.js'; import { figure } from '../js/figure.js'; import { SKINS, wear } from '../js/skins.js'; import { FLOATS } from '../js/sculpt.js'; import { packed, pressed, BOXES } from '../js/clear.js'; import { VERT, ROW } from '../js/glsl-people.js'; import { BONE, BONES } from '../js/bones.js'; import { hung } from '../js/cloth.js';
+import { Player, FEEL } from '../js/core/player.js'; import { setLevel } from '../js/core/world.js'; import { figure } from '../js/figure.js'; import { SKINS, wear } from '../js/skins.js'; import { FLOATS } from '../js/sculpt.js'; import { packed, pressed, BOXES } from '../js/clear.js'; import { VERT, ROW } from '../js/glsl-people.js'; import { BONE, BONES } from '../js/bones.js'; import { hung } from '../js/cloth.js';
+FEEL.railFloor = 9;   // also check high rails on a floor above
 
 const H = 1 / 240, EACH = 6, box = (z0, z1, y0, y1, more = {}) => ({ kind: 'crate', x0: -3, x1: 3, z0, z1, y0, y1, ...more }), rail = (y0, more = {}) => box(-.08, 0, y0, y0 + 1.1, { kind: 'rail', thin: true, ...more });
 const deck = y => [box(-6, 0, 0, y, { kind: 'deck' }), rail(y)], MOVES = {};

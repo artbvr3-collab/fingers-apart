@@ -4,18 +4,21 @@ import { SETTINGS, BLOCKS, UNIT } from './core/settings.js';
 import { ACTIONS, ACTION_NAME, bindingName, pressName, buttonName, pressure, assign, Capture, pushedAxis } from './core/bindings.js';
 import { makeReticle, drawReticle, conePixels } from './reticle.js';
 import { PLACES } from './core/plans.js';
-import { SITES, siteOf } from './core/sites.js';
+import { SITES, RANGES, siteOf } from './core/sites.js';
+import { MAPS, RULES } from './core/room.js';
 import { KIT } from './modes/balls.js';
 import { deadzone, curve } from './core/stick.js';
 import { taxTable, MIN_PRESSES } from './core/tax.js';
 import { audible } from './audio.js';
 import { isFull, canFull, setFull } from './full.js';
-import { TROUBLE } from './together.js';
+import { TROUBLE, spaced } from './together.js';
+import { enter } from './net.js';
 
 export const MODE_NAME = { balls: 'Balls', turn: 'Turnaround', circuit: 'Circuit', range: 'Near and far', rooms: 'Rooms', track: 'Target and commands', duel: 'Duel on the move', hold: 'Pure tracking', precise: 'Precise shot', dodge: 'Dodging' };
 const TAXED = new Set(['track', 'duel', 'dodge']);   // where presses are part of the job
 const SHOT = new Set(['balls', 'turn', 'circuit', 'range']);   // balls for two guns
 const root = document.getElementById('ui');
+export const HERE = ['127.0.0.1', 'localhost', '[::1]'].includes(location.hostname);   // on the computer the server runs on; a friend comes from outside
 export function h(tag, props = {}, ...kids) {
   const [name, ...cls] = tag.split('.'), e = document.createElement(name || 'div'); if (cls.length) e.className = cls.join(' ');
   for (const [k, v] of Object.entries(props)) { if (v === undefined || v === false) continue; if (k.startsWith('on')) e.addEventListener(k.slice(2), v); else if (k in e && k !== 'list') e[k] = v; else e.setAttribute(k, v); }
@@ -50,6 +53,7 @@ export class UI {
       const e = document.activeElement, range = e?.type === 'range';
       if (k === 'ok') { if (at >= 0 && !range) { e.click(); return; } } else if (k === 'back') { this.back?.(); return; }
       else if ((k === 'left' || k === 'right') && range) { k === 'left' ? e.stepDown() : e.stepUp(); e.dispatchEvent(new Event('input')); }
+      else if ((k === 'up' || k === 'down') && e?.turn) e.turn(k === 'up' ? 1 : -1);
       else if (k === 'prev' || k === 'next' || (k === 'left' || k === 'right') && e?.role === 'tab') { this.turn?.(k === 'prev' || k === 'left' ? -1 : 1, e?.role === 'tab'); return; }
       else if ((k === 'left' || k === 'right') && e?.type === 'checkbox') { if (e.checked !== (k === 'right')) e.click(); }
       else if (k !== 'menu') { const to = at < 0 ? all[0] : beside(all, e, k); to?.focus({ preventScroll: true }); (to?.closest('.row') || to)?.scrollIntoView({ block: 'nearest' }); }
@@ -63,10 +67,11 @@ export class UI {
     }; tick(); return { el, tick };
   }
 
-  /* one of a list: its name between two arrows. What another one of its kind (`other`) has already is stepped over. For the pad and the keyboard it is a slider without its track, the arrows are for the mouse */
+  /* one of a list: its name between two arrows. What another one of its kind (`other`) has already is stepped over. For the pad and the keyboard it is a slider without its track, the arrows are for the mouse.
+     get, set: where the number is kept, if not in the settings; the row then has show(), for a number somebody else has changed */
   pick(d) {
-    const { app } = this, inp = h('input', { type: 'range', min: d.min, max: d.max, step: 1, value: app.settings[d.id], oninput: () => { const was = app.settings[d.id]; let v = +inp.value; if (d.other && v === app.settings[d.other]) { v += Math.sign(v - was); if (v < d.min || v > d.max) v = was; } inp.value = app.settings[d.id] = v; app.changed(); show(); } }), out = h('output'), turn = by => h('button', { type: 'button', tabIndex: -1, 'aria-label': by < 0 ? 'Previous' : 'Next', onclick: () => { by < 0 ? inp.stepDown() : inp.stepUp(); inp.dispatchEvent(new Event('input')); inp.focus(); } }, by < 0 ? '‹' : '›'), prev = turn(-1), next = turn(1), show = () => { const v = app.settings[d.id]; out.textContent = d.show(v); inp.setAttribute('aria-valuetext', d.show(v)); prev.disabled = v <= d.min; next.disabled = v >= d.max; };
-    show(); return h('label.row.pick', {}, h('span', {}, d.name), h('.', {}, prev, inp, out, next));
+    const { app } = this, get = d.get || (() => app.settings[d.id]), set = d.set || (v => { app.settings[d.id] = v; app.changed(); }), inp = h('input', { type: 'range', min: d.min, max: d.max, step: 1, value: get(), oninput: () => { const was = get(); let v = +inp.value; if (d.other && v === app.settings[d.other]) { v += Math.sign(v - was); if (v < d.min || v > d.max) v = was; } inp.value = v; set(v); show(); } }), out = h('output'), turn = by => h('button', { type: 'button', tabIndex: -1, 'aria-label': by < 0 ? 'Previous' : 'Next', onclick: () => { by < 0 ? inp.stepDown() : inp.stepUp(); inp.dispatchEvent(new Event('input')); inp.focus(); } }, by < 0 ? '‹' : '›'), prev = turn(-1), next = turn(1), show = () => { const v = get(), off = !!d.off?.(); inp.value = v; inp.disabled = off; row.classList.toggle('off', off); out.textContent = d.show(v); inp.setAttribute('aria-valuetext', d.show(v)); prev.disabled = off || v <= d.min; next.disabled = off || v >= d.max; };
+    const row = h('label.row.pick', {}, h('span', {}, d.name), h('.', {}, prev, inp, out, next)); show(); return Object.assign(row, { show });
   }
   menu() {
     const { app } = this, pad = this.padLine(), item = (title, go, text) => h(text ? 'button.go' : 'button.go.small', { type: 'button', onclick: go }, h('b', {}, title), text && h('span', {}, text)), row = (cls, label, ...kids) => h(`.list.across${cls}`, { role: 'group', 'aria-label': label }, kids.flat());
@@ -74,18 +79,43 @@ export class UI {
     const first = !store.checked && item('Gamepad check', () => this.check(), 'Start here: is the gamepad detected, does every button work'), wide = canFull() && item('', () => { const on = !isFull(); app.settings.full = app.wasFull = on; store.save(); setFull(on, true); }), name = () => { const t = isFull() ? 'Leave full screen' : 'Full screen'; if (wide && wide.firstChild.textContent !== t) wide.firstChild.textContent = t; };
     const d = SETTINGS.find(q => q.id === 'level'), out = h('output', {}, d.show(app.settings.level)), level = h('label.row', {}, h('span', {}, 'Difficulty'), h('input', { type: 'range', min: d.min, max: d.max, step: d.step, value: app.settings.level, oninput: e => { app.settings.level = +e.target.value; app.changed(); out.textContent = d.show(app.settings.level); } }), out);
     mark(); name();
-    this.show('menu', h('section.sign.menu', {}, h('h1', {}, 'Fingers apart'), first, h('.', {}, h('.maps', {}, maps), about), h('.list', {}, h('button.go.small', { type: 'button', onclick: () => app.meet(null, true) }, h('b', {}, 'One against one'), h('em', {}, 'with a friend, first to 10')), h('button.go.small', { type: 'button', onclick: () => app.meet() }, h('b', {}, 'Look around together'), h('em', {}, 'with a friend, no enemies yet')), level, ...['gun1', 'gun2', 'skin'].map(id => this.pick(SETTINGS.find(q => q.id === id)))),
+    this.show('menu', h('section.sign.menu', {}, h('h1', {}, 'Fingers apart'), first, h('.', {}, h('.maps', {}, maps), about), h('.list', {}, h('button.go.small', { type: 'button', onclick: () => this.friend() }, h('b', {}, 'Play with a friend'), h('em', {}, 'a lobby for two, all maps')), h('button.go.small', { type: 'button', onclick: () => app.start('rooms', RANGES[0].id) }, h('b', {}, 'Shooting range')), level, ...['gun1', 'gun2', 'skin'].map(id => this.pick(SETTINGS.find(q => q.id === id)))),
       h('.', {}, row('.drills', 'Balls and other drills', ['balls', 'turn', 'circuit', 'range'].map(m => item(MODE_NAME[m], () => app.start(m))), item('Other modes', () => this.others())), app.old && row('.places', 'Eight rooms in a row, in one building', item(MODE_NAME.rooms, () => app.start('rooms', 'any')), PLACES.map(p => item(p.name, () => app.start('rooms', p.id)))),
         row('.foot', 'Everything else', item('Settings', () => this.settings()), item('Warm-up', () => app.start('free')), store.checked && item('Gamepad check', () => this.check()), store.runs.length > 0 && item('Past results', () => this.history()), wide)), pad.el), { tick: dt => { pad.tick(dt); name(); }, focus: first || maps[SITES.findIndex(s => s.id === app.pick)] || maps[0] });
   }
-  /* two players: the host gets a link to send, the guest waits until both are there. main.js starts the run */
-  together(mates) {
-    const { app } = this, pad = this.padLine(), { host } = mates, line = h('p.lead', { role: 'status' }), note = h('p.lead', {}), link = h('input.link', { type: 'text', readOnly: true, 'aria-label': 'Link for your friend', onfocus: () => link.select() }), copy = btn('Copy the link', async () => { try { await navigator.clipboard.writeText(link.value); copy.textContent = 'Copied'; } catch { link.focus(); copy.textContent = 'Copy it by hand'; } setTimeout(() => { copy.textContent = 'Copy the link'; }, 1500); }), out = btn(host ? 'Cancel' : 'Main menu', () => app.quit(), true);
+  /* two players: into the lobby of a friend with its password, or open one. The digits: typed, pasted, or turned with up and down on the pad */
+  friend(note = '') {
+    const { app } = this, pad = this.padLine(), said = h('p.lead', { role: 'status' }, note), own = h('button.go', { type: 'button', onclick: () => app.meet({ role: 'host' }) }, h('b', {}, 'Open a lobby'), h('span', {}, 'You get a password to tell your friend')); let busy = false;
+    const digits = Array.from({ length: 6 }, (_, i) => { const b = h('button.digit', { type: 'button', onclick: () => (digits[i + 1] || join).focus() }, '–'), put = v => { b.textContent = v; b.setAttribute('aria-label', `Digit ${i + 1}: ${v}`); }; put('–'); return Object.assign(b, { put, turn: by => put(`${b.textContent === '–' ? by > 0 ? 0 : 9 : (+b.textContent + by + 10) % 10}`) }); }), word = () => digits.map(b => b.textContent).join('');
+    const join = btn('Join', async () => {
+      if (busy) return; if (!/^\d{6}$/.test(word())) { said.textContent = 'The password has six digits'; digits.find(b => b.textContent === '–')?.focus(); return; } busy = true; said.textContent = 'Looking for the lobby…'; const { code, why } = await enter(word()); busy = false; if (this.name !== 'friend' || !said.isConnected) return; if (code) { app.meet({ role: 'guest', code }); return; }
+      said.textContent = { wrong: 'No lobby has this password. Each one works only once: ask your friend for the one they see now', often: 'Too many wrong passwords. Wait a minute and try again', server: 'The server of the game does not answer. Try again' }[why]; if (why === 'wrong') { digits.forEach(b => b.put('–')); digits[0].focus(); }
+    });
+    const type = (i, text) => { const all = text.replace(/\D/g, ''); for (const c of all) digits[i++]?.put(c); (digits[i] || join).focus(); if (all && i >= 6) join.click(); }, box = h('.digits', { role: 'group', 'aria-label': 'Password' }, digits, join);
+    box.addEventListener('keydown', e => { const i = digits.indexOf(document.activeElement); if (i < 0 && e.key !== 'Backspace' || e.metaKey || e.ctrlKey) return; if (/^\d$/.test(e.key)) { e.preventDefault(); type(i, e.key); } else if (e.key === 'Backspace') { const at = i < 0 ? 5 : digits[i].textContent === '–' ? Math.max(0, i - 1) : i; digits[at].put('–'); digits[at].focus(); } });
+    const el = h('section.sign.side', {}, h('h2', {}, 'Play with a friend'), h('.', {}, h('h3', {}, 'Your friend has a lobby'), h('p.lead', {}, 'Type the password they tell you.')), box, said, h('.list', {}, own), pad.el, h('.bar', {}, btn('Main menu', () => this.menu(), true)));
+    el.addEventListener('paste', e => { e.preventDefault(); const text = e.clipboardData.getData('text').replace(/\D/g, ''); if (text) type(0, text); }); this.show('friend', el, { tick: pad.tick, back: () => this.menu(), focus: HERE ? own : digits[0] });
+  }
+  /* what both have agreed on, and may change at any time: before a run, and during one from the pause (`inGame`). The other one changes the same things meanwhile, so everything is read anew when the room is another one */
+  lobby(mates, inGame = false) {
+    const { app } = this, pad = this.padLine(), { host } = mates, inside = () => this.lobby(mates, inGame), local = HERE;
+    /* who is here */
+    const line = h('p.pad', { role: 'status' }), note = h('p.lead', {}), pass = h('b'), where = h('span'), copy = btn('Copy both', async () => { let t = 'Copied'; try { await navigator.clipboard.writeText(`${where.textContent} password ${mates.pass}`); } catch { t = 'Copy it by hand'; } copy.textContent = t; setTimeout(() => { copy.textContent = 'Copy both'; }, 1500); }, true), invite = h('.invite', {}, h('span', {}, 'Your friend opens'), where, h('span', {}, 'and types'), pass, copy); where.className = 'where'; where.textContent = location.origin;
     /* on this very computer the page has an address nobody else can open: tools/share.py gives it another one */
-    let asked = 0; const local = ['127.0.0.1', 'localhost', '[::1]'].includes(location.hostname), put = base => { const url = `${base}/?join=${mates.code}`; if (link.value !== url) link.value = url; }, address = async () => { try { const { url } = await (await fetch('/net')).json(); put(url || location.origin); note.textContent = url ? '' : 'This link works only on this computer. To let a friend in from outside, run “python3 tools/share.py” in the folder of the game and leave it running: the link changes by itself.'; } catch { put(location.origin); } }; put(location.origin);
-    this.show('together', h('section.sign.side', {}, h('h2', {}, 'Play with a friend'), host && h('p.lead', {}, `${siteOf(mates.place).arena ? 'One against one, on the ' : ''}${siteOf(mates.place).name}. Send the link to your friend, a gamepad is needed on both sides. It starts by itself as soon as both are there.`), host && link, line, host && note, pad.el, h('.bar', {}, host && copy, out)), { back: () => app.quit(), focus: host ? copy : out, tick: dt => {
-      pad.tick(dt); if (host && local && (asked -= dt) <= 0) { asked = 3; address(); } const said = mates.said && !(host && mates.said === 'nobody') ? host && mates.said === 'server' ? 'The server of the game does not answer. Trying again…' : TROUBLE[mates.said] : mates.ready ? app.input.raw ? 'Here we go' : 'Both are here. Press any button on your gamepad' : host ? 'Waiting for your friend…' : 'Looking for your friend…'; if (line.textContent !== said) line.textContent = said;
-    } });
+    const address = async () => { try { const { url } = await (await fetch('/net')).json(); where.textContent = url || location.origin; note.textContent = url ? '' : 'This address works only on this computer. To let a friend in from outside, run “python3 tools/share.py” in the folder of the game and leave it running: the address here changes by itself.'; } catch { /* the line says so */ } };
+    /* what is played */
+    const about = h('p.lead', {}), hint = h('p.lead', {}), maps = MAPS.map(m => h('button.map', { type: 'button', onclick: () => mates.map(m.id) }, m.name)), go = btn('', () => mates.start());
+    const rows = RULES.map(r => { const get = () => mates.room.rules[r.id], off = () => !!r.fight && !mates.room.rules.ff; let row; if (r.list) row = this.pick({ name: r.name, min: 0, max: r.list.length - 1, get: () => r.list.indexOf(get()), set: i => mates.rule(r.id, r.list[i]), show: i => r.show(r.list[i]), off }); else { const inp = h('input', { type: 'checkbox', onchange: e => mates.rule(r.id, e.target.checked) }), out = h('output'); row = Object.assign(h('label.row', {}, h('span', {}, r.name), inp, out), { show: () => { inp.checked = get(); out.textContent = r.show(get()); } }); } row.addEventListener('focusin', () => { hint.textContent = r.hint; }); return row; });
+    const read = () => { const { place, run } = mates.room; MAPS.forEach((m, i) => { const on = m.id === place; maps[i].classList.toggle('picked', on); maps[i].setAttribute('aria-pressed', on); }); about.textContent = siteOf(place).arena ? 'Three lanes and a bridge, made for one against one' : siteOf(place).range ? siteOf(place).text : `${siteOf(place).text.replace(/, about .*|, six .*/, '')}, no enemies yet`; for (const r of rows) r.show(); go.textContent = !run ? 'Start' : run.place === place ? 'Start again' : `Go to ${siteOf(place).name}`; };
+    const mine = ['gun1', 'gun2', 'skin'].map(id => this.pick(SETTINGS.find(q => q.id === id))), leave = btn('Leave', () => app.quit(), true);
+    let seen = null, asked = 0; const tick = dt => {
+      pad.tick(dt); if (mates.room !== seen) { seen = mates.room; read(); } const alone = !mates.met, away = host && alone; invite.hidden = !away || !mates.pass; note.hidden = !away; if (away && local && (asked -= dt) <= 0) { asked = 3; address(); } const p = mates.pass && spaced(mates.pass); if (pass.textContent !== p) pass.textContent = p;
+      const why = mates.said && !(host && mates.said === 'nobody') ? host && mates.said === 'server' ? 'The server of the game does not answer. Trying again…' : TROUBLE[mates.said] : '', said = alone && !mates.left && why ? why : mates.missing || `Your friend is here${mates.ping ? `, ${mates.ping} ms there and back` : ''}. ${SETTINGS.find(q => q.id === 'skin').show(mates.mate.skin)}`; if (line.textContent !== said) line.textContent = said; line.classList.toggle('on', !alone);
+      go.disabled = !host && !mates.known; const wait = mates.room.run && !app.input.raw && !inGame; if (wait) line.textContent = 'The run is on. Press any button on your gamepad';
+    }; read();
+    this.show('lobby', h('section.sign.lobby', {}, h('.head', {}, h('h2', {}, inGame ? 'Map and rules' : 'Lobby'), line, invite, note), h('.halves', {}, h('.', {}, h('h3', {}, 'Map'), h('.maps', {}, maps), about, !inGame && h('.rows.mine', {}, h('h3', {}, 'You'), mine)), h('.', {}, h('h3', {}, 'Rules for both'), h('.rows', {}, rows), hint)), pad.el,
+      h('.bar', {}, go, inGame && btn('Back', () => app.paused(), true), !inGame && btn('Settings', () => this.settings(inside, true), true), btn('Console', () => app.console.toggle(true), true), !inGame && leave)), { tick, back: inGame ? () => app.paused() : null, focus: go });
+    tick(0);
   }
   others() {
     const { app } = this, lvl = m => store.last(m, 1).length ? `difficulty ${dec(store.levels[m] || 0)}` : '';
@@ -157,7 +187,7 @@ export class UI {
 
   pause(mode, why, duo = false) {
     const { app } = this, pad = this.padLine(), free = mode === 'free';
-    this.show('pause', h('section.sign.side', { style: 'margin:auto' }, h('h2', {}, 'Paused'), why && h('p.lead', {}, why), duo && h('p.lead', {}, 'Your partner plays on.'), pad.el, h('.list', {}, h('button.go', { type: 'button', onclick: () => app.resume() }, h('b', {}, 'Resume')), h('button.go', { type: 'button', onclick: () => this.settings(() => this.pause(mode, '', duo), true) }, h('b', {}, 'Settings')), !free && !duo && h('button.go', { type: 'button', onclick: () => app.start(mode) }, h('b', {}, 'Restart')), h('button.go', { type: 'button', onclick: () => app.quit() }, h('b', {}, 'Main menu'), !free && h('span', {}, duo ? 'You leave your partner' : 'This run won’t be saved')))), { tick: pad.tick, back: () => app.resume() });
+    this.show('pause', h('section.sign.side', { style: 'margin:auto' }, h('h2', {}, 'Paused'), why && h('p.lead', {}, why), duo && h('p.lead', {}, 'Your friend plays on.'), pad.el, h('.list', {}, h('button.go', { type: 'button', onclick: () => app.resume() }, h('b', {}, 'Resume')), duo && h('button.go', { type: 'button', onclick: () => this.lobby(app.mates, true) }, h('b', {}, 'Map and rules'), h('span', {}, 'For both of you, also the friendly fire')), h('button.go', { type: 'button', onclick: () => this.settings(() => this.pause(mode, '', duo), true) }, h('b', {}, 'Settings')), duo && h('button.go', { type: 'button', onclick: () => app.console.toggle(true) }, h('b', {}, 'Console'), h('span', {}, 'Also with the key above Tab, while you play')), duo && h('button.go', { type: 'button', onclick: () => app.mates.end() }, h('b', {}, 'Back to the lobby'), h('span', {}, 'Ends the run for both')), !free && !duo && h('button.go', { type: 'button', onclick: () => app.restart() }, h('b', {}, 'Restart')), h('button.go', { type: 'button', onclick: () => app.quit() }, h('b', {}, 'Main menu'), !free && h('span', {}, duo ? 'You leave your friend' : 'This run won’t be saved')))), { tick: pad.tick, back: () => app.resume() });
   }
 
   /* ---- results ---- */

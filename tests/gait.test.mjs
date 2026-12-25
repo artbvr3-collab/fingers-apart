@@ -3,11 +3,11 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Player, FEEL } from '../js/core/player.js';
 import { figure, GAIT } from '../js/figure.js';
-import { BONE, REST, HEAD } from '../js/bones.js';
+import { BONE, REST, HEAD, add } from '../js/bones.js';
 import { RAD } from '../js/core/util.js';
 import { TROT, MARCH, STRIDE } from '../js/moves.js';
 import { setLevel, stairAt } from '../js/core/world.js';
-import { SITES, ARENAS } from '../js/core/sites.js';
+import { SITES, ARENAS, RANGES } from '../js/core/sites.js';
 import { site } from '../js/core/site.js';
 import { GUNS } from '../js/core/combat.js';
 import { readFileSync } from 'node:fs';
@@ -126,7 +126,7 @@ test('onto a stair and off it again no foot jumps, and somebody can stand on one
   for (const yaw of [0, Math.PI / 2, Math.PI, -2.4]) for (const z of [-1, -1.13, -2.21]) { const r = climb(19, z, yaw, {}, null, 2); assert.ok(r.rest, `steps on the spot, looking ${yaw}`); assert.ok(r.sunk < .04 && r.over < .06, JSON.stringify(r)); }
 });
 test('the steps of the feet are those that are drawn, on every site', () => {
-  for (const plan of [...SITES, ...ARENAS]) { const l = site(plan); setLevel(l); try { const steps = l.solid.filter(b => b.kind === 'step'); assert.ok(steps.length); for (const b of steps) { const on = stairAt((b.x0 + b.x1) / 2, (b.z0 + b.z1) / 2, b.y1); assert.ok(on && Math.abs(on.y - b.y1) < .001, `${plan.id}: ${on?.y} against ${b.y1}`); } } finally { setLevel(null); } }
+  for (const plan of [...SITES, ...ARENAS, ...RANGES]) { const l = site(plan); setLevel(l); try { const steps = l.solid.filter(b => b.kind === 'step'); assert.ok(steps.length); for (const b of steps) { const on = stairAt((b.x0 + b.x1) / 2, (b.z0 + b.z1) / 2, b.y1); assert.ok(on && Math.abs(on.y - b.y1) < .001, `${plan.id}: ${on?.y} against ${b.y1}`); } } finally { setLevel(null); } }
 });
 test('on the way the pistol hangs heavy in one hand: arm down, out and back, the barrel after it, late when the body starts', () => {
   for (const side of [1, -1]) for (const press of [null, 'sprint']) {
@@ -162,4 +162,23 @@ test('a sprint is slower on stairs, there and nowhere else, without a jolt, and 
     const met = mid.flatMap(r => r.steps), far = met.slice(1).map((k, i) => Math.abs(k - met[i])); if (process.env.SHOW) console.log(text, met.join(' '), 'seconds on it', on.length * H); assert.ok(far.length >= 3 && far.every(n => n === 3), `${text}: ${met}`);
   }
   const jog = flight(true, null).filter(r => r.on); assert.ok(jog.every(r => Math.abs(r.v - FEEL.jog) < .05), 'a jog is as fast as ever'); const met = jog.slice(jog.length / 4 | 0).flatMap(r => r.steps); assert.ok(met.slice(1).every((k, i) => k - met[i] === 2), `jog: ${met}`);
+});
+/* the gun of the slots a and b: one in the hands, one on the body */
+const carrying = (a, b, side = 1) => { const w = walker(), P = w.P; Object.assign(P, { arms: GUNS, strict: true, ammo: GUNS.map(g => g.mag), slots: [a, b], weapon: a, side, shoulder: side }); w.pose.caped = true; w.pose.manner = STRIDE; return w; };
+test('both guns are always on the body: a swap puts one away and takes the other, by hand and without a jump', () => {
+  const pistol = 1, at = (w, b) => { const M = w.pose.bones; return place(M, b, [0, 0, 0]).map((v, i) => v - [w.pos.x, 0, w.pos.z][i]); }, grip = (w, b, i = 0) => apart(place(w.pose.bones, BONE.arm[i] + 4, REST.limbs[i].arm[2].o), place(w.pose.bones, b, [0, -.075, -.012]));
+  for (const [a, b] of [[0, 1], [1, 3], [2, 3]]) for (const side of [1, -1]) for (const y of [0, -1]) for (const low of [false, true]) {
+    const w = carrying(a, b, side), { P, pose } = w, text = `${a} and ${b}, side ${side}, y ${y}${low ? ', crouched' : ''}`; for (let i = 0; i < 360; i++) w.step({ y, pressed: low && !i ? ['slide'] : [] });
+    const where = (g, q) => { if (g === pistol) assert.ok(q[0] > .1 && q[1] < 1.1, `${text}: the pistol at ${q}`); else assert.ok(q[1] > .7 && apart(q, at(w, BONE.arm[0])) > .1, `${text}: gun ${g} at ${q}`); };
+    assert.equal(pose.spare, b, text); where(b, at(w, BONE.spare)); let last = null, top = 0, elbow = 0, put = 9, took = 9, bent = 0;
+    for (let i = 0; i < 200; i++) { w.step({ y, pressed: i ? [] : ['swap'] }); assert.equal(pose.spare, P.weapon === a ? b : a, text); const first = P.weapon === a, now = { a: at(w, first ? BONE.gun : BONE.spare), b: at(w, first ? BONE.spare : BONE.gun), hand: [0, 1].map(k => place(pose.bones, BONE.arm[k] + 4, REST.limbs[k].arm[2].o).map((v, j) => v - [w.pos.x, 0, w.pos.z][j])), elbow: place(pose.bones, BONE.arm[0] + 3, REST.limbs[0].arm[1].o).map((v, j) => v - [w.pos.x, 0, w.pos.z][j]) };
+      { const M = pose.bones, dir = b => { const d = add(REST.limbs[0].arm[2].o, REST.limbs[0].arm[1].o, -1), q = [0, 1, 2].map(r => M[b * 12 + r * 4] * d[0] + M[b * 12 + r * 4 + 1] * d[1] + M[b * 12 + r * 4 + 2] * d[2]); return q.map(v => v / Math.hypot(...q)); }, h = dir(BONE.arm[0] + 4), l = dir(BONE.arm[0] + 3); if (i > 24 && i < 100) bent = Math.max(bent, Math.acos(Math.min(1, h[0] * l[0] + h[1] * l[1] + h[2] * l[2]))); }
+      if (last) { top = Math.max(top, apart(now.a, last.a) / H, apart(now.b, last.b) / H, ...now.hand.map((q, k) => apart(q, last.hand[k]) / H)); elbow = Math.max(elbow, apart(now.elbow, last.elbow) / H); } last = now; if (i > 18 && i < 48) put = Math.min(put, grip(w, BONE.gun)); if (i > 72 && i < 108) took = Math.min(took, grip(w, BONE.gun)); }
+    assert.equal(P.weapon, b, text); where(a, at(w, BONE.spare)); if (process.env.SHOW) console.log(text, { top, elbow, put, took, bent }); assert.ok(top < 12, `${text}: ${top} m/s`); assert.ok(elbow < 15, `${text}: an elbow at ${elbow} m/s`); assert.ok(put < .11 && took < .11, `${text}: the hand is ${put} and ${took} away from the guns`); assert.ok(bent < 1.1, `${text}: the wrist bends by ${bent}`);
+  }
+  const w = carrying(0, 1); for (let i = 0; i < 360; i++) w.step({ pressed: i === 20 ? ['swap'] : [], held: { swap: i >= 20 && i < 150 } }); assert.equal(w.P.bare, true); assert.equal(w.pose.spare, 1, 'both put away'); assert.ok(at(w, BONE.gun)[1] > 1.2 && at(w, BONE.spare)[1] < 1.1);
+});
+test('crouched the pistol hangs beside the leg too, not far out, not in the floor', () => {
+  for (const manner of [TROT, STRIDE]) for (const side of [1, -1]) { const w = walker(), k = side > 0 ? 0 : 1; w.pose.manner = manner; Object.assign(w.P, { weapon: 1, side, shoulder: side }); let far = 0, tip = 0, low = 9; for (let i = 0; i < 5 / H; i++) { w.step({ y: -1, pressed: i ? [] : ['slide'] }); if (i < 4 / H) continue; far = Math.max(far, (place(w.pose.bones, BONE.arm[k] + 4, REST.limbs[k].arm[2].o)[0] - w.pos.x) * side); tip = Math.max(tip, (w.pose.muzzle[0] - w.pos.x) * side); low = Math.min(low, w.pose.muzzle[1]); }
+    const text = JSON.stringify({ side, far, tip, low }); if (process.env.SHOW) console.log(text); assert.ok(far < .46 && tip < .62, text); assert.ok(low > .08, text); }
 });

@@ -45,7 +45,7 @@ export class Nades {
   }
   get floor() { return (this.eng.level.base || 0) - 3; }
   take(i) {
-    const { P, heal } = this; if (P.down > 0 || P.nade?.i === i) return; heal.cancel(); heal.want = -1; heal.nade = i; P.nade = { i, t: 0, armed: false, arm: 0, free: false, go: 0 }; P.reload = 0; P.load = null; this.eng.emit('draw', { item: i });
+    const { P, heal } = this; if (P.down > 0 || P.nade?.i === i) return; heal.cancel(); heal.want = -1; heal.hook?.away(); heal.nade = i; P.nade = { i, t: 0, armed: false, arm: 0, free: false, go: 0 }; P.reload = 0; P.load = null; this.eng.emit('draw', { item: i });
   }
   /* back into the pocket; the gun comes up again */
   away() { const { P } = this; if (!P.nade) return; P.nade = null; P.unready = Math.max(P.unready, AWAY); this.eng.emit('stow'); }

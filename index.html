@@ -27,12 +27,14 @@
   <div id="item" hidden><kbd></kbd><span></span><b></b></div>
   <div id="nades" hidden><kbd></kbd><span class="frag"></span><b class="frag"></b><span class="smoke"></span><b class="smoke"></b></div>
   <div id="hold" hidden><kbd class="throw"></kbd><span>Hold, let go to throw</span><kbd class="stow"></kbd><span>Put away</span></div>
+  <div id="snap" hidden><i><u></u></i><p><kbd class="fire"></kbd><span class="fire">Launch</span><kbd class="let"></kbd><span class="let"></span><kbd class="stow"></kbd><span>Put away</span></p></div>
   <div id="use" hidden><span></span><i><u></u></i></div>
   <svg id="wheel" viewBox="-200 -200 400 400" hidden></svg>
   <div id="ammo"><b></b><span></span></div>
   <div id="pain"></div>
 </div>
 <main id="ui"></main>
+<section id="console" aria-label="Console" hidden><ol role="log"></ol><form><span aria-hidden="true">&gt;</span><input type="text" aria-label="Command" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="80"></form></section>
 <p id="fps" hidden></p>
 <noscript>This game needs JavaScript.</noscript>
 <script type="module" src="js/main.js"></script>
