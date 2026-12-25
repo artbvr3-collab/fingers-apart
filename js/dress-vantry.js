@@ -56,7 +56,7 @@ const OWN = {
     for (const c of cells(b, .6)) { faces(o, c, .3, .7, .78, .8, .0, wine, 0); const col = q < .4 ? GLOW.map(v => v * .5) : q < .7 ? [.2, .9, .75] : [.9, .25, .3]; faces(o, c, .42, .58, .84, .98, .004, col, 2); }
   },
   sofa(o, b) {
-    const { x0, x1, z0, z1, y1: h } = b, col = luck(b) < .5 ? moss : blood, deep = col.map(v => v * .7); box(o, x0 + .06, 0, z0 + .06, x1 - .06, .12, z1 - .06, dark, E); box(o, x0, .12, z0, x1, .5, z1, col, 0); const long = longOf(b); long ? box(o, x0, .5, (z0 + z1) / 2 - .14, x1, h, (z0 + z1) / 2 + .14, col, 0) : box(o, (x0 + x1) / 2 - .14, .5, z0, (x0 + x1) / 2 + .14, h, z1, col, 0); if (long) for (const x of [x0, x1 - .16]) box(o, x, .5, z0, x + .16, .82, z1, deep, 0); else for (const z of [z0, z1 - .16]) box(o, x0, .5, z, x1, .82, z + .16, deep, 0); belt(o, b, .1, .14, gilt, METAL, .006); for (const c of cells(b, .7)) faces(o, c, .04, .96, .2, .46, .012, deep, 0);
+    const { x0, x1, z0, z1, y1: h } = b, col = luck(b) < .5 ? moss : blood, deep = col.map(v => v * .7); box(o, x0 + .06, 0, z0 + .06, x1 - .06, .12, z1 - .06, dark, E); box(o, x0, .12, z0, x1, .5, z1, col, 0); const long = longOf(b); long ? box(o, x0 + .02, .5, (z0 + z1) / 2 - .14, x1 - .02, h, (z0 + z1) / 2 + .14, col, 0) : box(o, (x0 + x1) / 2 - .14, .5, z0 + .02, (x0 + x1) / 2 + .14, h, z1 - .02, col, 0); if (long) for (const x of [x0, x1 - .16]) box(o, x, .5, z0, x + .16, .82, z1, deep, 0); else for (const z of [z0, z1 - .16]) box(o, x0, .5, z, x1, .82, z + .16, deep, 0); belt(o, b, .1, .14, gilt, METAL, .006); for (const c of cells(b, .7)) faces(o, c, .04, .96, .2, .46, .012, deep, 0);
   },
   /* lots that wait for their turn: crates, a vase, a rolled carpet, a picture against them */
   lots(o, b) {
@@ -70,7 +70,7 @@ const OWN = {
   },
   /* a wall on feet with a picture on both sides */
   easel(o, b) {
-    const { x0, x1, z0, z1, y1: h } = b, long = longOf(b); box(o, x0, .06, z0, x1, h, z1, wine, E); belt(o, b, h - .06, h, gilt, METAL, .004); const m = long ? z0 : x0, n = long ? z1 : x1, a = (long ? x0 : z0) + .3, e = (long ? x1 : z1) - .3; picture(o, long ? 'z' : 'x', m, -1, a, e, .62, h - .28, 7); picture(o, long ? 'z' : 'x', n, 1, a, e, .62, h - .28, 11); for (const q of [.06, .9]) long ? box(o, x0 + (x1 - x0) * q, 0, z0 - .2, x0 + (x1 - x0) * (q + .04), .06, z1 + .2, gilt, METAL) : box(o, x0 - .2, 0, z0 + (z1 - z0) * q, x1 + .2, .06, z0 + (z1 - z0) * (q + .04), gilt, METAL);
+    const { x0, x1, z0, z1, y1: h } = b, long = longOf(b); box(o, x0, .06, z0, x1, h - LID, z1, wine, E); belt(o, b, h - .06, h, gilt, METAL, .004); const m = long ? z0 : x0, n = long ? z1 : x1, a = (long ? x0 : z0) + .3, e = (long ? x1 : z1) - .3; picture(o, long ? 'z' : 'x', m, -1, a, e, .62, h - .28, 7); picture(o, long ? 'z' : 'x', n, 1, a, e, .62, h - .28, 11); for (const q of [.06, .9]) long ? box(o, x0 + (x1 - x0) * q, 0, z0 - .2, x0 + (x1 - x0) * (q + .04), .06, z1 + .2, gilt, METAL) : box(o, x0 - .2, 0, z0 + (z1 - z0) * q, x1 + .2, .06, z0 + (z1 - z0) * (q + .04), gilt, METAL);
   },
 };
 
@@ -86,7 +86,7 @@ function extras({ level, at }) {
   slab(-1.7, FROM + .3, .004, 1.7, TO - .3, .008, wine, 0); for (const s of [-1, 1]) { slab(s * 1.62 - .05, FROM + .3, .008, s * 1.62 + .05, TO - .3, .011, gilt, 0); const x = s * 9.9; slab(x - .8, 9.2, UP + .004, x + .8, TO - .4, UP + .008, s < 0 ? blood : ink, 0); for (const q of [-.72, .72]) slab(x + q - .04, 9.2, UP + .008, x + q + .04, TO - .4, UP + .011, gilt, 0); }
   /* beams and coffers under the roof, gilt mouldings along the edge of the ring */
   for (let v = 2.2; v < V; v += 2.86) slab(-W + .15, v - .1, TOP - .3, W - .15, v + .1, TOP, walnut, WOOD); for (const x of [-11, -IN, -3.8, 3.8, IN, 11]) slab(x - .1, .15, TOP - .24, x + .1, V - .15, TOP, walnut, WOOD);
-  for (const [a, b, c, d] of [[-IN - .012, FROM, -IN + .06, TO], [IN - .06, FROM, IN + .012, TO], [-IN, FROM - .012, IN, FROM + .06], [-IN, TO - .06, IN, TO + .012]]) { slab(a, b, UP - .4, c, d, UP - .02, green, E); slab(a - .012, b - .012, UP - .1, c + .012, d + .012, UP - .05, gilt, METAL); slab(a - .012, b - .012, UP - .4, c + .012, d + .012, UP - .35, gilt, METAL); }
+  for (const [a, b, c, d] of [[-IN - .012, FROM, -IN + .06, TO], [IN - .06, FROM, IN + .012, TO], [-IN, FROM - .012, IN, FROM + .06], [-IN, TO - .06, IN, TO + .012]]) { slab(a, b, UP - .37, c, d, UP - .02, green, E); slab(a - .012, b - .012, UP - .1, c + .012, d + .012, UP - .05, gilt, METAL); slab(a - .012, b - .012, UP - .385, c + .012, d + .012, UP - .34, gilt, METAL); }
   /* two chandeliers over the hall, around the lamps that light it; they went on burning */
   for (const l of PLAN.lamps.filter(l => l[3] === 'bell')) { const [x, v, y] = l, o = at(x, -v); for (const [r, h, n] of [[1.05, .1, 12], [.68, .52, 8]]) { for (let i = 0; i < n * 2; i++) { const p = q => [x + Math.cos(q / n * 3.14159) * r, y + h, -v + Math.sin(q / n * 3.14159) * r]; pipe(o, p(i), p(i + 1), .028, gilt, METAL, 6); } for (let i = 0; i < n; i++) { const a = i / n * 6.28319, X = x + Math.cos(a) * r, Z = -v + Math.sin(a) * r; pipe(o, [X, y + h, Z], [X, y + h + .13, Z], .02, cream, 0, 6); pipe(o, [X, y + h + .13, Z], [X, y + h + .21, Z], .026, GLOW, 2, 6); pipe(o, [X, y + h, Z], [x, y + 1.15, -v], .01, gilt, METAL, 4); } } }
   /* the stores: pipes and a rail for the hoist */

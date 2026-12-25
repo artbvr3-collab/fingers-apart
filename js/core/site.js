@@ -49,7 +49,7 @@ function walls(solid, list, holes) {
     const here = holes.filter(h => h.wall === line && h.a >= from && h.b <= to && h.y0 < top), cuts = [...new Set([from - T, to + T, ...here.flatMap(h => [h.a, h.b])])].sort((p, q) => p - q);
     for (let i = 0; i + 1 < cuts.length; i++) {
       const a = cuts[i], b = cuts[i + 1]; let y = bottom;
-      for (const h of here.filter(q => q.a <= a && q.b >= b).sort((p, q) => p.y0 - q.y0)) { put(a, b, y, h.y0, h.kind === 'window' && h.y0 - y < 1.3 ? 'sill' : 'wall'); if (h.kind === 'under') { put(a, b, h.y1, h.y + SIZE.doorHigh, 'under'); y = h.y + SIZE.doorHigh; } else y = h.y1; if (h.kind === 'pane') glass(solid, axis, c, a, b, h.y0, h.y1); }
+      for (const h of here.filter(q => q.a <= a && q.b >= b && q.y1 > y).sort((p, q) => p.y0 - q.y0)) { put(a, b, y, h.y0, h.kind === 'window' && h.y0 - y < 1.3 ? 'sill' : 'wall'); if (h.kind === 'under') { put(a, b, h.y1, h.y + SIZE.doorHigh, 'under'); y = h.y + SIZE.doorHigh; } else y = h.y1; if (h.kind === 'pane') glass(solid, axis, c, a, b, h.y0, h.y1); }
       put(a, b, y, top);
     }
   }
