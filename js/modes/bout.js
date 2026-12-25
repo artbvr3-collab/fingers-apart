@@ -46,7 +46,7 @@ export class Bout extends Versus {
   get posts() { const { goal, bout, plan } = this; if (this.kind === 'front') return this.deck; if (this.kind === 'drill') return { [bout.attack]: goal.attack, [other(bout.attack)]: goal.defend }; return { host: [plan.start.x, -plan.start.z, plan.start.y, 0], guest: [plan.yard.x, -plan.yard.z, plan.yard.y, 180] }; }
   place() {
     const { level, goal } = this, P = this.eng.player, [x, v, y, yaw = this.host ? 0 : 180] = this.posts[this.me]; this.fallen = false; P.down = 0; this.nades.clear(); this.hook.clear(); this.shots = []; this.grab = this.target = null; this.rung = '';
-    if (goal.gates) this.swing(false, ...level.gates.filter(g => goal.gates.flat().includes(g.id))); this.stand({ x, y, z: -v }, yaw * Math.PI / 180); this.life++;
+    this.swing(false, ...level.gates.filter(g => goal.gates ? goal.gates.flat().includes(g.id) : this.kind === 'lift' && (g.id === 'start' || g.id === 'exit'))); this.stand({ x, y, z: -v }, yaw * Math.PI / 180); this.life++;
     this.t = -(this.bout.phase === 'over' ? OVER : READY); this.intro = this.bout.phase === 'over' ? this.verdict : this.brief;
   }
   before(input) {
@@ -56,7 +56,7 @@ export class Bout extends Versus {
   }
   metered(a) { return super.metered(a) && !(this.grab && a === 'reload'); }
   step(h, pressed) {
-    super.step(h, pressed); if (!this.bout) return; const { ages, level, bout: { phase } } = this; this.now += h; for (const c of CLOCKS) ages[c] += h; if (this.goal.gates) for (const g of level.gates) if (g.id === 'start' || g.id === 'exit') g.open = false;
+    super.step(h, pressed); if (!this.bout) return; const { ages, level, bout: { phase } } = this; this.now += h; for (const c of CLOCKS) ages[c] += h; if (this.kind !== 'drill') for (const g of level.gates) if (g.id === 'start' || g.id === 'exit') g.open = this.kind === 'lift' && phase === 'fight';   // in the auction house both begin behind these two, the ship keeps them shut
     if (this.waiting) { for (const c of CLOCKS) ages[c] -= h; if (phase === 'ready') ages.phase = 0; } if (this.host) this.run(h);
     const l = this.bout; if (l.phase === 'ready' || l.phase === 'over') this.t = Math.min(-.05, ages.phase - (l.phase === 'over' ? OVER : READY)); else if (this.t < 0) this.t = 0;
     this.hands(h); this.warn();

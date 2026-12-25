@@ -24,6 +24,7 @@ The world is **after the end**: everything was left behind by people long gone. 
 - The host waits when the friend is away; when they are back the duel begins anew.
 - Every map is fair: the ship and the auction house look the same when turned half round the middle; in the Ark both play both sides.
 - `plan.bout` of a map says which contest and where: `gates` and `parts` (ship), `lifts` and `names` (auction house), `cells`, `attack`, `defend` (Ark). Nothing of it is in the seed but the order of the landings and who attacks first.
+- In the auction house each begins behind a door of their own (`start`, `exit`); both open when the fight begins and are shut again before the next match.
 - During the countdown both stand still (`before`); between two duels nobody can be hurt (`safe`). Whoever leaves the ship over the side has lost (`plan.drop`).
 - Holding Reload uses the same line on the screen as the big levels (`#reach` in `js/hud.js`), a short press still reloads.
 

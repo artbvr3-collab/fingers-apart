@@ -53,6 +53,15 @@ test('last lift: trophies, the lift comes when it was said, a held button sends 
   assert.ok(!b.m.bout.lift.here); assert.equal(b.m.way.name, 'Main hall'); g.until(() => b.m.bout.lift.here, LIFT.away, 'the lift'); const [x, v, y] = lifts[b.m.bout.lift.at]; g.put(1, [x + 1.7, v, y]); g.go(.3); assert.equal(b.m.target?.id, 'lift'); g.hold(1, .1); g.go(.3); assert.equal(b.m.bout.carry.guest, 3, 'a short press is a reload'); g.hold(1, LIFT.hold + .6); g.go(.4); g.same(); assert.deepEqual([a.m.bout.guest, a.m.bout.carry.guest], [3, 0]);
   g.until(() => a.m.bout.lift.no === 2, LIFT.stay + 2, 'the next one'); assert.notEqual(a.m.bout.lift.at, 0); g.go(.3); g.same();
 });
+test('last lift: both walk out of their ends by themselves, in the first match and in the next one', () => {
+  const g = pair('vantry'), { sides } = g, out = [s => s.P.p.z < -1.5, s => s.P.p.z > VANTRY.yard.z + 4.3], gate = (s, id) => s.m.level.gates.find(q => q.id === id);
+  for (const game of [1, 2]) {
+    g.until(() => sides.every(s => s.m.bout.phase === 'ready' && s.m.bout.game === game), OVER + 2, 'ready'); g.go(1); for (const s of sides) assert.ok(gate(s, 'start').k < .6 && gate(s, 'exit').k < .6, `match ${game}: shut before it begins`);
+    g.until(() => sides.every(s => s.m.bout.phase === 'fight'), READY + 2, 'fight'); g.go(2.5, () => { for (const s of sides) s.input = { ly: -1 }; });
+    sides.forEach((s, i) => { assert.ok(out[i](s), `match ${game}, ${i ? 'guest' : 'host'} is still in: ${JSON.stringify(s.P.p)}`); assert.ok(gate(s, 'start').k === 1 && gate(s, 'exit').k === 1, 'both see both doors open'); });
+    if (game === 1) { sides[0].m.adopt({ ...sides[0].m.bout, host: BANK, phase: 'over', n: sides[0].m.bout.n + 1 }); sides[0].m.tell(); g.until(() => sides[1].m.bout.phase === 'over', 2, 'over'); }
+  }
+});
 test('the drill: the one who attacks sets it, it works by itself, the other one stops it; next round the sides are changed', () => {
   const g = pair('ark'), [a, b] = g.sides, { cells, attack, defend } = ARK.bout, beside = c => [c.at[0] + (c.at[0] < 0 ? 1.6 : -1.6), c.at[1], 0]; g.until(() => b.m.bout.phase === 'fight', 6, 'fight'); assert.ok(near(a.P, attack) && near(b.P, defend)); g.put(1, beside(cells[0])); g.go(.3); assert.equal(b.m.target, null);
   g.put(1, defend); g.put(0, beside(cells[0])); g.go(.3); assert.equal(a.m.target?.id, 'a'); g.hold(0, DRILL.set + .5); g.go(.3); g.same(); assert.equal(b.m.bout.drill, 'a'); assert.ok(Math.abs(a.m.clock - b.m.clock) < .3); assert.equal(b.m.way.name, 'Cell A'); g.put(0, attack); g.put(1, beside(cells[0])); g.hold(1, DRILL.stop + .5); g.go(.3); g.same(); assert.deepEqual([a.m.bout.guest, a.m.bout.why], [1, 'stop']);
