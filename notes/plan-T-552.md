@@ -9,7 +9,7 @@ from them, which the owner and a friend play **without knowing what is in it**.
 
 ## Decided
 - The levels are for two players (alone: later). Magazines and stock are finite only in them; the older maps and the training stay as they are.
-- A backpack and quick use. Quick use is the wheel that is there already: whatever of the pack it knows lies on it.
+- Slots for two guns, a shield, quick use and a backpack. Quick use is the wheel: six slots the player fills (owner, 2026-12-25; `notes/big.md`).
 - The level maker may add one mechanic nobody was told of, and the boss is a surprise too.
 - A boss may break two rules of the game: heavy attacks announce themselves by movement and sound, and his armour goes only by a mechanic. Under it his health is ordinary.
 - His looks: a finished model with a free licence, three to choose from before anything is downloaded (for the trial level; the secret one picks by itself from what is there).
@@ -17,8 +17,8 @@ from them, which the owner and a friend play **without knowing what is in it**.
 - The yard with the crane and the power lines was told to the owner, so it is the **trial** level, never the secret one.
 
 ## Steps
-1. T-553 A big open place: size out of the plan, open sky, a grey test map with a yard, frame times.
-2. T-554 Backpack, ammunition, crates, their screen.
+1. T-553 A big open place: done (`notes/big.md`).
+2. T-554 Inventory, ammunition, crates: in, open until the owner has played it.
 3. T-555 Both against common enemies: enemies, loot, crates, doors, falls.
 4. T-556 Parts for levels: levers, keys, power, moving platforms, doors with a condition, progress that is kept.
 5. T-557 Parts for a boss: phases, armour, weak places; one boss to try.

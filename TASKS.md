@@ -27,8 +27,7 @@
 - [ ] T-550 Snap hook as in ARC Raiders — in the wheel, RT launches, LT lets go, also for the second player; open until the owner has played it, then tune speed, range and charge (`js/core/rope.js`, `notes/hook.md`)
 - [ ] T-551 Lobby for two — a one-time password in place of links, map and rules (friendly fire and more) for both, also during a run, a console; open until the owner has played it with the friend over the internet (`js/core/room.js`, `notes/together.md`)
 - [ ] T-552 Levels to be played blind — one prompt, a whole level with a puzzle and a boss that the owner knows nothing of; first the parts and an open trial level; the plan: `notes/plan-T-552.md`
-- [ ] T-553 A big open test map — the size comes out of the plan, open sky, a grey map of about 90 x 100 m with a yard, frame times (T-552, step 1)
-- [ ] T-554 Backpack, ammunition, crates — finite ammunition with two special kinds, crates to open, a backpack beside the wheel; only in the new levels (T-552, step 2)
+- [ ] T-554 Inventory, ammunition, crates — slots for two guns, a shield, six quick slots and a backpack, two special loads, crates; only on the test map; open until the owner has played it, then tune shields, supply and slots (`js/core/pack.js`, `js/modes/bag.js`, `notes/big.md`)
 
 ## Next
 - [ ] T-555 Two against common enemies — enemies, loot, crates, doors and falls shared by both players (T-552, step 3; continues step 2 of T-545)
