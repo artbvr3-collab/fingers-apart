@@ -49,7 +49,7 @@ export class Versus extends Duo {
   get me() { return this.side < 0 ? 'host' : 'guest'; }
   get you() { return this.side < 0 ? 'guest' : 'host'; }
   /* to the own cabin, behind a shut gate */
-  home() { const { plan, level } = this, at = this.side < 0 ? plan.start : plan.yard; this.fallen = false; this.eng.player.down = 0; this.nades.clear(); this.swing(false, ...level.gates.filter(g => g.id === 'start' || g.id === 'exit')); this.stand({ ...at }, this.side < 0 ? 0 : Math.PI); this.life++; }
+  home() { const { plan, level } = this, at = this.side < 0 ? plan.start : plan.yard; this.fallen = false; this.eng.player.down = 0; this.nades.clear(); this.hook.clear(); this.swing(false, ...level.gates.filter(g => g.id === 'start' || g.id === 'exit')); this.stand({ ...at }, this.side < 0 ? 0 : Math.PI); this.life++; }
 
   step(h, pressed) {
     super.step(h, pressed); const { match } = this;

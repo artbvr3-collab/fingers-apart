@@ -15,6 +15,7 @@ import { figure } from './figure.js';
 import { Fall } from './fall.js';
 import { Thrown } from './thrown.js';
 import { Baton } from './baton.js';
+import { Snap } from './snap.js';
 import { Flares } from './flares.js';
 import { Powder, POWDER } from './powder.js';
 import { RECOIL, strength } from './core/recoil.js';
@@ -40,7 +41,7 @@ const NEAR = [.4, .75];   // metres from the camera at which the figure is gone 
 const HITS = [C.red, C.white, C.sun], HEADS = [C.sun, C.white], SHARDS = [C.aqua, C.white], DUST = [C.white, C.tile, C.aqua], BRASS = [C.sun];
 
 export class Scene {
-  constructor(canvas) { this.canvas = canvas; this.r = new Renderer(canvas, markCanvas()); this.pool = this.r.mesh(pool()); this.cap = this.r.mesh(capsule()); this.flares = new Flares(this.cap); this.baton = new Baton(this.r, this.cap); this.theirs = new Baton(this.r, this.cap); this.r.capsules(this.cap, this.r.mesh(capsule(8, 2))); this.buoy = this.r.mesh(lathe(BUOY)); this.ball = this.r.mesh(lathe(BEACH, 20)); this.yellow = this.r.mesh(lathe(YELLOW, 20)); this.post = this.r.mesh(cube(C.aqua)); this.cap2 = this.r.mesh(cube(C.white)); this.shutter = this.r.mesh(cubeOf(11)); this.thrown = new Thrown(this.r, this.cap); this.powder = new Powder(this.r); this.rings = []; this.sites = {}; this.kin = null; this.looks = new WeakMap(); this.met = 0; this.reset(); }
+  constructor(canvas) { this.canvas = canvas; this.r = new Renderer(canvas, markCanvas()); this.pool = this.r.mesh(pool()); this.cap = this.r.mesh(capsule()); this.flares = new Flares(this.cap); this.baton = new Baton(this.r, this.cap); this.theirs = new Baton(this.r, this.cap); this.snap = new Snap(this.r, this.cap); this.theirSnap = new Snap(this.r, this.cap); this.r.capsules(this.cap, this.r.mesh(capsule(8, 2))); this.buoy = this.r.mesh(lathe(BUOY)); this.ball = this.r.mesh(lathe(BEACH, 20)); this.yellow = this.r.mesh(lathe(YELLOW, 20)); this.post = this.r.mesh(cube(C.aqua)); this.cap2 = this.r.mesh(cube(C.white)); this.shutter = this.r.mesh(cubeOf(11)); this.thrown = new Thrown(this.r, this.cap); this.powder = new Powder(this.r); this.rings = []; this.sites = {}; this.kin = null; this.looks = new WeakMap(); this.met = 0; this.reset(); }
   /* the picture of a level is made once and kept until the next one; its bounced light is computed a little in every frame, the room of the player first */
   building(level, at) {
     if (this.shown !== level) { this.shown = level; const { data, parts, ink, inkParts } = house(level); this.house ??= this.r.mesh([]); this.ink ??= this.r.mesh([]); this.r.update(this.house, data); this.r.update(this.ink, ink); Object.assign(this, { parts, inkParts, grid: grid(level), lit: 0, baking: null, clock: 0 }); this.r.setGrid(this.grid.n, this.grid.sheets); }
@@ -112,7 +113,7 @@ export class Scene {
     else if (l.kind === 'cage') { put(.34, .1, .34, .1, IRON); items.push({ mesh: this.cap, a: [x, y + .05, z], b: [x, y - .02, z], r: [.1, .1], glow: hot(7), noShadow: true }); }
     else { const bell = l.kind === 'bell', r = bell ? .3 : .13; items.push({ mesh: this.cap, a: [x, y + .3, z], b: [x, high, z], r: [.014, .014], tint: IRON, noShadow: true }); if (bell) { items.push({ mesh: this.cap, a: [x, y + .13, z], b: [x, y + .34, z], r: [r, .07], tint: IRON, noShadow: true }, { mesh: this.cap, a: [x, y + .02, z], b: [x, y + .021, z], r: [.15, .15], glow: hot(7), noShadow: true }); } else items.push({ mesh: this.cap, a: [x, y + .04, z], b: [x, y + .05, z], r: [r, r], glow: hot(4.5), noShadow: true }, { mesh: this.cap, a: [x, y + .19, z], b: [x, y + .28, z], r: [.06, .03], tint: IRON, noShadow: true }); }
   }
-  reset() { this.baton.reset(); this.theirs.reset(); this.thrown.reset(); this.flares.reset(); this.powder.reset(); this.pose = {}; this.poses = new WeakMap(); this.bodies = []; this.fell = this.mateFell = null; this.news = { kills: [], booms: [], from: null }; this.sparks = []; this.tracers = []; this.blasts = []; this.flash = 0; this.fx = { zoom: 0, roll: 0, shake: 0, t: 0, ring: 0, since: 9 }; }
+  reset() { this.baton.reset(); this.theirs.reset(); this.snap.reset(); this.theirSnap.reset(); this.thrown.reset(); this.flares.reset(); this.powder.reset(); this.pose = {}; this.poses = new WeakMap(); this.bodies = []; this.fell = this.mateFell = null; this.news = { kills: [], booms: [], from: null }; this.sparks = []; this.tracers = []; this.blasts = []; this.flash = 0; this.fx = { zoom: 0, roll: 0, shake: 0, t: 0, ring: 0, since: 9 }; }
   event(e) {
     /* the camera is pushed along the look and tilted around it, never turned: the reticle stays where the aim is */
     if (e.name === 'shot' && this.pose.easy > .02) { this.pose.easy = this.pose.easyLead = 0; figure(this.pose.of, this.pose.at, 0, this.pose); }   // fired out of a hanging hand: the gun is up at once
@@ -131,6 +132,7 @@ export class Scene {
     if (e.name === 'swing') { fx.zoom += .008; fx.roll += (e.n % 2 ? 1 : -1) * .008; }
     if (e.name === 'zap') { fx.zoom += .03; fx.shake += .4; fx.roll += (Math.random() < .5 ? -1 : 1) * .012; }
     if (e.name === 'toss') fx.zoom += .012;
+    if (e.name === 'hook') { fx.zoom += .014; fx.roll += .005; } if (e.name === 'hookOn') this.burst(e.at, 9, 2.6, BRASS, .5); if (e.name === 'hookPull') fx.zoom -= .03;
     if (e.name === 'blast') { const k = clamp(1.25 - e.far / 20, .12, 1); fx.shake += 1.15 * k; fx.zoom -= .06 * k; fx.roll += (Math.random() < .5 ? -1 : 1) * .03 * k; }
     if (e.name === 'boom') { this.burst({ ...e.at, y: e.at.y + .3 }, 22, 6.5, DUST); this.blasts.push({ ...e.at, r: BLAST, t: 0, time: .22, c: [2.4, .9, 1.2] }); fx.shake += clamp(1.3 - e.far / 9, 0, 1); }
     if (e.name === 'hurt') { const k = e.head === undefined ? 1 : clamp(e.n / 14, .25, 1.4);   // a burst in the rooms is many small hits
@@ -148,7 +150,7 @@ export class Scene {
     if (m?.cover) { const { b, k } = m.cover, w = b.x1 - b.x0, tall = b.y1 - b.y0, y = b.y0 - (1 - smooth(0, 1, k)) * tall, solid = (mesh, sx, sy, cy) => items.push({ mesh, m: new Float32Array([sx, 0, 0, 0, 0, sy, 0, 0, 0, 0, sx, 0, (b.x0 + b.x1) / 2, cy, (b.z0 + b.z1) / 2, 1]), size: [sx, sy, sx] }); solid(this.post, w, tall - .1, y + (tall - .1) / 2); solid(this.cap2, w + .06, .1, y + tall - .05); }
     if (this.flash > 0 && this.pose.muzzle && cam.far > .55) { const at = [p.x, p.y, p.z], fire = this.fire ??= { from: this.pose.muzzle.map((v, i) => v - at[i]), dir: this.pose.dir }, d = fire.dir, o = fire.from.map((v, i) => v + at[i]), S = POWDER.small, k = this.big ? 1 : smooth(0, S.fades, this.flash), big = this.big ? RECOIL.flash : S.light;   // the fire goes along with the body, but stays where the bullet left: the gun flies out of it
       flashes.push({ at: o.map((v, i) => v + d[i] * .25), dir: d, reach: this.big ? 6 : S.reach, colour: [2.6 * k * big, 1.6 * k * big, .65 * k * big] }); this.fires.push({ from: o, dir: d, k, size: (this.flash > .8 ? .9 : this.flash > .4 ? 1.06 : .97) * (this.big ? 1 : lerp(S.size, S.aimed, P.ads)), seed: this.star + Math.ceil(this.flash * 3) }); if (!this.big) this.blaze(items, { muzzle: o, dir: d }, lerp(1.4, .8, P.ads) * k); this.flash = Math.max(0, this.flash - dt / (this.big ? POWDER.fire : .05)); }
-    if (indoors) this.thrown.draw(items, flashes, eng, this.pose, cam, dt, this.own);
+    if (indoors) this.thrown.draw(items, flashes, eng, this.pose, cam, dt, this.own); if (m?.hook) this.snap.draw(items, P.hook, P.down > 0 ? null : this.pose.tool, dt, [cam.x, cam.y, cam.z], this.own, P.hook && !P.hook.line ? m.hook.aim() : null, m.hook.ready);
     this.baton.draw(items, flashes, this.pose.rod, (eng.foes || []).flatMap((f, i) => f.daze > 0 && !(f.dead > 0) ? [{ p: foes[i], tall: f.height + .2, daze: f.daze }] : []), dt, indoors ? this.own : cam.far > .55 ? 1 : 0, calm.matches, [cam.x, cam.y, cam.z]);
     this.flares.draw(items, flashes, dt, !!indoors?.zones);
     for (const s of m?.shots || []) { const k = Math.min(s.t, .03); items.push({ mesh: cap, a: [s.x - s.vx * k, s.y - s.vy * k, s.z - s.vz * k], b: [s.x, s.y, s.z], r: indoors ? [.018, .045] : [.05, .13], glow: [1.5, .16, .03, 1], noShadow: true }); }
@@ -206,7 +208,7 @@ export class Scene {
   /* the other player: a figure like the own one, with everything in the hands and the light on the shoulder. Against each other (`rival`) they are lit like an enemy */
   mate(items, flashes, eng, dt, night, edge = null) {
     const { mate: M, mode: { rival } } = eng, { people } = this.r; people.befriend(M.skin); let pose = this.poses.get(M); if (!pose) this.poses.set(M, pose = {}); const skin = SKINS.find(s => s.id === people.theirs), lit = night && M.torch && !M.down, { p } = M; pose.manner = skin.manner; pose.sling = skin.sling; pose.hip = skin.hip; pose.caped = skin.cape; let at = p; if (M.down) { this.mateFell ??= this.falling(M, p, pose, eng.player.p, this.news.kills[0]?.head); this.mateFell.step(dt); at = this.mateFell.at; } else { if (this.mateFell) { this.mateFell = null; pose.gait = null; } figure(M, p, dt, pose); }
-    const rim = rival && !M.down && night ? edge : null; this.person('mate', M, at, pose, { glow: rim, visor: rim ? 1 : -1, lamps: lit ? [Math.max(0, -pose.side), Math.max(0, pose.side)] : [0, 0] }, night && OWN_PARTS[skin.id], rim); this.thrown.held(items, M.nade, pose); this.theirs.draw(items, flashes, pose.rod, [], dt, 1, calm.matches, this.eye && [this.eye.x, this.eye.y, this.eye.z]);
+    const rim = rival && !M.down && night ? edge : null; this.person('mate', M, at, pose, { glow: rim, visor: rim ? 1 : -1, lamps: lit ? [Math.max(0, -pose.side), Math.max(0, pose.side)] : [0, 0] }, night && OWN_PARTS[skin.id], rim); this.thrown.held(items, M.nade, pose); if (this.eye) this.theirSnap.draw(items, M.hook, M.down ? null : pose.tool, dt, [this.eye.x, this.eye.y, this.eye.z]); this.theirs.draw(items, flashes, pose.rod, [], dt, 1, calm.matches, this.eye && [this.eye.x, this.eye.y, this.eye.z]);
     if (M.flash > 0 && pose.muzzle) { const k = M.flash; flashes.push({ at: pose.muzzle, dir: pose.dir, reach: 7, colour: [5 * k, 2.8 * k, 1.1 * k] }); this.blaze(items, pose, (M.weapon ? 1.5 : .8) * k); this.spark(pose, smooth(0, .5, k), (M.shots || 0) * 1.7, M.weapon ? 1.6 : 1); }
     if (lit) flashes.push(this.beam(M, pose));
   }

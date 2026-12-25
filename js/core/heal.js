@@ -1,5 +1,5 @@
 /* The pocket: a tap of the button uses the healing item chosen last, holding it opens a wheel where the right stick points at
-   one. A healing item is used at once, a grenade comes into the hand (nades.js), and a tap never does that. Rooms own one of
+   one. A healing item is used at once, a grenade or the hook comes into the hand (nades.js, hook.js), and a tap never does that. Rooms own one of
    these; it reads the input, slows the player and gives the health. The older rooms have only the first four things. */
 import { HEALTH, SHIELD } from './combat.js';
 export const ITEMS = [   // their numbers never change. seconds to use, health at once or charge of the shield over some seconds, at the start of a run, at most, how often one lies around
@@ -9,19 +9,20 @@ export const ITEMS = [   // their numbers never change. seconds to use, health a
   { name: 'Shield recharger', short: 'Shield', time: 2, charge: 40, over: 10, start: 3, max: 5, often: 5 },
   { name: 'Frag', nade: true, note: '80 damage', start: 1, max: 2, often: 0 },   // the site itself lays these out
   { name: 'Smoke', nade: true, note: 'hides you', start: 1, max: 2, often: 0 },
+  { name: 'Snap hook', short: 'Hook', tool: true, note: 'pulls 20 m', start: 1, max: 1, often: 0 },   // never used up, it has a charge of its own
 ];
-export const HEALS = 4, FRAG = 4, SMOKE = 5;
+export const HEALS = 4, FRAG = 4, SMOKE = 5, HOOK = 6;
 /* where they lie on the wheel, degrees from the top to the right; the nearest one is meant. Straight up, right, down and left are the
-   same four healing things on both wheels, the grenades lie between them */
-const AT = { 4: [0, 90, 180, 270], 6: [0, 100, 180, 260, 50, 310] }, apart = (a, b) => Math.abs((a - b + 540) % 360 - 180);
+   same four healing things on every wheel, the grenades and the hook lie between them */
+const AT = { 4: [0, 90, 180, 270], 6: [0, 100, 180, 260, 50, 310], 7: [0, 90, 180, 270, 45, 315, 135] }, apart = (a, b) => Math.abs((a - b + 540) % 360 - 180);
 export const nearest = (deg, n) => AT[n].reduce((best, a, i) => apart(a, deg) < apart(AT[n][best], deg) ? i : best, 0);
 /* [middle, from, to] of every part, in degrees */
 export const sectors = n => { const order = AT[n].map((a, i) => [a, i]).sort((p, q) => p[0] - q[0]), out = []; order.forEach(([a, i], k) => { const p = order[(k + n - 1) % n][0], q = order[(k + 1) % n][0]; out[i] = [a, a - (a - p + 360) % 360 / 2, a + (q - a + 360) % 360 / 2]; }); return out; };
 const HOLD = .2, TILT = .5, GRACE = .1, REST = .3, WAIT = .5;   // seconds until the wheel; how far the stick is tilted; stick and button let go almost together; the look waits for the stick to come back; a tap during a roll is kept
 
 export class Heal {
-  /* `n`: how many of the ITEMS there are here; `hand` is set by nades.js */
-  constructor(P, emit, n = HEALS) { Object.assign(this, { P, emit, n, hand: null, nade: FRAG, stock: ITEMS.slice(0, n).map(i => i.start), last: 2, hold: -1, open: false, pick: -1, away: 0, calm: 0, want: -1, wait: 0, use: null, used: 0, healed: 0, charge: 0, rate: 0 }); }
+  /* `n`: how many of the ITEMS there are here; `hand` is set by nades.js, `hook` by hook.js */
+  constructor(P, emit, n = HEALS) { Object.assign(this, { P, emit, n, hand: null, hook: null, nade: FRAG, stock: ITEMS.slice(0, n).map(i => i.start), last: 2, hold: -1, open: false, pick: -1, away: 0, calm: 0, want: -1, wait: 0, use: null, used: 0, healed: 0, charge: 0, rate: 0 }); }
   /* the look stands still */
   get still() { return this.open || this.calm > 0; }
   get part() { return this.use ? this.use.t / ITEMS[this.use.i].time : 0; }
@@ -30,12 +31,12 @@ export class Heal {
   save() { return { stock: [...this.stock], last: this.last, nade: this.nade }; }
   restore({ stock, last, nade }) { this.stop(); this.charge = 0; this.stock = [...stock]; this.last = last; this.nade = nade ?? this.nade; }
   /* after a pause nothing is held any more, and that must not choose or throw anything */
-  relax() { this.hold = -1; this.open = this.P.lock = false; this.hand?.relax(); }
+  relax() { this.hold = -1; this.open = this.P.lock = false; this.hand?.relax(); this.hook?.relax(); }
   stop() { this.use = this.P.healing = null; this.hold = -1; this.open = this.P.lock = false; this.want = -1; this.calm = 0; }
   cancel() { if (!this.use) return; this.use = this.P.healing = null; this.emit('healStop'); }
   choose(i) {
-    if (!this.stock[i]) { this.emit('healNo', { why: 'none', item: i }); return; } if (ITEMS[i].nade) { this.hand?.take(i); return; } this.last = i;
-    if (this.full(i)) this.emit('healNo', { why: 'full', item: i }); else { this.want = i; this.wait = WAIT; this.hand?.away(); }
+    if (!this.stock[i]) { this.emit('healNo', { why: 'none', item: i }); return; } if (ITEMS[i].nade) { this.hand?.take(i); return; } if (ITEMS[i].tool) { this.hook?.take(); return; } this.last = i;
+    if (this.full(i)) this.emit('healNo', { why: 'full', item: i }); else { this.want = i; this.wait = WAIT; this.hand?.away(); this.hook?.away(); }
   }
   step(h, pressed, { held, rx, ry }) {
     const { P } = this; if (P.down > 0) { this.stop(); this.charge = 0; return; }

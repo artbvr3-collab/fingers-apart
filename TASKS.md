@@ -24,6 +24,7 @@
 - [ ] T-545 Two players on one map — step 1 is in: a link from the menu, both see and hear each other on an empty site; the owner has tried it from Thailand to Ukraine, the delay is fine; open: the Ultra level on the friend's card, then step 2: common enemies, damage, items, doors, knockdowns (`notes/together.md`)
 - [ ] T-547 Weapons: Stitcher weaker far away, Il Toro and Ferro — four guns, two are chosen in the menu; crouching is a little more exact; open until the owner has played and heard them (cones and fall-off are our estimates: `notes/weapons.md`)
 - [ ] T-549 Shooting range — bots that stand still and an obstacle course, alone or with a friend, are in; also Il Toro and the Stitcher scatter less, the Ferro loads faster; open until the owner has played it (`js/core/proving.js`, `notes/proving.md`)
+- [ ] T-550 Snap hook as in ARC Raiders — in the wheel, RT launches, LT lets go, also for the second player; open until the owner has played it, then tune speed, range and charge (`js/core/rope.js`, `notes/hook.md`)
 
 ## Next
 

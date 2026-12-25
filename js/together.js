@@ -8,7 +8,7 @@ import { siteOf } from './core/sites.js';
 import { freshMatch, merge } from './modes/versus.js';
 import { SKINS } from './skins.js';
 
-const RATE = 60, VERSION = 7;
+const RATE = 60, VERSION = 8;
 export const TROUBLE = { nobody: 'Nobody answers there yet. Is the page of your friend still open?', blocked: 'You two found each other, but your networks let no direct line through. Trying again…', server: 'The page of your friend cannot be reached. Trying again…', version: 'You two have different versions of the game. Reload both pages.' };
 const skinOf = v => Number.isInteger(v) && SKINS[v] ? v : 0, seconds = () => performance.now() / 1000;
 
@@ -34,7 +34,7 @@ export class Together {
   get range() { const m = this.running && this.app.eng?.mode; return m?.bots ? m : null; }
   /* what the own player has just done */
   tell(events) {
-    const t = seconds(); for (const e of events) { if (e.name === 'shot') this.say({ k: 'shot', t, weapon: e.weapon, to: [e.to.x, e.to.y, e.to.z] }); else if (e.name === 'reload') this.say({ k: 'reload', t }); else if (e.name === 'toss') this.say({ k: 'toss', t, i: e.item, at: e.at, v: e.v }); }
+    const t = seconds(); for (const e of events) { if (e.name === 'shot') this.say({ k: 'shot', t, weapon: e.weapon, to: [e.to.x, e.to.y, e.to.z] }); else if (e.name === 'reload') this.say({ k: 'reload', t }); else if (e.name === 'hook') this.say({ k: 'hook', t }); else if (e.name === 'toss') this.say({ k: 'toss', t, i: e.item, at: e.at, v: e.v }); }
   }
   /* once a frame, also in a pause: sends the own state and moves the other one. eng: the run, if there is one; still: it stands. Gives what the other one did */
   beat(eng, { torch, still }) {
