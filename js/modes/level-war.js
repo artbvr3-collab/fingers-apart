@@ -34,7 +34,7 @@ export class War extends Field {
   /* once the record is there */
   arm() {
     const { eng, mate, level } = this, P = eng.player; this.film = new Film(); this.dying = new Set(); this.own = new Prey(P, () => flying(P)); this.preys = [this.own]; if (mate) this.preys.push(this.friend = new Prey(mate, () => !mate.here || !!this.status?.() || this.mateFlies));
-    if (this.host) { for (const z of level.zones) z.team = true; const crew = this.crew = new Crew(level, this.nav, this.rand), step = crew.step.bind(crew); crew.step = (h, Q, foes, k) => step(h, Q, foes.filter(f => !f.machine && !f.sniper), k); } this.ready = true; this.people(); this.retune();
+    if (this.host) { for (const z of level.zones) z.team = true; const crew = this.crew = new Crew(level, this.nav, this.rand), step = crew.step.bind(crew); crew.step = (h, Q, foes, k) => step(h, Q, foes.filter(f => !f.machine && !f.sniper && !f.busy), k); } this.ready = true; this.people(); this.retune();
   }
   retune() { super.retune(); const t = this.log?.tune; if (t) { this.foe.error /= t.aim; this.foe.first = 1 + (this.foe.first - 1) / t.aim; } }
   /* the enemies as the record knows them; only: these, the others go on as they are */
@@ -50,6 +50,7 @@ export class War extends Field {
   muster(was) {
     if (!this.ready) return; const l = this.log, now = this.folk.filter(c => here(l, c)).map(c => c.id), old = was ? this.folk.filter(c => here(was, c)).map(c => c.id) : []; if (was && (was.tune.aim !== l.tune.aim)) this.retune(); for (const id of now) this.dying.delete(id);
     if (!this.host || !was) return; if (was.tune.foes !== l.tune.foes) { this.people(); return; } const fresh = now.filter(id => !old.includes(id)); this.eng.foes = this.eng.foes.filter(f => f.dead > 0 || !f.from || f.machine || now.includes(f.from.id)); if (fresh.length) this.people(fresh);
+    for (const q of this.machineKinds()) if (q.when && !q.late && l.tune.foes && q.when(l) && !q.when(was) && !l.gone.includes(q.id) && !this.eng.foes.some(f => f.id === q.id)) this.eng.foes.push(this.built(q));
   }
   dark(a, b) { const { level } = this; return level.flood < .5 && !!level.sky?.(b.x, b.y + 1, b.z); }
 
@@ -58,7 +59,7 @@ export class War extends Field {
     const { eng, level } = this; this.clock += h; this.hush = Math.max(0, this.hush - h); if (!this.host) { this.watch(h); return; }
     for (const q of this.preys) if (q.down <= 0) { const noise = q.reload > 0 && !q.loading; q.loading = q.reload > 0; if (noise || q.running) for (const f of eng.foes) if (f.dead <= 0 && !f.machine) { const d = Math.hypot(f.p.x - q.p.x, f.p.y - q.p.y, f.p.z - q.p.z); if (noise && d < HEAR.reload) f.hear(q.p, f.kind === 'pusher'); if (q.running && d < HEAR.run) f.hear(q.p); } }
     const was = eng.foes.map(f => [f.p.x, f.p.z]), w = { ...place, preys: this.preys, dark: (a, b) => this.dark(a, b), free: s => !eng.foes.some(f => f.spot === s), token: f => eng.foes.filter(o => o !== f && o.prey === f.prey && o.burst > 0).length < TOKENS, shoot: (f, y) => this.shoot(f, y), snipe: f => this.snipe(f), warn: f => { this.tellFx('warn', [f.id]); this.warning(f); }, reload: (_, f) => { const at = { x: f.p.x, y: f.p.y + 1.2, z: f.p.z }; this.rattle(at); this.tellFx('reload', [at.x, at.y, at.z]); } };
-    for (const f of eng.foes) { if (f.vis && f.met === null) f.met = this.t; if (f.machine) { f.gun = f.dudFor(this.own) ? -1 : undefined; f.step(h, this.foe, this.worldOf(f)); continue; } w.P = f.sniper ? null : f.pick(h, w); f.step(h, this.foe, w); }
+    for (const f of eng.foes) { if (f.vis && f.met === null) f.met = this.t; if (f.machine) { f.gun = f.dudFor(this.own) ? -1 : undefined; f.step(h, this.foe, this.worldOf(f)); continue; } w.P = f.sniper ? null : f.pick(h, w); if (f.dudFor) f.gun = f.dudFor(this.own) ? -1 : undefined; f.step(h, this.foe, w); }
     this.apart(h, was); this.photograph(h);
   }
   /* bodies keep apart; whoever walks against another one in a narrow place gets past after a moment (as in fight.js) */
@@ -95,7 +96,7 @@ export class War extends Field {
   moving() { const m = {}; for (const f of this.eng.foes) if (f.machine && f.pack && f.dead <= 0) m[`m${f.id}`] = f.pack(); return m; }
   /* a picture from the host has come */
   seen(q) { if (this.host || !this.ready) return; const s = cleanScene(q); if (s) this.film.take(s, this.clock); }
-  watch(h) { const { eng } = this; for (const f of eng.foes) if (f.dead > 0) f.dead -= h; eng.foes = eng.foes.filter(f => !(f.down && f.dead <= 0)); const now = this.film.at(this.clock); if (!now) return; eng.foes = show(eng.foes, now, h, this.dying, this.folk); this.others(now, h); }
+  watch(h) { const { eng } = this; for (const f of eng.foes) if (f.dead > 0) f.dead -= h; eng.foes = eng.foes.filter(f => !(f.down && f.dead <= 0)); const now = this.film.at(this.clock); if (!now) return; eng.foes = show(eng.foes, now, h, this.dying, this.folk); for (const f of eng.foes) if (f.puppet && f.dudFor) f.gun = f.dudFor(this.own) ? -1 : undefined; this.others(now, h); }
 
   /* ---- their bullets ---- */
   rattle(at) { const { p } = this.eng.player; this.eng.emit('foeReload', { far: Math.hypot(at.x - p.x, at.y - p.y, at.z - p.z), at }); }
@@ -114,6 +115,7 @@ export class War extends Field {
   /* ---- own hits. The host does what they do, whoever's they are ---- */
   hitEnemy(damage, weapon, far, head, hits = 1, again = false, sort = this.eng.player.sort) {
     const e = this.eng.enemy; if (this.t < 0 || this.over || e.dead > 0) return; if (e.machine && this.host) { if (!again) { this.fired++; this.landed++; } this.alarm(); e.struck?.({ n: damageOf(weapon, false, far) * hits, weapon, head, by: this.own }); return; }
+    if (!e.machine && e.dudFor?.(this.own)) { if (!again) { this.fired++; this.landed++; } this.alarm(); return; }   // somebody behind armour: a bullet from there does nothing
     if (this.host) { super.hitEnemy(damage, weapon, far, head, hits, again, sort); e.hurtBy?.(this.own); return; } if (!again) { this.fired++; this.landed++; } if (head) this.heads++; this.alarm(); this.say({ k: 'level', hurt: { id: e.id, by: 'gun', weapon, head: !!head, hits, far: Math.round(far * 100) / 100, sort } });
   }
   clubbed(e, dir) {
@@ -150,7 +152,7 @@ export class War extends Field {
     if (this.host) {
       if (list(q.loud, 3)) this.alarm(spot(q.loud)); if (list(q.near, 4)) this.hearAt(spot(q.near), Math.min(20, q.near[3])); const d = q.hurt; if (!d || typeof d !== 'object') return; const e = eng.foes.find(f => f.id === d.id && f.dead <= 0); if (!e) return; const by = this.friend;
       if (d.by === 'blast') { if (Number.isFinite(d.n) && d.n > 0) { const n = Math.min(BLAST.damage, d.n); e.machine ? e.struck?.({ n, blast: true, by }) : this.hurt(e, n, { by }); } return; } const w = harm(d); if (!w) return;
-      if (e.machine) e.struck?.({ n: w.n, weapon: d.weapon, head: w.head, baton: d.by === 'baton', by }); else this.hurt(e, w.n, { by, head: w.head, sort: d.sort === 1 || d.sort === 2 ? d.sort : 0, push: w.push && { x: w.push.x / BATON.push, z: w.push.z / BATON.push } }); return;
+      if (e.machine) e.struck?.({ n: w.n, weapon: d.weapon, head: w.head, baton: d.by === 'baton', by }); else if (d.by !== 'baton' && e.dudFor?.(by)) return; else this.hurt(e, w.n, { by, head: w.head, sort: d.sort === 1 || d.sort === 2 ? d.sort : 0, push: w.push && { x: w.push.x / BATON.push, z: w.push.z / BATON.push } }); return;
     }
     const a = q.q, own = Object.hasOwn(this.fx, q.fx) && this.fx[q.fx]; if (own) { if (list(a, own.n)) own.go(...a); } else if (q.fx === 'shot' && list(a, 7) && GUNS[a[6]] && this.shots.length < 60) { const v = Math.hypot(a[3], a[4], a[5]); if (v < BULLET * .9 || v > BULLET * 1.1) return; this.shots.push({ x: a[0], y: a[1], z: a[2], vx: a[3], vy: a[4], vz: a[5], t: 0, near: false, weapon: a[6], by: { far: true } }); const { p } = eng.player, at = spot(a); eng.emit('foeShot', { far: Math.hypot(at.x - p.x, at.y - p.y, at.z - p.z), weapon: a[6], at }); }
     else if (q.fx === 'snipe' && list(a, 7) && Math.abs(Math.hypot(a[4], a[5], a[6]) - 1) < .02) this.crackle(spot(a.slice(1)), spot(a.slice(4)), { far: true }); else if (q.fx === 'warn' && list(a, 1)) { const f = eng.foes.find(o => o.id === a[0]); if (f) this.warning(f); }
@@ -166,7 +168,7 @@ export class War extends Field {
   risen() { const P = this.eng.player; this.lies = 0; this.fallen = false; P.down = 0; P.hp = DOWN.hp; P.shield = 0; P.hurt = 0; this.life++; this.eng.emit('risen', {}); }
   lying(h) {
     const { eng, mate } = this, P = eng.player; if (this.lies) { this.lies += h; const held = eng.input?.held?.reload; this.gave = held && this.lies > DOWN.least ? this.gave + h : 0; if (this.lies > DOWN.least && this.helper && (this.gave > DOWN.give || P.down < .1)) { this.lies = 0; P.down = 0; this.again(); } else P.down = Math.max(P.down, .05); }
-    if (!this.host) return; const all = P.down > 0 && this.lies > DOWN.least && (!mate?.here || mate.down || !!this.status?.()); if (all && !this.wiped) { this.wiped = true; this.change({ do: 'fall', ids: again(this.log, this.folk) }); } else if (P.down <= 0) this.wiped = false;
+    if (!this.host) return; const all = P.down > 0 && this.lies > DOWN.least && (!mate?.here || mate.down || !!this.status?.()); if (all && !this.wiped) { this.wiped = true; this.change({ do: 'fall', ids: again(this.log, [...this.folk, ...this.machineKinds().filter(q => q.crew)]) }); } else if (P.down <= 0) this.wiped = false;
   }
   /* both were down (level-log.js: falls): up again at the last step, and whoever is left of the crews is back in his place */
   regroup() { this.lies = 0; this.wiped = false; this.eng.player.down = 0; this.again(); if (this.host) { this.shots = []; this.people(); } }

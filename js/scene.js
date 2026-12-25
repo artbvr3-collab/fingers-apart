@@ -1,6 +1,7 @@
 /* Turns the state of the engine into things to draw. Reads the game, never changes it. */
 import { boutThings } from './bout-look.js';
 import { yardThings, misty } from './yard-look.js';
+import { ridgeThings } from './ridge-look.js';
 import { Renderer, STRIDE, LAMPS, DAY } from './gl.js';
 import { C, hex, pool, capsule, cube, lathe, BUOY, BEACH, YELLOW, markCanvas } from './shapes.js';
 import { house, doorColour } from './house.js';
@@ -47,7 +48,7 @@ const NEAR = [.4, .75];   // metres from the camera at which the figure is gone 
 const HITS = [C.red, C.white, C.sun], HEADS = [C.sun, C.white], SHARDS = [C.aqua, C.white], DUST = [C.white, C.tile, C.aqua], BRASS = [C.sun];
 
 /* what a level for two draws of its own, by the id of its plan: things(items, scene, eng, flashes), and misty(haze, eng) if something hangs in the air there */
-const LEVEL_LOOKS = { freight: { things: yardThings, misty } }, lookOf = ({ mode, level }) => mode?.through ? LEVEL_LOOKS[level.plan.id] : null, hazeOf = (eng, haze) => { const look = lookOf(eng); return look?.misty ? look.misty(haze, eng) : haze; };
+const LEVEL_LOOKS = { freight: { things: yardThings, misty }, ridge: { things: ridgeThings } }, lookOf = ({ mode, level }) => mode?.through ? LEVEL_LOOKS[level.plan.id] : null, hazeOf = (eng, haze) => { const look = lookOf(eng); return look?.misty ? look.misty(haze, eng) : haze; };
 export class Scene {
   constructor(canvas) { this.canvas = canvas; this.r = new Renderer(canvas, markCanvas()); this.pool = this.r.mesh(pool()); this.cap = this.r.mesh(capsule()); this.flares = new Flares(this.cap); this.baton = new Baton(this.r, this.cap); this.theirs = new Baton(this.r, this.cap); this.snap = new Snap(this.r, this.cap); this.theirSnap = new Snap(this.r, this.cap); this.r.capsules(this.cap, this.r.mesh(capsule(8, 2))); this.buoy = this.r.mesh(lathe(BUOY)); this.ball = this.r.mesh(lathe(BEACH, 20)); this.yellow = this.r.mesh(lathe(YELLOW, 20)); this.post = this.r.mesh(cube(C.aqua)); this.cap2 = this.r.mesh(cube(C.white)); this.shutter = this.r.mesh(cubeOf(11)); this.thrown = new Thrown(this.r, this.cap); this.powder = new Powder(this.r); this.rings = []; this.sites = {}; this.kin = null; this.looks = new WeakMap(); this.met = 0; this.reset(); }
   /* the picture of a level is made once and kept until the next one; its bounced light is computed a little in every frame, the room of the player first */

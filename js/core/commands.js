@@ -7,7 +7,7 @@ import { RULES, MAPS } from './room.js';
 import { ITEMS } from './heal.js';
 
 /* what the other one reads about it. Only the name goes over the line, so what only one level has (`tries` in modes/level.js) stands here too */
-export const DEEDS = { heal: 'is healed', give: 'has taken something', goto: 'has come to you', bring: 'has fetched you', noclip: 'has switched noclip', hint: 'asks for a hint', line: 'has switched a line from the console', step: 'has gone to another step of the level', foes: 'has changed the enemies' };
+export const DEEDS = { heal: 'is healed', give: 'has taken something', goto: 'has come to you', bring: 'has fetched you', noclip: 'has switched noclip', hint: 'asks for a hint', line: 'has switched a line from the console', mirror: 'has turned a mirror from the console', step: 'has gone to another step of the level', foes: 'has changed the enemies' };
 /* for trying out a level for two, only there */
 const TRIES = { noclip: 'fly through everything, nobody notices you. Sprint: fast, Aim: slow, Jump: up, Crouch: down. Again: back on your feet', step: 'step 5: go to a step of the level, with everything that belongs to it. Without a number: all of them', foes: 'foes off, foes on, foes aim 1.5, foes damage 0.5 (1: as built)', hint: 'the next hint for where you are now. With a friend: when both have asked' };
 const DO = {

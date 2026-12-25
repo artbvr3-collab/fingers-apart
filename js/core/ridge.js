@@ -22,7 +22,7 @@ const AREAS = [
     [high(-43.4, 6.4, 2.4, 2.4, TOP, 'tank'), 'n'], [low(-42.6, 12, 'v', TOP), 'e'], [high(-31.4, 5.2, 1.2, 2.4, TOP), 'w'], [low(-31.6, 11.6, 'x', TOP), 'n'], [high(-32.4, 16.4, 1.2, 2.4, TOP), 'e'], [low(-24.6, 17.8, 'x', TOP), 'n'],
     [high(-38.6, 22.6, 2.4, 1.2, TOP), 's'], [low(-43.6, 26, 'v', TOP), 'e'], [high(-29.4, 28, 1.2, 1.4, TOP), 'w'], [high(-24, 27.6, 2.4, 1.2, TOP), 's'], [high(-25.2, 20.6, 1.2, 2, TOP), 'w'], [low(-24.4, 31, 'x', TOP), 'n'], [['frame', -31.2, 20, -30.4, 27.4, 2.4, TOP], 'w']] },
   { id: 'ridge-bridge', name: 'Long Bridge', rect: [-22, 21.8, 19.8, 26.6, 6.5, 15], at: [-2, 25.4], y: TOP, tint: '#c9ccc2', cover: [
-    [low(-19, 22.9, 'x', TOP), 'e'], [low(-3.4, 25.5, 'x', TOP), 'ew'], [high(1.6, 22.8, 1.6, 1.3, TOP), 'w'], [low(7, 25.5, 'x', TOP), 'w'], [high(12, 22.8, 1.6, 1.3, TOP), 'w'], [low(16.4, 25.5, 'x', TOP), 'e']] },
+    [low(-19, 22.9, 'x', TOP), 'e'], [low(-3.4, 22.8, 'x', TOP), 'ew'], [high(1.6, 22.8, 1.6, 1.3, TOP), 'w'], [low(7, 22.8, 'x', TOP), 'w'], [high(12, 22.8, 1.6, 1.3, TOP), 'w'], [low(16.4, 22.8, 'x', TOP), 'e']] },
   { id: 'ridge-pipes', name: 'Pipe Cellar', rect: [-33, 0, -4, 15.4, -4, -.1], at: [-14.6, 9], y: BASE, tint: '#7a5a3a', cover: [
     [high(-15.6, 10.2, 1.2, 1.2, BASE, 'tank'), 'e'], [low(-21.5, 10.6, 'x', BASE), 'e'], [low(-23.4, 5.9, 'x', BASE), 'e']] },
   { id: 'ridge-cellar', name: 'Salt Cellar', rect: [19.8, 8.6, 46.4, 35.4, -4, -.1], at: [28.6, 22], y: BASE, tint: '#4a8fb4', cover: [

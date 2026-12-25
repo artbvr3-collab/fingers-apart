@@ -5,7 +5,8 @@
      id (1 to 99, what the record calls them), crew, kind, weapon, zone: the area, at: the place they keep to [x, v, y] (the nearest hiding place of the area), watch: the point they look at [x, v]
      free: stands exactly there, no hiding place; when(log): only then is he there; hunt: goes for the players at once; told: a watcher tells him where they are; ear: metres he hears a shot under the open sky
      sniper: with a beam; posts: the two places [v, v] he changes between
-     make: a class of its own, made out of Hand, with the same arguments; what the guest has to know of it goes over the line as `extra`, a whole number from 0 to 255. puppet: the class that shows it there, made out of Puppet */
+     make: a class of its own, made out of Hand, with the same arguments; what the guest has to know of it goes over the line as `extra`, a whole number from 0 to 255. puppet: the class that shows it there, made out of Puppet.
+     A class may have dudFor(prey): is a shot from there lost on armour (both classes need it); and busy: true while it has something of its own to do, the crew (squad.js) leaves it alone then */
 import { Foe } from './foe.js';
 import { GUNS } from './combat.js';
 import { FEEL } from './player.js';

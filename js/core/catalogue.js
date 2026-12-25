@@ -16,7 +16,7 @@ export const WAYS = [
 
 export const SOLO = groups('1', [
   ['Clear the building', SITES.map(s => ({ id: s.id }))],
-  ['Big maps', [{ id: 'freight', players: '1 or 2' }, { id: 'greyfield' }]],
+  ['Big maps', [{ id: 'freight', players: '1 or 2' }, { id: 'ridge', players: '2' }, { id: 'greyfield' }]],
 ]);
 
 /* `short` stands beside the name in the lobby. The text of a contest begins with its name */
@@ -25,7 +25,7 @@ const empty = s => ({ id: s.id, short: 'no enemies', text: `${s.text.replace(/, 
 export const TOGETHER = groups('2', [
   ['Contests, one against one', ['marrow', 'vantry', 'ark'].map(contest)],
   ['Duel for points', [{ id: 'crossdock', short: 'made for duels', text: siteOf('crossdock').about }]],
-  ['Side by side', [{ id: 'freight', short: 'a long level' }, { id: 'proving', short: 'bots and obstacles' }]],
+  ['Side by side', [{ id: 'freight', short: 'a long level' }, { id: 'ridge', short: 'a long level' }, { id: 'proving', short: 'bots and obstacles' }]],
   ['Buildings', SITES.map(empty)],
 ]);
 

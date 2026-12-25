@@ -10,7 +10,8 @@
      intro               one sentence for the countdown
    and may give
      begin()             what else it needs, before its record is followed for the first time; every page
-     machineKinds()      [{ id: 20 to 99, make(show) => Machine, zone, when(log), late }] (core/machines.js): `show` is true on the page of the guest, where it only is a picture; when: only then is it there; late: course() brings it, on the host
+     machineKinds()      [{ id: 20 to 99, make(show) => Machine, zone, when(log), late, crew }] (core/machines.js): `show` is true on the page of the guest, where it only is a picture; when: only then is it there; late: course() brings it, on the host;
+                         crew: it belongs to one, and is whole again with it when both were down
      worldOf(machine)    what one asks for and does, this.iron unless it needs more; swings: what of the gates counts for them
      opens(gate)         does this gate stand open now? bolts: { gate: the zone it is unbolted from }
      beyond(p), atExit(p)   is p outside, through the way out; near enough to it that the friend does not have to wait. plan.yard is where the way out is
