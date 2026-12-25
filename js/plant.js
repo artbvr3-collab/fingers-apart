@@ -14,8 +14,9 @@ import { quayDress } from './dress-quay.js';
 import { cisternDress } from './dress-cistern.js';
 import { crossdockDress } from './dress-crossdock.js';
 import { provingDress } from './dress-proving.js';
+import { greyDress } from './dress-greyfield.js';
 
-const DRESS = { factory: factoryDress, institute: instituteDress, quay: quayDress, cistern: cisternDress, crossdock: crossdockDress, proving: provingDress };
+const DRESS = { factory: factoryDress, institute: instituteDress, quay: quayDress, cistern: cisternDress, crossdock: crossdockDress, proving: provingDress, greyfield: greyDress };
 export const dressOf = place => DRESS[place];
 const SQUARE = 11, EDGE = 1.1, FEET = 1.2;
 const dark = hex('#24282b'), iron = hex('#4a5157'), grey = hex('#8d8a82');
@@ -28,7 +29,7 @@ export function tone(level, b, side, at) {
 /* Everything that never changes, in small steps: yields now and then, and gives the meshes back at the end */
 export function* planting(level, survey) {
   const dress = dressOf(level.place), { look: LOOK, plain: PLAIN, paint } = dress, tints = Object.fromEntries(level.plan.zones.map(z => [z.id, hex(z.tint)])), FLOORS = level.plan.floors || [BASE, 0, UP], M = paint.metal || 8;
-  const lots = new Map(), ink = new Map(), panes = new Map(), lot = (map, x, z) => { const key = Math.floor((x + 22.01) / SQUARE) + 10 * Math.floor((-z + 5) / SQUARE); let o = map.get(key); if (!o) map.set(key, o = []); return o; }, at = b => lot(lots, (b.x0 + b.x1) / 2, (b.z0 + b.z1) / 2);
+  const lots = new Map(), ink = new Map(), panes = new Map(), lot = (map, x, z) => { const key = Math.floor((x + 22.01) / SQUARE) + 1000 * Math.floor((-z + 5) / SQUARE); let o = map.get(key); if (!o) map.set(key, o = []); return o; }, at = b => lot(lots, (b.x0 + b.x1) / 2, (b.z0 + b.z1) / 2);
   const floors = level.solid.filter(b => ['earth', 'lid', 'deck'].includes(b.kind)), stands = (x, y, z) => y === BASE ? !floors.some(b => b.kind === 'earth' && x > b.x0 && x < b.x1 && z > b.z0 && z < b.z1) : floors.some(b => Math.abs(b.y1 - y) < .01 && x > b.x0 && x < b.x1 && z > b.z0 && z < b.z1), look = id => LOOK[id] || PLAIN;
   const near = (x, y, z) => zoneAt(level.zones, { x, y, z });
   /* writes for everything drawn since the last call where it lies on the sheet: on the side of box `i` that looks the same way.

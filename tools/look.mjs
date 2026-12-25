@@ -1,4 +1,4 @@
-/* [MARKS=0] [TORCH=0] [SKIN=1] node tools/look.mjs DIR|'' [factory|institute|quay|cistern][/names,…] [WxH] [dpr] [detail] [seconds]
+/* [MARKS=0] [TORCH=0] [SKIN=1] node tools/look.mjs DIR|'' [factory|institute|quay|cistern|proving|greyfield][/names,…] [WxH] [dpr] [detail] [seconds]
    Pictures only at dpr 1: with 2 the shot can hang in headless Chrome. MARKS=0: without the enemy highlight. TORCH=0: with the flashlight off. SKIN: the number of the skin (js/skins.js).
    A site from fixed places in all its areas, with enemies near and far: a screenshot of each into DIR, and how long a
    frame takes there without waiting for the screen (mean, 99%). A name with ~8 has a cloud of smoke 8 m ahead, ~8~3 two, ~0 one around the player, ~b a blast 6 m ahead, again and again, ~f the trigger held, ~k a signal rocket 6 m ahead, again and again. The same places every time, to compare before and after. */
@@ -49,6 +49,9 @@ export const VIEWS = { factory: {
 }, proving: {
   start: [0, -1.2, 0, 0, 0], lane: [-11.4, 4.6, 0, 0, 0], laneBack: [-15.6, 38, 0, 165, 3], south: [0, 1, 0, 45, 4], vaults: [-2.8, 4, 0, 0, 0], deep: [1.6, 4, 0, 0, 0], under: [5.9, 4.4, 0, 0, 0], ways: [12.4, 6, 0, 0, 0], corners: [12.7, 12, 0, 0, 0],
   climbs: [3.6, 22.6, 0, -15, 4], ladder: [4.6, 24, 0, -20, 4], gaps: [-2.9, 25.6, 2.4, 0, 0], gapsHigh: [-2.9, 37.6, 2.4, 90, 0], north: [15.6, 23.4, 0, -40, 6], balcony: [15.4, 32.4, 3.4, -30, -4], balconyOut: [8, 32.2, 3.4, 215, -10], below: [8, 32, 0, 20, 0], rails: [9.4, 26.6, 0, 0, 8],
+}, greyfield: {
+  start: [0, -1.2, 0, 0, 0], gate: [0, 2, 0, 0, 2, [-5, 8.4, 0], [4, 17, 0]], yard: [0, 23.6, 0, 0, 2, [-6.8, 33, 0], [12, 46, 0]], yardE: [-20, 24, 0, 40, 2, [4, 46, 0]], yardN: [20, 75, 0, 215, 2, [2, 60, 0]], across: [-21, 48, 0, 20, 2, [10, 70, 0]],
+  tank: [-13, 2, 0, -60, 2, [-30, 12, 0]], coach: [13, 2, 0, 25, 2, [30, 20, 0]], store: [-24, 24, 0, -20, 2, [-28, 38, 0]], loft: [-35, 53, 3.4, 160, -8, [-36, 40, 3.4]], back: [-42, 97, 0, 155, 2, [-20, 70, 0]], fence: [42, 97, 0, 215, 2],
 } };
 if (process.argv[1]?.endsWith('look.mjs')) {
   const [dir = '', what = 'factory', size = '1920x1080', dpr = '1', detail = '2', sec = '0'] = process.argv.slice(2), [place, names] = what.split('/'), views = VIEWS[place], [w, h] = size.split('x').map(Number), c = await open({ flags: +sec ? ['--disable-gpu-vsync', '--disable-frame-rate-limit'] : [] }); if (dir) fs.mkdirSync(dir, { recursive: true });

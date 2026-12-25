@@ -7,7 +7,7 @@ import { site } from '../js/core/site.js';
 import { SITES } from '../js/core/sites.js';
 import { CONE } from '../js/core/lamps.js';
 import { rng } from '../js/core/util.js';
-import { CELLS, CHANNELS, bars, lampsAt, point, shoot, spot, survey, within, WAYS } from '../js/core/site-trace.js';
+import { CHANNELS, bars, lampsAt, point, shoot, spot, survey, within, WAYS } from '../js/core/site-trace.js';
 import { LOOKS } from '../js/models.js';
 import { chrome, open, until } from '../tools/chrome.mjs';
 

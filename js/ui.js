@@ -4,7 +4,7 @@ import { SETTINGS, BLOCKS, UNIT } from './core/settings.js';
 import { ACTIONS, ACTION_NAME, bindingName, pressName, buttonName, pressure, assign, Capture, pushedAxis } from './core/bindings.js';
 import { makeReticle, drawReticle, conePixels } from './reticle.js';
 import { PLACES } from './core/plans.js';
-import { SITES, RANGES, siteOf } from './core/sites.js';
+import { SITES, RANGES, TRIALS, siteOf } from './core/sites.js';
 import { MAPS, RULES } from './core/room.js';
 import { KIT } from './modes/balls.js';
 import { deadzone, curve } from './core/stick.js';
@@ -79,7 +79,7 @@ export class UI {
     const first = !store.checked && item('Gamepad check', () => this.check(), 'Start here: is the gamepad detected, does every button work'), wide = canFull() && item('', () => { const on = !isFull(); app.settings.full = app.wasFull = on; store.save(); setFull(on, true); }), name = () => { const t = isFull() ? 'Leave full screen' : 'Full screen'; if (wide && wide.firstChild.textContent !== t) wide.firstChild.textContent = t; };
     const d = SETTINGS.find(q => q.id === 'level'), out = h('output', {}, d.show(app.settings.level)), level = h('label.row', {}, h('span', {}, 'Difficulty'), h('input', { type: 'range', min: d.min, max: d.max, step: d.step, value: app.settings.level, oninput: e => { app.settings.level = +e.target.value; app.changed(); out.textContent = d.show(app.settings.level); } }), out);
     mark(); name();
-    this.show('menu', h('section.sign.menu', {}, h('h1', {}, 'Fingers apart'), first, h('.', {}, h('.maps', {}, maps), about), h('.list', {}, h('button.go.small', { type: 'button', onclick: () => this.friend() }, h('b', {}, 'Play with a friend'), h('em', {}, 'a lobby for two, all maps')), h('button.go.small', { type: 'button', onclick: () => app.start('rooms', RANGES[0].id) }, h('b', {}, 'Shooting range')), level, ...['gun1', 'gun2', 'skin'].map(id => this.pick(SETTINGS.find(q => q.id === id)))),
+    this.show('menu', h('section.sign.menu', {}, h('h1', {}, 'Fingers apart'), first, h('.', {}, h('.maps', {}, maps), about), h('.list', {}, h('button.go.small', { type: 'button', onclick: () => this.friend() }, h('b', {}, 'Play with a friend'), h('em', {}, 'a lobby for two, all maps')), h('button.go.small', { type: 'button', onclick: () => app.start('rooms', RANGES[0].id) }, h('b', {}, 'Shooting range')), h('button.go.small', { type: 'button', onclick: () => app.start('rooms', TRIALS[0].id) }, h('b', {}, 'Test map'), h('em', {}, 'big, grey, a backpack and crates')), level, ...['gun1', 'gun2', 'skin'].map(id => this.pick(SETTINGS.find(q => q.id === id)))),
       h('.', {}, row('.drills', 'Balls and other drills', ['balls', 'turn', 'circuit', 'range'].map(m => item(MODE_NAME[m], () => app.start(m))), item('Other modes', () => this.others())), app.old && row('.places', 'Eight rooms in a row, in one building', item(MODE_NAME.rooms, () => app.start('rooms', 'any')), PLACES.map(p => item(p.name, () => app.start('rooms', p.id)))),
         row('.foot', 'Everything else', item('Settings', () => this.settings()), item('Warm-up', () => app.start('free')), store.checked && item('Gamepad check', () => this.check()), store.runs.length > 0 && item('Past results', () => this.history()), wide)), pad.el), { tick: dt => { pad.tick(dt); name(); }, focus: first || maps[SITES.findIndex(s => s.id === app.pick)] || maps[0] });
   }

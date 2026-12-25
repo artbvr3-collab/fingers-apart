@@ -46,15 +46,15 @@ const app = {
   get lit() { return !!scene?.traced(this.state === 'menu' ? this.pick : this.place); },   // the light of the site is traced
   get sharp() { return this.state === 'play' ? this.pace.sharp : 1; },   // a menu is one still frame, it can be sharp
   changed() { store.save(); scene.dress(this.settings.skin); if (this.settings.full !== this.wasFull) setFull(this.wasFull = this.settings.full, true); const m = this.eng?.mode; m?.carry?.(); if (m?.id === 'rooms' && !m.mate) m.diff.level = this.settings.level; setVolume(this.settings.volume); setReal(this.settings.real); if (this.state !== 'play') this.still = true; },
-  /* place: a site, a range (that one is no choice of a building and is not kept) or, with ?old, one of the older buildings or 'any' for a new one of them every time; left out, the last choice stays; what the menu does not offer becomes the first site */
+  /* place: a site, a range or a test map (those are no choice of a building and are not kept) or, with ?old, one of the older buildings or 'any' for a new one of them every time; left out, the last choice stays; what the menu does not offer becomes the first site */
   start(id, place) {
     this.part();
-    if (!this.input.raw) { ui.check(); return; } const { range } = id === 'rooms' && siteOf(place) || {}; if (range) this.place = place; else { if (place) this.pick = place; if (id === 'rooms') { if (!this.offers(this.pick)) this.pick = SITES[0].id; const other = PLACES.filter(p => p.id !== this.place); this.place = this.pick !== 'any' ? this.pick : other[Math.floor(Math.random() * other.length)].id; } }
+    if (!this.input.raw) { ui.check(); return; } const { range, trial } = id === 'rooms' && siteOf(place) || {}; if (range || trial) this.place = place; else { if (place) this.pick = place; if (id === 'rooms') { if (!this.offers(this.pick)) this.pick = SITES[0].id; const other = PLACES.filter(p => p.id !== this.place); this.place = this.pick !== 'any' ? this.pick : other[Math.floor(Math.random() * other.length)].id; } }
     const runs = store.last('track', 6), counts = {}; for (const r of runs) for (const [a, v] of Object.entries(r.tax.acts)) counts[a] = (counts[a] || 0) + v.n;
     this.eng = new Engine(this.settings); new (range ? Proving : id === 'rooms' && siteOf(this.place) ? Site : MODES[id])(this.eng, { level: id === 'rooms' ? this.settings.level : nextStart(store.levels[id] ?? (id === 'balls' ? store.levels.precise : ['turn', 'circuit', 'range'].includes(id) ? store.levels.balls : 0)), counts, place: this.place }); scene.reset(); this.go(); this.wait = 0;
   },
   /* the same once more */
-  restart() { this.start(this.eng.mode.id, this.eng.level?.plan?.range ? this.place : undefined); },
+  restart() { const { range, trial } = this.eng.level?.plan || {}; this.start(this.eng.mode.id, range || trial ? this.place : undefined); },
   /* playing together: a lobby is opened here ({ role: 'host' }), or one is entered with the code its password gave ({ role: 'guest', code }) */
   mates: null,
   meet(o) { this.part(); this.pick = siteOf(this.pick)?.id || SITES[0].id; this.mates = new Together(this, { place: this.pick, ...o }); this.lobby(); },
