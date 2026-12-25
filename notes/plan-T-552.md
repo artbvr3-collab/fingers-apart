@@ -14,7 +14,7 @@ from them, which the owner and a friend play **without knowing what is in it**.
 - A boss may break two rules of the game: heavy attacks announce themselves by movement and sound, and his armour goes only by a mechanic. Under it his health is ordinary.
 - His looks: a finished model with a free licence, three to choose from before anything is downloaded (for the trial level; the secret one picks by itself from what is there).
 - One to two hours with knockdowns and time spent puzzled, never more than three (owner, 2026-12-25; it was about 15 minutes before); after a fall one goes on from the last finished step.
-- A first playable yard for **one** player comes before the common enemies (owner, 2026-12-25: something to play first). The parts of steps 4 and 5 and T-560 are made in it as far as it needs them; brief: `notes/plan-T-558.md`.
+- The yard is made in one go, for two from the start (owner, 2026-12-25), with a noclip to look around alone. Common enemies (step 3), the parts of steps 4 and 5 and T-560 are made in it as far as it needs them; brief: `notes/plan-T-558.md`.
 - The yard with the crane and the power lines was told to the owner, so it is the **trial** level, never the secret one.
 - The world of these levels is forgotten automation, with four machines that do not shoot; the yard gets the loader and the watcher, the cutter and the repairer come later (owner, 2026-12-25). World, machines and the eight stages of building a map: `notes/levels.md`.
 
@@ -25,7 +25,7 @@ from them, which the owner and a friend play **without knowing what is in it**.
 4. T-556 Parts for levels: levers, keys, power, moving platforms, doors with a condition, progress that is kept; with the check that walks through every state of a level.
    T-560 The loader and the watcher: any time after step 3, before step 6. T-561 The cutter and the repairer: after the yard has been played.
 5. T-557 Parts for a boss: phases, armour, weak places; one boss to try.
-6. T-558 The trial level: grey first, then looks (begun before step 3, see above).
+6. T-558 The trial level: grey first, then looks (takes in what it needs of steps 3 to 5, see above).
 7. T-559 The prompt for the secret level, its checks and its silence; it follows the stages in `notes/levels.md`.
 
 ## Silence (T-559)

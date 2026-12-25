@@ -4,13 +4,15 @@ The owner goes to sleep and wants to find **something he can walk through and pl
 difficulty), `notes/plan-T-552.md`, `notes/big.md`, `notes/sites.md`, `notes/enemies.md` first. This file decides what they leave open.
 
 ## Goal
-One level, **for one player**, in the grey look of the test map, in the menu as `Freight Yard`: from the gatehouse to the container and out again. With knockdowns
-and time spent puzzled it should take a good player one to two hours, never more than three (owner). Two players come later (T-555); build nothing that shuts them out.
+One level **for two players from the start** (owner, 2026-12-25), in the grey look of the test map, chosen in the lobby like every map, as `Freight Yard`: from the gatehouse to the
+container and out again. With knockdowns and time spent puzzled it should take two good players one to two hours, never more than three (owner).
+The owner alone can start it too, to look around and try things: with **noclip** (below). It is not balanced for one.
 
 ## Done when
-- The level can be started from the menu and finished with a pad, without the console and without a dead end.
+- Two pages in Chrome start it from the lobby and finish it, without the console and without a dead end; both see the same enemies, doors, lines, containers, loot and progress, also with a bad line (delay, lost packets) and after one of them reloads the page.
+- The owner alone can start it and fly through all of it.
 - A test goes through every state of the puzzle (lines, containers, doors, hook): the goal can be reached from each, and never without the steps meant for it, hook and climbs included.
-- A scripted player walks the whole route; the tests of the sites pass for the plan; the older maps pass their tests unchanged.
+- Two scripted players walk the whole route; the tests of the sites pass for the plan; the older maps pass their tests unchanged.
 - The worst view stays under 10 ms a frame (`tools/measure.mjs`, not while tests run).
 - Pictures of every place were looked at (`tools/look.mjs`), not only made.
 
@@ -32,6 +34,18 @@ Heights: −3.4, 0, +3.4, +6.8. The light grid ends about 10 m above the ground;
 - **Crane**: it can be moved.
 At the start floodlights and ventilation are on.
 
+## Two players (this takes in T-555 as far as the yard needs it)
+- Look at `notes/together.md` first and keep to its rules: everybody moves only themselves; whoever shoots decides on a hit; everything from the other machine is checked before use.
+- The host's page runs the enemies, machines and boss and tells the guest; the guest shows them a moment in the past and reports hits. Enemies see, hear and choose between both players.
+- Lines, doors, containers, crates, loot, hook and progress are **one numbered record** both keep, as `room.js` does with the rules: the higher number counts. Whoever comes back gets it whole.
+- A new thing is shared in the same step in which it is made, never added later.
+- One player down can be picked up by the other within a while; both down: back to the last finished step. Both have to ask for a hint. (Our defaults.)
+- The bigger tasks need both, but nobody waits idle: one at the crane, one at the door; one lures, one drops.
+
+## Noclip and trying things out
+- A command `noclip` in the console, also on a pad: fly through everything, fast and slow, enemies take no notice; off again where one stands. The console opens on this map also for one player.
+- With it: `line` to switch a line, `step N` to go to a step of the level with everything that belongs to it, `foes off`. In a lobby they are told to the other one like every command.
+
 ## The way through
 1. Gatehouse: the goal in view under two containers, the crane dead, the beam over the yard.
 2. Apron and Warehouse: the first crew. A door high up that cannot be reached yet.
@@ -40,8 +54,8 @@ At the start floodlights and ventilation are on.
 5. Back with the hook: up to the high door, over the roofs, the sniper on the rails, down into the control room and its crew.
 6. The crane puts containers on a few marked places only, and every move can be taken back. Each free place is good for something: one shuts the way reinforcements come,
    one gives cover in the yard, one shuts the depot. The first move is made in peace, the second under fire.
-7. The goal is lifted and the foreman comes, in a cargo suit. (1) No shot goes through his front: lure him under the crane and drop a container; for one player there is a lever in the yard,
-   the drop comes a moment later. (2) He tears out the power: dark, he hunts; back to the substation by the ways opened before, crane on, a second drop. (3) Open, quick, a plain fight.
+7. The goal is lifted and the foreman comes, in a cargo suit. (1) No shot goes through his front: one lures him under the crane, the other drops a container; a lever in the yard does it too,
+   a moment later, for when one of them is down. (2) He tears out the power: dark, he hunts; one keeps him busy, the other runs to the substation by the ways opened before, crane on, a second drop. (3) Open, quick, a plain fight.
 8. Take what is in the container, out through the main gate.
 
 ## Who is there
@@ -50,10 +64,17 @@ Equal health, shield and guns for all people, as everywhere. Every ambush can be
 (where to look, what is wrong, what to do).
 
 ## Order of work: after every step there is something to play, committed
-1. The grey map, walkable from start to exit, in the menu. 2. Lines, switches, gates, gas, dark. 3. The hook to be found, shortcuts, progress that is kept. 4. Crews and sniper.
-5. Crane and containers. 6. Loader and watchers. 7. The foreman. 8. The test of all states, balance, hints.
+1. The grey map, walkable for two from start to exit, and noclip. 2. The shared record: lines, switches, gates, gas, dark. 3. The hook to be found, shortcuts, progress that is kept.
+4. Common enemies: crews and sniper, loot, being picked up. 5. Crane and containers. 6. Loader and watchers. 7. The foreman. 8. The test of all states, balance, hints.
 If time or the limit runs out, the earlier steps count: a whole level without a boss is worth more than a boss without a level. Until the foreman is there the crew of the control room defends the container.
-Machines and foreman are sculpted in code (rigid parts, no download). Looks, new sounds and light beyond the grey are not part of this.
+Looks, new sounds and light beyond the grey are not part of this.
+
+## Models
+- Loader and watcher: sculpted in code. They are made of stiff parts, so there is no skin to bend; joints are turned, nothing more.
+- Foreman: "Sci-fi Industrial Robot (RIGGED)" by pirate8888, CC BY 4.0, 68.6 thousand faces, https://sketchfab.com/3d-models/sci-fi-industrial-robot-rigged-0c7f1e11f0604e21ac64ac0e71660153,
+  **if the owner has put it into `~/Downloads`** (Sketchfab wants his login). Its proportions are not human, so `tools/fit.mjs` will not do as it is; fewer triangles; credit in `people/CREDITS.md`.
+  Not there: a stand-in out of stiff parts of the same size, to be exchanged later.
+- Nothing is downloaded during the run.
 
 ## Known about the code
 - A big level is a plan with `pack` (`js/core/greyfield.js`) run by `js/modes/field.js`, which extends `site.js`; list it in `js/core/sites.js`, its look in `js/plant.js`.
@@ -65,5 +86,7 @@ Machines and foreman are sculpted in code (rigid parts, no download). Looks, new
 - Work as the skill `oneshot` says: no questions, sane defaults, one line each in the report. Never wait for an approval: if a step is refused, leave it out, do the rest and report it.
 - Work in this folder on `main`, small commits, everything additive: a plan without the new fields runs as before. No push, no `TASKS.md`: that comes after the owner's «ок».
 - One main agent decides; `coder` agents may take separate files. Never more than three test files with Chrome at once.
-- Watch the limits (`get_usage`): every step is committed before the next one begins, and at 98 % of the weekly limit stop with a clean, playable state and write the report.
+- Watch the limits (`get_usage`): every step is committed before the next one begins, and this file gets a line on where the work stands (`## State of the run`, at the end).
+  At 90 % of the five-hour limit: commit, set **one** one-time scheduled task for five minutes after `resetsAt` that goes on from this file and the git log in this folder, and stop.
+  At 98 % of the weekly limit: stop with a clean, playable state and write the report.
 - The report, in Russian: what can be played now and how to start it, what is missing, what was decided, what he should pay attention to while playing.
