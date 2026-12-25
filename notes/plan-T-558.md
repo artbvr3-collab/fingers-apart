@@ -86,7 +86,7 @@ First the gait, the gun, the arm and the snap turn; slam and charge after that, 
 1. The grey map, walkable for two from start to exit, and noclip. 2. The shared record: lines, switches, gates, gas, dark. 3. The hook to be found, shortcuts, progress that is kept.
 4. Common enemies: crews and sniper, loot, being picked up. 5. Crane and containers. 6. Loader and watchers. 7. The boss. 8. The test of all states, balance, hints.
 If time or the limit runs out, the earlier steps count: a whole level without a boss is worth more than a boss without a level. Until the boss is there the crew of the control room defends the container.
-Looks and light beyond the grey are not part of this. New sounds are (owner, during the run, 2026-12-25): they are made with the local model on this Mac (Stable Audio 3, `tools/sounds.py`), nothing is downloaded.
+~~Looks and light beyond the grey are not part of this.~~ Owner, after the first run (2026-12-25): by MVP he meant a **finished, painted game**; the grey level is not a result. What is left: `## Part two` below. New sounds are (owner, during the run, 2026-12-25): they are made with the local model on this Mac (Stable Audio 3, `tools/sounds.py`), nothing is downloaded.
 Each step gets its sounds when it works: levers and lines, gates, gas, the crane and containers, the loader, the watchers, the walking crane.
 
 ## Models
@@ -116,6 +116,22 @@ Each step gets its sounds when it works: levers and lines, gates, gas, the crane
   does: look at this session by its id (`get_session` with "self" gives it); if it is not working, send it "Go on with the goal". It changes no files itself, so there are never two who write here.
   At 98 % of the weekly limit: stop with a clean, playable state and write the report.
 - The report, in Russian: what can be played now and how to start it, what is missing, what was decided, what he should pay attention to while playing.
+
+## Part two: from the grey map to a finished level
+Done when nobody could tell from a picture that this began as a test map: every place, thing and machine has its own look, the place tells what happened here, looking round pays. The rules of the game, the solid boxes and
+the puzzle stay as they are; what is drawn is exactly as big as what is solid (`notes/sites.md`, "Faces in one plane"). All text and names are our own.
+
+**The look**: a freight yard in a snowy winter night, left in a hurry, its machines still at work. Cold blue night and snow outside, sodium light from the masts, warm lamps indoors. Worn paint on steel, rust at the edges, wet concrete,
+snow on whatever lies under the open sky. One strong colour a place, so one always knows where one is:
+- Gatehouse: ochre and cream, a porter's lodge, barrier, time clock, lockers. Yard: dark asphalt with snow, painted slots for the containers, containers in faded red, blue, green and ochre; the goal is the only white one, seen from everywhere.
+- Loading Apron: brick red, ramps with numbers, the lorry, tyre marks in the snow. Warehouse: timber and orange steel shelves full of goods, brick walls, sacks and barrels.
+- Substation: teal enamel, transformers, insulators, cable trays, a board of lamps. Depot: soot black and rust red, engine, rails, inspection pit. Sidings: rails, sleepers, ballast, waggons, signals.
+- Hook Store: tools on the walls, a warm lamp over the chest. Stair Hall: tiles, a clock that stands still. Control Room: consoles, plan of the yard on the wall, glass. Tunnel: wet green brick, pipes, gas that glows. Roofs: snow, vents, skylights, aerials. North Lane: a narrow gorge between brick walls.
+- The four lines keep their colours on levers, cables and lamps, so a cable can be followed from the switch to what it feeds.
+
+**The story**, told by the place and by short notes on paper, never by a film: why everybody left, what the foreman stayed for, what lies in the white container. **Small finds** off the way (roofs, tunnel, pit, waggons), each with something worth having.
+
+Order, each committed with its pictures looked at: 1 surfaces, colours and light of all places; 2 the things; 3 the crane, gates, levers and machines; 4 story and finds; 5 readable enemies, frame time under 10 ms, the whole route in Chrome again.
 
 ## State of the run
 
