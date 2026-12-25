@@ -4,13 +4,19 @@
    page, or where the player has allowed it, it starts by itself. */
 import { Samples } from './samples.js';
 import { Ears } from './ears.js';
+import { Music } from './music.js';
 import { leave } from './core/flare.js';
 import { SMOKE } from './core/heal.js';
 import { GUNS, ANVIL, TORO, FERRO } from './core/combat.js';
 import { PUMP } from './core/recoil.js';
 import { carry } from './steps.js';
 let ctx = null, out = null, loud = null, noise = null, volume = .5, files = null, ears = null, way = null, real = null, place = null;   // way: where a synthesised sound goes that has a place in the world
-export const setVolume = v => { volume = v; if (out) { out.gain.value = v * v; loud.gain.value = v * v * BOOST; } };
+let tune = null, song = null, share = .5;   // tune: the way of the music, past the limiter of the sounds; share: how loud it is next to them, .5 is as it was made
+export const setVolume = v => { volume = v; if (out) { out.gain.value = v * v; loud.gain.value = v * v * BOOST; tune.gain.value = v * v * share * share * 4; } };
+export const setMusic = v => { share = v; setVolume(volume); };
+/* told every frame which piece fits now (core/mood.js) */
+export const score = (name, still) => { if (audible()) song.want(share ? name : null, still); };
+export const music = () => song;   // for the tests
 /* shots and blasts from files have a way of their own: louder than everything else, and the limiter lets the first milliseconds through, which make a shot feel loud */
 const BOOST = 1.7;
 /* the last thing on the way: up to .7 nothing changes, louder is bent softly under 1 instead of crackling */
@@ -20,7 +26,7 @@ export function wake() {
   try { ctx = new AudioContext({ latencyHint: 'interactive' }); } catch { return; }
   const roof = ctx.createGain(), soft = ctx.createWaveShaper(); roof.gain.value = .25; soft.curve = ROOF; roof.connect(soft).connect(ctx.destination);
   out = ctx.createGain(); const press = ctx.createDynamicsCompressor(); press.threshold.value = -14; press.ratio.value = 5; press.attack.value = .002; press.release.value = .09; out.connect(press).connect(roof);
-  loud = ctx.createGain(); const top = ctx.createDynamicsCompressor(); top.threshold.value = -6; top.knee.value = 6; top.ratio.value = 8; top.attack.value = .006; top.release.value = .16; loud.connect(top).connect(roof); setVolume(volume); noise = ctx.createBuffer(1, ctx.sampleRate / 2, ctx.sampleRate); const d = noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+  loud = ctx.createGain(); const top = ctx.createDynamicsCompressor(); top.threshold.value = -6; top.knee.value = 6; top.ratio.value = 8; top.attack.value = .006; top.release.value = .16; loud.connect(top).connect(roof); tune = ctx.createGain(); tune.connect(roof); song = new Music(ctx, tune); setVolume(volume); noise = ctx.createBuffer(1, ctx.sampleRate / 2, ctx.sampleRate); const d = noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
   ears = new Ears(ctx); files = new Samples(ctx, out, loud, ears); files.ready.then(surround);
 }
 for (const e of ['pointerdown', 'keydown']) addEventListener(e, wake, { passive: true });

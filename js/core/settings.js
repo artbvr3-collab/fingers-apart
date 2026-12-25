@@ -34,6 +34,7 @@ export const SETTINGS = [
   { id: 'detail', block: 'picture', name: 'Light detail', hint: 'Lower it if the picture is not smooth. Ultra lights every pixel of the screen, up to 4K, and is meant for a strong graphics card.', min: 0, max: 3, step: 1, def: 2, show: v => ['Low', 'Medium', 'High', 'Ultra'][Math.round(v)] },
   { id: 'shake', block: 'picture', name: 'Camera shake', hint: 'From shots, blasts and hits. It never moves your aim.', min: 0, max: 1, step: .1, def: 1, show: v => v ? `${Math.round(v * 100)}%` : 'Off' },
   { id: 'volume', block: 'sound', name: 'Volume', min: 0, max: 1, step: .05, def: .5, show: v => v ? `${Math.round(v * 100)}%` : 'Off' },
+  { id: 'music', block: 'sound', name: 'Music', hint: 'In the menu and in the buildings. It follows the fight, never what an enemy is up to.', min: 0, max: 1, step: .05, def: .5, show: v => v ? `${Math.round(v * 100)}%` : 'Off' },
   { id: 'real', block: 'sound', name: 'New sounds', hint: 'Guns, moves, grenades and hits from sound files. Off: the old synthesised ones.', bool: true, def: true },
 ];
 /* Before version 3 these had other units and other defaults: once all of them start from the new ones, the rest is kept */

@@ -1,0 +1,60 @@
+{
+ "takes": {
+  "fight": {
+   "prompt": "Instrumental only, no vocals. A 90-second action cue for a video game, set in a snowbound freight yard at night. Exactly 120 BPM, 4/4, D minor, strict machine-steady tempo from the first beat to the last. It starts at full intensity on the first downbeat: no intro, no build-up, no breakdown, no pause, no ending, no fade-out. The same 8-bar phrase repeats with small variations, so that it can be looped. Driving industrial percussion of struck steel, deep toms and a tight dry kick; a gritty analogue bass ostinato in eighth notes; short low staccato strings; a cold dark synth pad holding D minor underneath. Tense, heavy, focused, cinematic, dry mix, no melody in the foreground, room left for gunshots."
+  },
+  "boss": {
+   "prompt": "Instrumental only, no vocals. A 90-second boss battle cue for a video game: a giant walking crane hunts two people in a snowbound freight yard at night. Exactly 150 BPM, 4/4, D minor, strict machine-steady tempo from the first beat to the last. Full intensity from the first downbeat: no intro, no build-up, no breakdown, no pause, no ending, no fade-out. The same 8-bar phrase repeats with small variations, so that it can be looped. Huge slow metallic impacts like the steps of a machine, relentless pounding toms, a grinding distorted bass ostinato, stabbing low brass clusters, fast nervous low strings, a distant siren-like synth. Menacing, massive, mechanical, dry mix, room left for gunshots."
+  },
+  "menu": {
+   "prompt": "Instrumental only, no vocals. A two-minute ambient piece for the menu of a video game: a snowbound freight yard at night, two people about to go in. Exactly 60 BPM, 4/4, D minor, steady from beginning to end, the same calm intensity throughout: no intro, no build-up, no ending, no fade-out, so that it can be looped. A slow felt piano motif of a few notes, a warm analogue pad, a low bowed cello drone, very soft distant metallic resonances like wind in steel cables. No drums. Lonely, cold, quietly hopeful, spacious."
+  },
+  "tense": {
+   "from": "fight",
+   "prompt": "Remove all drums and percussion from this track: no kick, no toms, no struck steel. Keep the bass ostinato, the staccato strings and the synth pad exactly as they are on the same timeline, same tempo, same length."
+  },
+  "calm": {
+   "from": "tense",
+   "prompt": "Rework this track into a quiet ambient version on the same timeline, same key of D minor, same 120 BPM grid, same length: only a slow evolving cold pad, a low soft drone and sparse distant metallic resonances like wind in steel cables. No bass ostinato, no strings, no drums, no pulse, no melody. Even and quiet from the first bar to the last, no intro, no ending, no fade-out."
+  }
+ },
+ "loops": {
+  "calm": {
+   "take": "calm",
+   "bpm": 120,
+   "start": 4,
+   "bars": 40,
+   "fade": 4,
+   "low": 2600,
+   "soft": true
+  },
+  "tense": {
+   "take": "tense",
+   "bpm": 120,
+   "start": 4,
+   "bars": 40,
+   "fade": 0.03
+  },
+  "fight": {
+   "take": "fight",
+   "bpm": 120,
+   "start": 4,
+   "bars": 40,
+   "fade": 0.03
+  },
+  "boss": {
+   "take": "boss",
+   "bpm": 150,
+   "start": 4,
+   "bars": 48,
+   "fade": 0.03
+  },
+  "menu": {
+   "take": "menu",
+   "bpm": 60,
+   "start": 2,
+   "bars": 18,
+   "fade": 6
+  }
+ }
+}

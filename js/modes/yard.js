@@ -88,6 +88,8 @@ export class Yard extends War {
     for (const id of l.doors) if (!was.doors.includes(id)) { const at = level.gates.find(g => g.id === id); eng.emit('bolt', { id }); this.noise('bolt', at, 1.2); } if (l.hook && !was.hook) eng.emit('found', { item: HOOK }); if (l.goal === 'up' && was.goal === 'held') eng.emit('giant', { v: 0 }); if (l.boss !== was.boss && l.boss) eng.emit('giant', { v: l.boss }); if (l.cut && !was.cut) eng.emit('giant', { v: 'cut' }); if (l.goal === 'free' && was.goal === 'up') eng.emit('giant', { v: 'free' });
   }
   noise(sound, at, loud = 1, reach = 18, more = {}) { this.eng.emit('noise', { sound, loud, reach, ...(at ? { at: { x: at.x, y: at.y || 0, z: at.z } } : {}), ...more }); }
+  /* the music this place asks for by itself: the walking crane has its own */
+  get theme() { return this.log.goal === 'up' ? 'boss' : null; }
   /* what hums now (audio.js) */
   hums() { const { lift } = this, out = [], b = this.beast; if (b) out.push({ id: 'giant', name: 'engine', at: { x: b.p.x, y: 3, z: b.p.z }, gain: 1.4, reach: 24, rate: .55 + Math.min(.5, Math.hypot(b.pose.v?.x || 0, b.pose.v?.z || 0) * .05) + (b.act === 'howl' ? .5 : 0) }); if (lift?.speed > .1) out.push({ id: 'crane', name: 'crane-move', at: { x: lift.at.x, y: 8, z: -lift.at.v }, gain: 1, reach: 20, rate: .8 + lift.speed * .05 }); for (const f of this.eng.foes) if (f.loader && f.state !== 'sleep' && f.dead <= 0) out.push({ id: 'loader', name: 'engine', at: { x: f.p.x, y: 1, z: f.p.z }, gain: 1, reach: 12, rate: .8 + Math.abs(f.speed) * .05 + (f.state === 'rev' ? .4 : 0) }); return out; }
 
