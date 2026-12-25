@@ -3,7 +3,8 @@
 const TAKES = { anvil: 3, stitcher: 4, 'anvil-open': 1, 'anvil-in': 1, 'anvil-shut': 1, 'stitcher-out': 1, 'stitcher-in': 1, 'stitcher-bolt': 1, toro: 3, 'toro-in': 3, 'toro-pump': 2, ferro: 3, 'ferro-open': 1, 'ferro-in': 1, 'ferro-shut': 1, blast: 2, hall: 1,
   jump: 3, land: 3, roll: 2, slide: 2, cloth: 3, empty: 2, swap: 2, 'foe-reload': 3, draw: 2, stow: 2, toss: 2, swing: 2, baton: 1, zap: 3, clink: 4, smoke: 2, heal: 2, hurt: 3, crack: 3, whiz: 3, gate: 1, head: 3, burn: 2, flare: 3, hook: 3, 'hook-on': 3, 'hook-pull': 2, 'hook-off': 2,
   'step-concrete': 5, 'step-tile': 5, 'step-metal': 5, 'step-wood': 5, 'step-snow': 5,
-  alarm: 1, bolt: 1, break: 1, cough: 2, 'crane-drop': 1, 'crane-land': 1, 'crane-move': 1, crash: 1, dying: 1, engine: 1, gas: 1, hydraulic: 1, lever: 2, 'power-down': 1, 'power-up': 1, rev: 1, servo: 1, slam: 1, stomp: 3, sweep: 1 };   // the last ones: the machines of the freight yard
+  alarm: 1, bolt: 1, break: 1, cough: 2, 'crane-drop': 1, 'crane-land': 1, 'crane-move': 1, crash: 1, dying: 1, engine: 1, gas: 1, hydraulic: 1, lever: 2, 'power-down': 1, 'power-up': 1, rev: 1, servo: 1, slam: 1, stomp: 3, sweep: 1,   // the machines of the freight yard
+  'drill-run': 1, 'drill-set': 1, 'drill-stop': 1, gavel: 1, horn: 1, 'lift-bell': 1, 'lift-cage': 1, 'lift-run': 1, 'pod-open': 1, trophy: 1 };   // the contests for two
 const LOUD = new Set(['anvil', 'stitcher', 'toro', 'ferro', 'blast', 'crane-drop', 'crash', 'slam', 'dying']);   // these take the way with more room for the hit
 const EDGE = .2;                               // a loop carries this much of itself on both ends
 export class Samples {

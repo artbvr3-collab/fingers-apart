@@ -2,11 +2,11 @@
    of the ship. Only drawn: all of it follows the record (core/bout.js), nobody can walk into it. Marks of the corners: 0 plain, 2 shines by itself (yard-shapes.js says why no others). */
 import { box, hex } from './shapes.js';
 import { pipe, disc } from './house.js';
-import { FAR, LANDINGS, LIFT } from './core/bout.js';
+import { FAR, LANDINGS, LIFT, TRAVEL } from './core/bout.js';
 import { smooth } from './core/util.js';
 
 const GILT = hex('#d9a441'), OLD = hex('#8a6424'), DARK = hex('#23292d'), STEEL = hex('#8d979c'), ORANGE = hex('#d9641e'), CREAM = hex('#d9cba9'), WINE = hex('#4f1a24');
-const WARM = [2.6, 1.7, .7], MINT = [.15, 2.4, .9, 1], CORAL = [2.8, .5, .22, 1], AMBER = [2.6, 1.3, .2, 1], TRAVEL = 3, SHOWN = 7;   // seconds the car is on its way in sight; trophies drawn at most
+const WARM = [2.6, 1.7, .7], MINT = [.15, 2.4, .9, 1], CORAL = [2.8, .5, .22, 1], AMBER = [2.6, 1.3, .2, 1], SHOWN = 7;   // trophies drawn at most
 
 /* the car, one metre wide here and drawn as wide as its shaft, its origin in the middle of its floor: panels that glow, a frame of brass, a rail */
 const car = w => { const o = [], a = w / 2; box(o, -a, 0, -a, a, .1, a, OLD, 0); box(o, -a, 2.3, -a, a, 2.4, a, GILT, 0); box(o, -a + .02, .1, -a + .02, a - .02, 2.3, a - .02, WINE, 0); for (const s of [-1, 1]) for (const [p, q] of [[-a * .8, -.05], [.05, a * .8]]) { box(o, s > 0 ? a - .03 : -a + .005, .5, p, s > 0 ? a - .005 : -a + .03, 2.05, q, WARM, 2); box(o, p, .5, s > 0 ? a - .03 : -a + .005, q, 2.05, s > 0 ? a - .005 : -a + .03, WARM, 2); }

@@ -10,7 +10,7 @@ import { rng } from './util.js';
 export const KINDS = ['front', 'lift', 'drill'], WHO = ['host', 'guest'], other = who => who === 'host' ? 'guest' : 'host';
 export const READY = 3, REST = 3, OVER = 8, GRACE = .5;   // seconds before a duel, after it, after a match; both falling within so much of each other is a draw
 export const FAR = 3, LATE = 9, SEEK = 40;                // front line: parts from the middle to the end of the ship; duels after which each counts for two; seconds until an arrow leads both together
-export const BANK = 15, WORTH = 3, LIFT = { away: 16, stay: 14, hold: 1.2 }, LANDINGS = 3;   // last lift: points to win, the most a trophy is worth; seconds between two lifts, seconds it stays, seconds to load it
+export const BANK = 15, WORTH = 3, LIFT = { away: 16, stay: 14, hold: 1.2 }, LANDINGS = 3, TRAVEL = 3;   // last lift: points to win, the most a trophy is worth; seconds between two lifts, seconds it stays, seconds to load it; TRAVEL: seconds its car is on the way in sight
 export const ROUNDS = 5, DRILL = { limit: 75, set: 2.5, work: 35, stop: 3.5 }, CELLS = ['a', 'b'];   // the drill: rounds to win; seconds to bring it, to set it up, until the cell is open, to stop it
 
 const both = v => ({ host: v, guest: v });

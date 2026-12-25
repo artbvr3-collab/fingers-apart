@@ -16,6 +16,12 @@
   "calm": {
    "from": "tense",
    "prompt": "Rework this track into a quiet ambient version on the same timeline, same key of D minor, same 120 BPM grid, same length: only a slow evolving cold pad, a low soft drone and sparse distant metallic resonances like wind in steel cables. No bass ostinato, no strings, no drums, no pulse, no melody. Even and quiet from the first bar to the last, no intro, no ending, no fade-out."
+  },
+  "duel": {
+   "prompt": "Instrumental only, no vocals. A 90-second standoff cue for a video game: two rivals face each other before a duel, on a ship stranded in a dry sea. Exactly 120 BPM, 4/4, D minor, strict machine-steady tempo from the first beat to the last. Full character from the first downbeat: no intro, no build-up, no breakdown, no pause, no ending, no fade-out. The same 8-bar phrase repeats with small variations, so that it can be looped. A dry twangy baritone guitar plays a short bold riff that begins on the very first beat, a tight dry kick with hand claps and rim clicks, a gritty analogue bass, low tremolo strings, one distant tubular bell. A dark modern western with an electronic edge, confident, playful, cool, dry mix."
+  },
+  "siege": {
+   "prompt": "Instrumental only, no vocals. A 90-second countdown cue for a video game: a drill works its way into a vault while one player holds the room and the other one storms it. Exactly 120 BPM, 4/4, D minor, strict machine-steady tempo from the first beat to the last. Constant tension from the first downbeat: no intro, no build-up, no breakdown, no pause, no ending, no fade-out. The same 8-bar phrase repeats with small variations, so that it can be looped. A ticking muted guitar in sixteenth notes, a pulsing low analogue synth bass, soft deep heartbeat kick, high nervous string tremolo kept quiet. No snare, no cymbals, no shakers, no melody, very sparse in the high frequencies, so that footsteps and gunshots stay audible. Tight, urgent, dry mix."
   }
  },
  "loops": {
@@ -55,6 +61,20 @@
    "start": 2,
    "bars": 18,
    "fade": 6
+  },
+  "duel": {
+   "take": "duel",
+   "bpm": 120,
+   "start": 4,
+   "bars": 40,
+   "fade": 0.03
+  },
+  "siege": {
+   "take": "siege",
+   "bpm": 120,
+   "start": 4,
+   "bars": 40,
+   "fade": 0.03
   }
  }
 }

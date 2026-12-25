@@ -2,7 +2,7 @@
    versus.js; what a duel is for is in the record they share (core/bout.js). The page of the host has the clocks and changes the record, the guest asks. Whoever
    falls says so. Before a duel both stand in their places and can only look around. */
 import { Versus } from './versus.js';
-import { apply, cleanBout, cleanOp, champion, freshBout, other, worth, BANK, DRILL, FAR, GRACE, LATE, LIFT, OVER, READY, REST, ROUNDS, SEEK } from '../core/bout.js';
+import { apply, cleanBout, cleanOp, champion, freshBout, other, worth, BANK, DRILL, FAR, GRACE, LATE, LIFT, OVER, READY, REST, ROUNDS, SEEK, TRAVEL } from '../core/bout.js';
 import { SWAP } from '../core/player.js';
 import { TAP } from './field.js';
 
@@ -35,7 +35,7 @@ export class Bout extends Versus {
   }
   adopt(l) {
     const was = this.bout; this.bout = l; if (l.phase !== was.phase || l.no !== was.no || l.game !== was.game) this.ages.phase = 0; if (l.lift.here !== was.lift.here || l.lift.no !== was.lift.no || l.game !== was.game) this.ages.lift = 0; if (l.drill !== was.drill) this.ages.drill = 0;
-    if (l.phase === 'fight' && was.phase === 'ready') { this.t = 0; if (l.kind === 'lift' && l.lift.no === 1 && !l.lift.here) this.ages.lift = 0; }
+    if (l.phase === 'fight' && was.phase === 'ready') { this.t = 0; this.eng.emit('duelGo', {}); if (l.kind === 'lift' && l.lift.no === 1 && !l.lift.here) this.ages.lift = 0; }
     if ((l.phase === 'ready' || l.phase === 'over') && (was.phase !== l.phase || was.no !== l.no || was.game !== l.game)) this.place(); this.news(was, l);
   }
   /* somebody has fallen; the host knows who else did a moment ago */
@@ -107,21 +107,21 @@ export class Bout extends Versus {
     const { me, you, goal } = this, own = who => who === me;
     if (l.phase === 'rest' && l.won !== null && was.won === null) {
       const mine = own(l.won), why = { fell: '', late: mine ? 'The drill came too late. ' : 'Out of time. ', open: mine ? 'The cell is open. ' : 'They have opened the cell. ', stop: mine ? 'The drill is stopped. ' : 'They have stopped the drill. ' }[l.why];
-      this.note(l.won === 'draw' ? 'Both down. Once more' : why + (l.kind === 'front' ? champion(l) ? mine ? 'You have broken through' : 'They have broken through' : mine ? 'Forward' : 'Back' : mine ? 'Your round' : 'Their round'), mine || l.won === 'draw' ? 'ok' : 'bad', REST); this.eng.emit('duel', { won: l.won === 'draw' ? null : mine, why: l.why, over: !!champion(l) });
+      this.note(l.won === 'draw' ? 'Both down. Once more' : why + (l.kind === 'front' ? champion(l) ? mine ? 'You have broken through' : 'They have broken through' : mine ? 'Forward' : 'Back' : mine ? 'Your round' : 'Their round'), mine || l.won === 'draw' ? 'ok' : 'bad', REST); { const c = l.kind === 'drill' && goal.cells.find(q => q.id === (l.drill || was.drill)); this.eng.emit('duel', { won: l.won === 'draw' ? null : mine, why: l.why, over: !!champion(l), kind: l.kind, at: c ? this.spot(c.at) : undefined }); }
       if (l.kind === 'front' && l.won !== 'draw' && !champion(l)) { const i = FAR - 1 + Math.min(was.front, l.front), ids = goal.gates[i] || []; this.swing(true, ...this.level.gates.filter(g => ids.includes(g.id))); }   // the shutter between the old part and the next one goes up
     }
     if (l.kind === 'lift') {
       if (l.phase === 'fight' && l.lift.here && !was.lift.here) { this.note(`The lift is here: ${goal.names[l.lift.at]}`); this.eng.emit('lift', { here: true, at: this.spot(goal.lifts[l.lift.at]) }); }
       if (l.lift.no > was.lift.no) { this.left = was.lift.at; this.note(`Next lift: ${goal.names[l.lift.at]}`); this.eng.emit('lift', { here: false, at: this.spot(goal.lifts[was.lift.at]) }); }
       for (const who of [me, you]) if (l.game === was.game && l[who] > was[who]) { this.note(own(who) ? `${l[who] - was[who]} sent down` : `They have sent down ${l[who] - was[who]}`, own(who) ? 'ok' : 'bad'); this.eng.emit('banked', { own: own(who), at: this.spot(goal.lifts[l.lift.at]) }); }
-      if (l.carry[me] > was.carry[me]) this.note(`+${l.carry[me] - was.carry[me]}. You carry ${l.carry[me]}`); else if (l.streak[you] > was.streak[you] && was.carry[me]) this.note(`They have taken your ${was.carry[me]}`, 'bad');
+      if (l.carry[me] > was.carry[me]) this.eng.emit('trophy', { n: l.carry[me] }); if (l.carry[me] > was.carry[me]) this.note(`+${l.carry[me] - was.carry[me]}. You carry ${l.carry[me]}`); else if (l.streak[you] > was.streak[you] && was.carry[me]) this.note(`They have taken your ${was.carry[me]}`, 'bad');
     }
     if (l.kind === 'drill' && l.drill && !was.drill) { const c = goal.cells.find(q => q.id === l.drill); this.note(this.attacks ? 'It drills. Hold them off' : `They drill at ${c.name}`, this.attacks ? 'ok' : 'bad'); this.eng.emit('drill', { at: this.spot(c.at) }); }
     if (l.phase === 'over' && was.phase !== 'over') this.eng.emit('matchEnd', { won: champion(l) === me });
   }
   /* the last seconds of whatever runs out */
   warn() {
-    const { bout: l, ages } = this; if (l.phase !== 'fight') return; const [left, key] = l.kind === 'lift' ? [(l.lift.here ? LIFT.stay : LIFT.away) - ages.lift, `lift ${l.lift.no} ${l.lift.here}`] : l.kind === 'drill' ? l.drill ? [DRILL.work - ages.drill, 'work'] : [DRILL.limit - ages.phase, 'late'] : [SEEK - ages.phase, 'seek']; const n = Math.ceil(left);
+    const { bout: l, ages } = this; if (l.phase === 'ready' && !this.waiting) { const n = Math.ceil(READY - ages.phase); if (n > 0 && this.rung !== `ready ${l.no} ${n}`) { this.rung = `ready ${l.no} ${n}`; this.eng.emit('tick', { n: n + 1 }); } } if (l.phase !== 'fight') return; const [left, key] = l.kind === 'lift' ? [(l.lift.here ? LIFT.stay : LIFT.away) - ages.lift, `lift ${l.lift.no} ${l.lift.here}`] : l.kind === 'drill' ? l.drill ? [DRILL.work - ages.drill, 'work'] : [DRILL.limit - ages.phase, 'late'] : [SEEK - ages.phase, 'seek']; const n = Math.ceil(left);
     if (l.kind === 'front') { if (n <= 0 && this.rung !== 'seek') { this.rung = 'seek'; if (!this.rules.arrow) this.note('The arrow leads you to each other'); } return; } if (n <= SOON && n > 0 && this.rung !== `${key} ${n}`) { this.rung = `${key} ${n}`; this.eng.emit('tick', { n }); }
   }
   get brief() {
@@ -139,5 +139,13 @@ export class Bout extends Versus {
   /* seconds: until the lift comes or goes, until the cell is open or the time is up; on the ship how long this duel lasts */
   get clock() { const { bout: l, ages } = this; if (!l || l.phase === 'ready' || l.phase === 'over') return 0; return Math.max(0, l.kind === 'lift' ? (l.lift.here ? LIFT.stay : LIFT.away) - ages.lift : l.kind === 'drill' ? l.drill ? DRILL.work - ages.drill : DRILL.limit - ages.phase : ages.phase); }
   get title() { return NAME[this.kind]; }
+  /* the piece of music that fits: between the duels and while the drill is louder than any step; else silence, one listens for the other */
+  get song() { const { bout: l } = this; return !l ? null : l.phase !== 'fight' ? 'duel' : l.drill ? 'siege' : null; }
+  /* machines that run just now (audio.js) */
+  hums() {
+    const { bout: l, ages, goal } = this, out = []; if (l.phase !== 'fight') return out; const lift = (id, i) => out.push({ id, name: 'lift-run', at: this.spot(goal.lifts[i]), gain: 1, reach: 18 });
+    if (l.kind === 'lift' && !l.lift.here) { if (LIFT.away - ages.lift < TRAVEL) lift('lift-in', l.lift.at); if (ages.lift < TRAVEL && this.left >= 0) lift('lift-out', this.left); } if (l.drill) { const c = goal.cells.find(q => q.id === l.drill), { x, y, z } = this.spot(c.at); out.push({ id: 'drill', name: 'drill-run', at: { x, y: y + 3, z }, gain: .9, reach: 16, rate: .92 + .16 * Math.min(1, ages.drill / DRILL.work) }); }
+    return out;
+  }
   get trophy() { const { bout: l } = this; return l.kind === 'lift' ? { own: l.carry[this.me], theirs: l.carry[this.you], next: worth(l.streak[this.me] + 1) } : null; }
 }

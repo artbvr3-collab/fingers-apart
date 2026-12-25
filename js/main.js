@@ -59,10 +59,10 @@ const app = {
     const runs = store.last('track', 6), counts = {}; for (const r of runs) for (const [a, v] of Object.entries(r.tax.acts)) counts[a] = (counts[a] || 0) + v.n;
     this.mood = new Mood(); this.eng = new Engine(this.settings); new (yardWorks ? Yard : range ? Proving : id === 'rooms' && siteOf(this.place) ? siteOf(this.place).pack ? Field : Site : MODES[id])(this.eng, { level: id === 'rooms' ? this.settings.level : nextStart(store.levels[id] ?? (id === 'balls' ? store.levels.precise : ['turn', 'circuit', 'range'].includes(id) ? store.levels.balls : 0)), counts, place: this.place }); scene.reset(); this.go(); this.wait = 0;
   },
-  /* the music: a piece of its own for the menu, in a building what fits the moment. Without any: the exercises, the range, and two against each other, who listen for steps */
+  /* the music: a piece of its own for the menu, in a building what fits the moment. Without any: the exercises, the range, and two against each other, who listen for steps; a contest says itself when there is time for some */
   mood: new Mood(), tune: null,
   sing(dt) {
-    const m = this.eng?.mode; if (this.state === 'play') { if (this.wait <= 0) this.tune = m.id !== 'rooms' || m.versus || siteOf(this.place)?.range ? null : this.mood.after(dt, m.theme); } else if (this.state !== 'pause') this.tune = 'menu';
+    const m = this.eng?.mode; if (this.state === 'play') { if (this.wait <= 0) this.tune = m.bout ? m.song : m.id !== 'rooms' || m.versus || siteOf(this.place)?.range ? null : this.mood.after(dt, m.theme); } else if (this.state !== 'pause') this.tune = 'menu';
     score(this.tune, this.state === 'pause');
   },
   /* the same once more */

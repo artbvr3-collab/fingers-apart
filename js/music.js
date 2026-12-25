@@ -7,6 +7,8 @@ export const SETS = {
   run: { bar: 2, bars: 40, gain: { calm: .2, tense: .4, fight: .9 } },
   boss: { bar: 1.6, bars: 48, gain: { boss: 1.1 } },
   menu: { bar: 4, bars: 18, gain: { menu: 1.1 } },
+  duel: { bar: 2, bars: 40, gain: { duel: .8 } },   // the contests for two: between the duels, and while the drill runs
+  siege: { bar: 2, bars: 40, gain: { siege: .6 } },
 };
 const setOf = name => Object.keys(SETS).find(k => name in SETS[k].gain) || null, SHUT = { low: 650, gain: .55 }, OPEN = 20000;   // how it sounds behind a pause
 export class Music {

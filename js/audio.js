@@ -114,6 +114,16 @@ const REAL = {
   open: () => { if (!files.hit('gate')) return false; tone(520, 780, .16, .2, 'triangle', .05); return true; },
   boom: e => files.hit('blast', { rate: 1.25, gain: .6 * Math.max(.25, 1.1 - e.far / 16), low: 16000 / (1 + e.far / 12) }),
 };
+/* the contests for two (modes/bout.js). at: where the lift or the drill is; what decides a duel sounds the same for both, only the few notes after it are one's own */
+const from = (sound, at, loud = 1, reach = 24, rate = 1, delay = 0) => REAL.noise({ sound, at, loud, reach, rate, delay }), own = won => won === null ? tone(440, 440, .2, .2, 'triangle', .1) : won ? (tone(587, 587, .1, .2, 'triangle', .1), tone(880, 880, .22, .2, 'triangle', .2)) : (tone(392, 392, .1, .2, 'triangle', .1), tone(262, 250, .26, .22, 'triangle', .2));
+Object.assign(REAL, {
+  lift: e => { if (!from('lift-cage', e.at, e.here ? 1 : .8)) return false; if (e.here) from('lift-bell', e.at, 1.3, 34, 1, .15); return true; }, trophy: e => files.hit('trophy', { rate: 1 + .06 * Math.min(5, e.n) }), banked: e => { if (!from('gavel', e.at, 1.3, 30, 1, .1)) return false; own(e.own); return true; },
+  drill: e => from('drill-set', e.at, 1.3, 30), duel: e => { own(e.won); if (e.why === 'open') from('pod-open', e.at, 1.4, 34); else if (e.why === 'stop') from('drill-stop', e.at, 1.3, 30); if (e.kind === 'front' && e.won !== null) files.hit('horn', { rate: e.won ? .92 : .74, gain: .9, delay: .35 }); return true; },
+});
+Object.assign(SOUND, {
+  lift: e => { if (e.here) tone(1347, 1340, .7, .25, 'sine'); }, trophy: () => tone(980, 1180, .12, .2, 'triangle'), banked: e => { tone(200, 90, .08, .5, 'triangle'); own(e.own); }, drill: () => tone(90, 300, .6, .25, 'sawtooth'), duel: e => own(e.won),
+  tick: e => { tone(1250, 1050, .03, .16, 'triangle'); if (e.n === 1) tone(1250, 1050, .03, .16, 'triangle', .5); }, duelGo: () => { tone(660, 660, .07, .24, 'triangle'); tone(990, 990, .16, .26, 'triangle', .07); },
+});
 /* machines: { sound: a file, at, loud, reach: metres where it has half of its loudness, rate, delay }. Without files a thump does */
 REAL.noise = e => { const far = e.at ? ears.far(e.at) : 0, reach = e.reach || 18; return files.hit(e.sound, { at: e.at && { x: e.at.x, y: (e.at.y || 0) + 1.2, z: e.at.z }, gain: (e.loud || 1) / (1 + (far / reach) ** 1.5), low: 17000 / (1 + far / (reach * 1.4)), rate: e.rate || 1, delay: e.delay || 0, vary: .03 }); };
 SOUND.noise = e => { const g = (e.loud || 1) * .5 / (1 + ((e.at ? ears.far(e.at) : 0) / (e.reach || 18)) ** 1.5); hiss(700, 1, .1, g); tone(150, 60, .2, g, 'triangle'); };
