@@ -1,4 +1,4 @@
-# Gamepad trainer: grenades and smoke (T-532)
+# Grenades and smoke (T-532)
 
 Owner's wish (2026-12-23): variety in the run, after the item wheel of ARC Raiders. Only the player throws.
 
@@ -27,23 +27,8 @@ Owner's wish (2026-12-23): variety in the run, after the item wheel of ARC Raide
 - To look: `tools/look.mjs DIR institute/chamber~8` (cloud 8 m ahead; `~0` around the player, `~b` blasts, `~f` firing),
   `tools/strip.mjs OUT.png factory/bridge nade=4` (the arm) and `boom=7` (a blast frame by frame).
 
-## Numbers of 2026-12-23 (M5, picture of a 4K screen at the highest detail, headless Chrome, no screen limit; mean and 99%)
-| | factory `hallNorth` | institute `chamber` |
-|---|---|---|
-| no cloud | 3.9 / 4.7 ms (before this work the same) | 4.2 / 5.2 ms |
-| camera in a cloud | 5.0 / 6.4 ms | 5.3 / 6.0 ms |
-| two clouds, firing | 5.3 / 6.2 ms | 5.7 / 7.1 ms |
-| two clouds, firing, blasts | 5.5 / 9.1 ms | 6.0 / 7.4 ms |
-
+## Cost (M5, picture of a 4K screen at high detail)
+About +1 ms a frame with the camera in a cloud, at most +1.8 with two clouds, shots and blasts. The first throw, blast and smoke of a run make no frame late.
 If it must get cheaper: fewer steps, then fewer lamps, never less density, because the picture must hide what the rules hide.
-First throw, blast and smoke of a run at 60 Hz: no frame later than its turn.
 
-Bot runs, 24 seeds, difficulty 3 (mean): all finish.
-| | seconds | knockdowns |
-|---|---|---|
-| factory before = now without throwing | 305 | 10.4 |
-| factory with grenades | 309 | 9.8 |
-| institute before = now without throwing | 331 | 10.1 |
-| institute with grenades | 357 | 10.4 |
-The bot throws 4 to 5 a run and hits .3 to .5 enemies with them: it throws at old places and people run away. So its runs show
-that nothing gets stuck or unfair, not how strong a grenade is in the hands of a person; that is open.
+The bot throws at old places and people run away, so its runs show that nothing gets stuck or unfair, not how strong a grenade is in the hands of a person; that is open.

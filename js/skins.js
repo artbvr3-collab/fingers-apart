@@ -1,4 +1,4 @@
-/* What the player can wear: the Scavenger, sculpted in models.js, and the Detective, a finished figure from a file. A skin is only a look:
+/* What the player can wear: the Scavenger, sculpted in models.js, and three finished figures from files (Detective, Astronaut, Andromeda). A skin is only a look:
    the hands and the height are the same, and none comes near the red of the enemies. The names stand in core/settings.js, in the order
    of SKINS. Notes: notes/people.md */
 import { rod, join } from './sculpt.js';

@@ -1,9 +1,10 @@
-# The guns of the fights
+# The guns of the fights (T-547)
 
-2026-12-24, T-547. Four guns (`GUNS` in `js/core/combat.js`), two are carried: “First gun” and “Second gun” in the menu and the settings (`gun1`, `gun2`; the default is Stitcher and Anvil, never the same one twice). The first is in the hands at the start of a run, the swap button brings the other. This holds on all sites, looking around together and one against one. Enemies carry the Stitcher and the Anvil only. The drills keep kits of their own.
+Four guns (`GUNS` in `js/core/combat.js`), two are carried: “First gun” and “Second gun” in the menu and the settings (`gun1`, `gun2`; the default is Stitcher and Anvil, never the same one twice). The first is in the hands at the start of a run, the swap button brings the other. This holds on all sites, looking around together and one against one. Enemies carry the Stitcher and the Anvil only. The drills keep kits of their own.
 
 ## What the owner asked for
-- The Stitcher scatters more: a gun for short to middle range.
+- The Stitcher scatters on purpose: a gun for short to middle range. It and Il Toro were made a little less wide twice since, the Ferro loads faster (2026-12-25; how much is our choice).
+- 30 rounds and a reload of 2.2 s for the Stitcher (the 2.2 are our choice), not the numbers of ARC Raiders.
 - Crouched one shoots a little more exactly than standing.
 - A pump shotgun and a rifle with a single round after Il Toro and Ferro of ARC Raiders, with their damage.
 
@@ -18,16 +19,13 @@
 - Crouched: every cone times .8 (`LOOSE.crouch` in `player.js`), aimed as well. On the move, in the air and in a burst it grows as before.
 
 ## What it means
-Share of hits on a standing body with perfect aim, 1.5 s of fire. Stitcher before: aimed 100 % up to 30 m, hip 75 % at 20 m. Now aimed 98 / 84 / 68 / 46 % at 10 / 15 / 20 / 30 m (crouched 81 % at 20 m, 57 % at 30 m), hip 83 / 59 / 39 % at 10 / 15 / 20 m. Il Toro, aimed: about 61 of 63 at 6 m, 42 at 10 m, 24 at 15 m, 12 at 20 m.
-The bot, which only uses the Stitcher, needs 10 to 20 % longer for the factory and falls about a quarter more often (24 runs each at difficulty 0, 3 and 7). Every run still ends.
-
-2026-12-25, asked for by the owner: Il Toro and the Stitcher scatter less (before .075 / .052 and .040 / .013), the Ferro loads in 2.2 s instead of 2.88 s. How much is our choice. The two lines above are from before. Now, the same measurement: Stitcher aimed 100 / 91 / 79 / 53 % at 10 / 15 / 20 / 30 m, hip 92 / 69 / 50 / 23 %; Il Toro aimed 61 / 51 / 31 / 18 of 63 at 6 / 10 / 15 / 20 m, hip 59 / 39 / 19 / 11 (before 51 / 29 / 14 / 6). Enemies are not touched: they aim by `foeTune.error`, not by these cones.
-
-2026-12-25, once more a little less for both (owner; about 15 %, our choice; before .034 / .011 and .058 / .040). The same measurement: Stitcher aimed 100 / 98 / 83 / 63 % at 10 / 15 / 20 / 30 m, hip 97 / 75 / 59 / 33 %; Il Toro, damage of one load to somebody without a shield, aimed 61 / 52 / 35 / 22 of 63 at 6 / 10 / 15 / 20 m, hip 60 / 43 / 25 / 13.
+Share of hits on a standing body with perfect aim, 1.5 s of fire: Stitcher aimed 100 / 98 / 83 / 63 % at 10 / 15 / 20 / 30 m, hip 97 / 75 / 59 / 33 %.
+Il Toro, damage of one load to somebody without a shield: aimed 61 / 52 / 35 / 22 of 63 at 6 / 10 / 15 / 20 m, hip 60 / 43 / 25 / 13.
+Enemies are not touched by any of this: they aim by `foeTune.error`, not by these cones.
 
 ## The circle of the reticle is the cone (owner, 2026-12-25)
-- With “Circle shows spread” its radius is `spreadOf`, nothing else: every bullet of this moment lands inside. Before, it was never smaller than “Circle size” and swelled with each shot, so crouching could hardly be seen.
-- Crouching takes a fifth off, little by little as she goes down (before, the cone jumped halfway). At 1080 lines: Stitcher hip 19, crouched 15, aimed 14, aimed and crouched 11 px; Il Toro 32 / 25 / 50 / 40. It never gets smaller than fits around the dot (Anvil and Ferro, aimed).
+- With “Circle shows spread” its radius is `spreadOf`, nothing else: every bullet of this moment lands inside.
+- Crouching takes a fifth off, little by little as she goes down. At 1080 lines: Stitcher hip 19, crouched 15, aimed 14, aimed and crouched 11 px; Il Toro 32 / 25 / 50 / 40. It never gets smaller than fits around the dot (Anvil and Ferro, aimed).
 - **Il Toro's circle is larger when aiming**, although the cone is narrower: the zoom shows everything more than twice as large, the target too.
 - The heavy guns still throw it open for a moment after a shot; it is closed again before the next one is possible.
 
@@ -39,11 +37,15 @@ The bot, which only uses the Stitcher, needs 10 to 20 % longer for the factory a
 - In the numbers such a shot is a miss until it arrives (`arrived()` in `fight.js`); the pellets of a load are one hit.
 - The enemies' bullets have always flown, 38 m/s, everywhere.
 
+## The reload on the reticle (T-531)
+An arc around the reticle (`loadOf` in `player.js`) is full in the very step a shot is possible again, so a roll or a gun still coming up slows it down, then a short green sign. Whatever breaks the reload off removes it at once; opacity, ring and dot of the settings do not touch it. Changing the shoulder keeps the reticle on its point.
+Only recoil moves the aim: that of the Stitcher (`punch`) returns by itself, that of the Anvil stays (`anvil.md`). Every gun shows a real fire at the muzzle, the fast ones and the enemies a small one that keeps off the reticle (owner; `POWDER.small` in `js/powder.js`). Enemies show recoil with gun and arms only, after the shot. Look at a motion this short with `tools/strip.mjs`.
+
 ## How it works
 - Pellets: `scatter()` in `engine.js`. One `shot` event with the first pellet, the others in `more`; the hits on one enemy are added up into one hit mark and one sound.
 - Il Toro is racked by hand after each shot (`PUMP`, `pumpOf` in `recoil.js`) and once more after a reload from empty. The trigger breaks the reload off: the shells that are in stay in.
-- A reload that is broken off gives nothing for free. Before, an Anvil with one round left was full again after reload and trigger.
+- A reload that is broken off gives nothing for free.
 - The bone `mag` is the pump of Il Toro and the barrel of the Ferro, which breaks open. The supporting hand holds at `HOLD` (`figure.js`); further forward the arm is too short when looking steeply up or down (`tests/gait.test.mjs`).
 - Sounds (`toro*`, `ferro*` in `tools/sounds.json`) come from Stable Audio 3 like the others. Levels were measured, nobody has listened yet.
 - Pictures: `people/gaits.html?gun=toro` and `gun=ferro`, or `node tools/strip.mjs OUT.png factory gun=2` (3 is the Ferro).
-- A gun at a wall (owner, 2026-12-25): the bullet flies along the look of the camera, the gun hangs lower and to the side, so at a corner it used to shoot out of the wall. `aside()` in `js/core/muzzle.js` looks for the nearest place between the usual grip and the line of the look (a hand's breadth under it, the reticle stays free) from where barrel and bullet are clear. With no such place, a wall straight ahead, the gun is pulled in and the barrel stands up. What is hit has not changed, so peeking costs nothing and the reticle never lies. Numbers in `LEAD`; `tests/muzzle.test.mjs`. The other player's gun does it too, those of enemies do not, and the outer wall of the pool does not count.
+- A gun at a wall (owner, 2026-12-25): the bullet flies along the look of the camera, the gun hangs lower and to the side, so at a corner it would shoot out of the wall. `aside()` in `js/core/muzzle.js` looks for the nearest place between the usual grip and the line of the look (a hand's breadth under it, the reticle stays free) from where barrel and bullet are clear. With no such place, a wall straight ahead, the gun is pulled in and the barrel stands up. What is hit has not changed, so peeking costs nothing and the reticle never lies. Numbers in `LEAD`; `tests/muzzle.test.mjs`. The other player's gun does it too, those of enemies do not, and the outer wall of the pool does not count.

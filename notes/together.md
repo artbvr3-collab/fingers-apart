@@ -1,10 +1,10 @@
-# Playing together (T-545, T-546, 2026-12-24; the lobby T-551, 2026-12-25)
+# Playing together (T-545, T-546, T-551)
 
-Two players in one lobby, on any map: the four sites, the arena Cross Dock, the shooting range. They see and hear each other (figure, skin, aim, shots, reload, grenades, baton, flashlight, steps); whether they can hurt each other is a rule. **Agreed, not begun:** common enemies, items and doors, what a pause means.
+Two players in one lobby, on any map but the grey test map (`MAPS` in `js/core/room.js`): the four sites, the arena Cross Dock, the shooting range. They see and hear each other (figure, skin, aim, shots, reload, grenades, baton, flashlight, steps); whether they can hurt each other is a rule. There are no enemies when two play. **Agreed, not begun:** common enemies, items and doors, what a pause means; the freight yard brings them (`plan-T-558.md`).
 
 ## How it goes
 - Menu → Play with a friend → Open a lobby shows the address and a password of six digits. The friend opens the address, types what they were told by voice, and is in: from outside the page begins with the digits. The same screen has them in the menu too, for the other way round. Both need a gamepad to play.
-- The password is made by the server, good for one entry, and a new one is there at once. No links with a code any more (the owner: sending one each time is slow and awkward).
+- The password is made by the server, good for one entry, and a new one is there at once. No generated links (the owner: sending one each time is slow and awkward).
 - The page at `127.0.0.1` cannot be reached from outside. `python3 tools/share.py` opens a quick tunnel of Cloudflare (no account, a random address, gone with Ctrl+C) and writes the address to `.share`; the server hands it to the lobby (`GET /net`). The address stays the same as long as that runs, so it is sent once. The owner starts it: it makes the game public for that time. The host goes on playing at 127.0.0.1, where the saves are.
 - Whoever reloads or loses the line, host or guest, comes back into the same lobby and run without a password (`sessionStorage` of the tab). A pause stops only the own game.
 
@@ -19,7 +19,7 @@ Two players in one lobby, on any map: the four sites, the arena Cross Dock, the 
 
 ## The line (`js/net.js`, `Rooms` in `serve.py`)
 - WebRTC, directly from browser to browser, encrypted by the browser: the shortest way there is, so the delay is the ping between the two. The server only passes on one offer and one answer (long polls, in memory). STUN of Cloudflare tells each its address from outside; there is no TURN, so two strict networks may not get through ("blocked"): then a TURN of Cloudflare with a key is the next thing to add. The two see each other's IP address (fine for the owner: friends only).
-- `state`: 60 a second, unordered, never sent again. `word`: ordered, for what happens once (hello, room, shot, reload, toss, skin, bye) and a sign of life each second, from a timer, because a hidden tab draws no frames. After 8 s of silence the guest dials anew. Protocol: version 9, both need the same.
+- `state`: 60 a second, unordered, never sent again. `word`: ordered, for what happens once (hello, room, shot, reload, toss, skin, bye) and a sign of life each second, from a timer, because a hidden tab draws no frames. After 8 s of silence the guest dials anew. Both need the same `VERSION` (`js/together.js`).
 
 ## The other one (`js/core/mate.js`, `js/together.js`, `js/modes/duo.js`)
 - Everybody moves only themselves, at once. The partner is shown 35 ms or more in the past, more only if the packets come unevenly (`LATE`), and shots and throws when their figure gets there. A lost packet is bridged by the ones around it, 0.1 s of silence by the last movement.

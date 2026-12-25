@@ -13,3 +13,6 @@ The owner asked for a full screen, sound without a click of the mouse, a cleaner
 - Sound (`wake` in `js/audio.js`): made when the page is opened, so the files are loaded; every press tries to start it. Chrome counts a button of the pad as a press (`HasUserActivation` in its `navigator_gamepad.cc`), Safari is not known to:
   there the menu says after a moment that one click is needed. Tested with a real key in headless Chrome; a real pad cannot be pretended there.
 - The page can be installed (`app.webmanifest`, `icon.png`): a window of its own, and by its documentation Chrome then lets sound start without any press.
+
+## Gamepads
+The DualSense works on the Mac. The GameSir G7 Pro over Bluetooth is unknown to Chrome (Android-style report) and is translated into the standard layout in `js/core/pads.js`; a new unknown pad gets an entry there. The owner confirmed the raw numbers and the translated game in Chrome (2026-12-23; the Xbox button sends nothing); its cable and dongle modes and Safari are untried.

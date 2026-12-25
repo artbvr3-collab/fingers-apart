@@ -1,3 +1,30 @@
 # notes/
 
-Details that do not fit in `SOUL.md`; it links here instead of repeating them.
+Details that do not fit in `SOUL.md`. Newest decisions win: `plan-T-558.md` and `levels.md` stand over everything else about the big levels.
+
+Where the game is going
+- `plan-T-558.md`: brief for the freight yard, the first level for two with a puzzle and a boss
+- `levels.md`: world and machines of the big levels, how hard, the eight stages of building one
+- `plan-T-552.md`: the way to levels played blind: decisions, steps, silence
+- `sketches/walker.html`: the gait of the walking crane, open it in a browser
+
+The game
+- `big.md`: what a plan with `pack` switches on: size, inventory, ammunition, crates
+- `sites.md`: the four main maps, glass, faces in one plane, how to add a map, frame times
+- `rooms.md`: rules of a run, health and items, difficulty, camera indoors, the older buildings
+- `enemies.md`: how the enemies think, react and roam, difficulty, tuning
+- `weapons.md`: the four guns, cones, flying bullets, reticle, reload arc, gun at a wall
+- `anvil.md`: the shot of the Anvil, measured in ARC Raiders
+- `melee.md`: gun on the back, both guns on the body, shock baton
+- `grenades.md`: frag, smoke, the wheel
+- `hook.md`: snap hook
+- `arc-raiders.md`: look, camera, speeds, roll, vaults and climbs, buttons
+- `together.md`: two players: lobby, console, line, friendly fire, safety
+- `proving.md`: the shooting range
+- `drills.md`: balls, the three drills, how the button tax is measured
+
+Picture, sound, page
+- `light.md`: light, frame budget
+- `people.md`: figures, characters, finished models, gaits, falling
+- `sound.md`: sampled sounds, footsteps, sides, how to add one
+- `menu.md`: menu, settings, full screen, start of the sound, gamepads

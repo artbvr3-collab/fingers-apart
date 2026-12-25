@@ -1,4 +1,4 @@
-# Gamepad trainer: how the enemies of the sites think (T-534, 2026-12-24)
+# How the enemies of the sites think (T-534, 2026-12-24)
 
 The owner's wish: enemies that work together, go round the player and hide like rats, but never a crowd running to one point from
 the whole map. Only the sites have this; the older rooms keep the plain kinds of `js/core/foe.js`.
@@ -23,22 +23,21 @@ time, and hands out tasks. A new map needs nothing of its own: everything comes 
 - No news for 8 s: one looks at the last place and up to three hiding places near by, then all go home.
 - Nobody has to be hunted for: after 6 s in an area pushers get a hint every 8 s; after 20 s without contact the nearest one comes, after 40 s a rat too.
 - The last crew has no area (`hunt`) and gets a hint every 4 s.
-- Damage and health are untouched. `TOKENS` in `fight.js`: one enemy shoots at a time below level 2, two from there on (until 2026-12-24 from level 4).
+- Shots are heard 16 m away in the same area and 9 m in another one (`HEARD` in `js/modes/site.js`; waking the whole building was far too hard).
+- Damage and health are untouched. `TOKENS` in `fight.js`: one enemy shoots at a time below level 2, two from there on.
 - After a knockdown the enemies of the area where the player fell, and of the area of whoever shot, come back, those already down too. Clear areas stay clear.
 
 ## Difficulty (2026-12-24)
 The owner's wish: fights a little harder without crowds, better aim, and no automatic easing: only the player's hand changes the difficulty.
 - The setting `level` (0 to 10, default 3; slider in the menu and in the settings) counts at once, also during a run; only how many enemies there are is dealt at its start.
-- Nothing in a building changes it: not wounds, knockdowns, kills or clear areas. The old mercy, one enemy fewer after three knockdowns in one place, is gone.
-- `first` in `foeTune`: how much worse somebody aims in the first 1.2 s of seeing the player, 1.6 at level 0 to 1.1 at level 10 (was 1.8 always).
+- Nothing in a building changes it: not wounds, knockdowns, kills or clear areas.
+- `first` in `foeTune`: how much worse somebody aims in the first 1.2 s of seeing the player, 1.6 at level 0 to 1.1 at level 10.
 - The modes outside the buildings stay adaptive on purpose.
 
-The pretend player (`tests/bot.mjs`) turns the level down by one after each knockdown, takes the second gun instead of reloading before an enemy, and goes out of sight to reload or heal.
-Eight runs of up to 4 minutes at a fixed level 1 / 3 / 6 with the speeds and guns of 2026-12-24, before → after this change: damage taken per minute, factory 137 / 163 / 221 → 132 / 203 / 303, institute 106 / 158 / 262 → 152 / 217 / 405.
-Still, a few dealt hands (two pushers in a small first room) can hold it up for minutes.
+The pretend player (`tests/bot.mjs`) turns the level down by one after each knockdown, takes the second gun instead of reloading before an enemy, and goes out of sight to reload or heal. A few dealt hands (two pushers in a small first room) can hold it up for minutes.
 
 ## Nobody stands wedged (2026-12-24)
-Enemies could hang for good in the Institute. Three causes, all covered by `tests/stuck.test.mjs`:
+Enemies could hang for good. Three causes, all covered by `tests/stuck.test.mjs`:
 - The foot of a stair had two nodes on top of each other in `Floors`, and no way led into the lower one. Heights within .3 m are one node now, the higher one, as `support` has it.
 - A planned way (`wary`) is a narrow strip. Whoever left it, by dropping from a ledge for example, walked straight at the goal and into a railing; now it takes the usual way (`move` in `foe.js`).
 - Somebody standing in a narrow place held up whoever wanted past, the push apart undid every step. After `HELD` seconds on the spot the two may pass through each other for `PASS` seconds (`act` in `fight.js`).
@@ -50,16 +49,11 @@ kind (`ANSWERS`), of the person (`bold`), of health left, and rarely the same tw
 shoot; so does the pause between two bursts and the wait for a turn to shoot (`TOKENS`): then they step aside or go back into cover. A magazine is
 changed in cover, or at least on the move. Whoever is on the way round the player keeps going. Runners who know where the player is run to places
 with a view of them, not anywhere.
-The owner decided not to make up for it with worse aim or slower reactions: if it is too hard, fewer enemies.
-
-Six runs each of the pretend player, before → after, levels 1 / 4 / 7: share of the time in view and just hit in which they stand still, factory
-35 / 40 / 41 → 13 / 11 / 13 %, institute 57 / 57 / 59 → 23 / 19 / 21 % (most of the rest is the moment before they react); deaths in six runs,
-factory 40 / 69 / 79 → 32 / 72 / 85, institute 48 / 74 / 88 → 43 / 65 / 83. Time per step is the same.
+The owner decided not to make up for it with worse aim or slower reactions: if it is too hard, fewer enemies. (For the big levels the dials are aim and damage: `levels.md`.)
 
 ## The team that roams (T-537, 2026-12-24)
 A plan may say `roam: { from, rooms }`: the enemies of the area `from` are then one team, never rats, and all the rooms named are their ground
-(`js/core/roam.js`). Orrin Quay and Kelder Cistern have it. Without the field no line of it runs and no dice are drawn: twelve runs of the two older maps
-gave the same positions step by step before and after.
+(`js/core/roam.js`). Orrin Quay and Kelder Cistern have it. Without the field no line of it runs and no dice are drawn.
 - Calm: 3 s after the start and then every 7 to 15 s they walk to another room together, not back to the last one. Where somebody lives
   already only as many go in as fit (`MOST`, three), the others wait in the hall beside the way in.
 - Fight: planned like any team, but the way round may lead through another room, and it does not count as the one enemy who may be away.
@@ -74,6 +68,4 @@ Tests: "roam" at the end of `tests/squad.test.mjs`.
 By level in `foeTune`: `call` (seconds until a team knows), `flank`, `help` (chances), `late` (seconds of a fight before help). The rest are
 the constants at the top of `squad.js`. `node tools/foes.mjs factory 4 4` plays runs and prints the numbers; tests: `tests/squad.test.mjs`.
 
-Six runs each of the pretend player, before → after: deaths, factory 8.3 → 6.7, 11 → 11.5, 17 → 13.2 (levels 1, 4, 7), institute 8.5 → 8,
-12.8 → 12.3, 17.3 → 14.7; 5 to 15 attempts to go round per run. The pretend player does not turn round or use cover like a person, so this says
-"not broken", not "as hard as before". The crew costs about 0.001 ms a step on average; planning a way takes up to some 5 ms, rarely 8.
+The pretend player does not turn round or use cover like a person: its runs say "not broken", not "as hard as before". The crew costs about 0.001 ms a step on average; planning a way takes up to some 5 ms, rarely 8.

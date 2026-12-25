@@ -14,7 +14,7 @@ Owner's wish (2026-12-25): the grappling hook of ARC Raiders, with its controls.
   recordings show 50 % a shot, so the older numbers stand. https://allthings.how/arc-raiders-snap-hook-stats-range-crafting-repair/
   and https://playday.one/2026/10/08/arc-raiders-frozen-trail-update-is-available-now/
 - Guesses: `fly`, `pull`, `fast`, `steer`, `noise` (10 m, like a sprint).
-- Ours: it is always there and never wears out.
+- Ours: it never wears out, and on the maps there are now it is always there. It is a thing of the inventory, so a level may lay it into a crate (owner, 2026-12-25); on the freight yard one has to find it (`plan-T-558.md`).
 
 ## Rules (`js/core/hook.js`, `haul` in `player.js`)
 - The hook flies from the hand to what the reticle is on. Glass and shutters do not hold it, rails let it through. Nothing nearer than 2.2 m.
@@ -28,7 +28,7 @@ Owner's wish (2026-12-25): the grappling hook of ARC Raiders, with its controls.
 ## Picture, sound, the other player
 - `js/snap.js`: launcher, hook, rope, ring; the arm is in `figure.js` (`pose.tool`). The launcher throws no shadow, or it would lie right on the target.
 - The rope is a little thicker far away, or it could not be seen.
-- Packets carry phase, time and anchor (`mate.js`); `VERSION` 8, so both players have to reload the page.
+- Packets carry phase, time and anchor (`mate.js`); both players need the same `VERSION` (`js/together.js`).
 
 ## Checks
-`tests/hook.test.mjs`. While it was built, thousands of random shots on every map: never in a wall, never out of the map, at most about .4 m in one step (a ledge or a landing).
+`tests/hook.test.mjs`. Thousands of random shots on every map must never end in a wall or out of the map.

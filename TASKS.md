@@ -21,7 +21,7 @@
 - [ ] T-540 Better looking people — the hero without the edge light, three finished models (Detective, Astronaut, Andromeda) beside the Scavenger, the picture is sharper; open until the owner has played with them; next, if wanted: finished models for the enemies (`notes/people.md`)
 - [ ] T-541 New menu, full screen, sound without a click — the chosen building with the player behind the menu, settings in blocks, full screen and sound with the first press; open until the owner has tried it with a real pad in their browser (`notes/menu.md`)
 - [ ] T-544 Footsteps — the player and the enemies, five floors, heard 20 m away as in Counter-Strike, silent when slow, crouched or aiming; open until the owner has heard them (loudness: `tread` in `js/audio.js`, reach: `STEP` in `js/steps.js`, `notes/sound.md`)
-- [ ] T-545 Two players on one map — step 1 is in: both see and hear each other on an empty site; the owner has tried it from Thailand to Ukraine, the delay is fine; open: the Ultra level on the friend's card, then step 2: common enemies, damage, items, doors, knockdowns (`notes/together.md`)
+- [ ] T-545 Two players on one map — step 1 is in: both see and hear each other on an empty site; the owner has tried it from Thailand to Ukraine, the delay is fine; open: the Ultra level on the friend's card, common enemies, damage, items, doors and knockdowns are T-555 (`notes/together.md`)
 - [ ] T-547 Weapons: Stitcher weaker far away, Il Toro and Ferro — four guns, two are chosen in the menu; crouching is a little more exact, the circle of the reticle is the cone, bullets fly under the open sky; open until the owner has played and heard them (cones, fall-off and bullet speeds are our estimates: `notes/weapons.md`)
 - [ ] T-549 Shooting range — bots that stand still and an obstacle course, alone or with a friend, are in; also Il Toro and the Stitcher scatter less, the Ferro loads faster; open until the owner has played it (`js/core/proving.js`, `notes/proving.md`)
 - [ ] T-550 Snap hook as in ARC Raiders — in the wheel, RT launches, LT lets go, also for the second player; open until the owner has played it, then tune speed, range and charge (`js/core/rope.js`, `notes/hook.md`)
@@ -30,12 +30,12 @@
 - [ ] T-554 Inventory, ammunition, crates — slots for two guns, a shield, six quick slots and a backpack, two special loads, crates; only on the test map; open until the owner has played it, then tune shields, supply and slots (`js/core/pack.js`, `js/modes/bag.js`, `notes/big.md`)
 
 ## Next
-- [ ] T-555 Two against common enemies — enemies, loot, crates, doors and falls shared by both players (T-552, step 3; continues step 2 of T-545)
-- [ ] T-560 Two machines for the yard: loader and watcher — the loader rams and is open from behind while it is stuck in a wall, the watcher sweeps a beam and calls whoever is near; no guns, one or two at a time; after T-555 (T-552, `notes/levels.md`)
-- [ ] T-556 Parts for levels — levers, keys, power, moving platforms, doors with a condition, progress that is kept (T-552, step 4)
-- [ ] T-557 Parts for a boss — phases, armour, weak places, one boss to try (T-552, step 5)
-- [ ] T-558 Trial level: the yard with the crane — grey first, then looks; played by both, then tuned (T-552, step 6)
-- [ ] T-559 The prompt for a secret level — rules, checks, a tester without hints, silence about what is in it (T-552, step 7)
+- [ ] T-555 Two against common enemies — enemies, loot, crates, doors and falls shared by both players; what the yard needs of it is made in T-558, here is what is left (T-552, step 3)
+- [ ] T-560 Two machines for the yard: loader and watcher — the loader rams and is open from behind while it is stuck in a wall, the watcher sweeps a beam and calls whoever is near; no guns, one or two at a time; made in T-558, here is what is left (T-552, `notes/levels.md`)
+- [ ] T-556 Parts for levels — levers, keys, power, moving platforms, doors with a condition, progress that is kept; what the yard needs of it is made in T-558 (T-552, step 3)
+- [ ] T-557 Parts for a boss — phases, armour, weak places, one boss to try: the walking crane is made in T-558, here is what is left (T-552, step 3)
+- [ ] T-558 Trial level: the freight yard with the crane — for two, from start to boss in one long run, grey first; then looks, played by both, then tuned; brief: `notes/plan-T-558.md`
+- [ ] T-559 The prompt for a secret level — rules, checks, a tester without hints, silence about what is in it (T-552, step 5)
 
 ## Ideas
 - [ ] T-561 Two more machines: cutter and repairer — the cutter comes through low passages to whoever stays in one place, the repairer gets machines up again; after the yard has been played (T-552, `notes/levels.md`)

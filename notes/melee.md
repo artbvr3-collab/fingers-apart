@@ -20,7 +20,7 @@ The owner: “both guns always on the character, and they really take them off t
 - To look at: “Swap guns” and “Slow” on http://127.0.0.1:8819/people/gaits.html.
 
 ## The shock baton
-- `js/core/melee.js` has the numbers and whom a blow meets, `blow()` in `player.js` its clock, `clubbed()` in `js/modes/fight.js` what it does, `BLOWS` in `figure.js` the motion, `js/baton.js` the picture. Button RB (`melee`), D-pad left is still free.
+- `js/core/melee.js` has the numbers and whom a blow meets, `blow()` in `player.js` its clock, `clubbed()` in `js/modes/fight.js` what it does, `BLOWS` in `figure.js` the motion, `js/baton.js` the picture. Button RB (`melee`).
 - With a gun in the hand the other hand strikes and the gun hangs; without one the hand on the side of the camera does. Blows alternate, forehand and backhand. .17 s until it lands, the next one after .46 s.
 - A step carries to somebody up to 3 m away in front. It never turns the look: that would be aiming for the player.
 - It breaks a reload and healing off, puts a grenade away, nobody shoots during it, a roll ends it. No wall and no glass between.
@@ -28,18 +28,7 @@ The owner: “both guns always on the character, and they really take them off t
 - In the modes by the pool it only swings; it is not metered by the button tax.
 
 ## Difficulty
-The pretend player at level 3, nine runs each; “rush” runs at everybody within 7 m and strikes with a perfect rhythm, which no person does:
-
-| | deaths | damage | minutes |
-| --- | --- | --- | --- |
-| Factory, guns only | 4.0 | 609 | 4.1 |
-| Factory, rush, 45 damage and .75 s | 1.6 | 392 | 3.2 |
-| Factory, rush, 40 and .5 s (kept) | 2.1 | 418 | 3.1 |
-| Institute, guns only | 4.4 | 655 | 4.4 |
-| Institute, rush, 45 and .75 s | 2.6 | 459 | 3.7 |
-| Institute, rush, 40 and .5 s (kept) | 3.9 | 604 | 4.2 |
-
-If rushing turns out too strong for the owner, shorten `daze` first.
+Tried with the pretend player at level 3, which rushed at everybody within 7 m with a perfect rhythm: 45 damage and a hold of .75 s made it far too easy (deaths halved or more), 40 and .5 s leaves the Institute as hard as with guns, the Factory easier (2.1 deaths a run instead of 4). If rushing turns out too strong for the owner, shorten `daze` first.
 
 ## To look at
 - http://127.0.0.1:8819/people/gaits.html: “Away and back”, “Baton, gun in hand”, “Baton, gun away”, also slowly.

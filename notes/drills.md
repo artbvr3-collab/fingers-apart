@@ -1,16 +1,21 @@
-# Drills: several balls at once (T-529, 2026-12-24)
+# Training: balls, drills, the button tax
 
-Asked for by the owner: the mode with the balls, but more advanced. Two balls on one side, turn by 180°, two there; tracking; far targets;
-above all moving around instead of one target after the other in front of the nose. Two or three modes, no nonsense.
-All in `js/modes/drills.js`; guns, magazines and colours are those of `balls.js` (striped: pistol, yellow: SMG), 90 seconds, adaptive.
+`balls` is the main training mode (owner: shooting balls is fun, the rest dull); the others sit under “Other modes”. `track` and `duel` meter the tax, `hold`, `precise`, `dodge` drill one skill each (asked for by the owner), `free` is for tuning settings.
 
-- Turnaround (`turn`): a set of two or three balls, the next one behind the back; near a wall the turn is smaller. Striped only for 12 s, then
-  every side has its own gun, from 40 s on both may be mixed. The arrow at the top says what waits there, so swap and reload fall into the turn.
-- Circuit (`circuit`): every circle reached sends up two or three balls and lays the next circle. While the player is slower than 1.1 m/s the
-  balls age 2.6 times as fast: aiming on the move is fine, standing is not.
-- Near and far (`range`): a big yellow ball circles the player and goes along with them, 10 to 22 hits of the SMG; then two or three small ones
-  across the pool, 15 m away at difficulty 0 and up to about 32 m at 10.
+## Balls (`js/modes/balls.js`)
+It makes the new buttons necessary instead of ordering them: striped far balls take only the pistol, yellow near ones only the SMG, some striped ones hide behind a pillar raised for them (`setCover` in `world.js`) that only one shoulder sees past while the body stays hidden; leaving cover loses the ball.
+A small magazine for the pistol, 30 rounds for the SMG, no automatic reload; a reload with rounds left takes `QUICK` of the full time, in every mode. The kinds join at 0, 10 and 25 s. The guns are a kit of its own (`KIT`).
+
+## Several balls at once (T-529, `js/modes/drills.js`)
+The owner: two balls on one side, turn by 180°, two there; tracking; far targets; above all moving around instead of one target after the other in front of the nose. 90 seconds, adaptive, guns and colours of `balls.js`.
+- Turnaround (`turn`): a set of two or three balls, the next one behind the back; near a wall the turn is smaller. Striped only for 12 s, then every side has its own gun, from 40 s on both may be mixed. The arrow at the top says what waits there, so swap and reload fall into the turn.
+- Circuit (`circuit`): every circle reached sends up two or three balls and lays the next circle. While the player is slower than 1.1 m/s the balls age 2.6 times as fast: aiming on the move is fine, standing is not.
+- Near and far (`range`): a big yellow ball circles the player and goes along with them, 10 to 22 hits of the SMG; then two or three small ones across the pool, 15 m away at difficulty 0 and up to about 32 m at 10.
 
 Engine: `eng.flock` holds the balls, `eng.enemy` is the one the reticle is on or nearest to (`lookFlock`). A popped ball leaves the list.
-Pretend player, 90 s, 4 runs each: with a steady hand 58, 48 and 56 balls (difficulty at the end 8.6, 6.7, 9.5), with a poor one 33, 22, 17.
-Results show how long it took from a new set to the first hit, the circles, the share on the big ball and the longest shot.
+
+## Button tax (`js/core/tax.js`)
+On-target share away from presses minus the share in −0.15 to +0.6 s around a press. Under 5 presses there is no number; a loss is named only when it is 2.5 standard errors large.
+- Shooting and aiming are not metered (you shoot when already on target), except `fire` as an answer to a command.
+- The moment of a command must never depend on the aim: waiting for a steady reticle biased the tax by about 10 points.
+- The reticle is small and turns yellow while the aim counts (a ring as wide as the forgiveness was too big for the owner).
