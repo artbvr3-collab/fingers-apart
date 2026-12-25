@@ -197,7 +197,7 @@ export class Scene {
     this.person('hero', P, lies, this.pose, { own: true, alpha: k > .98 ? 1 : k > .02 ? k : 0, visor: -1, lamps: torch ? [Math.max(0, -this.pose.side), Math.max(0, this.pose.side)] : [0, 0] }, night && OWN_PARTS[this.r.people.worn]);
     if (eng.mate?.here) this.mate(items, flashes, eng, dt, night, edge);
     eng.foes.forEach((f, n) => {
-      if (f.mate) return;   // drawn above
+      if (f.mate || f.machine) return;   // drawn above, or by yard-look.js
       const who = f.from || f, q = foes[n], body = this.bodies.find(b => b.who === f); if (f.dead > 0 && body) return; if (body) { body.who = null; body.t = Math.max(body.t, LIES.long); }   // a bot of the shooting range gets up again
       let pose = this.poses.get(f); if (!pose) this.poses.set(f, pose = { manner: MARCH }); if (!this.looks.has(who)) this.looks.set(who, LOOKS[this.met++ % LOOKS.length]);
       if (f.dead > 0) { const shot = this.news.kills.find(k => Math.hypot(k.at.x - f.p.x, k.at.y - f.p.y, k.at.z - f.p.z) < .5); this.bodies.push({ who: f, look: this.looks.get(who), fall: this.falling(f, q, pose, p, shot?.head), t: 0 }); this.poses.delete(f); return; } figure(f, q, dt, pose);

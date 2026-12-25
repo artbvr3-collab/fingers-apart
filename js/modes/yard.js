@@ -77,7 +77,7 @@ export class Yard extends War {
   }
   noise(sound, at, loud = 1, reach = 18, more = {}) { this.eng.emit('noise', { sound, loud, reach, ...(at ? { at: { x: at.x, y: at.y || 0, z: at.z } } : {}), ...more }); }
   /* what hums now (audio.js) */
-  hums() { const { lift } = this, out = []; if (lift?.speed > .1) out.push({ id: 'crane', name: 'crane-move', at: { x: lift.at.x, y: 8, z: -lift.at.v }, gain: 1, reach: 20, rate: .8 + lift.speed * .05 }); return out; }
+  hums() { const { lift } = this, out = []; if (lift?.speed > .1) out.push({ id: 'crane', name: 'crane-move', at: { x: lift.at.x, y: 8, z: -lift.at.v }, gain: 1, reach: 20, rate: .8 + lift.speed * .05 }); for (const f of this.eng.foes) if (f.loader && f.state !== 'sleep' && f.dead <= 0) out.push({ id: 'loader', name: 'engine', at: { x: f.p.x, y: 1, z: f.p.z }, gain: 1, reach: 12, rate: .8 + Math.abs(f.speed) * .05 + (f.state === 'rev' ? .4 : 0) }); return out; }
 
   /* ---- the crane (core/crane.js). The host runs it; what happens there is told to the other one as `bang` ---- */
   power(line) { return on(this.log, line); }
@@ -94,8 +94,8 @@ export class Yard extends War {
   bang(name, at) {
     const P = this.eng.player; if (name === 'grip') this.noise('bolt', at, 1.4, 24, { rate: .7 }); if (name === 'land') this.noise('crane-land', at, 1.5, 30); if (name === 'warn' || name === 'lowers') this.noise('alarm', at, name === 'warn' ? 1.2 : .5, 26); if (name === 'impact') { this.noise('crane-drop', at, 1.8, 40); this.eng.emit('quake', { force: clamp(1.2 - Math.hypot(P.p.x - at.x, P.p.z - at.z) / 30, 0, 1), at }); if (P.down <= 0 && P.p.y < 2.6 && under('load', { x: at.x, v: -at.z, turn: 0 }, P.p)) this.wound(CRUSHED, { ...at, vx: 0, vz: 0, by: null }); if (this.host) for (const f of [...this.eng.foes]) if (f.dead <= 0 && !f.machine && f.p.y < 2.6 && under('load', { x: at.x, v: -at.z, turn: 0 }, f.p)) this.hurt(f, 999, { by: this.own }); }
   }
-  moving() { return { crane: this.crane.pack() }; }
-  others({ a, b, k }, h) { const was = this.lift; if (b.m.crane) this.lift = craneOf(a.m.crane, b.m.crane, k) || was; if (!!was?.off !== !!this.lift?.off || was?.box !== this.lift?.box) this.shelve(); this.beasts?.({ a, b, k }, h); }
+  moving() { return { ...super.moving(), crane: this.crane.pack() }; }
+  others({ a, b, k }, h) { const was = this.lift; if (b.m.crane) this.lift = craneOf(a.m.crane, b.m.crane, k) || was; if (!!was?.off !== !!this.lift?.off || was?.box !== this.lift?.box) this.shelve(); this.beasts({ a, b, k }, h); }
   /* what the level does by itself, on the page of the host: after the first container the gate in the north opens and a crew comes; without a walking crane in this level the last container is free as soon as nobody defends it */
   course(h) {
     const { log } = this; if (!this.host) return; if (log.call === 0 && log.moves > 0 && !log.move) { if ((this.calm += h) > CALLED) { this.calm = 0; this.change({ do: 'call', v: 1 }); this.noise('alarm', { x: -16.5, y: 3, z: -99 }, 2, 60); this.tellFx('bang', [BANGS.indexOf('warn'), -16.5, 3, -99]); for (const f of this.eng.foes) if (f.from?.crew === 'call') f.hear(this.own.p); } } else if (log.call === 1 && (this.calm += h) > SHUT) { this.calm = 0; this.change({ do: 'call', v: 2 }); }

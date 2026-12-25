@@ -10,6 +10,7 @@ import { Fight } from './fight.js';
 import { Site } from './site.js';
 import { harm } from './versus.js';
 import { FOLK, Hand, Sniper, Prey, Film, here, again, post, photo, cleanScene, show, beamOf, struckBy, BEAM } from '../core/yard-foes.js';
+import { Loader, Watcher, WATCHERS, LOADER, RUN_OVER, FLING } from '../core/machines.js';
 import { Crew } from '../core/squad.js';
 import { spoils } from '../core/pack.js';
 import { FRAG } from '../core/heal.js';
@@ -22,6 +23,7 @@ import { flying } from '../core/ghost.js';
 
 const FILM = 1 / 20, NOISY = .25, YARD = 45, TOKENS = 2;   // seconds between two pictures; between two words that somebody shoots; metres the roaming crew hears a shot under the open sky; how many may shoot at one player at a time
 export const DOWN = { least: 1.4, bleed: 45, help: 2.4, give: 1.1, hp: 45 };   // seconds somebody lies at least; until he gets up alone; Reload held to help, to give up; the health one is helped up with
+const SOUNDS = ['rev', 'crash', 'servo', 'alarm', 'break', 'stomp', 'hydraulic', 'sweep', 'slam', 'dying', 'power-down'];   // what machines are heard with, on both sides
 const list = (q, n) => Array.isArray(q) && q.length === n && q.every(v => Number.isFinite(v) && Math.abs(v) < 400), spot = ([x, y, z]) => ({ x, y, z });
 
 export class War extends Field {
@@ -29,7 +31,7 @@ export class War extends Field {
   /* once the record is there */
   arm() {
     const { eng, mate, level } = this, P = eng.player; this.film = new Film(); this.dying = new Set(); this.own = new Prey(P, () => flying(P)); this.preys = [this.own]; if (mate) this.preys.push(this.friend = new Prey(mate, () => !mate.here || !!this.status?.() || this.mateFlies));
-    if (this.host) { for (const z of level.zones) z.team = true; this.crew = new Crew(level, this.nav, this.rand); } this.ready = true; this.people(); this.retune();
+    if (this.host) { for (const z of level.zones) z.team = true; const crew = this.crew = new Crew(level, this.nav, this.rand), step = crew.step.bind(crew); crew.step = (h, Q, foes, k) => step(h, Q, foes.filter(f => !f.machine && !f.sniper), k); } this.ready = true; this.people(); this.retune();
   }
   retune() { super.retune(); const t = this.log?.tune; if (t) { this.foe.error /= t.aim; this.foe.first = 1 + (this.foe.first - 1) / t.aim; } }
   /* the enemies as the record knows them; only: these, the others go on as they are */
@@ -37,11 +39,12 @@ export class War extends Field {
     const { eng, level } = this; if (!this.ready) { eng.foes = []; eng.enemy = null; eng.valid = eng.on = false; return; } if (!this.host) { eng.foes = []; return; } if (!only) this.crew.reset();
     const stay = only ? eng.foes.filter(f => !only.includes(f.from?.id)) : [], cast = FOLK.filter(c => here(this.log, c) && (!only || only.includes(c.id))); eng.foes = [...stay, ...cast.map(c => this.born(c)), ...(only ? [] : this.machines?.() || [])]; eng.enemy = null; eng.valid = eng.on = false;
   }
+  machines() { const { log, level } = this, out = []; if (!log.tune.foes) return out; if (!log.gone.includes(LOADER)) out.push(new Loader()); for (const q of WATCHERS) if (!log.gone.includes(q.id)) out.push(new Watcher(q)); for (const m of out) m.zone = level.zones.find(z => z.id === (m.loader ? 'yard-depot' : 'yard-yard')); return out; }
   born(c) { const zone = this.level.zones.find(z => z.id === c.zone), at = post(c, zone), watch = { x: c.watch[0], z: -c.watch[1] }, f = new (c.sniper ? Sniper : Hand)(c.kind, at, this.rand, watch, c.weapon); f.zone = zone; f.from = c; f.id = c.id; f.spots = zone.spots; f.hunt = c.crew === 'call'; return f; }
   /* the record says something else about who is there */
   muster(was) {
     if (!this.ready) return; const l = this.log, now = FOLK.filter(c => here(l, c)).map(c => c.id), old = was ? FOLK.filter(c => here(was, c)).map(c => c.id) : []; if (was && (was.tune.aim !== l.tune.aim)) this.retune(); for (const id of now) this.dying.delete(id);
-    if (!this.host || !was) return; const fresh = now.filter(id => !old.includes(id)); this.eng.foes = this.eng.foes.filter(f => f.dead > 0 || !f.from || f.machine || now.includes(f.from.id)); if (fresh.length) this.people(fresh);
+    if (!this.host || !was) return; if (was.tune.foes !== l.tune.foes) { this.people(); return; } const fresh = now.filter(id => !old.includes(id)); this.eng.foes = this.eng.foes.filter(f => f.dead > 0 || !f.from || f.machine || now.includes(f.from.id)); if (fresh.length) this.people(fresh);
   }
   dark(a, b) { const { level } = this; return level.flood < .5 && !!level.sky?.(b.x, b.y + 1, b.z); }
 
@@ -50,7 +53,7 @@ export class War extends Field {
     const { eng, level } = this; this.clock += h; this.hush = Math.max(0, this.hush - h); if (!this.host) { this.watch(h); return; }
     for (const q of this.preys) if (q.down <= 0) { const noise = q.reload > 0 && !q.loading; q.loading = q.reload > 0; if (noise || q.running) for (const f of eng.foes) if (f.dead <= 0 && !f.machine) { const d = Math.hypot(f.p.x - q.p.x, f.p.y - q.p.y, f.p.z - q.p.z); if (noise && d < HEAR.reload) f.hear(q.p, f.kind === 'pusher'); if (q.running && d < HEAR.run) f.hear(q.p); } }
     const was = eng.foes.map(f => [f.p.x, f.p.z]), w = { ...place, preys: this.preys, dark: (a, b) => this.dark(a, b), free: s => !eng.foes.some(f => f.spot === s), token: f => eng.foes.filter(o => o !== f && o.prey === f.prey && o.burst > 0).length < TOKENS, shoot: (f, y) => this.shoot(f, y), snipe: f => this.snipe(f), warn: f => { this.tellFx('warn', [f.id]); this.warning(f); }, reload: (_, f) => { const at = { x: f.p.x, y: f.p.y + 1.2, z: f.p.z }; this.rattle(at); this.tellFx('reload', [at.x, at.y, at.z]); } };
-    for (const f of eng.foes) { if (f.vis && f.met === null) f.met = this.t; if (f.machine) { f.step(h, this.foe, w); continue; } w.P = f.sniper ? null : f.pick(h, w); f.step(h, this.foe, w); }
+    for (const f of eng.foes) { if (f.vis && f.met === null) f.met = this.t; if (f.machine) { f.gun = f.dudFor(this.own) ? -1 : undefined; f.step(h, this.foe, this.iron); continue; } w.P = f.sniper ? null : f.pick(h, w); f.step(h, this.foe, w); }
     this.apart(h, was); this.photograph(h);
   }
   /* bodies keep apart; whoever walks against another one in a narrow place gets past after a moment (as in fight.js) */
@@ -59,9 +62,24 @@ export class War extends Field {
     for (const a of folk) for (const b of bodies) if (a !== b && !(b.who === undefined && (a.pass > 0 || b.pass > 0)) && Math.abs(a.p.y - b.p.y) < 1.5) { const x = a.p.x - b.p.x, z = a.p.z - b.p.z, d = Math.hypot(x, z) || 1; if (d < .75) { const push = Math.min(.75 - d, 3 * h); a.p.x += x / d * push; a.p.z += z / d * push; } }
     foes.forEach((f, i) => { if (!folk.includes(f)) return; const [x, z] = was[i]; f.pass = Math.max(0, f.pass - h); f.held = f.speed > .5 && Math.hypot(f.p.x - x, f.p.z - z) < .3 * h ? f.held + h : Math.max(0, f.held - h); if (f.held > .5) { f.held = 0; f.pass = 1; } }); if (foes.some(f => f.down && f.dead <= 0)) this.eng.foes = foes.filter(f => !(f.down && f.dead <= 0));
   }
+  /* what the machines ask for, and what they do */
+  get iron() {
+    const { level } = this; return this.works ??= { preys: this.preys, get lit() { return level.flood > .5; }, get gates() { return level.gates.find(g => g.id === 'depot').k < .6; }, noise: (name, at, loud = 1, reach = 18) => this.clang(name, at, loud, reach), quake: (at, force) => { this.shake(at, force); this.tellFx('quake', [at.x, at.z, force]); },
+      run: (q, dir) => { if (q === this.own) this.ranOver(dir); else this.tellFx('run', [dir.x, dir.z]); }, beaten: f => this.scrap(f), spotted: (f, q) => { this.clang('alarm', f.p, 1.5, 45); this.tellFx('spotted', [f.id]); this.eng.emit('spotted', {}); for (const o of this.eng.foes) if (o.dead <= 0 && !o.machine && (o.from.crew === 'roam' || o.from.crew === 'call' || o.sniper)) { o.hear(q.p, true); if (o.sniper) o.at = { ...q.p }; } } };
+  }
+  clang(name, at, loud = 1, reach = 18) { this.noise(name, at, loud, reach); this.tellFx('clang', [SOUNDS.indexOf(name), at.x, at.y || 0, at.z, loud, reach]); }
+  shake(at, force) { const { p } = this.eng.player; this.eng.emit('quake', { force: clamp(force * (1.2 - Math.hypot(p.x - at.x, p.z - at.z) / 26), 0, 1.2), at }); }
+  ranOver(dir, n = RUN_OVER) { const P = this.eng.player; if (P.down > 0 || flying(P)) return; P.v.x += dir.x * FLING; P.v.z += dir.z * FLING; this.wound(n, { ...P.p, vx: dir.x, vz: dir.z, by: { far: true } }); this.shake(P.p, .9); }
+  /* a machine is beaten */
+  scrap(f) { const at = { ...f.middle }; this.kills++; this.burstAt(at); this.tellFx('scrap', [f.id, at.x, at.y, at.z]); if (this.host) this.change({ do: 'gone', id: f.id }); }
+  burstAt(at) { const { p } = this.eng.player; this.eng.emit('blast', { at, far: Math.hypot(at.x - p.x, at.z - p.z), hits: 0 }); this.noise('break', at, 1.2, 26); }
+  /* on the page of the guest: the machines as the picture has them */
+  beasts({ a, b, k }) {
+    const { eng } = this; for (const [id, make] of [[LOADER, () => new Loader()], ...WATCHERS.map(q => [q.id, () => new Watcher(q)])]) { const q = b.m[`m${id}`]; let f = eng.foes.find(o => o.machine && o.id === id); if (!q || this.dying.has(id)) { if (f) eng.foes = eng.foes.filter(o => o !== f); continue; } if (!f) { f = make(); f.zone = this.level.zones[0]; eng.foes.push(f); } f.show(a.m[`m${id}`], q, k); f.gun = f.dudFor(this.own) ? -1 : undefined; }
+  }
   photograph(h) { if (!this.mate || (this.filmed += h) < FILM) return; this.filmed = 0; this.send?.({ y: 1, t: Math.round(this.clock * 1000) / 1000, f: this.eng.foes.filter(f => f.dead <= 0 && !f.machine).map(photo), m: this.moving() }); }
   /* what else moves, by name: flat lists of numbers */
-  moving() { return {}; }
+  moving() { const m = {}; for (const f of this.eng.foes) if (f.machine && f.pack && f.dead <= 0) m[`m${f.id}`] = f.pack(); return m; }
   /* a picture from the host has come */
   seen(q) { if (this.host || !this.ready) return; const s = cleanScene(q); if (s) this.film.take(s, this.clock); }
   watch(h) { const { eng } = this; for (const f of eng.foes) if (f.dead > 0) f.dead -= h; eng.foes = eng.foes.filter(f => !(f.down && f.dead <= 0)); const now = this.film.at(this.clock); if (!now) return; eng.foes = show(eng.foes, now, h, this.dying); this.others?.(now, h); }
@@ -82,17 +100,17 @@ export class War extends Field {
 
   /* ---- own hits. The host does what they do, whoever's they are ---- */
   hitEnemy(damage, weapon, far, head, hits = 1, again = false, sort = this.eng.player.sort) {
-    const e = this.eng.enemy; if (this.t < 0 || this.over || e.dead > 0) return; if (e.machine) { if (!again) { this.fired++; this.landed++; } this.alarm(); e.struck?.({ n: damageOf(weapon, false, far) * hits, weapon, head, by: this.own }); return; }
+    const e = this.eng.enemy; if (this.t < 0 || this.over || e.dead > 0) return; if (e.machine && this.host) { if (!again) { this.fired++; this.landed++; } this.alarm(); e.struck?.({ n: damageOf(weapon, false, far) * hits, weapon, head, by: this.own }); return; }
     if (this.host) { super.hitEnemy(damage, weapon, far, head, hits, again, sort); e.hurtBy?.(this.own); return; } if (!again) { this.fired++; this.landed++; } if (head) this.heads++; this.alarm(); this.say({ k: 'yard', hurt: { id: e.id, by: 'gun', weapon, head: !!head, hits, far: Math.round(far * 100) / 100, sort } });
   }
   clubbed(e, dir) {
-    if (e.machine) { this.blows++; this.eng.emit('zap', { at: { x: e.p.x - dir.x * .4, y: e.p.y + 1, z: e.p.z - dir.z * .4 }, kill: false }); e.struck?.({ n: BATON.damage, baton: true, by: this.own }); return; } if (this.host) { super.clubbed(e, dir); e.hurtBy?.(this.own); return; }
+    if (e.machine) { this.blows++; this.eng.emit('zap', { at: { x: e.p.x - dir.x * .4, y: e.p.y + 1, z: e.p.z - dir.z * .4 }, kill: false }); if (this.host) e.struck?.({ n: BATON.damage, baton: true, by: this.own }); else this.say({ k: 'yard', hurt: { id: e.id, by: 'baton', x: dir.x, z: dir.z } }); return; } if (this.host) { super.clubbed(e, dir); e.hurtBy?.(this.own); return; }
     if (this.t < 0 || this.over || e.dead > 0) return; this.blows++; this.eng.emit('zap', { at: { x: e.p.x - dir.x * .2, y: e.p.y + e.height * .8, z: e.p.z - dir.z * .2 }, kill: false }); this.say({ k: 'yard', hurt: { id: e.id, by: 'baton', x: dir.x, z: dir.z } });
   }
   /* A frag: whose it is decides whom it hits. The other one's does nothing here */
   blast(at, n) {
     if (n?.mate || this.t < 0 || this.over) return 0; const { eng } = this, P = eng.player; let hits = 0;
-    for (const e of [...eng.foes]) if (e.dead <= 0) { if (e.machine) { const c = e.middle, d = Math.hypot(c.x - at.x, c.y - at.y, c.z - at.z); if (d < BLAST.far && clear({ ...at, y: at.y + .3 }, c)) { hits++; e.struck?.({ n: BLAST.damage * clamp((BLAST.far - d) / (BLAST.far - BLAST.full), 0, 1), blast: true, by: this.own }); } continue; } const w = this.dealt(at, e.p, lerp(TALL, 1.1, e.low)); if (!w) continue; hits++; if (this.host) this.hurt(e, w, { by: this.own }); else this.say({ k: 'yard', hurt: { id: e.id, by: 'blast', n: w } }); }
+    for (const e of [...eng.foes]) if (e.dead <= 0) { if (e.machine) { const c = e.middle, d = Math.hypot(c.x - at.x, c.y - at.y, c.z - at.z); if (d < BLAST.far && clear({ ...at, y: at.y + .3 }, c)) { hits++; const n = BLAST.damage * clamp((BLAST.far - d) / (BLAST.far - BLAST.full), 0, 1); if (this.host) e.struck?.({ n, blast: true, by: this.own }); else this.say({ k: 'yard', hurt: { id: e.id, by: 'blast', n } }); } continue; } const w = this.dealt(at, e.p, lerp(TALL, 1.1, e.low)); if (!w) continue; hits++; if (this.host) this.hurt(e, w, { by: this.own }); else this.say({ k: 'yard', hurt: { id: e.id, by: 'blast', n: w } }); }
     if (P.down <= 0) { const w = spare(P, this.dealt(at, P.p, P.tall) * BLAST.own); if (w > 0) this.wound(w, { x: at.x, z: at.z, vx: 0, vz: 0, by: null }); } this.alarm(at); this.blasted += hits; return hits;
   }
   /* an enemy of the host loses this much */
@@ -123,6 +141,8 @@ export class War extends Field {
     }
     const a = q.q; if (q.fx === 'shot' && list(a, 7) && GUNS[a[6]] && this.shots.length < 60) { const v = Math.hypot(a[3], a[4], a[5]); if (v < BULLET * .9 || v > BULLET * 1.1) return; this.shots.push({ x: a[0], y: a[1], z: a[2], vx: a[3], vy: a[4], vz: a[5], t: 0, near: false, weapon: a[6], by: { far: true } }); const { p } = eng.player, at = spot(a); eng.emit('foeShot', { far: Math.hypot(at.x - p.x, at.y - p.y, at.z - p.z), weapon: a[6], at }); }
     else if (q.fx === 'snipe' && list(a, 7) && Math.abs(Math.hypot(a[4], a[5], a[6]) - 1) < .02) this.crackle(spot(a.slice(1)), spot(a.slice(4)), { far: true }); else if (q.fx === 'warn' && list(a, 1)) { const f = eng.foes.find(o => o.id === a[0]); if (f) this.warning(f); }
+    else if (q.fx === 'clang' && list(a, 6) && SOUNDS[a[0]]) this.noise(SOUNDS[a[0]], { x: a[1], y: a[2], z: a[3] }, Math.min(3, a[4]), Math.min(80, a[5])); else if (q.fx === 'quake' && list(a, 3)) this.shake({ x: a[0], z: a[1] }, Math.min(1.5, a[2])); else if (q.fx === 'run' && list(a, 2) && Math.abs(Math.hypot(...a) - 1) < .05) this.ranOver({ x: a[0], z: a[1] });
+    else if (q.fx === 'spotted') eng.emit('spotted', {}); else if (q.fx === 'scrap' && list(a, 4)) { this.dying.add(a[0]); this.burstAt({ x: a[1], y: a[2], z: a[3] }); }
     else if (q.fx === 'reload' && list(a, 3)) this.rattle(spot(a)); else if (q.fx === 'crack' && list(a, 3)) eng.emit('crack', { at: spot(a) }); else if (q.fx === 'fell' && list(a, 2)) { this.dying.add(a[0]); const f = eng.foes.find(o => o.puppet && o.id === a[0] && o.dead <= 0); if (f) { f.dead = .7; f.down = 1; f.hp = 0; eng.emit('kill', { at: { ...f.p }, head: !!a[1] }); } }
   }
 
