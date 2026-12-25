@@ -195,7 +195,7 @@ export class Scene {
   }
   /* one person for the renderer; parts: the colours of the capsules that stand for them in the mirrors on the floor */
   person(look, P, at, pose, more = {}, parts = null, edge = null) {
-    this.people.push({ look, gun: P.weapon || 0, bones: pose.bones, boxes: pose.boxes, at: [at.x, at.y + .95, at.z], ...more });
+    this.people.push({ look, gun: P.weapon || 0, bones: pose.bones, boxes: pose.boxes, drape: pose.drape, at: [at.x, at.y + .95, at.z], ...more });
     if (parts) for (const q of pose.rough) this.rough.push({ ...q, who: look === 'hero' ? -1 : this.people.length, tint: parts[q.kind], glow: q.kind === 'eyes' && edge === EDGE ? GLASS : edge || undefined });
   }
   /* the ball of fire at the gun of somebody else; powder.js draws it */

@@ -11,6 +11,7 @@ import { bodyOf, through, tip as leant, lay as laid } from './core/vault.js';
 import { clipAt } from './core/clip.js';
 import { moving, armsOf, TROT } from './moves.js';
 import { cape } from './cape.js';
+import { coat } from './cloth.js';
 import { boxesOf, freed, depth } from './clear.js';
 import { ARM, LEG, BONE, BONES, REST, HEAD, NECK, CHEST, add, between, carry, cross, dot, frame, mix, spot, unit } from './bones.js';
 
@@ -339,8 +340,10 @@ export function figure(P, pos, dt, pose) {
   if (pose.caped && P.arms) cape(M, chest, right, local([P.v.x, P.v.y || 0, P.v.z]), pose, dt, Math.max(roll, down)); else skirts(M, P, pelvis, legs, pose, dt, Math.max(slide, roll, down, vault * .7, climb * .5), Math.max(0, G.fore), G.grade, crouch, Math.max(vault, climb), Math.max(slide, roll, down) < .5, ledge, boxes?.length ? p => depth(world(p), .03, boxes) : null);
   /* a roll turns all of it over forwards; then into the world */
   let ca = 1, sa = 0, drop = 0; if (P.state === 'roll') { const a = turned(Math.min(1, P.time / (P.dir?.time ?? FEEL.roll))) * Math.PI * 2; ca = Math.cos(a); sa = Math.sin(a); drop = .12 * Math.sin(clamp((a - 2) / 3.6, 0, 1) * Math.PI); }   /* drop: down on the pack */ const spin = ([r, u, f]) => [r, .48 - drop + (u - .48) * ca - f * sa, f * ca + (u - .48) * sa], over2 = sa || ca < 1;
-  for (let b = 0; b < BONES; b++) { const k = b * 12; for (let j = 0; j < 4; j++) { let r = M[k + j], u = M[k + 4 + j], f = M[k + 8 + j]; if (over2) { const t = j === 3 ? .48 : 0, w = u - t; u = t + w * ca - f * sa - (j === 3 ? drop : 0); f = f * ca + w * sa; } M[k + j] = c * r + s * f + (j === 3 ? pos.x : 0); M[k + 4 + j] = u + (j === 3 ? pos.y : 0); M[k + 8 + j] = s * r - c * f + (j === 3 ? pos.z : 0); } }
+  for (let b = 0; b < BONE.net; b++) { const k = b * 12; for (let j = 0; j < 4; j++) { let r = M[k + j], u = M[k + 4 + j], f = M[k + 8 + j]; if (over2) { const t = j === 3 ? .48 : 0, w = u - t; u = t + w * ca - f * sa - (j === 3 ? drop : 0); f = f * ca + w * sa; } M[k + j] = c * r + s * f + (j === 3 ? pos.x : 0); M[k + 4 + j] = u + (j === 3 ? pos.y : 0); M[k + 8 + j] = s * r - c * f + (j === 3 ? pos.z : 0); } }
   for (const q of rough) { q.a = world(over2 ? spin(q.a) : q.a); q.b = world(over2 ? spin(q.b) : q.b); }
+  /* a long coat is cloth while she vaults or climbs, and for a moment after it; else it hangs as skirts() says. drape: how much */
+  if (P.arms && !pose.caped) { const on = P.state === 'vault' || P.state === 'climb'; pose.drape = on ? 1 : Math.max(0, (pose.drape || 0) - dt / .28); if (pose.drape > 0) coat(M, rough.slice(10, 16).map(q => ({ a: q.a, b: q.b, r: q.r[0] })), on ? -Infinity : pos.y + .03, boxes, P.v, pose, dt); else pose.net = null; }
   /* where the grenade is, and its own direction upwards */
   const g = pose.grip; pose.palm = P.nade && nade > .05 ? { at: world(over2 ? spin(g.o) : g.o), up: turn(g.up), k: nade } : null;
   const rod = pose.fist; pose.rod = club && blow > .04 ? { at: world(over2 ? spin(rod.o) : rod.o), dir: turn(rod.z), k: blow, open: (club.n ? 1 : smooth(.01, .09, club.t)) * smooth(.05, .5, blow), t: club.t, n: club.n } : null;

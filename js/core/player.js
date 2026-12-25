@@ -32,10 +32,10 @@ export const FEEL = {
      how deep it may be; the feet pass so much below its top; room over the top; the body meanwhile; how much farther a quick one may land.
      The way may meet its face at `vaultTurn`, the cosine of the angle, or straighter */
   vaultFrom: .5, vaultTo: 1.3, vaultReach: .25, vaultRun: .12, vaultTurn: .7, vaultDeep: 1.45, vaultLow: .6, vaultRoom: 1.2, vaultTall: 1.25, vaultFar: 1.3,
-  vaultPace: 2.7, vaultLeast: .84, vaultMost: 1.1, vaultFly: .47,   // m/s over it at least; seconds at least and at most: a barrier takes .8 in ARC Raiders (notes/arc-raiders.md); the seconds of her speed that a quick one may land ahead
+  vaultPace: 3.4, vaultLeast: .6625, vaultMost: .9, vaultFly: .47,   // m/s over it at least; seconds at least and at most: a barrier takes .8 in ARC Raiders (notes/arc-raiders.md); the seconds of her speed that a quick one may land ahead
   /* only out of a sprint: slower than `vaultFast` she gets up onto it, if it can be stood on. A way up: metres high at most, from how far away, how straight
      (as vaultTurn), room over the top; seconds, and more for every metre, as in ARC Raiders; more for a pull out of the air; the share of the hips' way down that the camera takes */
-  vaultFast: 3.4, climbTo: 2.5, climbReach: .45, climbTurn: .766, climbRoom: 1.85, climbTime: .42, climbMore: .55, climbCaught: .45, eyeClimb: .9,
+  vaultFast: 3.4, climbTo: 2.5, climbReach: .45, climbTurn: .766, climbRoom: 1.85, climbTime: .34, climbMore: .42, climbCaught: .33, eyeClimb: .9,
   /* in the air her hands take what comes within reach, if Jump took her there or is held (vault.js, caught()). Metres: from the feet up to the hands at most, vaultFrom at least;
      from how far away, and more for every m/s; m/s²: how quickly the arms take a fall; seconds until she takes the same edge again after letting go; the stick is pulled back so far */
   catchTo: 2, catchReach: .2, catchRun: .06, catchDrag: 40, catchAgain: .4, pullBack: .5,
