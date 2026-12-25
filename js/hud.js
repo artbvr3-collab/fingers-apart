@@ -7,6 +7,7 @@ import { makeReticle, drawReticle, conePixels } from './reticle.js';
 import { MAX } from './core/difficulty.js';
 import { STUFF, FEEDS } from './core/pack.js';
 import { Satchel } from './satchel.js';
+import { DeskPanel } from './desk-panel.js';
 import { picture } from './pictures.js';
 import { label } from './modes/field.js';
 import { dec } from './ui.js';
@@ -16,7 +17,7 @@ const VERDICT = { ok: 'Good', aim: 'Lost the target', wrong: 'Wrong button', lat
 const GOAL = { track: 'Track the buoy and keep moving. A command counts only if your aim stays on the buoy', duel: 'Keep moving: stand still and you get hit. Stay on the buoy and shoot', hold: 'Keep your aim on the buoy and don’t stop moving', precise: 'One ball, one shot. Misses count', balls: 'Striped balls: pistol. Yellow balls: SMG. Reload before you run dry, it’s quicker', turn: 'Clear one side, turn around, clear the other. The arrow says what waits there: striped takes the pistol, yellow the SMG. Swap and reload while you turn', circuit: 'Run from circle to circle, each one sends up balls. Pop them on the move: they go much faster while you stand. Striped: pistol, yellow: SMG', range: 'The big yellow ball circles you: hold the SMG on it. Then small striped ones far across the pool: pistol', rooms: 'Eight rooms, some of them empty. Everyone has the same health and shield, and heads count for more. Nothing comes back by itself: heal, recharge', dodge: 'The buoy can’t be sunk. Dodge, and keep your aim on it' };
 
 export class Hud {
-  constructor() { this.el = $('#hud'); this.seen = new Map(); this.note = 0; this.pain = 0; this.side = 0; this.from = null; this.mark = 0; this.big = 0; this.dot = makeReticle($('#reticle')); this.wheel = null; this.satchel = new Satchel($('#bag')); }
+  constructor() { this.el = $('#hud'); this.seen = new Map(); this.note = 0; this.pain = 0; this.side = 0; this.from = null; this.mark = 0; this.big = 0; this.dot = makeReticle($('#reticle')); this.wheel = null; this.satchel = new Satchel($('#bag')); this.panel = new DeskPanel($('#desk')); }
   set(q, prop, v) { const k = q + prop; if (this.seen.get(k) === v) return; this.seen.set(k, v); const e = $(q); if (prop === 'text') e.textContent = v; else if (prop === 'scale') e.style.transform = `scaleX(${v})`; else if (prop === 'grow') e.style.transform = `scale(${v})`; else if (prop === 'turn') e.style.transform = `rotate(${v}deg)`; else if (prop === 'hidden') e.hidden = v; else if (prop === 'opacity') e.style.opacity = v; else e.classList.toggle(prop, v); }
   say(text, kind, time = .8) { const n = $('#note'); n.textContent = text; n.className = kind; this.note = time; }
   event(e, mode) {
@@ -46,10 +47,10 @@ export class Hud {
   }
   /* the big levels: what is in the backpack for this gun, the special load in it, what the hands could reach, and the pack itself */
   field(m, P, input) {
-    const { pack, bag } = m, on = !!pack; this.set('#ammo i', 'hidden', !on); this.set('#hot', 'hidden', !on); this.set('#reach', 'hidden', !on || !m.target || !!bag || m.heal.open || m.t < 0); this.set('#bag', 'hidden', !bag); this.set('#hud', 'packed', !!bag); if (!on) return;
+    const { pack, bag } = m, on = !!pack; this.set('#ammo i', 'hidden', !on); this.set('#hot', 'hidden', !on); this.set('#reach', 'hidden', !on || !m.target || !!bag || m.heal.open || m.t < 0); this.set('#bag', 'hidden', !bag || !!bag.desk); this.set('#desk', 'hidden', !bag?.desk); this.set('#hud', 'packed', !!bag); this.set('#hud', 'steering', !!bag?.desk); if (!on) return;
     const hot = pack.hot[P.weapon], next = hot?.k ?? pack.next; this.set('#ammo i', 'text', P.nade || P.hook ? '' : ` / ${pack.left(P.weapon)}`); this.set('#ammo i', 'none', !pack.left(P.weapon)); this.set('#hot', 'on', !!hot); this.set('#hot', 'none', next === null); this.set('#hot kbd', 'text', this.key('rounds', input)); this.set('#hot span', 'text', next === null ? 'No special load' : STUFF[next].name); this.set('#hot b', 'text', hot ? `${hot.n}` : next === null ? '' : `× ${pack.count(next)}`);
     if (m.target) { this.set('#reach kbd', 'text', this.key('reload', input)); this.set('#reach span', 'text', `Hold: ${label(m.target).replace(/^./, c => c.toLowerCase())}`); this.set('#reach u', 'scale', (m.part || 0).toFixed(3)); this.set('#reach', 'busy', m.part !== null); }
-    if (bag) this.satchel.draw(bag, P, m.heal, input); else { this.satchel.was = ''; if (m.t < 0) this.satchel.warm(); }
+    if (bag?.desk) this.panel.draw(bag, input); else if (bag) this.satchel.draw(bag, P, m.heal, input); else { this.satchel.was = ''; if (m.t < 0) this.satchel.warm(); }
   }
   /* the hook in the hand: its charge, and what the buttons do now */
   snap(own, n, input) {

@@ -115,7 +115,7 @@ export const FREIGHT_YARD = {
   /* the levers stand on a wall and look along `way` (degrees, 0 north): in the substation, and again in the control room */
   levers: LINES.flatMap((line, i) => [{ line, x: -38.4 + i * 1.7, v: 96.9, y: 0, way: 180 }, { line, x: 2.8 + i * 1.3, v: 76.2, y: TOP, way: 180 }]),
   desk: { x: 0, v: 68.6, y: TOP }, pull: { x: -18.9, v: 43.8, y: 0, way: 90 },   // the desk of the crane; the lever at its foot in the yard, that lets the load go
-  slots: [slot('goal', 0, 44.2), slot('s1', 0, 44.2, 2.6, 'x', 'On the goal'), slot('s2', 0, 44.2, 5.2, 'x', 'On the goal'), slot('lane', -16.5, 63.6, 0, 'x', 'Before the lane'), slot('mid', 0, 35, 0, 'x', 'Middle of the yard'), slot('east', 19, 41.25, 0, 'v', 'Before the sidings')],
+  slots: [slot('goal', 0, 44.2), slot('s1', 0, 44.2, 2.6, 'x', 'On the goal'), slot('s2', 0, 44.2, 5.2, 'x', 'On the goal'), slot('lane', -16.5, 64.6, 0, 'x', 'Before the lane'), slot('mid', 0, 35, 0, 'x', 'Middle of the yard'), slot('east', 19, 41.25, 0, 'v', 'Before the sidings')],
   loads: { a: 's2', b: 's1' }, pads: [{ x: -6, v: 51 }, { x: 6.5, v: 47 }, { x: 5, v: 33.6 }],   // which container stands where at the start; where the crane can hold one over the yard to drop it
   gates: { gates: ['apron', 'depot'] }, bolts: { 'bolt-sidings': 'yard-sidings', 'bolt-stairs': 'yard-stairs', 'bolt-depot': 'yard-depot' },   // which gates hang on a line; which are bolted, and from where they can be opened
   gas: [[-28.6, 79.2, 3.3, 82.5], [0, 50.6, 3.3, 79.2], [3.3, 50.6, 26.4, 53.9], [3.3, 60.5, 8.8, 64.9]], bridge: { v: 44.2, y0: 8.5, y1: 9.3, wide: 1.2 },   // where the gas lies; the beam of the crane, where it stands at the start

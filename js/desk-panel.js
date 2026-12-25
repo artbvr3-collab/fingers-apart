@@ -1,0 +1,17 @@
+/* The desk of the crane on the screen: the yard from above, what stands where, what is chosen (modes/desk.js). South is up, as one looks out over the desk */
+import { FREIGHT_YARD as Y, BOX } from './core/freight.js';
+import { bindingName } from './core/bindings.js';
+
+const NS = 'http://www.w3.org/2000/svg', HUE = { a: '#8a4a33', b: '#3d6a78', goal: '#c8a53a', load: '#777d82' }, el = (tag, cls, ...kids) => { const e = document.createElement(tag); if (cls) e.className = cls; e.append(...kids); return e; };
+export class DeskPanel {
+  constructor(root) { this.root = root; this.was = ''; this.title = el('h3'); this.name = el('p'); this.keys = el('div', 'keys'); this.map = document.createElementNS(NS, 'svg'); this.map.setAttribute('viewBox', '-23 -67 46 46'); root.replaceChildren(el('div', 'board', this.title, this.map, el('footer', '', this.name, this.keys))); }
+  draw(desk, input) {
+    const { mode } = desk, { lift, log } = mode, { here, acts, title } = desk, P = mode.eng.player, r = v => Math.round(v * 5) / 5, dots = [[P.p, '#ff8f3a'], ...(mode.mate?.here ? [[mode.mate.p, '#6fe0ff']] : []), ...(mode.walker ? [[mode.walker.p, '#ff3b30', 2.4]] : [])].map(([p, c, s = .8]) => [r(p.x), r(p.z), c, s]), key = JSON.stringify([here, acts, title, desk.box, log.slots, log.goal, lift && [r(lift.at.x), r(lift.at.v), lift.off, lift.box], dots, input.standard]); if (key === this.was) return; this.was = key;
+    const rect = (x, v, along, attrs) => { const [w, h] = along === 'v' ? [BOX[1], BOX[0]] : [BOX[0], BOX[1]]; return `<rect x="${x - w / 2}" y="${-v - h / 2}" width="${w}" height="${h}" ${attrs}/>`; }; let s = '<rect x="-22" y="-66" width="44" height="44" class="ground"/>'; for (const [x, v, w, h] of [[-18.7, 65.6, 4.4, .8], [-22, 53, .8, 2.2], [-22, 23.2, .8, 6.6], [21.2, 38.5, .8, 5.5], [-2.2, 22, 4.4, .8]]) s += `<rect x="${x}" y="${-v - h}" width="${w}" height="${h}" class="way"/>`;
+    for (const q of Y.slots) if (q.y === 0) s += rect(q.x, q.v, q.along, 'class="slot"'); for (const q of log.goal === 'up' ? Y.pads : []) s += `<circle cx="${q.x}" cy="${-q.v}" r="1.8" class="slot"/>`;
+    for (const q of Y.slots) { const who = desk.standing[q.id]; if (who && !(lift?.off && lift.box === who)) s += rect(q.x + (q.y > 5 ? .9 : q.y > 2 ? .45 : 0), q.v + (q.y > 5 ? 1.1 : q.y > 2 ? .55 : 0), q.along, `fill="${HUE[who]}" class="box"`); }
+    if (lift) { s += `<rect x="-22" y="${-lift.at.v - .5}" width="44" height="1" class="beam"/>`; if (lift.off) s += lift.box === 'load' ? `<circle cx="${lift.at.x}" cy="${-lift.at.v}" r="1.6" fill="${HUE.load}" class="box"/>` : rect(lift.at.x, lift.at.v, lift.at.along, `fill="${HUE[lift.box]}" class="box up"`); s += `<circle cx="${lift.at.x}" cy="${-lift.at.v}" r=".7" class="hook"/>`; }
+    for (const [x, z, c, n] of dots) s += `<circle cx="${x}" cy="${z}" r="${n}" fill="${c}"/>`; if (here && acts.ok !== 'Let it fall') s += `<circle cx="${here.x}" cy="${-here.v}" r="4.2" class="mark${here.why ? ' no' : ''}"/>`; this.map.innerHTML = `<g transform="rotate(180 0 -44)">${s}</g>`; this.title.textContent = title; this.name.textContent = here ? here.why || here.name : '';
+    const st = input.standard, press = (i, action) => bindingName(st ? { k: 'b', i } : input.profile?.actions[action], st); this.keys.replaceChildren(...[['ok', 0, 'jump'], ['back', 1, 'slide']].filter(([a]) => acts[a]).map(([a, i, action]) => el('span', '', el('kbd', '', press(i, action)), acts[a])));
+  }
+}

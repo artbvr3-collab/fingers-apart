@@ -30,7 +30,8 @@ export function yardThings(items, scene, eng) {
   const until = l => { for (const q of [eng.player, eng.mate]) if (q?.p && !(q.down > 0)) { const x = q.p.x - l.from.x, y = q.p.y + 1.1 - l.from.y, z = q.p.z - l.from.z, s = x * l.dir.x + y * l.dir.y + z * l.dir.z; if (s > 0 && s < l.far && Math.hypot(x - l.dir.x * s, z - l.dir.z * s) < .3) l.far = s - .2; } return l; };   // it ends on a body
   for (const f of eng.foes) if (f.sniper && f.dead <= 0 && f.low < .5 && !f.moving) { const lock = f.charge > 1 - BEAM.lock / BEAM.time; ray(until(beamOf(f)), lock ? .015 : .006, lock ? [6, .5, .2, 1] : [2.4 * (.35 + f.charge), .1, .06, .5]); }
   for (const s of eng.mode.traces || []) { s.t0 ??= T; const k = 1 - (T - s.t0) / .3; if (k > 0) ray(s, .03 * k, [5 * k, 4 * k, 2.6 * k, k]); }
-  if (lift?.off) body(lift.box, at.x, at.y, bz, at.along || 'x');
+  if (lift?.off) { if (lift.box === 'load') { box(at.x, at.y + 1.1, bz, 2.3, 2.1, 2.3, { tint: hex('#5b4a40') }); for (const s of [-1, 1]) { box(at.x + s * .7, at.y + 1.1, bz, .22, 2.2, 2.42, { tint: YELLOW }); box(at.x, at.y + 1.1, bz + s * .7, 2.42, 2.16, .16, { tint: IRON }); } } else body(lift.box, at.x, at.y, bz, at.along || 'x'); }
+  if (log.goal === 'up') for (const q of Y.pads) for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4 + .2, hot = lift?.held && Math.hypot(q.x - at.x, q.v - at.v) < .3; items.push({ mesh: scene.cap, a: [q.x + Math.sin(a) * 1.7, .03, -q.v + Math.cos(a) * 1.7], b: [q.x + Math.sin(a + .5) * 1.7, .03, -q.v + Math.cos(a + .5) * 1.7], r: [.07, .07], glow: hot ? [4, .4, .1, 1] : [1.6, 1.1, .2, .8], noShadow: true }); }
 }
 /* with the smoke that is there already */
 export function misty(haze, eng) { const more = mist(eng), { p } = eng.player; return more.length ? { clouds: haze?.clouds || [], puffs: [...(haze?.puffs || []), ...more], me: [p.x, p.y + 1.1, p.z] } : haze; }

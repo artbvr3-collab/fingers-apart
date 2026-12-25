@@ -139,6 +139,7 @@ export class Scene {
     if (e.name === 'zap') { fx.zoom += .03; fx.shake += .4; fx.roll += (Math.random() < .5 ? -1 : 1) * .012; }
     if (e.name === 'toss') fx.zoom += .012;
     if (e.name === 'hook') { fx.zoom += .014; fx.roll += .005; } if (e.name === 'hookOn') this.burst(e.at, 9, 2.6, BRASS, .5); if (e.name === 'hookPull') fx.zoom -= .03;
+    if (e.name === 'quake') { fx.shake += 1.3 * e.force; fx.roll += (Math.random() < .5 ? -1 : 1) * .02 * e.force; }
     if (e.name === 'blast') { const k = clamp(1.25 - e.far / 20, .12, 1); fx.shake += 1.15 * k; fx.zoom -= .06 * k; fx.roll += (Math.random() < .5 ? -1 : 1) * .03 * k; }
     if (e.name === 'boom') { this.burst({ ...e.at, y: e.at.y + .3 }, 22, 6.5, DUST); this.blasts.push({ ...e.at, r: BLAST, t: 0, time: .22, c: [2.4, .9, 1.2] }); fx.shake += clamp(1.3 - e.far / 9, 0, 1); }
     if (e.name === 'hurt') { const k = e.head === undefined ? 1 : clamp(e.n / 14, .25, 1.4);   // a burst in the rooms is many small hits
