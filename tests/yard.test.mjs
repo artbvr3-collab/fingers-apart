@@ -40,5 +40,6 @@ test('the console works for one player there, and nowhere else', () => {
 });
 test('from the start through every place and out by the exit, on foot', () => {
   const e = new Engine(defaultSettings()), m = new Yard(e, { place: 'freight', seed: 5 }), to = (x, v, y = 0, far = 20) => ({ x, v, y, far }), w = new Walker([to(0, 20), to(-13, 24), to(-36, 34), to(-36, 60), to(-16.5, 63), to(-36, 92), to(-20, 80.8, -3.4), to(1.6, 60, -3.4), to(24, 52.2, -3.4), to(44, 40), to(30, 60), to(40, 82), to(44, 95), to(0, 52), to(-20, 92), to(-9.6, 69), to(-6, 70, TOP), to(0, 30), to(7, 2), to(7, -3.6)]);
+  m.leap(9); m.adopt({ ...m.log, slots: { a: 'mid', b: 's1' } }); m.change({ do: 'line', line: 'vent' }); assert.deepEqual(m.log.lines, ['crane', 'vent']); m.change({ do: 'line', line: 'gates' }); m.follow(true); e.player.p = { x: 0, y: 0, z: -3 };
   let t = 0; for (; t < 600 && !m.over && !w.stuck; t += 1 / 60) e.frame(1 / 60, w.input(e, 1 / 60)); assert.equal(w.stuck, null); assert.ok(m.over, `out after ${w.log.join(', ')}`); setLevel(null);
 });

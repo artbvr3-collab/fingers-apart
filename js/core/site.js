@@ -81,6 +81,8 @@ export function site(plan, rand = null) {
   /* gates: a shutter in the hole, `k` 1 is open */
   const gates = holes.filter(h => h.gate).map(h => { const [axis, at] = h.wall.split(' '), c = +at; return { ...h, axis, open: true, k: 1, x: axis === 'v' ? (h.a + h.b) / 2 : c, z: axis === 'v' ? -c : -(h.a + h.b) / 2, box: axis === 'v' ? box('gate', h.a, c - .06, h.b, c + .06, h.y0, h.y1) : box('gate', c - .06, h.a, c + .06, h.b, h.y0, h.y1) }; }), gate = id => gates.find(g => g.id === id);
   for (const id of ['start', 'exit']) Object.assign(gate(id), { open: false, k: 0 });
+  /* things that stand here or there, like the containers of a crane: a box each, there or not (k 0 is there), with the rest of the gates */
+  for (const { id, kind, at: [x0, v0, x1, v1, y0, y1] } of plan.moving || []) gates.push({ id, moving: true, axis: 'v', open: true, k: 1, x: (x0 + x1) / 2, y: y0, z: -(v0 + v1) / 2, box: box(kind, x0, v0, x1, v1, y0, y1) });
   const ways = {}; for (const [a, b] of [...holes.filter(h => h.from).map(h => [h.from, h.to]), ...plan.links]) for (const z of [a, b]) ways[z] = (ways[z] || 0) + 1;
   if (rand) { const pool = [...plan.optional]; for (let n = 0; n < plan.shut && pool.length;) { const g = gate(pool.splice(Math.floor(rand() * pool.length), 1)[0]); if (ways[g.from] <= WAYS || ways[g.to] <= WAYS) continue; ways[g.from]--; ways[g.to]--; g.open = false; g.k = 0; n++; } }
 

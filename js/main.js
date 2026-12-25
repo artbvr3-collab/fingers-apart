@@ -37,6 +37,8 @@ const MODES = { track: Track, duel: Duel, hold: Hold, precise: Precise, balls: B
 const RUMBLE = { shot: e => e.weapon ? e.every > .6 ? [1, 130, 1] : [.55, 70, .8] : [.22, 45, .5], kill: e => e.small || e.theirs ? null : [.8, 140, .8], hurt: e => e.head === undefined ? [.9, 160, .7] : [Math.min(1, .3 + e.n / 30), 60 + Math.min(100, e.n * 4), .5], crack: e => e.own ? [1, 220, 1] : null, down: () => [1, 350, 1], toss: () => [.2, 40, .5], swing: () => [.12, 40, .35], hook: () => [.35, 70, .7], hookOn: () => [.15, 30, .5], hookPull: () => [.6, 160, .3], zap: () => [.85, 110, 1], blast: e => e.far < 22 ? [Math.min(1, 1.2 - e.far / 24), 120 + 160 * Math.max(0, 1 - e.far / 12), Math.max(.2, 1 - e.far / 16)] : null, boom: e => e.far < 8 ? [1 - e.far / 9, 180, .5] : null, land: () => [.25, 50, 0], climb: e => e.tall ? [.2, 60, .3] : null, palm: () => [.15, 30, .25] };
 let scene = null; try { scene = new Scene(canvas); } catch (e) { if (e.message !== 'no webgl2') throw e; }
 
+/* what a run of the Freight Yard needs to go on after a reload of the page; it stays in this tab */
+const OWN = 'yard', own = { get() { try { return JSON.parse(sessionStorage.getItem(OWN)); } catch { return null; } }, set(q) { try { sessionStorage.setItem(OWN, JSON.stringify(q)); } catch { /* then it begins anew */ } } };
 const app = {
   settings: store.settings, input: new Input(), eng: null, state: 'menu', still: true, wait: 0, pace: new Pace(),
   behind: null,   // the building the menu shows
@@ -67,7 +69,7 @@ const app = {
   /* the run both have agreed on begins, or somebody is back in it. A friend may also come later */
   both() {
     const { mates } = this, { room: { run: { place, seed }, rules }, mate, host } = mates; if (mates.running) mate.reset(); mates.running = seed; this.place = place; if (SITES.some(s => s.id === place)) this.pick = place;
-    this.eng = new Engine(this.settings); new (siteOf(place).yardWorks ? Yard : siteOf(place).range ? Proving : Versus)(this.eng, { place, seed, side: host ? -1 : 1, mate, rules, status: () => mates.trouble, ping: () => mates.ping, match: mates.match, say: q => mates.say(q) }); scene.reset(); this.go(); this.wait = 0;
+    this.eng = new Engine(this.settings); new (siteOf(place).yardWorks ? Yard : siteOf(place).range ? Proving : Versus)(this.eng, { place, seed, side: host ? -1 : 1, mate, rules, status: () => mates.trouble, ping: () => mates.ping, match: mates.match, say: q => mates.say(q), keep: own }); scene.reset(); this.go(); this.wait = 0;
   },
   /* one of the two has changed something: `lines` say what */
   agreed(was, { rules, place }, theirs, lines) {

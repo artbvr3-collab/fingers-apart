@@ -32,7 +32,7 @@ export class Together {
   state(text) { try { this.mate.take(JSON.parse(text), seconds()); } catch { /* no packet of ours */ } }
   word(text) {
     let q; try { q = JSON.parse(text); } catch { return; } if (!q || typeof q !== 'object') return; const { mate } = this;
-    if (q.k === 'hello') { if (q.version !== VERSION) { this.said = 'version'; return; } mate.skin = skinOf(q.skin); this.hear(q.room); merge(this.match, q.match); this.known = this.met = true; }
+    if (q.k === 'hello') { if (q.version !== VERSION) { this.said = 'version'; return; } mate.skin = skinOf(q.skin); this.hear(q.room); merge(this.match, q.match); this.known = this.met = true; this.fight?.joined?.(); }
     else if (!this.met) return;   // another version of the game
     else if (q.k === 'here') { if (Number.isFinite(q.t)) this.last = { t: q.t, at: seconds() }; const trip = seconds() - q.echo - q.held; if (trip >= 0 && trip < 5) this.trip = trip; }
     else if (q.k === 'room') this.hear(q.room); else if (q.k === 'skin') mate.skin = skinOf(q.skin); else if (q.k === 'score') merge(this.match, q.match); else if (q.k === 'hurt') this.fight?.harmed(q); else if (q.k === 'took') this.fight?.took(q); else if (q.k === 'yard') this.fight?.heard?.(q); else if (q.k === 'bot') this.range?.theirs(q);

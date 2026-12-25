@@ -103,4 +103,5 @@ export class Field extends Site {
   }
   result() { const { chests } = this.level; return { ...super.result(), chests: chests.filter(c => c.open).length, ofChests: chests.length }; }
 }
-export const label = to => to.holds ? to.open ? 'Take the rest' : 'Open the crate' : `Take ${STUFF[to.item].gun !== undefined ? `the ${STUFF[to.item].name}` : STUFF[to.item].name.toLowerCase()}${to.n > 1 ? ` × ${to.n}` : ''}`;
+/* what holding Reload would do. A thing of the level itself (modes/yard.js) says so by itself */
+export const label = to => to.say ? to.say() || to.no : to.holds ? to.open ? 'Take the rest' : 'Open the crate' : `Take ${STUFF[to.item].gun !== undefined ? `the ${STUFF[to.item].name}` : STUFF[to.item].name.toLowerCase()}${to.n > 1 ? ` × ${to.n}` : ''}`;

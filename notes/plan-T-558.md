@@ -122,3 +122,4 @@ Each step gets its sounds when it works: levers and lines, gates, gas, the crane
 One line per step, newest last. Decisions of the design: `notes/yard.md`.
 
 - Step 1, done: the whole map stands in grey (`js/core/freight.js`), alone from the menu or for two from the lobby, start to exit on foot, noclip from the pause menu or the console. Gates are all open, nothing is locked yet.
+- Step 2, done: one numbered record for both (`js/core/yard-log.js`): four lines, two at a time, levers in the substation and the control room, gates and bolted doors, gas in the tunnel, a floodlit night that goes dark. Record, place and pack also survive a reload of the page. Until step 5 the end is reached with `step 9`.
