@@ -26,7 +26,15 @@
 - [ ] T-549 Shooting range — bots that stand still and an obstacle course, alone or with a friend, are in; also Il Toro and the Stitcher scatter less, the Ferro loads faster; open until the owner has played it (`js/core/proving.js`, `notes/proving.md`)
 - [ ] T-550 Snap hook as in ARC Raiders — in the wheel, RT launches, LT lets go, also for the second player; open until the owner has played it, then tune speed, range and charge (`js/core/rope.js`, `notes/hook.md`)
 - [ ] T-551 Lobby for two — a one-time password in place of links, map and rules (friendly fire and more) for both, also during a run, a console; open until the owner has played it with the friend over the internet (`js/core/room.js`, `notes/together.md`)
+- [ ] T-552 Levels to be played blind — one prompt, a whole level with a puzzle and a boss that the owner knows nothing of; first the parts and an open trial level; the plan: `notes/plan-T-552.md`
+- [ ] T-553 A big open test map — the size comes out of the plan, open sky, a grey map of about 90 x 100 m with a yard, frame times (T-552, step 1)
+- [ ] T-554 Backpack, ammunition, crates — finite ammunition with two special kinds, crates to open, a backpack beside the wheel; only in the new levels (T-552, step 2)
 
 ## Next
+- [ ] T-555 Two against common enemies — enemies, loot, crates, doors and falls shared by both players (T-552, step 3; continues step 2 of T-545)
+- [ ] T-556 Parts for levels — levers, keys, power, moving platforms, doors with a condition, progress that is kept (T-552, step 4)
+- [ ] T-557 Parts for a boss — phases, armour, weak places, one boss to try (T-552, step 5)
+- [ ] T-558 Trial level: the yard with the crane — grey first, then looks; played by both, then tuned (T-552, step 6)
+- [ ] T-559 The prompt for a secret level — rules, checks, a tester without hints, silence about what is in it (T-552, step 7)
 
 ## Ideas
