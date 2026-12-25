@@ -6,7 +6,7 @@ import { apply, cleanBout, cleanOp, champion, freshBout, other, worth, BANK, DRI
 import { SWAP } from '../core/player.js';
 import { TAP } from './field.js';
 
-const REACH = 1.9, NEAR = 1.2, PULSE = 2, SOON = 5;   // metres from which a lift, a cell or a drill can be used, and how much higher or lower; seconds between two words of the host that nothing has changed; seconds before something ends that it is said
+const REACH = 2.3, NEAR = 1.2, PULSE = 2, SOON = 5;   // metres from which a lift, a cell or a drill can be used, and how much higher or lower; seconds between two words of the host that nothing has changed; seconds before something ends that it is said
 const CLOCKS = ['phase', 'lift', 'drill'], NAME = { front: 'Front line', lift: 'Last lift', drill: 'The drill' };
 
 export class Bout extends Versus {
@@ -46,11 +46,11 @@ export class Bout extends Versus {
   get posts() { const { goal, bout, plan } = this; if (this.kind === 'front') return this.deck; if (this.kind === 'drill') return { [bout.attack]: goal.attack, [other(bout.attack)]: goal.defend }; return { host: [plan.start.x, -plan.start.z, plan.start.y, 0], guest: [plan.yard.x, -plan.yard.z, plan.yard.y, 180] }; }
   place() {
     const { level, goal } = this, P = this.eng.player, [x, v, y, yaw = this.host ? 0 : 180] = this.posts[this.me]; this.fallen = false; P.down = 0; this.nades.clear(); this.hook.clear(); this.shots = []; this.grab = this.target = null; this.rung = '';
-    if (goal.gates) this.swing(false, ...level.gates.filter(g => goal.gates.includes(g.id))); this.stand({ x, y, z: -v }, yaw * Math.PI / 180); this.life++;
+    if (goal.gates) this.swing(false, ...level.gates.filter(g => goal.gates.flat().includes(g.id))); this.stand({ x, y, z: -v }, yaw * Math.PI / 180); this.life++;
     this.t = -(this.bout.phase === 'over' ? OVER : READY); this.intro = this.bout.phase === 'over' ? this.verdict : this.brief;
   }
   before(input) {
-    const P = this.eng.player; if (this.t < 0) { this.grab = null; return { ...input, lx: 0, ly: 0, held: {}, pressed: [] }; } if (P.down > 0) { this.grab = null; return input; }
+    const P = this.eng.player; if (this.t < 0) { this.grab = null; return { ...input, x: 0, y: 0, held: {}, pressed: [] }; } if (P.down > 0) { this.grab = null; return input; }
     let { pressed } = input; const { held } = input; if (pressed.some(a => a === 'fire' || a === 'melee' || a === 'swap')) this.grab = null;
     if (pressed.includes('reload') && this.target && !P.nade && !P.hook) { this.grab = { to: this.target, t: 0 }; pressed = pressed.filter(a => a !== 'reload'); } if (this.grab && !held.reload) { if (this.grab.t < TAP) P.buf.reload = SWAP; this.grab = null; } return { ...input, pressed };
   }
@@ -108,7 +108,7 @@ export class Bout extends Versus {
     if (l.phase === 'rest' && l.won !== null && was.won === null) {
       const mine = own(l.won), why = { fell: '', late: mine ? 'The drill came too late. ' : 'Out of time. ', open: mine ? 'The cell is open. ' : 'They have opened the cell. ', stop: mine ? 'The drill is stopped. ' : 'They have stopped the drill. ' }[l.why];
       this.note(l.won === 'draw' ? 'Both down. Once more' : why + (l.kind === 'front' ? champion(l) ? mine ? 'You have broken through' : 'They have broken through' : mine ? 'Forward' : 'Back' : mine ? 'Your round' : 'Their round'), mine || l.won === 'draw' ? 'ok' : 'bad', REST); this.eng.emit('duel', { won: l.won === 'draw' ? null : mine, why: l.why, over: !!champion(l) });
-      if (l.kind === 'front' && l.won !== 'draw' && !champion(l)) { const i = FAR - 1 + Math.min(was.front, l.front), g = this.level.gates.find(q => q.id === goal.gates[i]); if (g) this.swing(true, g); }   // the shutter between the old part and the next one goes up
+      if (l.kind === 'front' && l.won !== 'draw' && !champion(l)) { const i = FAR - 1 + Math.min(was.front, l.front), ids = goal.gates[i] || []; this.swing(true, ...this.level.gates.filter(g => ids.includes(g.id))); }   // the shutter between the old part and the next one goes up
     }
     if (l.kind === 'lift') {
       if (l.phase === 'fight' && l.lift.here && !was.lift.here) { this.note(`The lift is here: ${goal.names[l.lift.at]}`); this.eng.emit('lift', { here: true, at: this.spot(goal.lifts[l.lift.at]) }); }
