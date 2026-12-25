@@ -5,6 +5,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { site } from '../js/core/site.js';
 import { SITES, ARENAS, RANGES } from '../js/core/sites.js';
+import { FREIGHT } from '../js/core/freight.js';
 import { survey } from '../js/core/site-trace.js';
 import { plant, loosePicture } from '../js/plant.js';
 
@@ -27,6 +28,6 @@ function fights(plan) {
     } }
   return found;
 }
-for (const plan of [...SITES, ...ARENAS, ...RANGES]) test(`${plan.id}: no two faces of different looks lie in one plane`, () => {
-  const all = fights(plan); assert.equal(all.length, 0, `${all.length} pairs, among them\n${all.slice(0, 8).join('\n')}`);
+for (const plan of [...SITES, ...ARENAS, ...RANGES, FREIGHT]) test(`${plan.id}: no two faces of different looks lie in one plane`, () => {
+  const all = fights(plan); assert.equal(all.length, 0, `${all.length} pairs, among them\n${all.slice(0, +process.env.SHOW || 8).join('\n')}`);
 });
