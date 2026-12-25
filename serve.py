@@ -19,6 +19,7 @@ import json
 import mimetypes
 import os
 import re
+import secrets
 import socket
 import sys
 import threading
@@ -67,18 +68,46 @@ class Refused(Exception):
 
 class Rooms:
     """Where two browsers find each other. A room is a code the host has made up, a key only the host
-    knows, the last offer of a guest and the answer to it. Nothing is written down: the host asks all
-    the time, and a room nobody has asked for is gone after LIFE seconds. Whoever has the link can join.
+    knows, a password of six digits, the last offer of a guest and the answer to it. Nothing is written
+    down: the host asks all the time, and a room nobody has asked for is gone after LIFE seconds.
+    The password is made here and told to the friend; whoever types it gets the code, and with that the
+    password is spent and the room has a new one. More than TRIES wrong ones a minute, from everybody
+    together, and nobody is let in for a while, so that it cannot be guessed.
     """
 
     CODE = re.compile(r"[a-z0-9]{8,16}")
     LIFE, MOST, WAITERS, WAIT, TEXT = 90.0, 20, 40, 20.0, 20_000
+    TRIES, MINUTE = 10, 60.0
 
     def __init__(self, clock=time.monotonic):
         self.clock = clock
         self.rooms: dict[str, dict] = {}
         self.news = threading.Condition()
         self.waiting = 0
+        self.wrong: list[float] = []   # when a wrong password was tried
+
+    def _password(self) -> str:
+        """Six digits no other room has."""
+        while True:
+            word = f"{secrets.randbelow(10 ** 6):06d}"
+            if all(room["pass"] != word for room in self.rooms.values()):
+                return word
+
+    def enter(self, ask: dict) -> dict:
+        """A friend with the password: gets the code of the room."""
+        word = self._text(ask.get("pass"), 16)
+        with self.news:
+            now = self.clock()
+            self.wrong = [t for t in self.wrong if now - t < self.MINUTE]
+            if len(self.wrong) >= self.TRIES:
+                raise Refused(HTTPStatus.TOO_MANY_REQUESTS)
+            for code, room in self.rooms.items():
+                if now - room["at"] <= self.LIFE and hmac.compare_digest(room["pass"].encode(), word.encode()):
+                    room["pass"] = self._password()
+                    self.news.notify_all()
+                    return {"code": code}
+            self.wrong.append(now)
+            raise Refused(HTTPStatus.NOT_FOUND)
 
     def _text(self, value, most: int) -> str:
         if not isinstance(value, str) or not value.isascii() or not 0 < len(value) <= most:
@@ -97,8 +126,9 @@ class Rooms:
         return found()
 
     def host(self, code: str, ask: dict) -> dict:
-        """The host: hands in the answer to an offer, then waits for an offer other than `seen`."""
-        key = self._text(ask.get("key"), 64)
+        """The host: hands in the answer to an offer, then waits for an offer other than `seen`, or for a
+        password other than the one it knows (`pass`, empty at first)."""
+        key, known = self._text(ask.get("key"), 64), ask.get("pass")
         with self.news:
             now = self.clock()
             for old in [c for c, r in self.rooms.items() if now - r["at"] > self.LIFE]:
@@ -107,7 +137,7 @@ class Rooms:
             if room is None:
                 if len(self.rooms) >= self.MOST:
                     raise Refused(HTTPStatus.SERVICE_UNAVAILABLE)
-                room = self.rooms[code] = {"key": key, "offer": None, "answer": None, "at": now}
+                room = self.rooms[code] = {"key": key, "pass": self._password(), "offer": None, "answer": None, "at": now}
             if not hmac.compare_digest(room["key"].encode(), key.encode()):
                 raise Refused(HTTPStatus.FORBIDDEN)
             room["at"] = now
@@ -116,9 +146,13 @@ class Rooms:
                     raise Refused(HTTPStatus.BAD_REQUEST)
                 room["answer"] = {"id": self._text(answer.get("id"), 32), "sdp": self._text(answer.get("sdp"), self.TEXT)}
                 self.news.notify_all()
-            offer = self._wait(lambda: room["offer"] if room["offer"] and room["offer"]["id"] != ask.get("seen") else None, ask.get("wait"))
+
+            def offer():
+                return room["offer"] if room["offer"] and room["offer"]["id"] != ask.get("seen") else None
+
+            self._wait(lambda: offer() or (known is not None and known != room["pass"]) or None, ask.get("wait"))
             room["at"] = self.clock()
-            return {"offer": offer}
+            return {"offer": offer(), **({} if known is None else {"pass": room["pass"]})}
 
     def guest(self, code: str, ask: dict) -> dict:
         """A guest: hands in an offer once, then waits for the answer to it."""
@@ -166,7 +200,7 @@ class Handler(BaseHTTPRequestHandler):
     do_HEAD = do_GET
 
     def do_POST(self):
-        """/net/CODE/host and /net/CODE/guest"""
+        """/net/enter, /net/CODE/host and /net/CODE/guest"""
         try:
             self.activity.touch()
             try:
@@ -179,7 +213,8 @@ class Handler(BaseHTTPRequestHandler):
 
     def _net(self) -> dict:
         parts = urlsplit(self.path).path.split("/")
-        if len(parts) != 4 or parts[1] != "net" or parts[3] not in ("host", "guest") or not Rooms.CODE.fullmatch(parts[2]):
+        enter = parts == ["", "net", "enter"]
+        if not enter and (len(parts) != 4 or parts[1] != "net" or parts[3] not in ("host", "guest") or not Rooms.CODE.fullmatch(parts[2])):
             raise Refused(HTTPStatus.NOT_FOUND)
         size = self.headers.get("Content-Length", "")
         if self.headers.get_content_type() != "application/json" or not size.isascii() or not size.isdigit():
@@ -192,7 +227,7 @@ class Handler(BaseHTTPRequestHandler):
             raise Refused(HTTPStatus.BAD_REQUEST) from None
         if not isinstance(ask, dict):
             raise Refused(HTTPStatus.BAD_REQUEST)
-        return getattr(self.rooms, parts[3])(parts[2], ask)
+        return self.rooms.enter(ask) if enter else getattr(self.rooms, parts[3])(parts[2], ask)
 
     def _json(self, data: dict, status: HTTPStatus = HTTPStatus.OK):
         self._send(json.dumps(data).encode(), "application/json; charset=utf-8", status)

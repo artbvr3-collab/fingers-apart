@@ -231,7 +231,7 @@ test('hips, head and camera flow: no stop on the way, no kick from one step to t
 });
 test('the other player gets the whole move, and a bullet at the head meets the head that is drawn', t => {
   pulls(t);
-  const e = new Engine(defaultSettings()), mate = new Mate(), m = new Versus(e, { place: 'crossdock', seed: 5, side: -1, mate, level: 3, status: () => '', ping: () => 0, match: freshMatch(), say() {} }), { rival } = m; m.t = 1;
+  const e = new Engine(defaultSettings()), mate = new Mate(), m = new Versus(e, { place: 'crossdock', seed: 5, side: -1, mate, level: 3, status: () => '', ping: () => 0, match: freshMatch(), say() {} }), { them: rival } = m; m.t = 1;
   for (const [where, runs, state] of [[{}, 42, 'vault'], [{}, 57, 'climb'], [STACK, 63, 'climb'], [TALL, 12, 'climb']]) {
   const a = alone(where), P = a.player, own = {}, seen = {}, wire = () => { const q = unpack(JSON.parse(JSON.stringify(pack(P, 1)))); assert.ok(q); mate.show(q, q, 0, 0); mate.here = true; figure(P, P.p, 1 / 120, own); figure(mate, mate.p, 1 / 120, seen); }; for (let i = 0; i < runs; i++) { a.frame(1 / 120, { ...idle, ...F, pressed: i || state === 'climb' ? [] : ['sprint'] }); wire(); }
   let n = 0; for (let i = 0; i < 160; i++) {

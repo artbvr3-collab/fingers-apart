@@ -1,16 +1,20 @@
-/* One against one on an arena (core/crossdock.js). Everybody plays on their own machine and sees the other one a moment in the past, so
-   whoever shoots decides whether it was a hit: what the reticle was on, is hit, nobody has to aim ahead of the line. How much it costs is
+/* Two players on any map, by the rules they have agreed on (core/room.js) and may change at any moment. With friendly fire they can hurt each other,
+   with points to win it is a match: from the two ends of the map, and at the goal both go back there. Everybody plays on their own machine and
+   sees the other one a moment in the past, so whoever shoots decides whether it was a hit: what the reticle was on, is hit, nobody has to aim ahead of the line. How much it costs is
    taken off by the one who was hit, from the same tables as everywhere (combat.js). A grenade is the other way round: whoever stands
    near it sees its flight and knows best whether they got away. The score is one record that both keep and tell each other.
    Same guns, health and shield for both, and no difficulty. Notes: notes/together.md */
 import { Duo } from './duo.js';
-import { BLAST, damageOf, spare, GUNS } from '../core/combat.js';
+import { damageOf, GUNS, HEALTH, SHIELD } from '../core/combat.js';
 import { BATON } from '../core/melee.js';
 import { clamp, lerp, smooth } from '../core/util.js';
-import { clear } from '../core/world.js';
+import { clear, hits, support } from '../core/world.js';
+import { FEEL } from '../core/player.js';
 import { headOf } from '../core/vault.js';
+import { ITEMS } from '../core/heal.js';
+import { freshRules } from '../core/room.js';
 
-export const GOAL = 10; const FALL = 2, REST = 7, LEVEL = 3, APART = .62, NEAR = 3;   // points for a match; seconds on the ground, between two matches; how much forgiveness around the body, the same for both; metres two bodies keep; metres by which a place to get up may be nearer than the best one
+const FALL = 2, REST = 7, LEVEL = 3, APART = .62, NEAR = 3, BEHIND = 1;   // seconds on the ground, between two matches; how much forgiveness around the body, the same for both; metres two bodies keep; metres by which a place to get up may be nearer than the best one; metres from the friend one was fetched to
 export const freshMatch = () => ({ n: 1, host: 0, guest: 0 });
 /* what the other one knows of the score: a later match counts, in the same one the higher number. true: something is new */
 export function merge(own, q) {
@@ -41,23 +45,31 @@ class Rival {
 }
 
 export class Versus extends Duo {
-  /* match: the score, kept by together.js for as long as the two are joined; say(q): a word to the other one */
-  constructor(eng, o) {
-    super(eng, { ...o, level: LEVEL }); Object.assign(this, { versus: true, match: o.match, say: o.say, side: o.side, ended: 0, life: 0, intro: `First to ${GOAL}. Heads count for more. Your friend is out there somewhere, listen for the steps` });
-    this.crew = { step() {}, reset() {}, roams: () => false }; this.rival = new Rival(this); eng.foes = [this.rival]; this.home();
+  /* rules: those of the room; match: the score, kept by together.js for as long as the two are joined; say(q): a word to the other one. Without a mate (alone on the range) none of this counts */
+  constructor(eng, { rules = freshRules(), match = freshMatch(), say = () => {}, ...o }) {
+    super(eng, { ...o, level: o.mate ? LEVEL : o.level }); Object.assign(this, { match, say, side: o.side, ended: 0, life: 0, them: o.mate ? new Rival(this) : null });
+    this.crew = { step() {}, reset() {}, roams: () => false }; this.obey(rules); if (this.contest) this.home();
+    this.intro = this.contest ? `First to ${rules.goal}. Heads count for more. Your friend is out there somewhere, ${rules.arrow ? 'the arrow leads to them' : 'listen for the steps'}` : `The two of you have the place to yourselves. ${rules.ff ? 'You can hurt each other, every knockdown is a point' : 'Friendly fire is off'}${rules.arrow ? '. The arrow leads to your friend' : ''}`;
   }
+  /* the rules as they are from now on */
+  obey(rules) { const P = this.eng.player; this.rules = rules; this.rival = rules.ff ? this.them : null; P.heft = rules.gravity; P.haste = rules.speed; this.show(); }
+  show() { this.eng.foes = this.rival ? [this.rival] : []; }
+  /* they can hurt each other */
+  get versus() { return !!this.rival; }
+  get contest() { return !!this.rival && this.rules.goal > 0; }
   get me() { return this.side < 0 ? 'host' : 'guest'; }
   get you() { return this.side < 0 ? 'guest' : 'host'; }
-  /* to the own cabin, behind a shut gate */
+  /* to the own end, behind a shut gate */
   home() { const { plan, level } = this, at = this.side < 0 ? plan.start : plan.yard; this.fallen = false; this.eng.player.down = 0; this.nades.clear(); this.hook.clear(); this.swing(false, ...level.gates.filter(g => g.id === 'start' || g.id === 'exit')); this.stand({ ...at }, this.side < 0 ? 0 : Math.PI); this.life++; }
 
   step(h, pressed) {
-    super.step(h, pressed); const { match } = this;
-    if (this.t >= 0) { this.level.gates.find(g => g.id === 'exit').open = true;
-      if (this.ended) { if (match.n === this.ended) { merge(match, { n: match.n + 1, host: 0, guest: 0 }); this.tell(); } this.ended = 0; }
-      if (Math.max(match.host, match.guest) >= GOAL) this.finish(); }
+    super.step(h, pressed); const { match, rules } = this; if (this.t < 0) return; this.endless();
+    if (this.ended) { if (match.n === this.ended) { merge(match, { n: match.n + 1, host: 0, guest: 0 }); this.tell(); } this.ended = 0; }
+    if (!this.contest) return; this.level.gates.find(g => g.id === 'exit').open = true; if (Math.max(match.host, match.guest) >= rules.goal) this.finish();
   }
-  /* the match is over: both are back in their cabins, and the next one begins by itself */
+  /* what never runs out, if they want that */
+  endless() { const { rules, heal, hook, eng: { player: P } } = this; if (rules.ammo) P.ammo = P.arms.map(w => w.mag); if (rules.items) { heal.stock.forEach((_, i) => { heal.stock[i] = ITEMS[i].max; }); hook.charge = 1; } }
+  /* the match is over: both are back at their ends, and the next one begins by itself */
   finish() {
     const { match } = this, own = match[this.me], theirs = match[this.you], won = own > theirs; this.ended = match.n; this.t = -REST; this.home();
     this.intro = `${own === theirs ? 'A draw' : won ? 'You win' : 'You lose'}, ${own} to ${theirs}. The next match starts by itself`; this.eng.emit('matchEnd', { won });
@@ -65,14 +77,17 @@ export class Versus extends Duo {
   tell() { this.say({ k: 'score', match: { ...this.match } }); }
 
   /* the own bullet or blow has met them */
-  hitEnemy(damage, weapon, far, head, hits = 1) { if (this.t < 0 || this.rival.dead) return; this.fired++; this.landed++; if (head) this.heads++; this.say({ k: 'hurt', life: this.mate.life, by: 'gun', weapon, head: !!head, hits, far: Math.round(far * 100) / 100 }); }
-  clubbed(e, dir) { if (this.t < 0 || e.dead) return; this.blows++; const { p } = e; this.say({ k: 'hurt', life: this.mate.life, by: 'baton', x: dir.x, z: dir.z }); this.eng.emit('zap', { at: { x: p.x - dir.x * .2, y: p.y + e.height * .8, z: p.z - dir.z * .2 }, kill: false }); }
+  hitEnemy(damage, weapon, far, head, hits = 1, again = false) {
+    if (!this.eng.enemy?.mate) { super.hitEnemy(damage, weapon, far, head, hits, again); return; } if (this.t < 0 || this.eng.enemy.dead) return;
+    if (!again) { this.fired++; this.landed++; } if (head) this.heads++; this.say({ k: 'hurt', life: this.mate.life, by: 'gun', weapon, head: !!head, hits, far: Math.round(far * 100) / 100 });
+  }
+  clubbed(e, dir) { if (!e.mate) { super.clubbed(e, dir); return; } if (this.t < 0 || e.dead) return; this.blows++; const { p } = e; this.say({ k: 'hurt', life: this.mate.life, by: 'baton', x: dir.x, z: dir.z }); this.eng.emit('zap', { at: { x: p.x - dir.x * .2, y: p.y + e.height * .8, z: p.z - dir.z * .2 }, kill: false }); }
   /* something of the other one has met the own body. A hit meant for the life before does not count any more */
   harmed(q) {
-    const P = this.eng.player, d = harm(q); if (!d || q.life !== this.life || this.t < 0 || P.down > 0) return; if (d.push) { P.v.x += d.push.x; P.v.z += d.push.z; } this.suffer(d.n, this.mate.p, d.head);
+    const P = this.eng.player, d = this.rival && harm(q); if (!d || q.life !== this.life || this.t < 0 || P.down > 0) return; if (d.push) { P.v.x += d.push.x; P.v.z += d.push.z; } this.suffer(d.n, this.mate.p, d.head);
   }
   suffer(n, from, head = false) {
-    const P = this.eng.player, held = P.shield; this.wound(n, { x: from.x, z: from.z, vx: 0, vz: 0, by: null }, head); const down = P.down > 0;
+    const P = this.eng.player, held = P.shield; this.wound(n * this.rules.damage, { x: from.x, z: from.z, vx: 0, vz: 0, by: null }, head); const down = P.down > 0;
     if (down) { P.down = FALL; this.match[this.you]++; this.life++; } this.say({ k: 'took', broke: held > 0 && !down && P.shield <= 0, down, head, match: { ...this.match } });
   }
   /* what became of it over there */
@@ -81,22 +96,33 @@ export class Versus extends Duo {
   }
   /* a frag has gone off here: the own one leaves its thrower alive, that of the other one does what it does */
   blast(at, n) {
-    const { eng, mate } = this, P = eng.player; if (this.t < 0 || P.down > 0) return 0; const hurt = this.dealt(at, P.p, P.tall); if (!hurt) return 0;
-    if (n?.mate) { this.suffer(hurt, at); this.say({ k: 'took', blast: true }); } else { const own = spare(P, hurt * BLAST.own); if (own > 0) this.wound(own, { x: at.x, z: at.z, vx: 0, vz: 0, by: null }); } return 0;
+    if (!n?.mate) return super.blast(at, n); const P = this.eng.player; if (!this.rival || this.t < 0 || P.down > 0) return 0; const hurt = this.dealt(at, P.p, P.tall); if (hurt) { this.suffer(hurt, at); this.say({ k: 'took', blast: true }); } return 0;
   }
 
-  /* bodies do not stand in each other */
-  act() { const P = this.eng.player, { p } = this.rival; if (this.rival.dead || P.down > 0 || Math.abs(p.y - P.p.y) > 1.5) return; const x = P.p.x - p.x, z = P.p.z - p.z, d = Math.hypot(x, z); if (d < APART && d > .01) { P.v.x += x / d * (APART - d) * 4; P.v.z += z / d * (APART - d) * 4; } }
+  /* bodies do not stand in each other while they fight */
+  act() { const P = this.eng.player, { rival } = this; if (!rival || rival.dead || P.down > 0) return; const { p } = rival; if (Math.abs(p.y - P.p.y) > 1.5) return; const x = P.p.x - p.x, z = P.p.z - p.z, d = Math.hypot(x, z); if (d < APART && d > .01) { P.v.x += x / d * (APART - d) * 4; P.v.z += z / d * (APART - d) * 4; } }
   alarm() {}
-  /* no arrow: where the other one is, has to be heard and seen */
-  lead() { this.way = null; }
+  /* without the arrow, where the other one is has to be heard and seen */
+  lead() { if (this.rules?.arrow) super.lead(); else this.way = null; }
   again() {
-    this.fallen = false; this.shots = []; const at = this.checkpoint(); this.stand({ ...at }, 0); const mid = -(this.plan.start.z - this.plan.yard.z) / 2 + this.plan.start.z; this.eng.face(Math.atan2(-at.x, at.z - mid));
+    this.fallen = false; this.shots = []; const at = this.checkpoint(); this.stand({ ...at }, 0); const { start, yard } = this.plan; this.eng.face(Math.atan2((start.x + yard.x) / 2 - at.x, at.z - (start.z + yard.z) / 2));
   }
   /* far from the other one and out of their sight; among the good places chance decides */
   checkpoint() {
     const { mate, level } = this, { p } = mate, list = level.checkpoints.map(c => { const eye = { x: p.x, y: p.y + 1.6, z: p.z }, seen = mate.here && [.4, 1.1, 1.7].some(y => clear(eye, { x: c.x, y: c.y + y, z: c.z })); return { c, s: Math.hypot(c.x - p.x, c.z - p.z) - (seen ? 100 : 0) }; }), best = Math.max(...list.map(q => q.s)), good = list.filter(q => q.s > best - NEAR); return good[clamp(Math.floor(this.rand() * good.length), 0, good.length - 1)].c;
   }
-  get lines() { const { match } = this; return `You ${match[this.me]}, friend ${match[this.you]}, first to ${GOAL}`; }
-  get score() { return this.status?.() || (this.ping?.() ? `${this.lines}. ${this.ping()} ms` : this.lines); }
+
+  /* what the console does (core/commands.js); gives a line if it cannot be done now */
+  deed(name, item) {
+    const P = this.eng.player, { heal, mate } = this; if (P.down > 0 || this.t < 0) return 'Not at this moment';
+    if (name === 'heal') { P.hp = HEALTH; P.shield = SHIELD; } else if (name === 'give') { if (!heal.add(item)) return `No more than ${ITEMS[item].max} of these`; } else if (!mate.here || mate.down || this.status?.()) return 'Your friend is not there'; else if (name === 'goto') this.beside(mate.p, mate.body); return '';
+  }
+  /* to the other one: a step behind them if there is room, else where they stand */
+  beside(p, yaw) {
+    const P = this.eng.player, back = { x: p.x - Math.sin(yaw) * BEHIND, y: p.y, z: p.z + Math.cos(yaw) * BEHIND }, chest = q => ({ x: q.x, y: q.y + 1, z: q.z }), free = clear(chest(p), chest(back)) && !hits(back.x, back.z, back.y, FEEL.tall, FEEL.radius).length && Math.abs(support(back.x, back.z, back.y, FEEL.radius * .5) - back.y) < .3;
+    this.hook.clear(); Object.assign(P, { p: free ? back : { ...p }, v: { x: 0, y: 0, z: 0 }, melee: null, soon: null, spring: 0, grounded: false, leapt: false }); P.go('run'); this.eng.face(yaw); this.eng.snap();
+  }
+
+  get lines() { const { match, rules } = this; return `You ${match[this.me]}, friend ${match[this.you]}${this.contest ? `, first to ${rules.goal}` : ''}`; }
+  get score() { if (!this.mate) return ''; const ms = this.ping?.(); return this.status?.() || (this.rival ? ms ? `${this.lines}. ${ms} ms` : this.lines : ms ? `Together, ${ms} ms there and back` : 'Together'); }
 }

@@ -93,6 +93,7 @@ export class Player {
     this.buf = { jump: 0, roll: 0, slide: 0, fire: 0, swap: 0, reload: 0, melee: 0 }; this.tap = { left: 0, speed: 0, sprint: false }; this.heard = []; this.from = this.rest = 0; this.flow = false;   // the last press of crouch; the speed before a double press; what was pressed, a double press as a roll; the pause after a roll; running on out of one
     this.move = null; this.stay = null; this.leapt = false; this.loose = null;                                             // the way over something low (vault.js); `back`: a gate has closed where it ends; leapt: Jump brought her into the air; loose: the edge she has let go, { hand, dir, left: seconds }
     this.soon = null; this.looked = this.kept = 0; this.wide = this.widens = this.widening = 0;                                                       // the edge she is about to catch, as caught() gives it; seconds until she looks again, and that it is kept without being seen; how far the camera is out for that, 0…1, and the seconds it stays there
+    this.haste = this.heft = 1;                                   // rules of two players (room.js): times as fast on the feet, times as heavy in the air; a jump leaves the floor as quickly as ever
     this.airTime = 0; this.hp = 100; this.shield = 0; this.hurt = 9; this.down = 0;
   }
   get tall() { const F = FEEL; return this.state === 'roll' ? F.low : this.move ? this.move.climb && (this.time < this.move.time * .62 || this.time > this.move.time * .9) ? F.tall : F.vaultTall : this.state === 'slide' ? lerp(F.tall, F.low, Math.min(1, this.time / F.slideIn)) : lerp(F.tall, F.squat, smooth(0, 1, this.low)); }
@@ -156,7 +157,7 @@ export class Player {
   /* the same a moment ahead, along the way she flies, or will as soon as she is off the floor. Only what both hands take */
   foresees(x, z, held) {
     const F = FEEL, { p, v, spring } = this, y = spring > 0 ? Math.sqrt(2 * F.gravity * F.jump) : v.y; if (!this.leapt && !held.jump && !(spring > 0) || held.slide || this.buf.slide) return null;
-    for (const t of F.soon) { const u = Math.max(0, t - Math.max(0, spring)), up = y > 0 ? Math.min(u, y / F.gravity) : 0, down = u - up, vy = y - F.gravity * up - F.fall * down; const m = caught({ x: p.x + v.x * t, y: p.y + y * up - F.gravity * up * up / 2 + (y - F.gravity * up) * down - F.fall * down * down / 2, z: p.z + v.z * t }, { x, z }, { x: v.x, y: vy, z: v.z }, -this.shoulder); if (m) return m.climb && m.high > F.vaultTo ? m : null; }
+    for (const t of F.soon) { const u = Math.max(0, t - Math.max(0, spring)), pull = F.gravity * this.heft, fall = F.fall * this.heft, up = y > 0 ? Math.min(u, y / pull) : 0, down = u - up, vy = y - pull * up - fall * down; const m = caught({ x: p.x + v.x * t, y: p.y + y * up - pull * up * up / 2 + (y - pull * up) * down - fall * down * down / 2, z: p.z + v.z * t }, { x, z }, { x: v.x, y: vy, z: v.z }, -this.shoulder); if (m) return m.climb && m.high > F.vaultTo ? m : null; }
     return null;
   }
   drop(emit) { this.loose = { hand: this.move.hand, dir: this.move.dir, left: FEEL.catchAgain }; this.leapt = false; this.go('run'); this.v.x = this.v.y = this.v.z = 0; this.grounded = false; this.airTime = 9; this.unready = FEEL.raise; emit('drop'); }
@@ -232,16 +233,16 @@ export class Player {
       if (this.speed < F.slideMin || this.time > F.slideTime) { this.settle(1, 1); this.want = held.slide ? 1 : 0; }   // stays down only while the button is held
     } else if (rope && !this.grounded) this.haul(h, rope, wx * m, wz * m);
     else {
-      const slow = this.heavy > 0 ? F.landingSlow : 1, top = Math.max(this.flung ? this.speed : 0 /* what the rope gave her is steered, never braked */, stays ? 0 : Math.min(this.healing ? F.healing : 99, slow * lerp(aiming ? F.aiming : lerp(F.jog, lerp(F.sprint, F.stairs, smooth(0, 1, this.onStairs)), this.rush) * (this.bare ? F.bare : 1), F.crouch, this.flow ? 0 : smooth(0, 1, this.low)))), tx = wx * m * top, tz = wz * m * top;
+      const slow = this.heavy > 0 ? F.landingSlow : 1, top = Math.max(this.flung ? this.speed : 0 /* what the rope gave her is steered, never braked */, stays ? 0 : Math.min(this.healing ? F.healing : 99, slow * lerp(aiming ? F.aiming : lerp(F.jog, lerp(F.sprint, F.stairs, smooth(0, 1, this.onStairs)), this.rush) * (this.bare ? F.bare : 1), F.crouch, this.flow ? 0 : smooth(0, 1, this.low))) * this.haste), tx = wx * m * top, tz = wz * m * top;
       const dx = tx - v.x, dz = tz - v.z, d = Math.hypot(dx, dz), a = (this.grounded ? push ? F.accel : F.brake : push ? F.air : 0) * h;
       const { leap, t } = this.melee || {}; if (leap && t < BATON.hit && this.grounded) { v.x = leap.x; v.z = leap.z; } else if (d > 0) { const k = Math.min(1, a / d); v.x += dx * k; v.z += dz * k; }   // the step before a blow
     }
 
     const fl = rides ? this.flung = null : this.flung; if (fl && (fl.left -= h) > 0 && fl.wall && !held.slide && !buf.slide && !(push && wx * fl.x + wz * fl.z < -.3)) { const a = clamp(SNAP.onto - v.x * fl.x - v.z * fl.z, 0, 20 * h); v.x += fl.x * a; v.z += fl.z * a; }
 
-    /* up and down; the position uses the mean speed of the step, exact for constant gravity. Only the rope takes her up to a ceiling: a jump under one does not even begin */
+    /* up and down; the position uses the mean speed of the step, exact for constant gravity. Only the rope and a jump that weighs less than usual take her up to a ceiling: another jump under one does not even begin */
     if (!rides) {
-      if (!this.grounded) { const g = rope ? 0 : v.y > 0 ? F.gravity : F.fall; let up = v.y * h - g * h * h / 2; v.y -= g * h; this.airTime += h; if (up > 0 && (rope || fl)) { const room = Math.max(0, headroom(p.x, p.z, p.y, F.radius) - this.tall - .005); if (up > room) { up = room; v.y = 0; } } p.y += up; }
+      if (!this.grounded) { const g = rope ? 0 : (v.y > 0 ? F.gravity : F.fall) * this.heft; let up = v.y * h - g * h * h / 2; v.y -= g * h; this.airTime += h; if (up > 0 && (rope || fl || this.heft < 1)) { const room = Math.max(0, headroom(p.x, p.z, p.y, F.radius) - this.tall - .005); if (up > room) { up = room; v.y = 0; } } p.y += up; }
       p.x += v.x * h; p.z += v.z * h; const met = resolve(p, v, F.radius, this.tall); if (rope) rope.wall = met; else if (fl && met) fl.wall = true;
       const ground = support(p.x, p.z, p.y, F.radius * .5);
       if (rope) { if (p.y < ground) { p.y = ground; v.y = Math.max(0, v.y); } }

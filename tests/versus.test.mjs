@@ -1,11 +1,11 @@
-/* node --test tests/versus.test.mjs   one against one, both sides in one process: a line of 100 ms each way between them. No Chrome. */
+/* node --test tests/versus.test.mjs   the rules of two players and one against one, both sides in one process: a line of 100 ms each way between them. No Chrome. */
 import { test } from 'node:test'; import assert from 'node:assert/strict';
-import { Engine } from '../js/core/engine.js'; import { Versus, GOAL, freshMatch, merge, harm } from '../js/modes/versus.js'; import { Mate, pack } from '../js/core/mate.js'; import { defaultSettings } from '../js/core/settings.js'; import { rng } from '../js/core/util.js'; import { GUNS } from '../js/core/combat.js'; import { FRAG } from '../js/core/heal.js';
-const LINE = .1, H = 1 / 60, IDLE = { lx: 0, ly: 0, rx: 0, ry: 0, held: {}, pressed: [] };
+import { Engine } from '../js/core/engine.js'; import { Versus, freshMatch, merge, harm } from '../js/modes/versus.js'; import { freshRules } from '../js/core/room.js'; import { SITES } from '../js/core/sites.js'; import { Mate, pack } from '../js/core/mate.js'; import { defaultSettings } from '../js/core/settings.js'; import { rng } from '../js/core/util.js'; import { GUNS } from '../js/core/combat.js'; import { FRAG } from '../js/core/heal.js';
+const GOAL = 10, FIGHT = { ...freshRules(), ff: true, arrow: false }, LINE = .1, H = 1 / 60, IDLE = { lx: 0, ly: 0, rx: 0, ry: 0, held: {}, pressed: [] };
 
 /* two players and the line between them */
-function pair() {
-  let t = 100; const mail = [], events = [[], []], sides = [0, 1].map(i => { const eng = new Engine(defaultSettings()), mate = new Mate(), m = new Versus(eng, { place: 'crossdock', seed: 5, side: i ? 1 : -1, mate, level: 3 * i, status: () => '', ping: () => 200, match: freshMatch(), say: q => mail.push({ at: t + LINE, to: 1 - i, word: JSON.parse(JSON.stringify(q)) }) }); return { eng, mate, m, P: eng.player, input: IDLE }; });
+function pair(rules = FIGHT, place = 'crossdock') {
+  let t = 100; const mail = [], events = [[], []], sides = [0, 1].map(i => { const eng = new Engine(defaultSettings()), mate = new Mate(), m = new Versus(eng, { place, rules, seed: 5, side: i ? 1 : -1, mate, level: 3 * i, status: () => '', ping: () => 200, match: freshMatch(), say: q => mail.push({ at: t + LINE, to: 1 - i, word: JSON.parse(JSON.stringify(q)) }) }); return { eng, mate, m, P: eng.player, input: IDLE }; });
   const go = (sec, each) => { for (let n = Math.round(sec / H); n > 0; n--) { t += H; sides.forEach((s, i) => mail.push({ at: t + LINE, to: 1 - i, list: pack(s.P, t, { life: s.m.life }) }));
     for (const w of mail.splice(0)) if (w.at > t) mail.push(w); else { const s = sides[w.to]; if (w.list) s.mate.take(w.list, t); else if (w.word.k === 'hurt') s.m.harmed(w.word); else if (w.word.k === 'took') s.m.took(w.word); else if (w.word.k === 'score') merge(s.m.match, w.word.match); }
     sides.forEach((s, i) => { s.mate.step(H, t); s.eng.frame(H, { ...IDLE, ...s.input }); for (const e of s.eng.events.splice(0)) { events[i].push(e); if (e.name === 'toss') { const [x, y, z] = e.at, [a, b, c] = e.v; sides[1 - i].m.lob({ i: e.item, at: { x, y, z }, v: { x: a, y: b, z: c } }); } } s.input = IDLE; }); each?.(); } };
@@ -45,4 +45,31 @@ test(`at ${GOAL} the match is over: both are home, nobody can be hurt, and the n
 test('the score survives a guest who reloads; nonsense changes nothing', () => {
   const own = freshMatch(); assert.ok(merge(own, { n: 3, host: 4, guest: 2 })); assert.deepEqual(own, { n: 3, host: 4, guest: 2 }); assert.ok(!merge(own, freshMatch())); assert.ok(merge(own, { n: 3, host: 1, guest: 5 })); assert.deepEqual(own, { n: 3, host: 4, guest: 5 }); for (const q of [null, {}, { n: 4, host: -1, guest: 0 }, { n: 9, host: 'x', guest: 0 }, { n: Infinity, host: 0, guest: 0 }]) assert.ok(!merge(own, q));
   for (const q of [null, {}, { by: 'gun', weapon: 9 }, { by: 'gun', weapon: '__proto__' }, { by: 'baton', x: null, z: 1 }, { by: 'x', n: 1e9 }]) assert.equal(harm(q), null);
+});
+
+const all = (g, rules) => { for (const s of g.sides) s.m.obey({ ...s.m.rules, ...rules }); }, whole = s => s.P.hp + s.P.shield, HEAD = life => ({ k: 'hurt', life, by: 'gun', weapon: 1, head: true });
+test('friendly fire is a switch: off, nothing of the other one hurts and they are no target; on in the middle of a run, everything does, and off again', () => {
+  const g = pair(freshRules()), [a, b] = g.sides; assert.ok(Math.abs(a.P.p.x - b.P.p.x) < 2 && Math.abs(a.P.p.z - b.P.p.z) < .1, 'side by side'); const hit = () => { a.m.say(HEAD(b.m.life)); g.go(.3); }, burst = () => b.m.blast({ x: b.P.p.x + .5, y: b.P.p.y + .1, z: b.P.p.z }, { mate: true });
+  g.face(); g.aim(1.1); assert.equal(a.eng.on, false); assert.equal(a.eng.foes.length, 0); hit(); burst(); assert.equal(whole(b), 170); assert.match(a.m.score, /^Together, 200 ms/);
+  const at = { ...b.P.p }; all(g, { ff: true, goal: 0 }); assert.deepEqual(b.P.p, at, 'nobody is moved'); g.go(.1); assert.ok(a.eng.on); hit(); assert.ok(whole(b) < 170 || b.m.match.host === 1); burst(); assert.ok(b.P.down > 0); g.go(.3); assert.match(a.m.score, /^You 1, friend 0\. 200 ms$/);
+  g.go(2.5); all(g, { ff: false }); hit(); assert.equal(whole(b), 170); assert.equal(a.eng.foes.length, 0);
+});
+test('damage: a share of it or many times as much; no limit: it goes on past every number', () => {
+  for (const damage of [.5, 1]) { const g = pair({ ...FIGHT, damage }), [a, b] = g.sides; a.m.say({ ...HEAD(b.m.life), head: false }); g.go(.3); assert.equal(b.P.shield, 70 - 40 * damage); }
+  const g = pair({ ...FIGHT, damage: 20 }), [a, b] = g.sides; a.m.say({ ...HEAD(b.m.life), head: false }); g.go(.3); assert.ok(b.P.down > 0); all(g, { goal: 0 }); for (const s of [a, b]) s.m.match.host = 50; g.go(1); assert.ok(a.m.t > 0 && a.m.match.n === 1);
+});
+test('endless ammo and items, less gravity, faster legs: they begin and end with the rule', () => {
+  const run = rules => { const g = pair({ ...FIGHT, ...rules }), [a] = g.sides, { P } = a; let shots = P.shots, top = 0, fast = 0; g.go(4, () => { a.input = { held: { fire: true } }; }); shots = P.shots - shots; const jump = () => { const y = P.p.y; let high = 0; a.input = { pressed: ['jump'] }; g.go(2.5, () => { high = Math.max(high, P.p.y - y); }); assert.ok(Math.abs(P.p.y - y) < .01, 'down again'); return high; }; assert.ok(jump() + 1.8 < 3.2, 'under the roof of the cabin'); Object.assign(P.p, { x: 0, y: 0, z: -3 }); g.go(.2); top = jump(); g.go(.5, () => { a.input = { ly: -1 }; fast = Math.max(fast, P.speed); }); return { g, a, shots, top, fast }; };
+  const one = run({}), two = run({ ammo: true, items: true, gravity: .5, speed: 1.5 }); assert.ok(one.shots <= 30 && two.shots > 40, `${one.shots} ${two.shots}`); assert.ok(two.top > one.top * 1.6 && Math.abs(one.top - 1.15) < .02, `${one.top} ${two.top}`); assert.ok(Math.abs(two.fast / one.fast - 1.5) < .05, `${one.fast} ${two.fast}`);
+  const { g, a } = two; a.m.heal.stock[FRAG] = 0; g.go(.1); assert.equal(a.m.heal.stock[FRAG], 2); all(g, freshRules()); assert.deepEqual([a.P.heft, a.P.haste], [1, 1]); a.m.heal.stock[FRAG] = 0; g.go(.1); assert.equal(a.m.heal.stock[FRAG], 0);
+});
+test('a match on the big maps: from both ends one gets to the other, and whoever falls gets up somewhere on the map, far away', () => {
+  for (const { id } of SITES) {
+    const g = pair(FIGHT, id), [a, b] = g.sides; g.go(.6); const far = a.m.walk(b.P.p); assert.ok(far > 40 && far < 200, `${id}: ${far} m`); for (const s of [a, b]) { const p = { ...s.P.p }; g.go(.8, () => { s.input = { ly: -1 }; }); assert.ok(Math.hypot(s.P.p.x - p.x, s.P.p.z - p.z) > 1.5, `${id}: out of the gate`); }
+    b.P.hp = 1; b.P.shield = 0; a.m.say(HEAD(b.m.life)); g.go(2.6); assert.equal(whole(b), 170); assert.ok(Math.hypot(b.P.p.x - a.P.p.x, b.P.p.z - a.P.p.z) > 12, id); assert.ok(Number.isFinite(a.m.walk(b.P.p)), id);
+  }
+});
+test('from the console: to the friend, whole again, one more grenade; not while one is down or before the start', () => {
+  const g = pair({ ...freshRules(), ff: true, goal: 0 }, 'factory'), [a, b] = g.sides, z = a.eng.level.zones.at(-1), n = a.m.nav.cell(z.at.x, z.at.z, z.at.y); Object.assign(b.P.p, { x: a.m.nav.X[n], y: a.m.nav.Y[n], z: a.m.nav.Z[n] }); g.go(.5);
+  assert.equal(a.m.deed('goto'), ''); g.go(.5); const d = Math.hypot(a.P.p.x - b.P.p.x, a.P.p.z - b.P.p.z); assert.ok(d < 1.6 && Math.abs(a.P.p.y - b.P.p.y) < .4, `${d}`); a.P.hp = 5; a.m.deed('heal'); assert.equal(whole(a), 170); assert.equal(a.m.deed('give', FRAG), ''); assert.match(a.m.deed('give', FRAG), /No more than 2/); a.P.down = 1; assert.match(a.m.deed('heal'), /Not at this moment/);
 });

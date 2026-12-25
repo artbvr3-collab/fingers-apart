@@ -1,10 +1,9 @@
 /* The shooting range (core/proving.js): no enemies, no end, nothing is counted. The bots only stand there, and whoever is down is up again after a
    moment; one that was only hurt is whole again as soon as nobody has touched it for a while. What is in the pockets comes back by itself.
    One plays here alone (`mate` is null) or with a friend. Then both have the same bots: whoever hits one tells the other what it was, and that
-   one takes the same off, so a bot falls for both. As against each other (versus.js) the shooter decides, by what they see themselves.
+   one takes the same off, so a bot falls for both. As against each other (versus.js, here too if they allow it) the shooter decides, by what they see themselves.
    Notes: notes/proving.md */
-import { Duo } from './duo.js';
-import { harm } from './versus.js';
+import { Versus, harm } from './versus.js';
 import { Foe, RADIUS, TALL } from '../core/foe.js';
 import { BLAST, HEALTH, SHIELD, wound } from '../core/combat.js';
 import { BATON } from '../core/melee.js';
@@ -27,31 +26,32 @@ export class Bot extends Foe {
   hear() {}
 }
 
-export class Proving extends Duo {
+export class Proving extends Versus {
   /* say(q): a word to the friend */
   constructor(eng, { mate = null, seed = 1, side = 0, say = () => {}, ...o }) {
-    super(eng, { ...o, place: 'proving', mate, seed, side }); this.say = say; this.crew = { step() {}, reset() {}, roams: () => false }; this.intro = `Bots that never shoot back and get up again, and a course to climb and vault. Left: the firing lane, ahead and right: the course${mate ? '. You both see the same bots' : ''}`;
+    super(eng, { ...o, place: 'proving', mate, seed, side, say }); this.intro = `Bots that never shoot back and get up again, and a course to climb and vault. Left: the firing lane, ahead and right: the course${mate ? '. You both see the same bots' : ''}`;
     const zone = p => this.level.zones.find(z => z.id === this.at(p)); this.bots = this.plan.bots.map(b => Object.assign(new Bot(b, this.plan.start), { zone: null })); for (const b of this.bots) b.zone = zone(b.p); this.show(); this.full = [...this.heal.stock]; this.refill = 0; this.last = null; eng.snap();
   }
-  show() { this.eng.foes = this.bots.filter(b => !(b.away > 0)); }
+  /* nobody wins here */
+  get contest() { return false; }
+  show() { this.eng.foes = [...(this.bots || []).filter(b => !(b.away > 0)), ...(this.rival ? [this.rival] : [])]; }
   act(h) {
     const P = this.eng.player; for (const b of this.bots) b.step(h); this.show();
     /* she does not walk through them */
     for (const b of this.eng.foes) { if (b.dead > 0 || P.down > 0 || Math.abs(b.p.y - P.p.y) > 1.5) continue; const x = P.p.x - b.p.x, z = P.p.z - b.p.z, d = Math.hypot(x, z); if (d < APART && d > .01) { P.v.x += x / d * (APART - d) * 4; P.v.z += z / d * (APART - d) * 4; } }
     const { heal, full } = this; if (heal.use || P.nade || heal.stock.every((n, i) => n >= full[i])) this.refill = REFILL; else if ((this.refill -= h) <= 0) { this.refill = REFILL; heal.stock.forEach((n, i) => { if (n < full[i]) heal.stock[i]++; }); }
   }
-  alarm() {}
 
   /* the own hit: here at once, and for the friend */
   tell(b, q, n) { this.say({ k: 'bot', i: this.bots.indexOf(b), ...q, down: b.dead > 0 }); this.last = { t: this.t, n, far: Math.hypot(b.p.x - this.eng.player.p.x, b.p.z - this.eng.player.p.z), head: !!q.head, time: b.dead > 0 ? this.t - b.since : null }; }
   struck(b) { b.hit(); b.since ??= this.t; }
   hitEnemy(damage, weapon, far, head, hits = 1, again = false) {
-    const b = this.eng.enemy; if (this.t < 0 || !b || b.dead > 0) return; const q = { by: 'gun', weapon, head: !!head, hits, far: Math.round(far * 100) / 100 }; this.struck(b); super.hitEnemy(damage, weapon, far, head, hits, again); this.tell(b, q, harm(q).n);
+    const b = this.eng.enemy; if (b?.mate) { super.hitEnemy(damage, weapon, far, head, hits, again); return; } if (this.t < 0 || !b || b.dead > 0) return; const q = { by: 'gun', weapon, head: !!head, hits, far: Math.round(far * 100) / 100 }; this.struck(b); super.hitEnemy(damage, weapon, far, head, hits, again); this.tell(b, q, harm(q).n);
   }
-  clubbed(b, dir) { if (this.t < 0 || b.dead > 0) return; this.struck(b); super.clubbed(b, dir); this.tell(b, { by: 'baton', x: dir.x, z: dir.z }, BATON.damage); }
+  clubbed(b, dir) { if (b.mate) { super.clubbed(b, dir); return; } if (this.t < 0 || b.dead > 0) return; this.struck(b); super.clubbed(b, dir); this.tell(b, { by: 'baton', x: dir.x, z: dir.z }, BATON.damage); }
   /* a frag is decided by whoever threw it; that of the friend only bursts here */
   blast(at, n) {
-    if (n?.mate || this.t < 0) return 0; const met = this.eng.foes.filter(b => !(b.dead > 0)).map(b => [b, this.dealt(at, b.p, lerp(TALL, 1.1, b.low))]).filter(([, d]) => d > 0); for (const [b] of met) this.struck(b);
+    if (n?.mate || this.t < 0) return super.blast(at, n) || 0; const met = this.bots.filter(b => !(b.dead > 0 || b.away > 0)).map(b => [b, this.dealt(at, b.p, lerp(TALL, 1.1, b.low))]).filter(([, d]) => d > 0); for (const [b] of met) this.struck(b);
     const hits = super.blast(at, n); for (const [b, d] of met) this.tell(b, { by: 'frag', n: d }, d); return hits;
   }
   /* a hit of the friend, as it came over the line: only their word brings a bot down, or it would fall here and stand there */
@@ -61,7 +61,7 @@ export class Proving extends Duo {
     b.dead = .7; b.down = 1; this.eng.emit('kill', { at: { ...b.p }, head: q.head === true, theirs: true });
   }
   get score() {
-    const { last } = this, about = this.status?.() || '', hit = last && this.t - last.t < SHOWN ? `${last.time === null ? `${Math.round(last.n * 10) / 10} damage${last.head ? ', head' : ''}` : last.time < .05 ? 'Down at once' : `Down in ${last.time.toFixed(1)} s`}, ${Math.max(1, Math.round(last.far))} m` : '';
+    const { last } = this, about = super.score, hit = last && this.t - last.t < SHOWN ? `${last.time === null ? `${Math.round(last.n * 10) / 10} damage${last.head ? ', head' : ''}` : last.time < .05 ? 'Down at once' : `Down in ${last.time.toFixed(1)} s`}, ${Math.max(1, Math.round(last.far))} m` : '';
     return hit && about ? `${hit}. ${about}` : hit || about || 'Shooting range';
   }
 }

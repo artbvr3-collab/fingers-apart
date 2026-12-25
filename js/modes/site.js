@@ -114,7 +114,7 @@ export class Site extends Fight {
   /* A frag has gone off. Returns how many enemies it hit. Walls, floors and crates protect, glass does not, as with bullets. It is not a shot: hits and misses stay what they were. */
   blast(at) {
     const { eng } = this, P = eng.player; if (this.t < 0 || this.over) return;
-    let hits = 0; for (const e of eng.foes) if (e.dead <= 0) { const n = this.dealt(at, e.p, lerp(TALL, 1.1, e.low)); if (!n) continue; e.hit(); if (wound(e, n).broke) eng.emit('crack', { at: { ...e.p } }); hits++; if (e.hp <= 0) this.fell(e); }
+    let hits = 0; for (const e of eng.foes) if (e.dead <= 0 && !e.mate) { const n = this.dealt(at, e.p, lerp(TALL, 1.1, e.low)); if (!n) continue; e.hit(); if (wound(e, n).broke) eng.emit('crack', { at: { ...e.p } }); hits++; if (e.hp <= 0) this.fell(e); }
     if (P.down <= 0) { const n = spare(P, this.dealt(at, P.p, P.tall) * BLAST.own); if (n > 0) this.wound(n, { x: at.x, z: at.z, vx: 0, vz: 0, by: null }); }
     this.alarm(at); this.blasted += hits; return hits;
   }
