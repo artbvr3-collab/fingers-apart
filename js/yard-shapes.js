@@ -3,7 +3,7 @@
 import { box, hex } from './shapes.js';
 import { pipe } from './house.js';
 
-const RUST = hex('#5d3018'), DARK = hex('#23292d'), IRON = hex('#454d53'), STEEL = hex('#8d979c'), YELLOW = hex('#b98a1c'), DEEP = hex('#7f5c16'), CREAM = hex('#d9d0b6'), LAMP = [2.6, 1.7, .7];
+const RUST = hex('#5d3018'), DARK = hex('#23292d'), IRON = hex('#454d53'), STEEL = hex('#8d979c'), YELLOW = hex('#a37d2c'), DEEP = hex('#7f5c16'), CREAM = hex('#d9d0b6'), LAMP = [2.6, 1.7, .7];
 const luck = k => { const v = Math.sin(k * 127.1 + 11.3) * 43758.5453; return v - Math.floor(v); }, mix = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
 /* a bar cut along its height (or length), each piece a little different, rusty towards the foot */
 const worn = (o, x0, y0, z0, x1, y1, z1, col, k, foot = .5) => { const n = Math.max(1, Math.round((y1 - y0) / .65)); for (let i = 0; i < n; i++) { const q = luck(k * 7.3 + i * 3.1), low = Math.max(0, 1 - i / Math.max(1, n - 1)); box(o, x0, y0 + (y1 - y0) * i / n, z0, x1, y0 + (y1 - y0) * (i + 1) / n, z1, mix(col.map(v => v * (.84 + q * .26)), RUST, q > .8 ? .55 : low * foot * q), 0); } };
@@ -40,7 +40,7 @@ const ballast = () => { const o = []; for (let i = 0; i < 3; i++) box(o, -1.05, 
 const panel = () => { const o = []; box(o, -.27, .88, -.06, .27, 1.82, .05, IRON, 0); box(o, -.23, .92, .05, .23, 1.78, .07, hex('#5c676d'), 0); box(o, -.06, 1.02, .068, .06, 1.66, .085, DARK, 0); for (const x of [-.19, .19]) for (const y of [.97, 1.73]) pipe(o, [x, y, .06], [x, y, .09], .022, STEEL, 0, 6); box(o, -.2, 1.84, -.05, .2, 2.06, .06, DARK, 0); return o; };
 const arm = () => { const o = []; box(o, -.045, -.05, 0, .045, .05, .1, STEEL, 0); pipe(o, [0, 0, .08], [0, .27, .2], .028, STEEL, 0, 8); pipe(o, [-.1, .28, .2], [.1, .28, .2], .038, hex('#a33422'), 0, 10); return o; };
 
-const MAKE = { a: () => container(hex('#8f4130'), false), b: () => container(hex('#33687c'), false), goal: () => container(hex('#c9ccc6'), true), bridge, mast, trolley, grab, ballast, panel, arm };
+const MAKE = { a: () => container(hex('#7a4231'), false), b: () => container(hex('#3c5c6b'), false), goal: () => container(hex('#c9ccc6'), true), bridge, mast, trolley, grab, ballast, panel, arm };
 const made = new WeakMap(); export function yardShapes({ r }) { let m = made.get(r); if (!m) { m = {}; for (const [k, f] of Object.entries(MAKE)) m[k] = r.mesh(f()); made.set(r, m); } return m; }
 /* at a place, turned by quarters about the upright; tilted about its own x for the arm of a lever */
 export const put = (x, y, z, turn = 0, tilt = 0) => { const c = Math.cos(turn), s = Math.sin(turn), a = Math.cos(tilt), b = Math.sin(tilt); return new Float32Array([c, 0, -s, 0, s * b, a, c * b, 0, s * a, -b, c * a, 0, x, y, z, 1]); };

@@ -82,7 +82,7 @@ export class Works {
     const V = this.view, e = [0, 1, 2].map(k => V[k] * c[0] + V[4 + k] * c[1] + V[8 + k] * c[2]); put(SPOTS - 1, mul(new Float32Array([1 / AROUND, 0, 0, 0, 0, 1 / AROUND, 0, 0, 0, 0, -1 / 20, 0, -e[0] / AROUND, -e[1] / AROUND, e[2] / 20, 1]), V), casters, lot, () => true);
   }
   /* the tones of the last pass */
-  tones(u) { const { gl, grade: g } = this; gl.uniform1f(u.uMuch, g.much); gl.uniform3fv(u.uCold, g.cold); gl.uniform3fv(u.uWarm, g.warm); }
+  tones(u) { const { gl, grade: g } = this; gl.uniform1f(u.uMuch, g.much); gl.uniform1f(u.uRoll, g.roll || 0); gl.uniform3fv(u.uCold, g.cold); gl.uniform3fv(u.uWarm, g.warm); }
   /* everything about the light for a program */
   lights(u, light) {
     const { gl, r } = this, B = (...a) => r.bind(...a); B(0, gl.TEXTURE_2D_ARRAY, this.still.tex, u.uStill); B(1, gl.TEXTURE_2D_ARRAY, this.move.tex, u.uMove); B(2, gl.TEXTURE_2D_ARRAY, this.live.tex, u.uLive); (this.field?.tex || r.grid).forEach((t, i) => B(3 + i, gl.TEXTURE_3D, t, u['uG' + i])); B(11, gl.TEXTURE_2D, this.moon.tex, u.uMoon); B(12, gl.TEXTURE_3D, this.cells, u.uCells);

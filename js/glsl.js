@@ -100,6 +100,18 @@ const vec2 DISC[9] = vec2[9](vec2(0), vec2(.53,.14), vec2(-.41,.38), vec2(.07,-.
   if (m == 26) {                                                                 // snow that has lain for days: crusts, hollows, trodden dirt
     float s = fbm(u * .55), d = fbm(u * 1.9 + 11.), a = max(fwidth(u.x), fwidth(u.y)), g = mix(.5, n2(u * 34.), smoothstep(.022, .007, a)), g2 = mix(.5, n2(u * 90.), smoothstep(.009, .003, a)), dirt = smoothstep(.56, .80, fbm(u * .37 + 30.)); c *= .80 + s * .26 + (g - .5) * .10 * near; c = mix(c, c * vec3(.66, .62, .57), dirt * .55); n = bump(n, vP, (d * .075 + s * .06 + g * .006 + g2 * .0016) * mix(.25, 1., near)); rough = .80 - .22 * smoothstep(.6, .9, g2) * near;
   }
+  if (m == 27) {                                                                 // paint that has stood outside for thirty years: faded, scratched, rust that runs down from the chips, dirt towards the ground
+    float a = max(fwidth(u.x), fwidth(u.y)), f1 = smoothstep(.016, .005, a), s = fbm(u * 1.7 + vC.xy * 9.), g = mix(.5, n2(u * 37.), f1), chip = smoothstep(.70, .75, fbm(u * 4.6 + vC.yz * 7.) + (g - .5) * .16), run = flatUp ? 0. : smoothstep(.60, .84, n2(vec2(u.x * 8., u.y * .55 + vC.x * 5.))) * smoothstep(.45, .65, s), scratch = smoothstep(.86, .93, n2(vec2(u.x * 3. + u.y * 2., u.y * 55. - u.x * 9.))) * f1;
+    float l = dot(c, vec3(.3, .59, .11)); c = mix(c, vec3(l) * vec3(1.04, 1., .94), .16 + .22 * s) * (.70 + .46 * s + (g - .5) * .10); c = mix(c, vec3(.120, .058, .030) * (.6 + .8 * g), max(chip * .85, run * .34)); c = mix(c, c * 1.5 + .025, scratch * .35 * (1. - chip)); if (!flatUp) c *= mix(.62, 1., smoothstep(0., .7, foot + s * .4 - .1)); n = bump(n, vP, -chip * .0012 * f1); rough = mix(.44 + .16 * s, .78, max(chip, run * .6)); metal = chip * .15;
+  }
+  if (m == 29) {                                                                 // the floor of a workshop: slabs, oil, scuffs, cracks, the wet places of material 6
+    float a = max(fwidth(u.x), fwidth(u.y)), f1 = smoothstep(.014, .004, a), s = fbm(u * .7), g = mix(.5, n2(u * 52.), f1), wet = smoothstep(.47, .60, fbm(u * .42 + 5.)), oil = smoothstep(.62, .74, fbm(u * .9 + 40.)), k = abs(n2(u * .42 + n2(u * 1.9) * 1.1 + 13.) - .5), crack = smoothstep(.009, .002, k) * step(.5, n2(u * .21 + 60.)) * f1; vec2 slab = floor(u / 3.);
+    float scuff = smoothstep(.74, .88, n2(vec2(u.x * 1.3 + u.y * .4, u.y * 17. + u.x * 3.))) + smoothstep(.78, .90, n2(vec2(u.x * 19. - u.y * 2., u.y * 1.1))); c *= (.66 + s * .5 + (g - .5) * .22) * (.90 + .20 * h1(slab + 3.)); c *= 1. - .55 * max(line(u.x, 3., .009), line(u.y, 3., .009)); c = mix(c, c * vec3(.42, .39, .36), oil * .7); c *= 1. - .22 * min(scuff, 1.) * f1; c *= 1. - .5 * crack; c *= 1. - wet * .38;
+    n = bump(n, vP, ((g * .0008 + n2(u * 9.) * .0012) * (1. - wet) - crack * .002) * f1); rough = mix(mix(.56 + g * .1, .34, oil * .6), .07, wet);
+  }
+  if (m == 28) {                                                                 // a printed label: rows of words, a frame, water stains
+    float a = max(fwidth(u.x), fwidth(u.y)), row = floor(u.y / .042), word = step(.36, h1(vec2(floor(u.x / .031 + row * 3.7), row))) * step(.42, fract(u.y / .042)) * step(.22, h1(vec2(row, 5.))); c *= .72 + .34 * fbm(u * 5.); c = mix(c, c * .22, word * mix(.45, .85, smoothstep(.012, .004, a))); rough = .8;
+  }
   if (m == 20) rough = .62;
 
 `;

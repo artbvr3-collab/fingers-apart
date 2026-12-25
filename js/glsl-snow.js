@@ -20,5 +20,5 @@ void main(){
     sum += e * h * min(1., size * size / (wide * wide) * 1.6) * smoothstep(.45, .9, k) * (1. - i / uSteps * .5);
   }
   /* all the snow that is too far away to be told apart */
-  float D = min(far0, 80.), open = 0.; for (float i = 0.; i < 4.; i++) open += roofed(uEye + d * D * (i + .6) / 4.) ? 0. : .25; float veil = textureLod(uD, uv, 0.).r > .999999 ? 0. : (1. - exp(-max(D - 8., 0.) * .0062)) * open; vec2 b = normalize(d.xz); float town = pow(max(dot(b, vec2(.77, -.64)) * .5 + .5, 0.), 5.);
-  o = vec4(sum + (vec3(.026, .0255, .027) + vec3(.030, .020, .011) * town + uSunC * .010) * veil, veil); }`;
+  float D = min(far0, 80.), open = 0.; for (float i = 0.; i < 4.; i++) open += roofed(uEye + d * D * (i + .6) / 4.) ? 0. : .25; float veil = textureLod(uD, uv, 0.).r > .999999 ? 0. : (1. - exp(-max(D - 8., 0.) * .0046)) * open; vec2 b = normalize(d.xz); float town = pow(max(dot(b, vec2(.77, -.64)) * .5 + .5, 0.), 5.);
+  o = vec4(sum + (vec3(.022, .0218, .0235) + vec3(.026, .017, .010) * town + uSunC * .006) * veil, veil); }`;

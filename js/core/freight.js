@@ -14,30 +14,30 @@ const behind = ([, a, b, c, d, h, y = 0], side) => {
 };
 /* the areas with their cover: [thing, the sides somebody may hide on]. The ones that lie over or in others come first */
 const AREAS = [
-  { id: 'yard-control', name: 'Control Room', rect: [-11, 66, 11, 77, 6.7, 12], at: [4, 69], y: TOP, tint: '#2f7f80', cover: [
+  { id: 'yard-control', name: 'Control Room', rect: [-11, 66, 11, 77, 6.7, 12], at: [4, 69], y: TOP, tint: '#416d6d', cover: [
     [['console', -4.6, 67.1, 4.6, 68, 1.05, TOP], ''], [['rack', 7.4, 74.6, 9.6, 75.4, 2.2, TOP], 's'], [['crate', -9.6, 67.2, -8.2, 68.4, 1.2, TOP], 'n'], [['crate', 5.6, 71.6, 7, 72.8, 1.2, TOP], 'e']] },
   { id: 'yard-roofs', name: 'Roofs', rect: [-W - 1, -1, W + 1, V + 1, 6.7, 12], at: [-36, 40], y: TOP, tint: '#7d7a70', cover: [
     [['stack', -33, 38, -31, 40, 2.4, TOP], 'n'], [['crate', -42, 45, -40.2, 46.2, 1.2, TOP], 'n'], [['tank', -31, 52, -28.6, 54.4, 2.4, TOP], 's'], [['crate', -27, 63, -25.2, 64.2, 1.2, TOP], 's'], [['stack', -44, 60, -42, 62, 2.4, TOP], 'e'], [['crate', -28, 81, -26.2, 82.2, 1.2, TOP], 's'],
     [['crate', -5, 14, -3.2, 15.2, 1.2, TOP], 'e'], [['stack', 4, 17, 6, 19, 2.4, TOP], 'w'], [['crate', 20.7, 30, 22, 31.4, 1.2, TOP], 'n'], [['stack', 20.9, 43, 22, 45, 2, TOP], ''], [['crate', 20.7, 56, 22, 57.4, 1.2, TOP], 'n'], [['crate', 14, 70, 15.8, 71.2, 1.2, TOP], 'n']] },
-  { id: 'yard-stairs', name: 'Stair Hall', rect: [-11, 66, 11, 77, -.1, 6.7], at: [6, 70], tint: '#a8622a', cover: [[['crate', 6.4, 73, 8.2, 74.2, 1.2], 's'], [['rack', -10.6, 68, -9.8, 70.2, 2.2], 'n']] },
-  { id: 'yard-store', name: 'Hook Store', rect: [38.5, 88, W, V, -.1, 6.7], at: [44, 91.4], tint: '#a8622a', cover: [[['shelf', 39, 92, 40, 97, 2.4], ''], [['shelf', 47.6, 90.4, 48.6, 95.4, 2.4], ''], [['crate', 41, 96.8, 42.8, 98, 1.2], '']] },
-  { id: 'yard-depot', name: 'Depot', rect: [22, 55, W, V, -4, 6.7], at: [29.5, 70], tint: '#a8482c', cover: [
+  { id: 'yard-stairs', name: 'Stair Hall', rect: [-11, 66, 11, 77, -.1, 6.7], at: [6, 70], tint: '#865a38', cover: [[['crate', 6.4, 73, 8.2, 74.2, 1.2], 's'], [['rack', -10.6, 68, -9.8, 70.2, 2.2], 'n']] },
+  { id: 'yard-store', name: 'Hook Store', rect: [38.5, 88, W, V, -.1, 6.7], at: [44, 91.4], tint: '#865a38', cover: [[['shelf', 39, 92, 40, 97, 2.4], ''], [['shelf', 47.6, 90.4, 48.6, 95.4, 2.4], ''], [['crate', 41, 96.8, 42.8, 98, 1.2], '']] },
+  { id: 'yard-depot', name: 'Depot', rect: [22, 55, W, V, -4, 6.7], at: [29.5, 70], tint: '#7a4636', cover: [
     [['train', 41.8, 64, 44.4, 76, 3], 'e'], [['stack', 24, 90, 26, 92, 2.4], 's'], [['crate', 28.4, 95, 30.2, 96.2, 1.2], 's'], [['crate', 46.6, 60, 48.4, 61.2, 1.2], 'n'], [['column', 28.6, 78, 29.4, 78.8, TOP - SLAB], ''], [['column', 28.6, 66, 29.4, 66.8, TOP - SLAB], ''], [['crate', 23, 84, 24.8, 85.2, 1.2, UP], 's']] },
   { id: 'yard-tunnel', name: 'Tunnel', rect: [-W, 0, W, V, -4, -.1], at: [1.6, 62], y: BASE, tint: '#3f5e4b', cover: [[['crate', 6.8, 61, 8.4, 62.2, 1.2, BASE], '']] },
-  { id: 'yard-gate', name: 'Gatehouse', rect: [-11, 0, 11, 22, -.1, 6.7], at: [0, 11], tint: '#7d6a2a', cover: [
+  { id: 'yard-gate', name: 'Gatehouse', rect: [-11, 0, 11, 22, -.1, 6.7], at: [0, 11], tint: '#746641', cover: [
     [['crate', -7, 5, -5.2, 6.2, 1.2], 'n'], [['crate', 4.6, 11, 6.4, 12.2, 1.2], 'n'], [['stack', -7.4, 12.6, -5.4, 14.6, 2.4], 'n'], [['barrier', 4, 17.4, 6.6, 17.9, 1.1], 'n'], [['desk', 0, 0, 0, 0, 0], '']] },
-  { id: 'yard-yard', name: 'Yard', rect: [-22, 22, 22, 66, -.1, 6.7], at: [0, 38], tint: '#2f7f80', cover: [
+  { id: 'yard-yard', name: 'Yard', rect: [-22, 22, 22, 66, -.1, 6.7], at: [0, 38], tint: '#416d6d', cover: [
     [['container', -14.4, 26.6, -12, 32.6, 2.7], 'e'], [['container', 8, 27.4, 14, 29.8, 2.7], 'n'], [['container', -17.6, 46, -11.6, 48.4, 2.7], 's'], [['container', 11, 50, 13.4, 56, 2.7], 'w'], [['container', -9.4, 55.4, -7, 61.4, 2.7], 'e'],
     [['crate', -5.4, 29, -3.6, 30.2, 1.2], 'n'], [['crate', 14.4, 36, 16.2, 37.2, 1.2], 'w'], [['barrier', -12, 38, -9.4, 38.5, 1.1], 'n'], [['crate', 5.4, 60, 7.2, 61.2, 1.2], 's'], [['stack', -18.8, 56, -16.8, 58, 2.4], 's'], [['crate', 7, 38.6, 8.8, 39.8, 1.2], 's'], [['barrier', 1.6, 55, 4.2, 55.5, 1.1], 's'], [['stack', 16.4, 60.4, 18.4, 62.4, 2.4], 's']] },
   { id: 'yard-lane', name: 'North Lane', rect: [-22, 66, -11, V, -.1, 6.7], at: [-16.5, 80], tint: '#3f5e4b', cover: [[['crate', -21, 74, -19.2, 75.2, 1.2], 'n'], [['stack', -15.4, 82, -13.4, 84, 2.4], 'n'], [['crate', -18.6, 91, -16.8, 92.2, 1.2], 's']] },
-  { id: 'yard-ware', name: 'Warehouse', rect: [-W, 33, -22, 77, -.1, 6.7], at: [-35.6, 54], tint: '#a8622a', cover: [
+  { id: 'yard-ware', name: 'Warehouse', rect: [-W, 33, -22, 77, -.1, 6.7], at: [-35.6, 54], tint: '#865a38', cover: [
     [['shelf', -42.4, 40.4, -41.2, 48.4, 2.4], 'e'], [['shelf', -37.6, 40.4, -36.4, 46, 2.4], 'w'], [['shelf', -32.8, 45, -31.6, 53, 2.4], 'w'], [['shelf', -42.4, 53.6, -41.2, 61.6, 2.4], 'e'], [['shelf', -37.6, 57, -36.4, 65, 2.4], 'e'], [['shelf', -32.8, 58.6, -31.6, 66.6, 2.4], 'w'],
     [['crate', -36, 50.4, -34.2, 51.6, 1.2], 's'], [['crate', -30, 70, -28.2, 71.2, 1.2], 's'], [['crate', -40.4, 70.4, -38.6, 71.6, 1.2], 's'], [['crate', -48.6, 54, -47, 55.8, 1.2, UP], 'n'], [['crate', -25, 57, -23.4, 58.8, 1.2, UP], 's'], [['crate', -38, 75, -36.2, 76.2, 1.2, UP], 'w'], [['crate', -34, 34, -32.2, 35.2, 1.2, UP], 'e']] },
-  { id: 'yard-sub', name: 'Substation', rect: [-W, 77, -22, V, -.1, 6.7], at: [-36, 88], tint: '#2f7f80', cover: [
+  { id: 'yard-sub', name: 'Substation', rect: [-W, 77, -22, V, -.1, 6.7], at: [-36, 88], tint: '#416d6d', cover: [
     [['tank', -47.6, 82, -44.6, 85, 3], 'e'], [['tank', -47.6, 88, -44.6, 91, 3], 'e'], [['rack', -40.4, 97.6, -31.6, 98.5, 2.2], ''], [['crate', -27, 94, -25.2, 95.2, 1.2], 's'], [['rack', -41, 84, -40.2, 88, 2.2], 'e']] },
-  { id: 'yard-apron', name: 'Loading Apron', rect: [-W, 0, -11, 33, -.1, 6.7], at: [-30, 16], tint: '#a8482c', cover: [
+  { id: 'yard-apron', name: 'Loading Apron', rect: [-W, 0, -11, 33, -.1, 6.7], at: [-30, 16], tint: '#7a4636', cover: [
     [['truck', -42, 9, -39.4, 16, 3], 'e'], [['container', -28.4, 5, -22.4, 7.4, 2.7], 'n'], [['container', -34, 19, -31.6, 25, 2.7], 'e'], [['crate', -20, 13, -18.2, 14.2, 1.2], 'w'], [['crate', -37.4, 27, -35.6, 28.2, 1.2], 's'], [['stack', -26, 27, -24, 29, 2.4], 's'], [['barrier', -27.6, 15, -25, 15.5, 1.1], 'n'], [['crate', -46.6, 23, -44.8, 24.2, 1.2], 's']] },
-  { id: 'yard-sidings', name: 'Sidings', rect: [11, 0, W, 55, -.1, 6.7], at: [36, 30], tint: '#7d6a2a', cover: [
+  { id: 'yard-sidings', name: 'Sidings', rect: [11, 0, W, 55, -.1, 6.7], at: [36, 30], tint: '#746641', cover: [
     [['train', 29.6, 8, 32.2, 20, 3], 'e'], [['train', 38.4, 24, 41, 36, 3], 'w'], [['stack', 17, 4, 19, 6, 2.4], 'n'], [['container', 20, 13, 26, 15.4, 2.7], 's'], [['crate', 45, 12, 46.8, 13.2, 1.2], 'n'], [['crate', 26, 31, 27.8, 32.2, 1.2], 'n'], [['stack', 45.8, 43, 47.8, 45, 2.4], 's'], [['crate', 35, 45, 36.8, 46.2, 1.2], 's']] },
 ];
 const ZONES = AREAS.map(({ cover, ...z }) => ({ y: 0, doors: [], crowd: 0, ...z, spots: cover.flatMap(([t, sides]) => [...sides].map(s => behind(t, s))) }));
@@ -83,10 +83,11 @@ const FEET = [22.4, 36.4, 50.4, 65.2];
 const THINGS = [...AREAS.flatMap(a => a.cover.map(([t]) => t)).filter(t => t[0] !== 'desk'), ...FEET.flatMap(v => [['column', -20.4, v, -20, v + .4, TOP - SLAB], ['column', 20, v, 20.4, v + .4, TOP - SLAB]]), ...[45, 56, 65].flatMap(v => [['column', -45.5, v, -45.1, v + .4, LOW], ['column', -26.4, v, -26, v + .4, LOW]]), ...[82, 90].map(v => ['column', 26, v, 26.4, v + .4, LOW]),
   ['column', -39.4, 31, -39, 31.4, TOP - SLAB], ['column', -31.4, 31, -31, 31.4, TOP - SLAB], ['column', -14.1, 68.4, -13.7, 68.8, TOP - SLAB], ['column', -14.1, 74.2, -13.7, 74.6, TOP - SLAB]];
 const SODIUM = [1, .74, .43];   // warm, but not so orange that every wall looks alike
+const FROST = [.80, .93, 1];   // mercury lamps
 const LAMPS = [
   [-5.5, 6, 5.6, 'bell', SODIUM, 187, 13], [5.5, 14, 5.6, 'bell', SODIUM, 187, 13], [1, -2.2, 3.6, 'tube', PALE, 34, 8], [7, -2.2, 3.6, 'tube', DIMMED(), 34, 8],
   [-39, 43, 5.8, 'bell', SODIUM, 245, 15], [-34.6, 56, 5.8, 'bell', SODIUM, 274, 16], [-39, 68, 5.8, 'bell', SODIUM, 245, 15], [-29, 41, 5.8, 'bell', PALE, 202, 14], [-29, 67, 5.8, 'bell', PALE, 202, 14], [-47.4, 55, 5.9, 'tube', PALE, 60, 9], [-24, 60, 5.9, 'tube', PALE, 70, 10], [-47.4, 38, 5.9, 'tube', PALE, 70, 10], [-24, 47, 5.9, 'tube', PALE, 70, 10], [-36, 35.2, 5.9, 'tube', PALE, 70, 10], [24.2, 88, 5.9, 'tube', PALE, 60, 9], [-35, 74.8, 5.9, 'tube', WARM, 60, 9],
-  [-37, 88, 5.8, 'bell', COLD, 245, 15], [-26, 86, 5.8, 'bell', PALE, 187, 13], [-45, 95, 5.8, 'bell', COLD, 187, 13],
+  [-37, 88, 5.8, 'bell', FROST, 245, 15], [-26, 86, 5.8, 'bell', PALE, 187, 13], [-45, 95, 5.8, 'bell', FROST, 187, 13],
   [29, 61, 5.8, 'bell', SODIUM, 216, 14], [43, 60, 5.8, 'bell', SODIUM, 216, 14], [30.6, 82, 5.8, 'bell', SODIUM, 230, 15], [45.6, 80, 5.8, 'bell', PALE, 202, 14], [32, 94, 5.8, 'bell', SODIUM, 202, 14], [44, 94, 5.6, 'bell', SODIUM, 166, 11],
   [4, 69, 5.8, 'bell', SODIUM, 137, 11], [4, 70.6, 9.4, 'tube', PALE, 64, 10], [-5, 70, 9.4, 'tube', PALE, 64, 10],
   [-20, 80.8, -.55, 'tube', PALE, 34, 9], [-6, 80.8, -.55, 'tube', COLD, 32, 9], [1.6, 70, -.55, 'tube', PALE, 34, 9], [1.6, 56, -.55, 'tube', PALE, 34, 9], [14, 52.2, -.55, 'tube', COLD, 34, 9], [6, 62.7, -.55, 'cage', WARM, 16, 6],
