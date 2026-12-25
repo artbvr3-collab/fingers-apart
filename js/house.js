@@ -13,6 +13,7 @@ const LOOK = {
   depot: { foot: [hex('#6b7a4a'), hex('#8a6a2c'), hex('#4f6470')], footM: 8, wall: hex('#83807a'), wallM: 5, trim: C.sun, edge: iron, floor: hex('#807a70'), floorM: 6, roof: hex('#6e6a64'), roofM: 11, beam: hex('#7a3f22'), door: hex('#b98316'), cover: hex('#8b8780'), coverM: 5 },
 };
 export const doorColour = place => LOOK[place].door, floorOf = place => LOOK[place].floorM;
+const CHEST = hex('#2f5650'), INNER = hex('#1c2325');
 const PAINTS = [rust, hex('#2f5d62'), hex('#a8782a'), hex('#5b6b46'), hex('#7f8a8c')];
 /* a number between 0 and 1 that belongs to a place, so that a crate keeps its colour */
 export const luck = (b, k = 0) => { const v = Math.sin(b.x0 * 12.9 + b.z0 * 78.2 + k * 37.7) * 43758.5; return v - Math.floor(v); };
@@ -25,6 +26,8 @@ export function pipe(o, a, b, r, col, m = 8, sides = 8) {
 /* a plate in front of the four sides of a box, from height a to b */
 export const belt = (o, b, y0, y1, col, m = 0, out = .02) => box(o, b.x0 - out, y0, b.z0 - out, b.x1 + out, y1, b.z1 + out, col, m);
 export const DRAW = {
+  /* a crate to open; its lid is drawn by the scene, because it moves */
+  chest(o, b) { const { x0, x1, z0, z1, y1 } = b, h = y1 - .12, long = x1 - x0 > z1 - z0; box(o, x0, 0, z0, x1, h, z1, CHEST, 8, INNER); for (const s of [.2, .8]) { const q = (long ? x0 + (x1 - x0) * s : z0 + (z1 - z0) * s); long ? box(o, q - .05, 0, z0 - .012, q + .05, h - .01, z1 + .012, INNER, 8) : box(o, x0 - .012, 0, q - .05, x1 + .012, h - .01, q + .05, INNER, 8); } },
   crate(o, b) { const c = PAINTS[Math.floor(luck(b) * 5)], w = b.x1 - b.x0, d = b.z1 - b.z0, n = Math.max(1, Math.round(Math.max(w, d) / 1)), long = w > d; for (let i = 0; i < n; i++) { const x0 = long ? b.x0 + w * i / n : b.x0, x1 = long ? b.x0 + w * (i + 1) / n : b.x1, z0 = long ? b.z0 : b.z0 + d * i / n, z1 = long ? b.z1 : b.z0 + d * (i + 1) / n, q = { x0: x0 + .015, x1: x1 - .015, z0: z0 + .015, z1: z1 - .015 }, wood = luck(b, i) < .4; box(o, q.x0, .08, q.z0, q.x1, b.y1 - LID, q.z1, wood ? hex('#a87b4a') : c, wood ? 15 : 8); for (const y of [.08, b.y1 - .14]) belt(o, q, y, y + .14, wood ? hex('#8a623a') : iron, wood ? 15 : 8, .012); } box(o, b.x0 + .06, 0, b.z0 + .06, b.x1 - .06, .1, b.z1 - .06, dark); },
   stack(o, b) { const h = b.y1, c = PAINTS[Math.floor(luck(b) * 5)]; for (let i = 0; i < 2; i++) { const s = i * .05, q = { x0: b.x0 + s, x1: b.x1 - s, z0: b.z0 + s, z1: b.z1 - s }; box(o, q.x0, h * i / 2 + .02, q.z0, q.x1, h * (i + 1) / 2 - LID, q.z1, i ? c : PAINTS[Math.floor(luck(b, 3) * 5)], 8); belt(o, q, h * i / 2 + .02, h * i / 2 + .12, iron, 8); belt(o, q, h * (i + 1) / 2 - .1, h * (i + 1) / 2, iron, 8); } },
   container(o, b) { const c = PAINTS[Math.floor(luck(b) * 5)], h = b.y1; box(o, b.x0 + .04, .1, b.z0 + .04, b.x1 - .04, h - .06, b.z1 - .04, c, 11); for (const y of [[0, .16], [h - .16, h]]) belt(o, b, ...y, c.map(v => v * .6), 8, 0); for (const x of [b.x0, b.x1 - .16]) for (const z of [b.z0, b.z1 - .16]) box(o, x, 0, z, x + .16, h, z + .16, c.map(v => v * .6), 8); },

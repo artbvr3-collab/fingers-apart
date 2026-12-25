@@ -27,7 +27,9 @@ export class Heal {
   get still() { return this.open || this.calm > 0; }
   get part() { return this.use ? this.use.t / ITEMS[this.use.i].time : 0; }
   full(i) { return ITEMS[i].charge ? this.P.shield + this.charge >= SHIELD : this.P.hp >= HEALTH; }
-  add(i) { if (this.stock[i] >= ITEMS[i].max) return false; this.stock[i]++; if (ITEMS[i].nade) { if (!this.stock[this.nade]) this.nade = i; } else if (!this.stock[this.last] || this.stock.every((n, j) => j === i || !n)) this.last = i; return true; }
+  add(i) { if (this.stock[i] >= ITEMS[i].max) return false; this.stock[i]++; this.came(i); return true; }
+  /* one more of these is there: does a button now mean them? */
+  came(i) { if (!ITEMS[i]) return; if (ITEMS[i].nade) { if (!this.stock[this.nade]) this.nade = i; } else if (!this.stock[this.last] || this.stock.every((n, j) => j === i || !n)) this.last = i; }
   save() { return { stock: [...this.stock], last: this.last, nade: this.nade }; }
   restore({ stock, last, nade }) { this.stop(); this.charge = 0; this.stock = [...stock]; this.last = last; this.nade = nade ?? this.nade; }
   /* after a pause nothing is held any more, and that must not choose or throw anything */

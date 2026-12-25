@@ -41,4 +41,4 @@ export const MADE = {
 export const HANG = new Set(['pipes', 'scanner']);
 
 /* the mean colour of a thing, for the light it gives back when it is traced */
-export const BODY = { roof: [.13, .12, .11], step: [.12, .13, .14], container: [.30, .10, .06], crate: [.24, .17, .10], stack: [.18, .15, .11], shelf: [.20, .14, .09], truck: [.24, .13, .05], partition: [.40, .42, .40], console: [.30, .33, .33], rack: [.03, .035, .04], furnace: [.15, .07, .05], smelter: [.13, .06, .045], boiler: [.20, .07, .04], barrier: [.30, .28, .26], ingots: [.20, .17, .14], bar: [.05, .05, .05], under: [.22, .25, .27] }, METAL = [.10, .12, .12];
+export const BODY = { chest: [.10, .16, .15], roof: [.13, .12, .11], step: [.12, .13, .14], container: [.30, .10, .06], crate: [.24, .17, .10], stack: [.18, .15, .11], shelf: [.20, .14, .09], truck: [.24, .13, .05], partition: [.40, .42, .40], console: [.30, .33, .33], rack: [.03, .035, .04], furnace: [.15, .07, .05], smelter: [.13, .06, .045], boiler: [.20, .07, .04], barrier: [.30, .28, .26], ingots: [.20, .17, .14], bar: [.05, .05, .05], under: [.22, .25, .27] }, METAL = [.10, .12, .12];

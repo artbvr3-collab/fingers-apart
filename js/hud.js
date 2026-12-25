@@ -6,6 +6,8 @@ import { spreadOf, loadOf } from './core/player.js';
 import { recoilOf } from './core/recoil.js';
 import { makeReticle, drawReticle, conePixels } from './reticle.js';
 import { MAX } from './core/difficulty.js';
+import { STUFF, SLOTS, LASTS, FEEDS, PIERCE } from './core/pack.js';
+import { label } from './modes/field.js';
 import { dec } from './ui.js';
 const SLIP = { far: 'Too far for the hook', near: 'Too close for the hook', slips: 'The hook slips off here', empty: 'The hook is still charging' };
 const $ = q => document.querySelector(q);
@@ -20,11 +22,13 @@ export class Hud {
     if (e.name === 'verdict') this.say(VERDICT[e.kind], e.kind === 'ok' ? 'ok' : 'bad', e.kind === 'ok' ? .55 : .9);
     if (e.name === 'warn' && WARN[e.kind] && mode.diff.level < 4) this.say(WARN[e.kind], 'info', 1.6);
     if (e.name === 'shot' && e.dud) this.say(e.weapon ? 'Yellow needs the SMG' : 'Striped needs the pistol', 'bad', .7);
-    if (e.name === 'empty') this.say('Empty: reload', 'bad', .8); if (e.name === 'loaded' && e.quick && (mode.kit || mode.id === 'rooms')) this.say('Quick reload', 'ok', .45);
+    if (e.name === 'empty') { const none = mode.pack && !mode.pack.left(mode.eng.player.weapon); this.say(none ? `No ${STUFF[FEEDS[mode.eng.player.weapon]].name.toLowerCase()} left` : 'Empty: reload', 'bad', .8); } if (e.name === 'loaded' && e.quick && (mode.kit || mode.id === 'rooms')) this.say('Quick reload', 'ok', .45);
     if (e.name === 'ball' && e.kind !== 'set' && mode.diff.level < 4 && (e.shoulder || e.kind === 'corner' || e.swap)) this.say(e.shoulder ? 'Stay behind the pillar, switch shoulders' : e.kind === 'corner' ? 'Stay behind the pillar' : e.kind === 'near' ? 'Yellow: SMG' : 'Striped: pistol', 'info', 1.1);
     if (e.name === 'shot' && e.hit && !e.dud) { this.mark = e.head ? 1.4 : 1; this.big = 0; this.skull = !!e.head; } if (e.name === 'zap') { this.mark = 1.3; this.big = 0; this.skull = false; } if (e.name === 'blast' && e.hits) { this.mark = 1.4; this.big = 0; this.skull = false; } if (e.name === 'kill' && !e.theirs) { this.mark = 1.7; this.big = 1; } if (e.name === 'lost') this.say(e.why === 'spotted' ? 'Spotted: you left the cover' : 'Got away', 'bad', e.why ? .9 : .4);
     if (e.name === 'stung') { this.mark = 1.4; this.big = 0; this.skull = false; } if (e.name === 'kill' && mode.versus && !e.theirs) this.say(e.head ? 'Down, a head shot' : 'Down', 'ok', 1.2); if (e.name === 'matchEnd') this.say(e.won ? 'You win' : 'You lose', e.won ? 'ok' : 'bad', 2);
-    if (e.name === 'pickup') this.say(`${ITEMS[e.item].name} +1`, 'ok', .8); if (e.name === 'healNo') this.say(e.why === 'full' ? ITEMS[e.item].charge ? 'Shield is full' : 'Health is full' : `No ${ITEMS[e.item].name.toLowerCase()} left`, 'bad', .8); if (e.name === 'healStop') this.say('Stopped, nothing used', 'bad', .8); if (e.name === 'crack') this.say(e.own ? 'Your shield is gone' : 'Shield broken', e.own ? 'bad' : 'info', .6);
+    if (e.name === 'pickup') this.say(gain({ n: 1, ...e }), 'ok', .8);
+    if (e.name === 'chest') this.say(`${e.got.map(gain).join(', ') || 'Nothing fits'}${e.left ? '. The backpack is full' : ''}`, e.got.length ? 'ok' : 'bad', 2.2); if (e.name === 'packFull') this.say('The backpack is full', 'bad', 1); if (e.name === 'loadNo') this.say(e.why === 'none' ? 'No special load' : e.why === 'in' ? `${STUFF[e.item].name} is in already` : 'Reload puts these in', 'bad', .9);
+    if (e.name === 'healNo') this.say(e.why === 'full' ? ITEMS[e.item].charge ? 'Shield is full' : 'Health is full' : `No ${ITEMS[e.item].name.toLowerCase()} left`, 'bad', .8); if (e.name === 'healStop') this.say('Stopped, nothing used', 'bad', .8); if (e.name === 'crack') this.say(e.own ? 'Your shield is gone' : 'Shield broken', e.own ? 'bad' : 'info', .6);
     if (e.name === 'hookNo') this.say(SLIP[e.why], 'bad', .8); if (e.name === 'open') this.say(e.area ? `${e.area}: clear` : 'Room clear', 'ok', e.area ? 1.3 : .9); if (e.name === 'gate') this.say('All clear. The far gate is open, somebody is coming in', 'info', 3);
     if (e.name === 'hurt') { this.pain = mode.id === 'rooms' ? Math.max(this.pain, Math.min(1, .4 + e.n / 30)) : 1; if (mode.id === 'rooms') { this.from = e.from; this.side = 1; this.set('#from', 'head', !!e.head); } } if (e.name === 'down') this.say(mode.versus ? 'They got you' : mode.id === 'rooms' ? mode.way !== undefined ? 'Knocked down. Back a little' : 'Knocked down. Same room again' : 'Knocked down, get up', 'bad', 1.5);
   }
@@ -37,6 +41,15 @@ export class Hud {
     if (H.use) { this.set('#use span', 'text', ITEMS[H.use.i].name); this.set('#use u', 'scale', H.part.toFixed(3)); }
     if (H.open && this.wheel?.n !== H.n) this.wheel = wheel($('#wheel'), H.n);
     if (H.open) this.wheel.parts.forEach((p, i) => { p.g.classList.toggle('on', H.pick === i); p.g.classList.toggle('none', !H.stock[i]); p.n.textContent = i === HOOK ? `${percent(H.hook)}%` : `× ${H.stock[i]}`; });
+  }
+  /* the big levels: what is in the backpack for this gun, the special load in it, what the hands could reach, and the pack itself */
+  field(m, P, input) {
+    const { pack, bag } = m, on = !!pack; this.set('#ammo i', 'hidden', !on); this.set('#hot', 'hidden', !on); this.set('#reach', 'hidden', !on || !m.target || !!bag || m.t < 0); this.set('#bag', 'hidden', !bag); if (!on) return;
+    const hot = pack.hot[P.weapon], next = hot?.k ?? pack.next; this.set('#ammo i', 'text', P.nade || P.hook ? '' : ` / ${pack.left(P.weapon)}`); this.set('#ammo i', 'none', !pack.left(P.weapon)); this.set('#hot', 'on', !!hot); this.set('#hot', 'none', next === null); this.set('#hot kbd', 'text', this.key('rounds', input)); this.set('#hot span', 'text', next === null ? 'No special load' : STUFF[next].name); this.set('#hot b', 'text', hot ? `${hot.n}` : next === null ? '' : `× ${pack.count(next)}`);
+    if (m.target) { this.set('#reach kbd', 'text', this.key('reload', input)); this.set('#reach span', 'text', `Hold: ${label(m.target).toLowerCase()}`); this.set('#reach u', 'scale', (m.part || 0).toFixed(3)); this.set('#reach', 'busy', m.part !== null); }
+    if (!bag) { this.bagKey = null; return; } const { stacks } = pack, i = Math.min(bag.i, Math.max(0, stacks.length - 1)), key = JSON.stringify([stacks, i]); if (key === this.bagKey) return; this.bagKey = key; const cells = $('#bag ol'); while (cells.children.length < SLOTS) { const li = document.createElement('li'); li.append(document.createElement('span'), document.createElement('b')); cells.append(li); }
+    [...cells.children].forEach((li, k) => { const q = stacks[k]; li.className = `${k === i && q ? 'on' : ''}${q ? q.k >= PIERCE ? ' special' : q.k > HOOK ? ' rounds' : '' : ' free'}`; li.children[0].textContent = q ? STUFF[q.k].short : ''; li.children[1].textContent = q ? `${q.n}` : ''; });
+    const q = stacks[i]; this.set('#bag h2 b', 'text', `${stacks.length} of ${SLOTS}`); this.set('#bag p.what', 'text', q ? `${STUFF[q.k].name}. ${STUFF[q.k].text}${q.k >= PIERCE ? `, ${LASTS[P.weapon]} shots of the ${P.arms[P.weapon].name}` : ''}` : 'Nothing in it'); this.set('#bag p.keys', 'text', `${this.key('jump', input)} Use   ${this.key('reload', input)} Put down   ${this.key('pack', input)} Close`);
   }
   /* the hook in the hand: its charge, and what the buttons do now */
   snap(own, n, input) {
@@ -52,7 +65,7 @@ export class Hud {
     const c = m.t >= 0 ? m.command : null; this.set('#call', 'hidden', !c || c.left === null); if (c && c.left !== null) { this.note = 0; this.set('#call b', 'text', CALL_NAME[c.action]); this.set('#call kbd', 'hidden', m.diff.level >= 3); this.set('#call kbd', 'text', this.key(c.action, input)); this.set('#call u', 'scale', Math.max(0, c.left).toFixed(3)); }
     this.note -= dt; if (this.note <= 0) $('#note').className = '';
     const goal = count ? free || wait > 0 ? '' : m.intro || (eng.level?.plan ? `${eng.level.plan.goal}; the arrow points to the nearest one that is not clear. Same health and shield for everyone, nothing comes back by itself` : GOAL[m.id]) : ''; const key = `${count}|${goal}`; if (this.seen.get('hint') !== key) { this.seen.set('hint', key); const b = document.createElement('b'); b.textContent = count; $('#hint').replaceChildren(...(count ? [b, goal] : [])); }
-    this.heal(m.heal, input, P.nade, P.hook); this.set('#health', 'hidden', !m.armed); this.set('#health u', 'scale', (Math.max(0, P.down > 0 ? 0 : P.hp) / 100).toFixed(2)); this.set('#health', 'low', P.hp < 35); this.set('#health b', 'text', P.down > 0 ? 0 : Math.ceil(P.hp));
+    this.field(m, P, input); this.heal(m.heal, input, P.nade, P.hook); this.set('#health', 'hidden', !m.armed); this.set('#health u', 'scale', (Math.max(0, P.down > 0 ? 0 : P.hp) / 100).toFixed(2)); this.set('#health', 'low', P.hp < 35); this.set('#health b', 'text', P.down > 0 ? 0 : Math.ceil(P.hp));
     const H = m.heal, held = P.down > 0 ? 0 : P.shield; this.set('#shield', 'hidden', !H); if (H) { this.set('#shield u', 'scale', (held / SHIELD).toFixed(3)); this.set('#shield s', 'scale', Math.min(1, (held + H.charge) / SHIELD).toFixed(3)); this.set('#shield b', 'text', Math.ceil(held)); this.set('#shield', 'none', !held && !H.charge); }
     this.set('#ammo b', 'text', P.nade ? `${m.heal.stock[P.nade.i]}` : P.hook ? `${percent(m.heal.hook)}%` : P.bare ? 'Put away' : P.reload > 0 ? 'Reloading' : `${P.ammo[P.weapon]}`); this.set('#ammo', 'low', !P.nade && !P.bare && !P.reload && P.ammo[P.weapon] <= P.arms[P.weapon].mag * .34); this.set('#ammo span', 'text', P.nade ? ITEMS[P.nade.i].name : P.hook ? ITEMS[HOOK].name : P.arms[P.weapon].name); this.pain = Math.max(0, this.pain - dt * 2.5); this.set('#pain', 'opacity', (this.pain * (m.id === 'rooms' ? .35 : .7)).toFixed(2));
     /* the way: an arrow, the name of the area, how far it is and whether it is on another floor */
@@ -61,6 +74,7 @@ export class Hud {
     this.side = Math.max(0, this.side - dt * 1.1); this.set('#from', 'opacity', Math.min(1, this.side * 2).toFixed(2)); if (this.side > 0) this.set('#from', 'turn', Math.round((Math.atan2(this.from.x - P.p.x, P.p.z - this.from.z) - P.yaw) * 180 / Math.PI));
   }
 }
+const gain = ({ item, n }) => `${STUFF[item].name} +${n}`;
 const percent = hook => Math.floor((hook?.charge ?? 1) * 100 + .001);
 /* parts of a ring, one for each of the first `n` ITEMS, where heal.js puts them */
 function wheel(el, n) {

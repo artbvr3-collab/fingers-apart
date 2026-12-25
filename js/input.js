@@ -6,10 +6,10 @@ import { store } from './store.js';
 
 const REPEAT_FIRST = .38, REPEAT = .11;
 export class Input {
-  constructor() { this.buttons = new Buttons(); this.index = null; this.raw = null; this.profile = null; this.held = {}; this.pressed = []; this.nav = []; this.sticks = { lx: 0, ly: 0, rx: 0, ry: 0 }; this.navHeld = {}; this.navTime = {}; this.standard = false; }
+  constructor() { this.buttons = new Buttons(); this.index = null; this.raw = null; this.profile = null; this.held = {}; this.pressed = []; this.nav = []; this.arrows = []; this.sticks = { lx: 0, ly: 0, rx: 0, ry: 0 }; this.navHeld = {}; this.navTime = {}; this.standard = false; }
   list() { try { return [...navigator.getGamepads()].filter(p => p && p.connected !== false && (p.buttons.length > 3 || p.axes.length > 1)).map(standardPad); } catch { return []; } }
   poll(dt) {
-    const pads = this.list(); this.nav = []; this.pressed = []; this.touched = false;
+    const pads = this.list(); this.nav = []; this.arrows = []; this.pressed = []; this.touched = false;
     const busy = pads.find(p => p.index !== this.index && p.buttons.some(b => b.pressed)); let pad = pads.find(p => p.index === this.index);
     if (!pad || (busy && !pad.buttons.some(b => b.pressed))) pad = busy || pad || pads[0];
     if (!pad) { this.raw = null; this.index = null; this.profile = null; this.buttons.held = {}; this.held = {}; this.sticks = { lx: 0, ly: 0, rx: 0, ry: 0 }; this.navHeld = {}; return; }
@@ -23,6 +23,8 @@ export class Input {
       if (v && !this.navHeld[k]) { this.nav.push(k); this.navTime[k] = REPEAT_FIRST; } else if (v && 'updownleftright'.includes(k) && (this.navTime[k] -= dt) <= 0) { this.nav.push(k); this.navTime[k] = REPEAT; }
     }
     this.navHeld = now;
+    /* the same for the backpack, where the left stick goes on moving the legs: the D-pad, and Reload drops something */
+    const arrow = { up: b(12), down: b(13), left: b(14), right: b(15) }; this.arrows = this.nav.filter(k => k in arrow ? !st || arrow[k] : k === 'ok' || k === 'back'); if (this.pressed.includes('reload')) this.arrows.push('drop');
   }
   reload() { this.profile = this.id === undefined ? null : store.profile(this.id); }
   rumble(strong, ms, weak = strong * .6) { try { this.raw?.vibrationActuator?.playEffect?.('dual-rumble', { duration: ms, strongMagnitude: strong, weakMagnitude: weak })?.catch?.(() => {}); } catch { /* not every pad can */ } }

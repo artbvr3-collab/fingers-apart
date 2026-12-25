@@ -72,7 +72,7 @@ export class Fight extends Mode {
   alarm() { const P = this.eng.player; for (const f of this.eng.foes) if (f.dead <= 0) f.hear(P.p, false, true); }
   /* hits: how many pellets of one shot; again: somebody else was hit by the same shot already */
   hitEnemy(damage, weapon, far, head, hits = 1, again = false) {
-    const { eng } = this, e = eng.enemy; if (this.t < 0 || this.over || e.dead > 0) return; if (!again) { this.fired++; this.landed++; } this.alarm(); if (head) this.heads++; if (wound(e, damageOf(weapon, head, far) * hits).broke) eng.emit('crack', { at: { ...e.p } }); if (e.hp <= 0) this.fell(e, head);
+    const { eng } = this, e = eng.enemy; if (this.t < 0 || this.over || e.dead > 0) return; if (!again) { this.fired++; this.landed++; } this.alarm(); if (head) this.heads++; if (wound(e, damageOf(weapon, head, far) * hits, eng.player.sort).broke) eng.emit('crack', { at: { ...e.p } }); if (e.hp <= 0) this.fell(e, head);
   }
   /* the baton has met somebody. No shot: hits and misses stay what they were, and only he knows of it */
   clubbed(e, dir) {

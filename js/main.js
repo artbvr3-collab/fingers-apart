@@ -19,6 +19,7 @@ import { PLACES } from './core/plans.js';
 import { Free } from './modes/free.js';
 import { Versus } from './modes/versus.js';
 import { Proving } from './modes/proving.js';
+import { Field } from './modes/field.js';
 import { Together, kept } from './together.js';
 import { Console } from './console.js';
 import { DEEDS } from './core/commands.js';
@@ -51,7 +52,7 @@ const app = {
     this.part();
     if (!this.input.raw) { ui.check(); return; } const { range, trial } = id === 'rooms' && siteOf(place) || {}; if (range || trial) this.place = place; else { if (place) this.pick = place; if (id === 'rooms') { if (!this.offers(this.pick)) this.pick = SITES[0].id; const other = PLACES.filter(p => p.id !== this.place); this.place = this.pick !== 'any' ? this.pick : other[Math.floor(Math.random() * other.length)].id; } }
     const runs = store.last('track', 6), counts = {}; for (const r of runs) for (const [a, v] of Object.entries(r.tax.acts)) counts[a] = (counts[a] || 0) + v.n;
-    this.eng = new Engine(this.settings); new (range ? Proving : id === 'rooms' && siteOf(this.place) ? Site : MODES[id])(this.eng, { level: id === 'rooms' ? this.settings.level : nextStart(store.levels[id] ?? (id === 'balls' ? store.levels.precise : ['turn', 'circuit', 'range'].includes(id) ? store.levels.balls : 0)), counts, place: this.place }); scene.reset(); this.go(); this.wait = 0;
+    this.eng = new Engine(this.settings); new (range ? Proving : id === 'rooms' && siteOf(this.place) ? siteOf(this.place).pack ? Field : Site : MODES[id])(this.eng, { level: id === 'rooms' ? this.settings.level : nextStart(store.levels[id] ?? (id === 'balls' ? store.levels.precise : ['turn', 'circuit', 'range'].includes(id) ? store.levels.balls : 0)), counts, place: this.place }); scene.reset(); this.go(); this.wait = 0;
   },
   /* the same once more */
   restart() { const { range, trial } = this.eng.level?.plan || {}; this.start(this.eng.mode.id, range || trial ? this.place : undefined); },
@@ -113,7 +114,7 @@ function frame(now) {
     else if (!scene.ready()) hud.say('Getting ready', 'info', .1);   // started right after the page was opened: the countdown waits for a moment
     else {
       const { eng } = app; if (input.pressed.includes('light') && eng.level?.zones && eng.player.down <= 0) { app.torch = !app.torch; play({ name: 'light', on: app.torch }); }
-      if (app.wait > 0) app.wait -= dt; else eng.frame(dt, { ...input.sticks, held: input.held, pressed: input.pressed.filter(a => a !== 'light') });
+      if (eng.mode.bag) for (const n of input.arrows) eng.mode.browse(n); if (app.wait > 0) app.wait -= dt; else eng.frame(dt, { ...input.sticks, held: input.held, pressed: input.pressed.filter(a => a !== 'light') });
       listen(eng.player.p, eng.player.yaw); app.mates?.tell(eng.events); for (const e of eng.events.splice(0)) { scene.event(e); hud.event(e, eng.mode); play(e); const r = app.settings.rumble && RUMBLE[e.name]?.(e); if (r) input.rumble(...r); }
       if (eng.mode.over) app.finish(); else { size(); scene.draw(eng, dt, { torch: app.torch }); steps.after(eng, scene).forEach(play); hud.draw(eng, dt, input, app.wait); show(app.pace.play(real * 1000)); }
     }

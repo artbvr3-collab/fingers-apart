@@ -44,13 +44,14 @@ const STAIRS = [[-42.5, -40.7, 'v', 33 - UP / .6, 1, 0], [40.7, 42.5, 'v', V - 3
 const RAILS = both([[-W + .15, 33, -42.5, 33, UP], [-40.7, 33, -33, 33, UP], [-33, 33, -33, 42, UP], [-33, 45, -33, 54.85, UP]], turnRect);
 const THINGS = [...AREAS.flatMap(a => a.cover.map(([t]) => t)), ...[36, 40, 47, 52].map(v => ['column', -33.4, v, -33, v + .4, LOW])];
 const LAMPS = [[-5.5, 6, 5.6, 'bell', WARM, 90, 11], [5.5, 14, 5.6, 'bell', PALE, 90, 11], [-26.5, 28, 5.6, 'bell', PALE, 100, 11], [-37, 28, 5.6, 'bell', WARM, 90, 11], [-27, 40, 5.6, 'bell', PALE, 100, 11], [-27, 50.4, 5.6, 'bell', WARM, 90, 11], [-39, 37, 2.9, 'tube', PALE, 24, 8], [-39, 46, 2.9, 'tube', PALE, 24, 8], [-39, 42, 6.2, 'tube', COLD, 30, 9], [0, -2.2, 2.95, 'tube', PALE, 14, 8]];
-const SHELVES = [[-9.4, 2, 0], [9.2, 12, 0], [-9.6, 9.6, 0], [-20, 30, 0], [11, 38, 0], [-1, 46.6, 0], [18.6, 34, 0], [-13, 48, 0], [-42.4, 9, 0], [-24, 20.4, 0], [-13, 3, 0], [-30, 3, 0], [42.2, 3, 0], [13, 18, 0], [42.4, 33, 0], [24, 41.6, 0], [32, 17, 0], [-24, 24.6, 0], [-42.6, 24, 0], [-42.4, 53, 0], [-23.6, 45, 0], [-42.4, 44, UP], [-34.6, 53, UP]];
+const TURNED = { n: 's', s: 'n', e: 'w', w: 'e' }, CHESTS = both([[10.4, 20.4, 0, 'w'], [-43.4, 36, 0, 'e'], [-43.4, 44, UP, 'e'], [-43.4, 19, 0, 'e'], [43.4, 40, 0, 'w'], [31, 13.1, 0, 'n'], [-13, 30.1, 0, 'n']], ([x, v, y, way]) => [-x, V - v, y, TURNED[way]]);
+const SHELVES = [[-9.4, 2, 0], [9.2, 12, 0], [-9.6, 9.6, 0], [-20, 30, 0], [11, 38, 0], [-1, 46.6, 0], [18.6, 34, 0], [-13, 48, 0], [-42.4, 9, 0], [-24, 20.4, 0], [-13, 3, 0], [-30, 3, 0], [42.2, 3, 0], [13, 18, 0], [42.4, 33, 0], [24, 41.6, 0], [32, 17, 0], [-24, 24.6, 0], [-42.6, 24, 0], [-42.4, 53, 0], [-23.6, 45, 0], [-42, 40, UP], [-34.6, 53, UP]];
 
 export const GREYFIELD = {
   id: 'greyfield', name: 'Grey Field', text: 'A plain test map: a big yard, a backpack, ammunition to look for', goal: '', trial: true, pack: true,
   zones: ZONES, holes: HOLES, links: both([['grey-yard', 'grey-field'], ['grey-yard', 'grey-tank'], ['grey-yard', 'grey-coach']], q => q.map(twinOf)).slice(1), optional: [], shut: 0, walls: WALLS,
   roofs: both([[-11, 0, 11, 22, TOP], [-W, 22, -22, 55, TOP], [-3.3, -4.4, 3.3, 0, 3.2]], turnRect), ground: [[-W, 0, W, V], [-3.3, -4.4, 3.3, 0], [-3.3, V, 3.3, V + 4.4]], dug: [], open: [], air: [-W, 0, W, V],
-  decks: both([[-W, 33, -33, 55]], turnRect), gaps: [], stairs: STAIRS, rails: RAILS, things: both(THINGS, turnBox), loose: [], shelves: SHELVES.flatMap(([x, v, y]) => [[x, v, y], [-x, V - v, y]]),
+  decks: both([[-W, 33, -33, 55]], turnRect), gaps: [], stairs: STAIRS, rails: RAILS, things: both(THINGS, turnBox), loose: [], chests: CHESTS, shelves: SHELVES.flatMap(([x, v, y]) => [[x, v, y], [-x, V - v, y]]),
   checkpoints: [[0, 1.6, 0], [-41, 1.8, 0], [41.6, 1.8, 0], [-42.4, 25, 0], [20, 24, 0], [-13, 24, 0]].flatMap(([x, v, y]) => [[x, v, y], [-x, V - v, y]]), start: { x: 0, y: 0, z: 2.8 }, yard: { x: 0, y: 0, z: -V - 2.8 }, floors: [0, UP],
   high: TOP, bounds: { x0: -W - .4, x1: W + .4, z0: -V - 4.8, z1: 4.8 }, loud: ['grey-yard', 'grey-field'], crew: { zone: 'grey-north', at: [-1, 1, 0], watch: { x: 0, y: 0, z: -80 } },
   lamps: both(LAMPS, ([x, v, ...more]) => [-x, V - v, ...more]), sky: both([[-29, 35, -25, 38], [2, 4, 5, 7]], turnRect), bars: { x: 1, z: 2 },

@@ -15,6 +15,8 @@
      walls: [line, from, to, bottom, top]; roofs: [x0, v0, x1, v1, y]; ground, dug: the ground and what is dug out of it, open: where that has no lid
      decks: floors above, [x0, v0, x1, v1, y (UP)]; gaps: holes in them; stairs: [across0, across1, axis, foot, direction it climbs, y at the foot]
      rails, panes: [x0, v0, x1, v1, y, (height)]; things: machines and cover, [kind, x0, v0, x1, v1, height, y of its floor]; loose: cover that is there in half of the runs
+     pack: a big level with a backpack and finite ammunition (modes/field.js); chests: crates to open there, [x, v, y, the side they open to: n, s, e, w];
+     air: [x0, v0, x1, v1] where places without a roof are lit too; without it only what is indoors gets light
      shelves: things to find lie here; checkpoints: after a knockdown, the nearest nobody can see; start, yard: where a run begins and ends
      floors: the heights of all floors, [BASE, 0, UP] if left out; sky: holes in the roof, bars: how far apart and how many fields the bars across them make; snowfall: where flakes fall in
      layered: floors lie over and under each other nearly everywhere: whoever steps off a crate looks for the floor beside it more carefully
@@ -27,6 +29,7 @@ import { CAMERA, SIZE } from './rooms.js';
 import { hang } from './site-light.js';
 
 export const UP = 3.4, BASE = -3.4, SLAB = .25, WAYS = 3, RAIL = 1.1;
+const CHEST = [1.1, .6, .62];                                    // a crate to open: long, deep, high
 const T = SIZE.wall / 2, RUN = .6, TREAD = .3;   // half a wall; slope of the stairs; depth of a step
 
 const box = (kind, x0, v0, x1, v1, y0, y1, more) => ({ x0: Math.min(x0, x1), x1: Math.max(x0, x1), z0: -Math.max(v0, v1), z1: -Math.min(v0, v1), y0, y1, kind, ...more });
@@ -70,6 +73,7 @@ export function site(plan, rand = null) {
   for (const [a, b, c, d, y = UP] of plan.decks) for (const r of plan.gaps.filter(g => (g[4] ?? UP) === y).reduce(minus, [[a, b, c, d]])) solid.push(box('deck', ...r, y - SLAB, y)); stairs(solid, ramps, plan.stairs);
   for (const [a, b, c, d, y] of plan.rails) solid.push(box('rail', a === c ? a - .04 : a, b === d ? b - .04 : b, a === c ? a + .04 : c, b === d ? b + .04 : d, y, y + RAIL, { thin: true }));
   for (const [a, b, c, d, y, h = 3] of plan.panes || []) glass(solid, a === c ? 'x' : 'v', a === c ? a : b, a === c ? b : a, a === c ? d : c, y, y + h);
+  const chests = (plan.chests || []).map(([x, v, y, way]) => { const [w, d] = way === 'n' || way === 's' ? CHEST : [CHEST[1], CHEST[0]], b = box('chest', x - w / 2, v - d / 2, x + w / 2, v + d / 2, y, y + CHEST[2]); solid.push(b); return { x, y, z: -v, way, box: b, holds: [], open: false, k: 0 }; });
   for (const t of plan.things) solid.push(thing(t)); for (const t of plan.loose) if (!rand || rand() < .5) solid.push({ ...thing(t), loose: true });
 
   /* gates: a shutter in the hole, `k` 1 is open */
@@ -79,7 +83,7 @@ export function site(plan, rand = null) {
   if (rand) { const pool = [...plan.optional]; for (let n = 0; n < plan.shut && pool.length;) { const g = gate(pool.splice(Math.floor(rand() * pool.length), 1)[0]); if (ways[g.from] <= WAYS || ways[g.to] <= WAYS) continue; ways[g.from]--; ways[g.to]--; g.open = false; g.k = 0; n++; } }
 
   const zones = plan.zones.map(z => ({ ...z, y: z.y || 0, at: { x: z.at[0], y: z.y || 0, z: -z.at[1] }, spots: z.spots.map(s => spotOf(z, s)), doors: holes.filter(h => h.from === z.id || h.to === z.id).map(h => { const [axis, at] = h.wall.split(' '); return axis === 'v' ? { x: (h.a + h.b) / 2, y: h.y, z: -at } : { x: +at, y: h.y, z: -(h.a + h.b) / 2 }; }).concat((z.doors || []).map(([x, v]) => ({ x, y: z.y, z: -v }))), clear: false }));
-  const { bounds } = plan, level = { place: plan.id, plan, base: BASE, bounds, solid, ramps, index: new Index(solid, bounds), shut: [], gates, holes, zones, loot: [], camera: { ...CAMERA, rise: true }, lamps: hang(plan.lamps), high: plan.high, dug, checkpoints: plan.checkpoints.map(([x, v, y]) => ({ x, y, z: -v })) };
+  const { bounds } = plan, level = { place: plan.id, plan, base: BASE, bounds, solid, ramps, index: new Index(solid, bounds), shut: [], gates, holes, zones, loot: [], chests, camera: { ...CAMERA, rise: true }, lamps: hang(plan.lamps), high: plan.high, dug, checkpoints: plan.checkpoints.map(([x, v, y]) => ({ x, y, z: -v })) };
   close(level); return level;
 }
 /* takes the gates as they stand now */

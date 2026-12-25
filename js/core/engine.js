@@ -36,7 +36,7 @@ export class Engine {
     P.yaw = wrap(y1 + this.shift); P.pitch = clamp(p1 + up, LOOK_DOWN, LOOK_UP); if (this.facing !== undefined) { P.yaw = P.body = this.facing; P.pitch = 0; this.facing = undefined; }
   }
   step(h, input) {
-    const P = this.player, alive = P.down <= 0, side = P.side, shot = P.step(h, input, this.emit); club(this);
+    const P = this.player, alive = P.down <= 0, side = P.side, shot = P.step(h, this.mode?.before?.(input) || input, this.emit); club(this);
     /* crossing to the other shoulder keeps the reticle on the point it was on, or the button would throw the aim off by itself */
     if (P.side !== side) { this.focus ||= Math.max(2, this.depth() - this.cam.far); this.shift -= (P.side - side) * (this.level ? this.level.camera.shoulder : OUT) * (P.reach?.side ?? 1) / this.focus; } else this.focus = 0;
     if (this.flock) for (const e of this.flock) e.step(h, this.mode.tune, this.player.p); else if (this.enemy && !this.foes) this.enemy.step(h, this.mode.tune, this.player.p);

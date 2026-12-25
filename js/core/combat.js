@@ -24,8 +24,10 @@ export const slotsOf = s => { const one = (v, or) => Number.isInteger(v) && GUNS
 export const HEALTH = 100, SHIELD = 70, SOAK = .425;
 /* far: metres to the target, only a gun with `fade` cares */
 export const damageOf = (weapon, head, far = 0) => { const { damage, head: more, fade: f } = GUNS[weapon]; return damage * (head ? more : 1) * (f ? 1 - (1 - f.least) * clamp((far - f.full) / (f.far - f.full), 0, 1) : 1); };
-/* The charge of the shield is spent one for one. What it covers costs that much less health, the rest of the bullet all of it. */
-export function wound(body, n) {
+/* The charge of the shield is spent one for one. What it covers costs that much less health, the rest of the bullet all of it.
+   sort 1, piercing: past the shield, all of it costs health; 2, shock: the charge is spent twice as fast (pack.js) */
+export function wound(body, n, sort = 0) {
+  if (sort === 1) { body.hp -= n; return { lost: n, broke: false }; } if (sort === 2) { const drain = Math.min(n * 2, body.shield), lost = drain / 2 * (1 - SOAK) + n - drain / 2; body.shield -= drain; body.hp -= lost; return { lost, broke: drain > 0 && body.shield <= 0 }; }
   const held = Math.min(n, body.shield), lost = held * (1 - SOAK) + n - held; body.shield -= held; body.hp -= lost;
   return { lost, broke: held > 0 && body.shield <= 0 };
 }

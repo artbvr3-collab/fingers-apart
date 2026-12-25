@@ -17,6 +17,8 @@ export const ACTIONS = [
   { id: 'light', name: 'Flashlight' },
   { id: 'heal', name: 'Heal, hold for all items', hold: true },
   { id: 'grenade', name: 'Grenade' },
+  { id: 'rounds', name: 'Special rounds' },
+  { id: 'pack', name: 'Backpack' },
   { id: 'pause', name: 'Pause' },
 ];
 export const ACTION_NAME = Object.fromEntries(ACTIONS.map(a => [a.id, a.short || a.name]));
@@ -26,7 +28,7 @@ const b = i => ({ k: 'b', i });
 /* the roll has no button of its own: a quick double press of crouch does it (player.js) */
 export const defaults = () => ({
   sticks: { lx: { i: 0, s: 1 }, ly: { i: 1, s: 1 }, rx: { i: 2, s: 1 }, ry: { i: 3, s: 1 } },
-  actions: { aim: b(6), fire: b(7), jump: b(0), slide: b(1), roll: null, reload: b(2), swap: b(3), melee: b(5), sprint: b(10), shoulder: b(11), light: b(15), heal: b(4), grenade: b(12), pause: b(9) },
+  actions: { aim: b(6), fire: b(7), jump: b(0), slide: b(1), roll: null, reload: b(2), swap: b(3), melee: b(5), sprint: b(10), shoulder: b(11), light: b(15), heal: b(4), grenade: b(12), rounds: b(14), pack: b(8), pause: b(9) },
 });
 
 const STANDARD = ['A', 'B', 'X', 'Y', 'LB', 'RB', 'LT', 'RT', 'View', 'Menu', 'L3', 'R3', 'D-pad up', 'D-pad down', 'D-pad left', 'D-pad right', 'Xbox'];

@@ -26,6 +26,8 @@ import { SKINS } from './skins.js';
 import { floor, cast, clear, support } from './core/world.js';
 import { WAVE, BLAST } from './modes/duel.js';
 import { clamp, ease, lerp, smooth } from './core/util.js';
+import { HOOK } from './core/heal.js';
+import { LIGHT as LIGHT_ROUNDS, HEAVY, SHELLS, PIERCE, SHOCK } from './core/pack.js';
 import { verticalFov } from './core/settings.js';
 
 const WARN = { burst: hex('#ff4a22'), low: hex('#ffb400'), high: hex('#0d3fd0'), bomb: hex('#e0208a') }, RING = 72, MANY = 130, SLICE = 2, IRON = hex('#2b2f33'), SHUT = hex('#a86a24');   // SLICE: milliseconds of a frame for the bounced light
@@ -198,6 +200,7 @@ export class Scene {
     }); this.lying(dt, night, marks);
     const T = performance.now() / 1000, c = Math.cos(T * 1.4), s = Math.sin(T * 1.4), block = (l, sx, sy, sz, y, tint, dy = 0) => items.push({ mesh: this.cap2, m: new Float32Array([c * sx, 0, s * sx, 0, 0, sy, 0, 0, -s * sz, 0, c * sz, 0, l.x, y + dy, l.z, 1]), size: [sx, sy, sz], tint });
     const level = eng.level, loot = level.loot || level.rooms.flatMap(r => r.loot); for (const l of loot) if (!l.taken) { const h = l.y || 0, y = h + .42 + Math.sin(T * 2 + l.x) * .05; items.push({ mesh: this.cap, a: [l.x, h + .03, l.z], b: [l.x, h + .031, l.z], r: [.34, .34], glow: [1.6, 1.25, .3, .5], alpha: .35, noShadow: true });   // the same things as on the wheel
+      if (l.item > HOOK) { this.rounds(block, l, y); continue; }
       if (l.item > 3) { this.thrown.put(items, l.item, [l.x, y, l.z], [c * .3, 1, s * .3], 2.5); continue; }
       if (l.item === 0) { block(l, .46, .32, .2, y, C.red); block(l, .2, .06, .22, y, C.white); block(l, .06, .2, .22, y, C.white); } else if (l.item === 1) { items.push({ mesh: this.cap, a: [l.x - c * .14, y - .1, l.z - s * .14], b: [l.x + c * .14, y + .1, l.z + s * .14], r: [.07, .07], tint: C.sun }, { mesh: this.cap, a: [l.x + c * .14, y + .1, l.z + s * .14], b: [l.x + c * .24, y + .17, l.z + s * .24], r: [.02, .012], tint: C.steel }); } else if (l.item === 3) { block(l, .26, .34, .22, y, C.aqua); block(l, .28, .06, .24, y, C.white, .06); block(l, .12, .06, .12, y, C.steel, .2); } else { items.push({ mesh: this.cap, a: [l.x - c * .1, y, l.z - s * .1], b: [l.x + c * .1, y, l.z + s * .1], r: [.14, .14], tint: C.white }); block(l, .05, .3, .3, y, C.red); } }
     if (level.zones) { this.gates(items, level); return; }
@@ -228,10 +231,13 @@ export class Scene {
     const u = Math.hypot(d[0], d[2]) || 1, x = [-d[2] / u, 0, d[0] / u], y = [-d[0] * d[1] / u, u, -d[2] * d[1] / u], put = (b, r0, r1, glow) => items.push({ mesh: this.cap, a: o.map((v, i) => v + d[i] * r0 * .6), b, r: [r0, r1], glow, noShadow: true }); put(o.map((v, i) => v + d[i] * .30 * k), .030 * k, .004, [3, 2.3, 1, 1]);
     for (let i = 0; i < 3; i++) { const a = (this.star || 0) + i * 2.1, c = Math.cos(a), s = Math.sin(a); put(o.map((v, j) => v + (x[j] * c + y[j] * s + d[j] * .7) * .15 * k), .013 * k, .002, [3, 1.8, .6, 1]); }
   }
+  /* ammunition on the floor: a box in the colour of its kind, the special loads shine a little */
+  rounds(block, l, y) { const [body, band] = ROUNDS[l.item]; block(l, .3, .2, .18, y, body); block(l, .31, .05, .19, y, band, .04); if (l.item === SHELLS) block(l, .08, .1, .08, y, C.sun, .14); }
   /* a site: shutters that roll up, and a strip over every opening: red, the area behind is not clear yet, green, it is */
   gates(items, level) {
     const put = (mesh, x, y, z, sx, sy, sz, more) => items.push({ mesh, m: new Float32Array([sx, 0, 0, 0, 0, sy, 0, 0, 0, 0, sz, 0, x, y, z, 1]), size: [sx, sy, sz], ...more });
     for (const g of level.gates) if (g.k < 1) { const { x0, x1, z0, z1, y0, y1 } = g.box, low = y0 + (y1 - y0) * smooth(0, 1, g.k), x = (x0 + x1) / 2, z = (z0 + z1) / 2; put(this.shutter, x, (low + y1) / 2, z, x1 - x0, y1 - low, z1 - z0, { tint: SHUT }); put(this.cap2, x, low + .08, z, x1 - x0 + .02, .16, z1 - z0 + .04, { tint: C.sun }); }
+    for (const c of level.chests) if (Math.hypot(c.x - this.eye.x, c.z - this.eye.z) < 45) lid(items, put, this.cap2, c);
     for (const s of this.strips) { if (Math.hypot(s.x - this.eye.x, s.z - this.eye.z) > 26) continue; const free = s.to === 'exit' ? level.gates.find(g => g.id === 'exit').open : level.zones.find(q => q.id === s.to).clear; put(this.cap2, s.x, s.y, s.z, s.axis === 'v' ? .9 : .06, .07, s.axis === 'v' ? .06 : .9, { glow: free ? [.1, 2.6, .7, 1] : [3, .07, .03, 1], noShadow: true }); }
   }
   target(items, E, e, m, P) {
@@ -247,6 +253,14 @@ export class Scene {
 /* where the other pellets of the friend went: only the first one is told over the line, the rest is a picture */
 function around([x, y, z], to, weapon) {
   const { pellets = 1, aimed } = GUNS[weapon], far = Math.hypot(to.x - x, to.y - y, to.z - z) * Math.tan(aimed), off = () => (Math.random() * 2 - 1) * far; return Array.from({ length: pellets - 1 }, () => ({ x: to.x + off(), y: to.y + off(), z: to.z + off() }));
+}
+const CHEST = hex('#3b6b63'), ROUNDS = { [LIGHT_ROUNDS]: [hex('#5b6b46'), C.sun], [HEAVY]: [hex('#6b4a2c'), C.white], [SHELLS]: [C.red, C.white], [PIERCE]: [hex('#2b2f33'), hex('#e8edf0')], [SHOCK]: [hex('#2b2f33'), C.aqua] };   // ammunition on the floor: the box and its band
+/* the lid of a crate: it turns round its back edge; the lamp on the front is lit as long as there is something in it */
+const WAY = { n: [0, -1], s: [0, 1], e: [1, 0], w: [-1, 0] };
+function lid(items, put, mesh, c) {
+  const [fx, fz] = WAY[c.way], { box: b } = c, long = fx ? b.z1 - b.z0 : b.x1 - b.x0, deep = fx ? b.x1 - b.x0 : b.z1 - b.z0, w = long + .04, d = deep + .04, t = .12, a = smooth(0, 1, c.k) * 1.9, s = Math.sin(a), k = Math.cos(a), F = [fx * k, s, fz * k], U = [-fx * s, k, -fz * s], W = [fz, 0, -fx], h = [c.x - fx * d / 2, b.y1 - t, c.z - fz * d / 2], m = h.map((v, i) => v + F[i] * d / 2 + U[i] * t / 2);
+  items.push({ mesh, m: new Float32Array([...W.map(v => v * w), 0, ...U.map(v => v * t), 0, ...F.map(v => v * d), 0, ...m, 1]), size: [w, t, d], tint: CHEST });
+  const on = !c.open || c.holds.length > 0; put(mesh, c.x + fx * (deep / 2 + .01), b.y1 - .22, c.z + fz * (deep / 2 + .01), fx ? .03 : .16, .06, fx ? .16 : .03, on ? { glow: [2.6, 1.7, .25, 1], noShadow: true } : { tint: [.05, .05, .05] });
 }
 const cubeOf = m => { const o = cube(); for (let i = 9; i < o.length; i += 10) o[i] = m; return o; };
 /* an expanding hoop that follows the slope of the floor */

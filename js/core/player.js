@@ -90,6 +90,7 @@ export class Player {
     this.bare = false; this.keep = -1; this.drawing = 0;          // the gun is on the back; seconds the swap button has been held since a swap began, −1: let go; until the gun can shoot again
     this.melee = null;                                            // a blow with the baton: { t, n: which one in a row, e: the hand, leap }, see melee.js
     this.weapon = 0; this.ammo = WEAPONS.map(w => w.mag); this.reload = 0; this.swap = 0; this.cool = 0; this.kick = 0; this.shots = 0; this.load = null;
+    this.pouch = null; this.fill = this.special = this.sort = 0;     // where the rounds come from (pack.js), null: they never run out; how many are in after this reload, the special load it brings; what kind the last shot was
     this.buf = { jump: 0, roll: 0, slide: 0, fire: 0, swap: 0, reload: 0, melee: 0 }; this.tap = { left: 0, speed: 0, sprint: false }; this.heard = []; this.from = this.rest = 0; this.flow = false;   // the last press of crouch; the speed before a double press; what was pressed, a double press as a roll; the pause after a roll; running on out of one
     this.move = null; this.stay = null; this.leapt = false; this.loose = null;                                             // the way over something low (vault.js); `back`: a gate has closed where it ends; leapt: Jump brought her into the air; loose: the edge she has let go, { hand, dir, left: seconds }
     this.soon = null; this.looked = this.kept = 0; this.wide = this.widens = this.widening = 0;                                                       // the edge she is about to catch, as caught() gives it; seconds until she looks again, and that it is kept without being seen; how far the camera is out for that, 0…1, and the seconds it stays there
@@ -279,8 +280,8 @@ export class Player {
     const gun = this.arms[this.weapon], back = gun.jolt ? Math.max(9, 4 / gun.every) : 9;   // a fast pistol is down again by the next shot
     this.punch.x = ease(this.punch.x, 0, back, h); this.punch.y = ease(this.punch.y, 0, back, h);
     if (this.climb) { const up = this.climb < 1e-4 ? this.climb : this.climb * (1 - Math.exp(-14 * h)); this.climb -= up; this.lift += up; }   // the rest of a kick that stays; engine.js adds `lift` to the look
-    const R = gun.rounds; if (R && this.reload) { if (buf.fire && this.reload > R.shut && this.ammo[this.weapon]) { this.reload = R.shut; this.cut = true; buf.fire = R.shut + .05; } if (!this.cut) this.ammo[this.weapon] = Math.max(this.ammo[this.weapon], gun.mag - (this.reload > R.shut ? Math.ceil((this.reload - R.shut) / R.each - 1e-9) : 0)); }   // round by round: what is in stays in, and the trigger breaks it off (`cut`): no more rounds, the gun is shut and fires
-    if (this.reload > 0 && (this.reload -= h) <= 0) { this.reload = 0; if (this.load) this.load.full = true; if (!gun.rounds) this.ammo[this.weapon] = gun.mag; this.reloads++; if (this.fast) this.quicks++; emit('loaded', { quick: this.fast, weapon: this.weapon }); }
+    const R = gun.rounds; if (R && this.reload) { if (buf.fire && this.reload > R.shut && this.ammo[this.weapon]) { this.reload = R.shut; this.cut = true; buf.fire = R.shut + .05; } if (!this.cut) this.bring(this.fill - (this.reload > R.shut ? Math.ceil((this.reload - R.shut) / R.each - 1e-9) : 0)); }   // round by round: what is in stays in, and the trigger breaks it off (`cut`): no more rounds, the gun is shut and fires
+    if (this.reload > 0 && (this.reload -= h) <= 0) { this.reload = 0; if (this.load) this.load.full = true; if (!gun.rounds) this.bring(this.fill); if (this.special && !(gun.rounds && this.cut)) this.pouch?.heat(this.weapon, this.special); this.reloads++; if (this.fast) this.quicks++; emit('loaded', { quick: this.fast, weapon: this.weapon }); }
     /* On the back: whatever needs the gun brings it back, a shot waits for it. The swap button alone does so too, without a change */
     this.drawing = Math.max(0, this.drawing - h); if (this.bare && !this.melee && !this.nade && !this.hook && !this.healing && !this.busy && !this.lock && (held.fire || buf.fire || held.aim || buf.swap || buf.reload)) { this.bare = false; this.drawing = F.unstow; this.keep = -1; buf.swap = 0; if (buf.fire) buf.fire = F.unstow + F.buffer; if (buf.reload) buf.reload = F.unstow + F.buffer; emit('unstow'); }
     /* a swap: pressed shortly the other gun comes up; as long as the button is held none does, and after `stow` the one it was goes on the back */
@@ -293,7 +294,7 @@ export class Player {
     if (!held.fire) this.clicked = false;
     const w = this.arms[this.weapon]; if (!(w.auto ? held.fire || buf.fire : buf.fire) || this.cool || this.reload || this.swap || this.unready || this.bare || this.drawing || this.melee || this.busy) return false;
     buf.fire = 0; if (!this.ammo[this.weapon]) { if (!this.strict) this.startReload(emit); else if (!this.clicked) { this.clicked = true; this.dry++; emit('empty'); } return false; }
-    this.ammo[this.weapon]--; this.cool = w.every; this.kick = 1; this.shots++;
+    this.ammo[this.weapon]--; this.sort = this.pouch ? this.pouch.spend(this.weapon) : 0; this.cool = w.every; this.kick = 1; this.shots++;
     return true;
   }
   /* The magazine is not all: a roll, a knockdown or the gun coming up may hold the first shot longer. They have an end, so the arc
@@ -304,7 +305,10 @@ export class Player {
   }
   /* after the bullet has left: it goes where the reticle was */
   recoil() { const w = this.arms[this.weapon], k = this.crouched ? .7 : 1; if (w.stay) { this.lift += w.kick * k * .78; this.climb += w.kick * k * .22; } else this.punch.y += w.kick * k; this.punch.x += w.side * k * Math.sin(this.shots * 2.4); this.heat = Math.min(1, this.heat + (w.heat || 0)); }
-  startReload(emit) { const w = this.arms[this.weapon], left = this.ammo[this.weapon]; if (this.strict && left >= w.mag) return; this.fast = left > 0; this.cut = false; const R = w.rounds; this.reload = R ? R.first + R.each * (w.mag - left - 1) + R.shut : w.reload * (this.fast ? QUICK : 1); this.load = { part: 0, since: 0, full: false }; emit('reload', { time: this.reload, weapon: this.weapon }); }
+  /* the magazine holds `n` now; what is new comes out of the pouch */
+  bring(n) { const had = this.ammo[this.weapon]; if (n <= had) return; this.pouch?.take(this.weapon, n - had); this.ammo[this.weapon] = n; }
+  /* `special`: a special load is put in as well, that takes a reload even when the magazine is full */
+  startReload(emit, special = 0) { const w = this.arms[this.weapon], left = this.ammo[this.weapon]; if (this.strict && left >= w.mag && !special) return; const fill = this.pouch ? Math.max(left, Math.min(w.mag, left + this.pouch.left(this.weapon))) : w.mag; if (fill <= left && !special) { emit('empty', { none: true }); return; } this.fill = fill; this.special = special; this.fast = left > 0; this.cut = false; const R = w.rounds; this.reload = R ? R.first + R.each * Math.max(0, fill - left - 1) + R.shut : w.reload * (this.fast ? QUICK : 1); this.load = { part: 0, since: 0, full: false }; emit('reload', { time: this.reload, weapon: this.weapon }); }
 }
 
 /* Over the shoulder (`side` 1 is the right one, −1 the left); closer when aiming. Never goes through a wall.
