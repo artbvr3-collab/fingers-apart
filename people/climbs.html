@@ -4,78 +4,251 @@
 <meta charset="utf-8">
 <base href="../">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Climb viewer</title>
+<title>Climb QA viewer</title>
 <link rel="icon" href="icon.png">
 <style>
-  * { box-sizing: border-box; } html, body { margin: 0; height: 100%; overflow: hidden; background: #0b1c2a; color: #eef4f6; font: 600 16px/1.35 system-ui, sans-serif; }
-  canvas { position: fixed; inset: 0; width: 100%; height: 100%; }
-  #time { position: fixed; top: 20px; left: 24px; padding: 10px 16px; border-radius: 10px; background: #0b1c2ae0; font-size: 28px; font-variant-numeric: tabular-nums; } #time small { display: block; font-size: 15px; opacity: .75; }
-  #marks { position: fixed; top: 20px; right: 24px; width: min(340px, 45vw); padding: 14px 16px; border-radius: 10px; background: #0b1c2ae0; } #marks p { margin: 0 0 10px; font-weight: 500; } #marks textarea { width: 100%; height: 110px; resize: none; font: 500 14px/1.4 ui-monospace, monospace; color: inherit; background: #ffffff12; border: 1px solid #ffffff40; border-radius: 6px; padding: 8px; }
-  #bar { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); width: min(1100px, 96vw); padding: 14px 18px; border-radius: 12px; background: #0b1c2ae0; } #line { width: 100%; margin: 0 0 12px; accent-color: #f2b632; height: 24px; display: block; }
-  #rows { display: flex; flex-wrap: wrap; gap: 10px 26px; justify-content: center; } #rows div { display: flex; flex-wrap: wrap; gap: 6px; }
-  button { font: inherit; color: inherit; padding: .45em .85em; border: 1px solid #ffffff40; border-radius: 7px; background: none; cursor: pointer; } button[aria-pressed=true], #weird { background: #f2b632; border-color: #f2b632; color: #0b1c2a; } button:focus-visible, input:focus-visible, textarea:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
-  @media (max-width: 800px) { html, body { font-size: 13px; } #marks { top: 90px; } }
+  * { box-sizing: border-box; } html, body { margin: 0; height: 100%; overflow: hidden; background: #0b1c2a; color: #eef4f6; font: 600 13px/1.35 system-ui, sans-serif; user-select: none; }
+  canvas { position: fixed; inset: 0; width: 100%; height: 100%; cursor: grab; touch-action: none; } canvas.drag { cursor: grabbing; }
+  #time { position: fixed; top: 14px; left: 16px; padding: 9px 14px; border-radius: 10px; background: #0b1c2ae0; font-size: 24px; font-variant-numeric: tabular-nums; min-width: 190px; }
+  #time small { display: block; font-size: 12px; opacity: .8; margin-top: 2px; }
+  #hit { margin-top: 6px; padding: 4px 8px; border-radius: 6px; font-size: 12px; font-weight: 600; background: #1c3a4a; color: #a7e8be; }
+  #hit.bad { background: #5a1d24; color: #ffb3ba; }
+  #marks { position: fixed; top: 14px; right: 16px; width: min(310px, 42vw); padding: 11px 13px; border-radius: 10px; background: #0b1c2ae0; }
+  #marks p { margin: 0 0 6px; font-weight: 500; opacity: .9; font-size: 12px; }
+  #marks textarea { width: 100%; height: 76px; resize: none; font: 500 12px/1.35 ui-monospace, monospace; color: inherit; background: #ffffff12; border: 1px solid #ffffff35; border-radius: 6px; padding: 6px; user-select: text; }
+  #bar { position: fixed; left: 50%; bottom: 14px; transform: translateX(-50%); width: min(1240px, 97vw); padding: 10px 14px; border-radius: 12px; background: #0b1c2ae0; }
+  #line { width: 100%; margin: 0 0 8px; accent-color: #f2b632; height: 22px; display: block; }
+  #rows { display: flex; flex-wrap: wrap; gap: 6px 14px; justify-content: center; }
+  #rows div { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+  #rows .lbl { font-size: 11px; opacity: .55; text-transform: uppercase; letter-spacing: .04em; margin-right: 2px; }
+  button { font: inherit; color: inherit; padding: .35em .68em; border: 1px solid #ffffff38; border-radius: 6px; background: none; cursor: pointer; font-size: 12px; }
+  button[aria-pressed=true], #weird { background: #f2b632; border-color: #f2b632; color: #0b1c2a; }
+  button.warn { border-color: #ff6b6b88; color: #ffb3ba; }
+  button:focus-visible, input:focus-visible, textarea:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+  @media (max-width: 800px) { #marks { display: none; } }
 </style>
 </head>
 <body>
 <canvas id="view" aria-label="One climbing move, again and again"></canvas>
-<div id="time"></div>
-<div id="marks"><p>Pause where she looks weird and press the yellow button. Then copy this into the chat.</p><textarea id="list" aria-label="Weird moments"></textarea><div style="display:flex;gap:8px;margin-top:8px"><button id="weird" type="button">Weird here</button><button id="copy" type="button">Copy</button></div></div>
+<div id="time"><div id="clock"></div><div id="hit">OK</div></div>
+<div id="marks">
+  <p>Drag: orbit · Scroll: zoom · Right-drag/Shift: pan · Space: play · Arrows: frame · R: reset cam · H: hide hit dots</p>
+  <textarea id="list" aria-label="Weird moments"></textarea>
+  <div style="display:flex;gap:6px;margin-top:6px"><button id="weird" type="button">Weird here</button><button id="copy" type="button">Copy</button><button id="worst" class="warn" type="button">Jump to worst</button></div>
+</div>
 <div id="bar"><input id="line" type="range" min="0" max="1000" value="0" aria-label="Moment of the move"><div id="rows"></div></div>
 <script type="module">
-/* One move at a time, worked out once with the game's own rules and figure and then shown like a film: slowly, frame by frame, from any side.
-   URL: ?move=climb&view=side&skin=hero&speed=0.25 */
+/* Climb QA viewer: free orbit camera, transparent/wireframe boxes, direct follow-cam sun, focus-point tracking,
+   live capsule/coat overlap highlights (red markers), and Jump-to-worst frame.
+   URL: ?move=climb&view=side&skin=detective&speed=0.25&box=ghost&sun=cam&focus=hips */
 import { Scene } from './js/scene.js';
 import { Player } from './js/core/player.js';
 import { setLevel } from './js/core/world.js';
 import { figure } from './js/figure.js';
 import { SKINS } from './js/skins.js';
+import { BONE, REST } from './js/bones.js';
 import { DAY } from './js/gl.js';
 
-const H = 1 / 240, FPS = 120, $ = id => document.getElementById(id), canvas = $('view'), scene = new Scene(canvas), q = new URLSearchParams(location.search);
+const H = 1 / 240, FPS = 120, HEM = .52, BAR = .06, $ = id => document.getElementById(id), canvas = $('view'), scene = new Scene(canvas), q = new URLSearchParams(location.search);
 const box = (kind, z0, z1, y0, y1, more = {}) => ({ kind, x0: -2, x1: 2, z0, z1, y0, y1, ...more }), rail = (z, floor) => box('rail', z - .04, z + .04, floor, floor + 1.1, { thin: true });
-/* what stands there; the near side of everything is at z = 0 and she comes from +z. press: metres before it */
 const MOVES = {
-  crate: { name: 'Up on a crate', solid: [box('crate', -1.4, 0, 0, 1.2)], press: .75 }, climb: { name: 'Pull-up', solid: [box('stack', -1.6, 0, 0, 2.4)], press: .65 }, vault: { name: 'Vault', solid: [box('crate', -1.2, 0, 0, 1.2)], press: .95, sprint: true },
-  catch: { name: 'Catch in the air', solid: [box('stack', -1.6, 0, 0, 2.9)], press: 1.2 }, low: { name: 'Low rail', solid: [rail(-.04, 0)], press: .75 }, high: { name: 'High rail', solid: [box('deck', -6, 0, 0, 1), rail(-.04, 1)], press: .65 },
+  crate: { name: 'Up on a crate', solid: [box('crate', -1.4, 0, 0, 1.2)], press: .75 },
+  climb: { name: 'Pull-up', solid: [box('stack', -1.6, 0, 0, 2.4)], press: .65 },
+  vault: { name: 'Vault', solid: [box('crate', -1.2, 0, 0, 1.2)], press: .95, sprint: true },
+  catch: { name: 'Catch in the air', solid: [box('stack', -1.6, 0, 0, 2.9)], press: 1.2, holdJump: true },
+  low: { name: 'Low rail', solid: [rail(-.04, 0)], press: .75 },
+  high: { name: 'High rail', solid: [box('deck', -6, 0, 0, 1), rail(-.04, 1)], press: .65 },
 };
-const CHOICES = { move: Object.entries(MOVES).map(([k, m]) => [k, m.name]), view: [['side', 'Side'], ['other', 'Other side'], ['back', 'Behind'], ['front', 'Front']], skin: [['detective', 'Detective'], ['hero', 'Scavenger']], speed: [['1', 'Full speed'], ['0.25', 'Slow'], ['0.1', 'Very slow']] };
-const now = Object.fromEntries(Object.entries(CHOICES).map(([k, c]) => [k, c.some(o => o[0] === q.get(k)) ? q.get(k) : k === 'speed' ? '0.25' : c[0][0]])); let film = null, at = 0, playing = true;
-for (const [k, list] of [...Object.entries(CHOICES), ['play', [['play', 'Pause'], ['less', '◀ Frame'], ['more', 'Frame ▶']]]]) {
-  const row = document.createElement('div'); for (const [id, text] of list) { const b = document.createElement('button'); b.type = 'button'; b.textContent = text; b.id = `${k}-${id}`;
-    if (k === 'play') b.onclick = () => { if (id === 'play') play(!playing); else { play(false); at = Math.max(0, Math.min(film.length - 1, Math.floor(at) + (id === 'more' ? 2 : -2))); } }; else { b.setAttribute('aria-pressed', now[k] === id); b.onclick = () => { now[k] = id; for (const o of row.children) o.setAttribute('aria-pressed', o === b); if (k === 'move' || k === 'skin') { film = null; } }; } row.append(b); } $('rows').append(row);
+const CHOICES = {
+  move: ['Move', Object.entries(MOVES).map(([k, m]) => [k, m.name])],
+  view: ['View', [['side', 'Side'], ['other', 'Other'], ['back', 'Behind'], ['front', 'Front'], ['top', 'Top']]],
+  box: ['Box', [['ghost', 'See-through'], ['wire', 'Edges only'], ['solid', 'Solid']]],
+  sun: ['Sun', [['cam', 'Follow cam'], ['day', 'Day'], ['top', 'Overhead']]],
+  focus: ['Focus', [['body', 'Body'], ['hips', 'Hips'], ['hands', 'Hands'], ['feet', 'Feet']]],
+  skin: ['Skin', [['detective', 'Detective'], ['hero', 'Scavenger'], ['andromeda', 'Andromeda']]],
+  speed: ['Speed', [['1', '1×'], ['0.25', '0.25×'], ['0.1', '0.1×']]],
+};
+const DEFAULTS = { box: 'ghost', sun: 'cam', focus: 'body', speed: '0.25' };
+const now = Object.fromEntries(Object.entries(CHOICES).map(([k, [, c]]) => [k, c.some(o => o[0] === q.get(k)) ? q.get(k) : DEFAULTS[k] || c[0][0]]));
+const norm = v => { const l = Math.hypot(...v) || 1; return v.map(x => x / l); };
+const atBone = (B, bone, p) => { const k = bone * 12; return [0, 1, 2].map(r => B[k + r * 4] * p[0] + B[k + r * 4 + 1] * p[1] + B[k + r * 4 + 2] * p[2] + B[k + r * 4 + 3]); };
+
+/* Free orbit camera state (yaw around Y, pitch above horizon, zoom distance, pan offset) */
+const PRESETS = {
+  side: { yaw: Math.PI / 2, pitch: 0.12 },
+  other: { yaw: -Math.PI / 2, pitch: 0.12 },
+  back: { yaw: 0.22, pitch: 0.22 },
+  front: { yaw: Math.PI - 0.22, pitch: 0.22 },
+  top: { yaw: 0.35, pitch: 1.25 },
+};
+let cam = { ...PRESETS[now.view], dist: 4.8, pan: [0, 0, 0] }, showDots = true, film = null, at = 0, playing = true;
+const resetCam = (view = now.view) => { const high = Math.max(...MOVES[now.move].solid.map(b => b.y1)); Object.assign(cam, PRESETS[view] || PRESETS.side, { dist: now.focus === 'body' ? 4.6 + high * .55 : 2.35, pan: [0, 0, 0] }); };
+
+for (const [k, [label, list]] of [...Object.entries(CHOICES), ['play', ['', [['play', 'Pause'], ['less', '◀'], ['more', '▶'], ['reset', 'Reset cam'], ['dots', 'Hits']]]]]) {
+  const row = document.createElement('div');
+  if (label) { const sp = document.createElement('span'); sp.className = 'lbl'; sp.textContent = label; row.append(sp); }
+  for (const [id, text] of list) {
+    const b = document.createElement('button'); b.type = 'button'; b.textContent = text; b.id = `${k}-${id}`;
+    if (k === 'play') {
+      b.onclick = () => {
+        if (id === 'play') play(!playing);
+        else if (id === 'reset') resetCam();
+        else if (id === 'dots') { showDots = !showDots; b.setAttribute('aria-pressed', showDots); }
+        else { play(false); at = Math.max(0, Math.min(film.length - 1, Math.floor(at) + (id === 'more' ? 2 : -2))); }
+      };
+      if (id === 'dots') b.setAttribute('aria-pressed', showDots);
+    } else {
+      b.setAttribute('aria-pressed', now[k] === id);
+      b.onclick = () => {
+        now[k] = id; for (const o of row.querySelectorAll('button')) o.setAttribute('aria-pressed', o === b);
+        if (k === 'move' || k === 'skin') { film = null; resetCam(); }
+        else if (k === 'view') resetCam(id);
+        else if (k === 'focus') cam.dist = id === 'body' ? 4.6 + Math.max(...MOVES[now.move].solid.map(b => b.y1)) * .55 : 2.35;
+      };
+    }
+    row.append(b);
+  }
+  $('rows').append(row);
 }
+
 const play = on => { playing = on; $('play-play').textContent = on ? 'Pause' : 'Play'; };
 $('line').oninput = e => { play(false); if (film) at = e.target.value / 1000 * (film.length - 1); };
-addEventListener('keydown', e => { if (e.target.id === 'list') return; if (e.key === ' ') { e.preventDefault(); play(!playing); } if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { e.preventDefault(); play(false); at = Math.max(0, Math.min(film.length - 1, Math.floor(at) + (e.key === 'ArrowRight' ? 2 : -2))); } });
-const label = () => `${MOVES[now.move].name}, ${film[Math.floor(at)].t.toFixed(2)} s, from the ${now.view}, ${now.skin}`;
+addEventListener('keydown', e => {
+  if (e.target.id === 'list') return;
+  if (e.key === ' ') { e.preventDefault(); play(!playing); }
+  else if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { e.preventDefault(); play(false); at = Math.max(0, Math.min(film.length - 1, Math.floor(at) + (e.key === 'ArrowRight' ? 2 : -2))); }
+  else if (e.key === 'r' || e.key === 'R') resetCam();
+  else if (e.key === 'h' || e.key === 'H') $('play-dots').click();
+});
+let drag = null;
+canvas.addEventListener('pointerdown', e => { drag = { x: e.clientX, y: e.clientY, pan: e.button === 2 || e.shiftKey }; canvas.classList.add('drag'); canvas.setPointerCapture(e.pointerId); });
+canvas.addEventListener('pointermove', e => {
+  if (!drag) return; const dx = e.clientX - drag.x, dy = e.clientY - drag.y; drag.x = e.clientX; drag.y = e.clientY;
+  if (drag.pan) { const s = cam.dist * .0016, rx = Math.cos(cam.yaw), rz = -Math.sin(cam.yaw); cam.pan[0] -= rx * dx * s; cam.pan[2] -= rz * dx * s; cam.pan[1] += dy * s; }
+  else { cam.yaw -= dx * .007; cam.pitch = Math.max(-1.2, Math.min(1.45, cam.pitch + dy * .007)); }
+});
+canvas.addEventListener('pointerup', () => { drag = null; canvas.classList.remove('drag'); });
+canvas.addEventListener('contextmenu', e => e.preventDefault());
+canvas.addEventListener('wheel', e => { e.preventDefault(); cam.dist = Math.max(0.8, Math.min(14, cam.dist * Math.exp(e.deltaY * .0012))); }, { passive: false });
+
+const label = () => `${MOVES[now.move].name}, ${film[Math.floor(at)].t.toFixed(2)} s, ${now.skin}, yaw=${Math.round(cam.yaw * 57.3)}°`;
 $('weird').onclick = () => { if (!film) return; play(false); const t = $('list'); t.value += (t.value && !t.value.endsWith('\n') ? '\n' : '') + label() + ': '; t.focus(); t.scrollTop = 1e6; };
 $('copy').onclick = async () => { try { await navigator.clipboard.writeText($('list').value); } catch { $('list').select(); document.execCommand('copy'); } $('copy').textContent = 'Copied'; setTimeout(() => { $('copy').textContent = 'Copy'; }, 1500); };
+$('worst').onclick = () => { if (!film || film.worstIdx < 0) return; play(false); at = film.worstIdx; const h = film[film.worstIdx].hits[0]; if (h) cam.pan = [0, 0, 0]; };
 
-/* the whole move, once: her own steps, the pose of every picture kept */
+/* signed penetration (>0 inside) of sphere (p, r) against solid box or rail top bar */
+function hitDepth(p, r, b) {
+  const dx = Math.min(p[0] - b.x0, b.x1 - p[0]), dz = Math.min(p[2] - b.z0, b.z1 - p[2]);
+  const y0 = b.thin ? b.y1 - BAR : b.y0, dy = Math.min(p[1] - y0, b.y1 - p[1]);
+  return Math.max(0, Math.min(dx, dz, dy) + r);
+}
+function scanHits(rough, coat, solid) {
+  const hits = [];
+  for (const q of rough) {
+    if (!q || q.kind === 'eyes') continue;
+    for (let i = 0; i < 4; i++) {
+      const t = i / 3, p = [0, 1, 2].map(c => q.a[c] + (q.b[c] - q.a[c]) * t);
+      for (const bx of solid) { const d = hitDepth(p, q.r[0], bx); if (d > .02) hits.push({ p, d, kind: q.kind, r: q.r[0] }); }
+    }
+  }
+  for (const [a, b] of coat) for (let i = 0; i < 5; i++) {
+    const t = i / 4, p = [0, 1, 2].map(c => a[c] + (b[c] - a[c]) * t);
+    for (const bx of solid) { const d = hitDepth(p, .01, bx); if (d > .02) hits.push({ p, d, kind: 'coat', r: .02 }); }
+  }
+  hits.sort((a, b) => b.d - a.d);
+  return hits;
+}
+
 function shoot() {
-  const M = MOVES[now.move], worn = SKINS.find(s => s.id === now.skin), P = new Player(0, 4), pose = {}, out = []; setLevel({ solid: M.solid, shut: [], ramps: [], base: 0, zones: [{ id: 'all', rect: [-50, -50, 50, 50, -10, 50] }] }); P.p = { x: 0, y: 0, z: M.sprint ? 4.6 : 2.6 }; P.yaw = P.body = 0; P.weapon = 1; let pressed = M.sprint ? ['sprint'] : [], done = false, begun = null, end = null;
+  const M = MOVES[now.move], worn = SKINS.find(s => s.id === now.skin), P = new Player(0, 4), pose = {}, out = [];
+  setLevel({ solid: M.solid, shut: [], ramps: [], base: 0, zones: [{ id: 'all', rect: [-50, -50, 50, 50, -10, 50] }] });
+  P.p = { x: 0, y: 0, z: M.sprint ? 4.6 : 2.6 }; P.yaw = P.body = 0; P.weapon = 1;
+  let pressed = M.sprint ? ['sprint'] : [], done = false, begun = null, end = null, worstD = 0, worstIdx = -1;
   for (let i = 0; i < 240 * 6; i++) {
-    if (!done && P.p.z <= M.press) { pressed = ['jump']; done = true; } const free = end !== null && i > end + (M.solid.length === 1 && M.solid[0].thin || M.sprint || now.move === 'high' ? 1e9 : 0);
-    P.step(H, { x: 0, y: free ? 0 : -1, held: {}, pressed }, () => {}); pressed = []; if (P.state !== 'run' && begun === null) begun = i; if (begun !== null && end === null && P.state === 'run') end = i;
-    if (i % 2 === 0) { figure(P, { ...P.p }, 2 * H, Object.assign(pose, { manner: worn.manner, sling: worn.sling })); if (begun !== null ? true : done || P.p.z < M.press + .9) out.push({ i, p: { ...P.p }, P: Object.assign(Object.create(Player.prototype), P, { p: { ...P.p }, v: { ...P.v } }), pose: { ...pose, bones: pose.bones.slice(), rough: pose.rough?.map(r => r && { ...r }) } }); }
+    if (!done && P.p.z <= M.press) { pressed = ['jump']; done = true; }
+    const free = end !== null && i > end + (M.solid.length === 1 && M.solid[0].thin || M.sprint || now.move === 'high' ? 1e9 : 0);
+    P.step(H, { x: 0, y: free ? 0 : -1, held: M.holdJump && done ? { jump: true } : {}, pressed }, () => {}); pressed = [];
+    if (P.state !== 'run' && begun === null) begun = i;
+    if (begun !== null && end === null && P.state === 'run') end = i;
+    if (i % 2 === 0) {
+      figure(P, { ...P.p }, 2 * H, Object.assign(pose, { manner: worn.manner, sling: worn.sling, caped: worn.cape }));
+      if (begun !== null ? true : done || P.p.z < M.press + .9) {
+        const B = pose.bones.slice(), rough = pose.rough?.map(r => r && { ...r, a: r.a.slice(), b: r.b.slice() }) || [];
+        const coat = pose.caped ? [] : BONE.coat.map((cb, idx) => { const r = REST.coat[idx]; return [atBone(B, cb, r.o), atBone(B, cb, [r.o[0], r.o[1] - HEM, r.o[2]])]; });
+        const hits = scanHits(rough, coat, M.solid);
+        const idx = out.length;
+        if (hits[0]?.d > worstD) { worstD = hits[0].d; worstIdx = idx; }
+        out.push({ i, p: { ...P.p }, P: Object.assign(Object.create(Player.prototype), P, { p: { ...P.p }, v: { ...P.v } }), pose: { ...pose, bones: B, rough }, hits });
+      }
+    }
     if (end !== null && i > end + 150) break;
   }
-  setLevel(null); const zero = begun ?? out[0].i; for (const f of out) f.t = (f.i - zero) * H; out.length_ = end === null || begun === null ? null : (end - begun) * H; return out;
+  setLevel(null); const zero = begun ?? out[0].i; for (const f of out) f.t = (f.i - zero) * H;
+  out.length_ = end === null || begun === null ? null : (end - begun) * H; out.worstIdx = worstIdx; out.worstD = worstD;
+  return out;
 }
-const FOV = 30 * Math.PI / 180; let last = performance.now();
+
+function focusPoint(f) {
+  const B = f.pose.bones;
+  if (now.focus === 'hips') return atBone(B, BONE.pelvis, REST.pelvis.o);
+  if (now.focus === 'hands') { const r = atBone(B, BONE.arm[0] + 4, REST.limbs[0].arm[2].o), l = atBone(B, BONE.arm[1] + 4, REST.limbs[1].arm[2].o); return [0, 1, 2].map(i => (r[i] + l[i]) / 2); }
+  if (now.focus === 'feet') { const r = atBone(B, BONE.leg[0] + 4, REST.limbs[0].leg[2].o), l = atBone(B, BONE.leg[1] + 4, REST.limbs[1].leg[2].o); return [0, 1, 2].map(i => (r[i] + l[i]) / 2); }
+  const high = Math.max(...MOVES[now.move].solid.map(b => b.y1)); return [0, .55 + high * .38, -.3];
+}
+function addWireBox(items, x0, x1, y0, y1, z0, z1, r = .012, glow = [.95, .98, 1, 1]) {
+  const C = [[x0, y0, z0], [x1, y0, z0], [x1, y0, z1], [x0, y0, z1], [x0, y1, z0], [x1, y1, z0], [x1, y1, z1], [x0, y1, z1]];
+  const E = [[0, 1], [1, 2], [2, 3], [3, 0], [4, 5], [5, 6], [6, 7], [7, 4], [0, 4], [1, 5], [2, 6], [3, 7]];
+  for (const [a, b] of E) items.push({ mesh: scene.cap, a: C[a], b: C[b], r: [r, r], glow, noShadow: true });
+}
+
+const FOV = 34 * Math.PI / 180; let last = performance.now();
 function draw(dt) {
-  scene.dress(SKINS.findIndex(s => s.id === now.skin)); if (!scene.ready() || scene.r.people.worn !== now.skin) { $('time').textContent = 'Loading…'; return; } if (!film) { film = shoot(); at = Math.min(at, film.length - 1); }
-  if (playing) { at += dt * FPS * +now.speed; if (at >= film.length - 1) at = 0; } const f = film[Math.floor(at)]; $('line').value = at / (film.length - 1) * 1000; $('time').innerHTML = `${f.t.toFixed(2)} s<small>${film.length_ ? `the move takes ${film.length_.toFixed(2)} s` : 'no move: a plain jump'}</small>`;
-  const k = Math.min(devicePixelRatio || 1, 2, Math.sqrt(3.2e6 / (innerWidth * innerHeight))); scene.r.size(innerWidth * k, innerHeight * k, 1); scene.people = []; scene.rough = []; scene.person('hero', f.P, f.p, f.pose);
-  const high = Math.max(...MOVES[now.move].solid.map(b => b.y1)), mid = [0, .55 + high * .38, -.3], far = 5.6 + high * .8, dir = { side: [far, .4, 0], other: [-far, .4, 0], back: [1.1, .9, far], front: [-1.1, .9, -far] }[now.view], eye = mid.map((v, i) => v + dir[i]), d = mid.map((v, i) => v - eye[i]), l = Math.hypot(...d), items = [], cube = (x, y, z, w, h, e, t) => items.push({ mesh: scene.cap2, m: new Float32Array([w, 0, 0, 0, 0, h, 0, 0, 0, 0, e, 0, x, y, z, 1]), size: [w, h, e], tint: t });
+  scene.dress(SKINS.findIndex(s => s.id === now.skin));
+  if (!scene.ready() || scene.r.people.worn !== now.skin) { $('clock').textContent = 'Loading…'; return; }
+  if (!film) { film = shoot(); at = Math.min(at, film.length - 1); }
+  if (playing) { at += dt * FPS * +now.speed; if (at >= film.length - 1) at = 0; }
+  const f = film[Math.floor(at)];
+  $('line').value = at / (film.length - 1) * 1000;
+  $('clock').innerHTML = `${f.t.toFixed(2)} s<small>${film.length_ ? `duration ${film.length_.toFixed(2)} s` : 'plain jump'}${film.worstD > .02 ? ` · worst ${(film.worstD * 100).toFixed(1)} cm` : ''}</small>`;
+  const hEl = $('hit');
+  if (f.hits.length) { hEl.className = 'bad'; hEl.textContent = `HIT ${f.hits[0].kind}: ${(f.hits[0].d * 100).toFixed(1)} cm (${f.hits.length} pts)`; }
+  else { hEl.className = ''; hEl.textContent = 'CLEAR (<= 2 cm)'; }
+
+  const k = Math.min(devicePixelRatio || 1, 2, Math.sqrt(3.2e6 / (innerWidth * innerHeight)));
+  scene.r.size(innerWidth * k, innerHeight * k, 1);
+  scene.people = []; scene.rough = []; scene.person('hero', f.P, f.p, f.pose);
+
+  const base = focusPoint(f), mid = [base[0] + cam.pan[0], base[1] + cam.pan[1], base[2] + cam.pan[2]];
+  const cp = Math.cos(cam.pitch), eye = [mid[0] + Math.sin(cam.yaw) * cp * cam.dist, mid[1] + Math.sin(cam.pitch) * cam.dist, mid[2] + Math.cos(cam.yaw) * cp * cam.dist];
+  const d = mid.map((v, i) => v - eye[i]), l = Math.hypot(...d), items = [];
+  const cube = (x, y, z, w, h, e, t, more = {}) => items.push({ mesh: scene.cap2, m: new Float32Array([w, 0, 0, 0, 0, h, 0, 0, 0, 0, e, 0, x, y, z, 1]), size: [w, h, e], tint: t, ...more });
   for (let i = -8; i < 8; i++) cube(0, -.1, i + .5, 14, .2, .985, i & 1 ? [.20, .25, .28] : [.26, .32, .35]);
-  const near = now.view === 'side' ? -1 : now.view === 'other' ? 1 : 0;   // from the side the thing ends in the middle, so that it hides no leg
-  for (const b of MOVES[now.move].solid) { const x0 = near < 0 ? -1.6 : near ? -.02 : -1.6, x1 = near < 0 ? .02 : 1.6, w = x1 - x0, x = (x0 + x1) / 2; if (b.thin) { cube(x, b.y1 - .03, (b.z0 + b.z1) / 2, w, .06, .06, [.75, .55, .1]); for (let i = 0; i <= 4; i++) cube(x0 + .03 + (w - .06) * i / 4, (b.y0 + b.y1) / 2, (b.z0 + b.z1) / 2, .04, b.y1 - b.y0, .04, [.3, .3, .32]); } else cube(x, (b.y0 + b.y1) / 2, (b.z0 + b.z1) / 2, w, b.y1 - b.y0, b.z1 - b.z0, [.22, .36, .5]); }
-  scene.clock = (scene.clock || 0) + dt; scene.r.frame({ eye, f: d.map(v => v / l), up: [0, 1, 0], fovY: FOV, focus: mid, items, people: scene.people, rough: scene.rough, light: DAY, flashes: [], detail: 2, bright: 1, time: scene.clock });
+
+  for (const b of MOVES[now.move].solid) {
+    const x0 = -1.6, x1 = 1.6, w = x1 - x0, cx = (x0 + x1) / 2, cz = (b.z0 + b.z1) / 2, ez = b.z1 - b.z0;
+    if (b.thin) {
+      const alpha = now.box === 'ghost' ? .42 : 1;
+      if (now.box !== 'wire') { cube(cx, b.y1 - .03, cz, w, .06, .06, [.82, .62, .12], alpha < 1 ? { alpha, noShadow: true } : {}); for (let i = 0; i <= 4; i++) cube(x0 + .03 + (w - .06) * i / 4, (b.y0 + b.y1) / 2, cz, .04, b.y1 - b.y0, .04, [.34, .36, .40], alpha < 1 ? { alpha, noShadow: true } : {}); }
+      addWireBox(items, x0, x1, b.y1 - .06, b.y1, cz - .04, cz + .04, .006, [1, .85, .2, 1]);
+    } else {
+      if (now.box === 'solid') cube(cx, (b.y0 + b.y1) / 2, cz, w, b.y1 - b.y0, ez, [.22, .36, .5]);
+      else if (now.box === 'ghost') { cube(cx, (b.y0 + b.y1) / 2, cz, w, b.y1 - b.y0, ez, [.28, .48, .66], { alpha: .26, noShadow: true }); addWireBox(items, x0, x1, b.y0, b.y1, b.z0, b.z1, .01, [.6, .88, 1, 1]); }
+      else addWireBox(items, x0, x1, b.y0, b.y1, b.z0, b.z1, .014, [.6, .92, 1, 1]);
+    }
+  }
+  /* highlight overlap contact points right on the character */
+  if (showDots) {
+    for (const h of f.hits.slice(0, 14)) items.push({ mesh: scene.cap, a: h.p, b: h.p, r: [.032, .032], glow: [4.5, .25, .18, 1], noShadow: true });
+    if (now.focus !== 'body') items.push({ mesh: scene.cap, a: base, b: base, r: [.025, .025], glow: [.4, 3.5, 1.2, 1], noShadow: true });
+  }
+  const light = now.sun === 'cam' ? { sun: norm([eye[0] - mid[0] + .6, Math.max(.8, eye[1] - mid[1] + 1.8), eye[2] - mid[2] + .6]), sunny: [2.4, 2.25, 2.05] }
+    : now.sun === 'top' ? { sun: norm([.1, 1, .1]), sunny: [2.5, 2.4, 2.2] } : DAY;
+  scene.clock = (scene.clock || 0) + dt;
+  scene.r.frame({ eye, f: d.map(v => v / l), up: [0, 1, 0], fovY: FOV, focus: mid, items, people: scene.people, rough: scene.rough, light, flashes: [], detail: 2, bright: 1, time: scene.clock });
 }
-window.climbs = { now, get film() { return film; }, set(k, v) { $(`${k}-${v}`).click(); }, at(t) { play(false); at = film.findIndex(f => f.t >= t); }, draw };
+window.climbs = { now, get film() { return film; }, set(k, v) { $(`${k}-${v}`)?.click(); }, at(t) { play(false); at = Math.max(0, film.findIndex(f => f.t >= t)); }, draw };
 function frame(t) { requestAnimationFrame(frame); const dt = Math.min(.05, Math.max(0, (t - last) / 1000)); last = t; if (!document.hidden) draw(dt); }
+resetCam();
 requestAnimationFrame(frame);
 </script>
 </body>
