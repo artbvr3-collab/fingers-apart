@@ -2,8 +2,9 @@
    allows sound; until then, and for a file that is missing, `hit` says false and the synthesised sound plays. */
 const TAKES = { anvil: 3, stitcher: 4, 'anvil-open': 1, 'anvil-in': 1, 'anvil-shut': 1, 'stitcher-out': 1, 'stitcher-in': 1, 'stitcher-bolt': 1, toro: 3, 'toro-in': 3, 'toro-pump': 2, ferro: 3, 'ferro-open': 1, 'ferro-in': 1, 'ferro-shut': 1, blast: 2, hall: 1,
   jump: 3, land: 3, roll: 2, slide: 2, cloth: 3, empty: 2, swap: 2, 'foe-reload': 3, draw: 2, stow: 2, toss: 2, swing: 2, baton: 1, zap: 3, clink: 4, smoke: 2, heal: 2, hurt: 3, crack: 3, whiz: 3, gate: 1, head: 3, burn: 2, flare: 3, hook: 3, 'hook-on': 3, 'hook-pull': 2, 'hook-off': 2,
-  'step-concrete': 5, 'step-tile': 5, 'step-metal': 5, 'step-wood': 5, 'step-snow': 5 };
-const LOUD = new Set(['anvil', 'stitcher', 'toro', 'ferro', 'blast']);   // these take the way with more room for the hit
+  'step-concrete': 5, 'step-tile': 5, 'step-metal': 5, 'step-wood': 5, 'step-snow': 5,
+  alarm: 1, bolt: 1, break: 1, cough: 2, 'crane-drop': 1, 'crane-land': 1, 'crane-move': 1, crash: 1, dying: 1, engine: 1, gas: 1, hydraulic: 1, lever: 2, 'power-down': 1, 'power-up': 1, rev: 1, servo: 1, slam: 1, stomp: 3, sweep: 1 };   // the last ones: the machines of the freight yard
+const LOUD = new Set(['anvil', 'stitcher', 'toro', 'ferro', 'blast', 'crane-drop', 'crash', 'slam', 'dying']);   // these take the way with more room for the hit
 const EDGE = .2;                               // a loop carries this much of itself on both ends
 export class Samples {
   bank = {}; last = {}; missing = []; loop = null; busy = []; lines = {};
@@ -28,6 +29,13 @@ export class Samples {
   aside(line, delay, k) { const was = this.lines[line]; if (was) was.g.gain.setTargetAtTime(was.gain * k, this.ctx.currentTime + delay, .008); }
   /* what was being done has been broken off */
   cut() { const t = this.ctx.currentTime; for (const { s, g } of this.busy) { g.gain.setTargetAtTime(0, t, .012); s.stop(t + .08); } this.busy = []; }
+  /* endless sounds of machines, each by its own id: how loud and how fast now, told again every frame; what is not told any more fades out. list: [{ id, name, gain, rate, low }] */
+  hum(list) {
+    const t = this.ctx.currentTime, hums = this.hums ??= new Map(); for (const { id, name, gain, rate = 1, low = 16000 } of list) {
+      const b = this.bank[name]?.[0]; if (!b) continue; let q = hums.get(id); if (!q) { const s = this.ctx.createBufferSource(), f = this.ctx.createBiquadFilter(), g = this.ctx.createGain(); s.buffer = b; s.loop = true; s.loopStart = EDGE; s.loopEnd = b.duration - EDGE; f.type = 'lowpass'; g.gain.value = 0; s.connect(f).connect(g).connect(this.out); s.start(t, EDGE); hums.set(id, q = { s, f, g }); }
+      q.g.gain.setTargetAtTime(gain, t, .12); q.s.playbackRate.setTargetAtTime(rate, t, .12); q.f.frequency.setTargetAtTime(low, t, .1);
+    } for (const [id, q] of hums) if (!list.some(l => l.id === id)) { q.g.gain.setTargetAtTime(0, t, .15); q.s.stop(t + 1); hums.delete(id); }
+  }
   /* one endless sound under everything else; null is silence */
   under(name, gain = 1) {
     if (this.loop?.name === name) return; const t = this.ctx.currentTime;

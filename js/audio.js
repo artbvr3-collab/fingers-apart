@@ -108,6 +108,11 @@ const REAL = {
   open: () => { if (!files.hit('gate')) return false; tone(520, 780, .16, .2, 'triangle', .05); return true; },
   boom: e => files.hit('blast', { rate: 1.25, gain: .6 * Math.max(.25, 1.1 - e.far / 16), low: 16000 / (1 + e.far / 12) }),
 };
+/* machines: { sound: a file, at, loud, reach: metres where it has half of its loudness, rate, delay }. Without files a thump does */
+REAL.noise = e => { const far = e.at ? ears.far(e.at) : 0, reach = e.reach || 18; return files.hit(e.sound, { at: e.at && { x: e.at.x, y: (e.at.y || 0) + 1.2, z: e.at.z }, gain: (e.loud || 1) / (1 + (far / reach) ** 1.5), low: 17000 / (1 + far / (reach * 1.4)), rate: e.rate || 1, delay: e.delay || 0, vary: .03 }); };
+SOUND.noise = e => { const g = (e.loud || 1) * .5 / (1 + ((e.at ? ears.far(e.at) : 0) / (e.reach || 18)) ** 1.5); hiss(700, 1, .1, g); tone(150, 60, .2, g, 'triangle'); };
+/* what machines hum just now, every frame: [{ id, name, at, gain, reach, rate }]; [] is silence */
+export function hum(list) { if (!audible() || !files) return; files.hum(!real ? [] : list.map(q => { const far = ears.far(q.at), reach = q.reach || 14; return { id: q.id, name: q.name, gain: q.gain / (1 + (far / reach) ** 1.6), rate: q.rate || 1, low: 9000 / (1 + far / reach) }; }).filter(q => q.gain > .01)); }
 const BREAKS = new Set(['swap', 'swing', 'healStart', 'healStop', 'draw', 'down']);   // these end a reload
 const PLACED = new Set(['foeShot', 'foeReload', 'whiz', 'step', 'hookOn', 'mateHook']);   // these come from a side
 export function play(e) { if (!audible()) return; if (BREAKS.has(e.name)) files.cut(); if (real && REAL[e.name]?.(e)) return; way = e.at && PLACED.has(e.name) ? ears.way(e.at, out, 2) : null; SOUND[e.name]?.(e); way = null; }
@@ -115,7 +120,7 @@ export function play(e) { if (!audible()) return; if (BREAKS.has(e.name)) files.
 export function listen(p, yaw) { ears?.turn({ x: p.x, y: p.y + 1.6, z: p.z, f: { x: Math.sin(yaw), z: -Math.cos(yaw) } }); }
 /* the hall of the factory hums while a run is going there; `at` is the place, null in the menus */
 const surround = () => files?.under(real && place === 'factory' ? 'hall' : null);
-export function setPlace(at) { place = at; surround(); if (!at) files?.cut(); }
+export function setPlace(at) { place = at; surround(); if (!at) { files?.cut(); files?.hum([]); } }
 /* files or not; a change is heard at once, with a shot of the Anvil */
 export function setReal(on) { const was = real; real = on; surround(); if (was !== null && was !== on) play({ name: 'shot', weapon: 1, every: 1.5 }); }
 export const samples = () => files;   // for the tests

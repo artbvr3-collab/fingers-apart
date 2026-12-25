@@ -28,7 +28,7 @@ import { UI, HERE } from './ui.js';
 import { Hud } from './hud.js';
 import { Scene } from './scene.js';
 import { stage } from './stage.js';
-import { play, listen, wake, setVolume, setReal, setPlace } from './audio.js';
+import { play, listen, wake, setVolume, setReal, setPlace, hum } from './audio.js';
 import { Steps } from './steps.js';
 import { press, goOn, onLeave, setFull, changing } from './full.js';
 
@@ -123,7 +123,7 @@ function frame(now) {
       const { eng } = app, own = !!eng.mode.bag; if (own) for (const n of input.arrows) n === 'shut' ? eng.mode.shut() : eng.mode.browse(n);   // the inventory is open: nothing else hears the pad
       if (!own && input.pressed.includes('light') && eng.level?.zones && eng.player.down <= 0) { app.torch = !app.torch; play({ name: 'light', on: app.torch }); }
       if (app.wait > 0) app.wait -= dt; else eng.frame(dt, { ...input.sticks, held: input.held, pressed: input.pressed.filter(a => a !== 'light') });
-      listen(eng.player.p, eng.player.yaw); app.mates?.tell(eng.events); for (const e of eng.events.splice(0)) { scene.event(e); hud.event(e, eng.mode); play(e); const r = app.settings.rumble && RUMBLE[e.name]?.(e); if (r) input.rumble(...r); }
+      listen(eng.player.p, eng.player.yaw); if (eng.mode.hums) hum(eng.mode.hums()); app.mates?.tell(eng.events); for (const e of eng.events.splice(0)) { scene.event(e); hud.event(e, eng.mode); play(e); const r = app.settings.rumble && RUMBLE[e.name]?.(e); if (r) input.rumble(...r); }
       if (eng.mode.over) eng.mode.yard ? app.through() : app.finish(); else { size(); scene.draw(eng, dt, { torch: app.torch }); steps.after(eng, scene).forEach(play); hud.draw(eng, dt, input, app.wait); show(app.pace.play(real * 1000)); }
     }
   } else { const next = app.mates?.room.place || app.pick; if (scene && now > SOON && scene.wants(next) && scene.prepare(next)) app.still = true; if (scene && app.state === 'menu') behind(); app.pace.rest(real * 1000); ui.nav(input.nav, dt, input.navHeld); ui.tick?.(dt); if (app.still && scene && app.state !== 'play') { app.still = false; still(); } }

@@ -62,12 +62,15 @@ export class Yard extends Field {
   }
   /* what has just changed, for the ears and the notes on the screen */
   news(was, l) {
-    const { eng } = this; if (l.jumps !== was.jumps) return; for (const line of LINES) if (on(l, line) !== on(was, line)) eng.emit('line', { line, on: on(l, line), what: NAMES[line], thrown: !on(l, line) && l.lines.some(q => !on(was, q)) });
-    for (const id of l.doors) if (!was.doors.includes(id)) eng.emit('bolt', { id, at: this.level.gates.find(g => g.id === id) }); if (l.hook && !was.hook) eng.emit('found', { item: HOOK });
+    const { eng, level } = this; if (l.jumps !== was.jumps) return; const p = eng.player.p; for (const line of LINES) if (on(l, line) !== on(was, line)) { const thrown = !on(l, line) && l.lines.some(q => !on(was, q)), lever = Y.levers.filter(q => q.line === line).sort((a, b) => Math.hypot(a.x - p.x, a.v + p.z, a.y - p.y) - Math.hypot(b.x - p.x, b.v + p.z, b.y - p.y))[0], at = { x: lever.x, y: lever.y, z: -lever.v }; eng.emit('line', { line, on: on(l, line), what: NAMES[line] }); if (!thrown) this.noise('lever', at, 1); this.noise(on(l, line) ? 'power-up' : 'power-down', null, .7); if (line === 'vent' && !on(l, line)) this.noise('gas', { x: 1.6, y: -3, z: -66 }, 1.4, 30); }
+    for (const id of l.doors) if (!was.doors.includes(id)) { const at = level.gates.find(g => g.id === id); eng.emit('bolt', { id }); this.noise('bolt', at, 1.2); } if (l.hook && !was.hook) eng.emit('found', { item: HOOK });
   }
+  noise(sound, at, loud = 1, reach = 18, more = {}) { this.eng.emit('noise', { sound, loud, reach, ...(at ? { at: { x: at.x, y: at.y || 0, z: at.z } } : {}), ...more }); }
+  /* what hums now (audio.js) */
+  hums() { return []; }
   /* the gates as they should be; at once: without the time it takes them to move */
   gates(now = false) {
-    const { level } = this; for (const g of level.gates) if (g.id !== 'start' && !g.moving) { g.open = this.opens(g); if (now) g.k = +g.open; } if (now) { close(level); this.nav.gates(); }
+    const { level } = this; for (const g of level.gates) if (g.id !== 'start' && !g.moving) { const open = this.opens(g); if (open !== g.open && !now) this.noise('gate', g, 1.6, 20); g.open = open; if (now) g.k = +g.open; } if (now) { close(level); this.nav.gates(); }
   }
   opens({ id }) { const { log } = this; return on(log, 'gates') && Y.gates.gates.includes(id) || log.doors.includes(id) || id === 'exit' && log.goal === 'taken' || id === 'call' && log.call === 1 || id === 'shed' && log.goal !== 'held'; }
   /* to a step of the way, for trying out */
@@ -111,7 +114,7 @@ export class Yard extends Field {
   /* gas in the lungs: a cough first, then it bites, past the shield, until one is out of it */
   choke(h) {
     const P = this.eng.player, { level, eng } = this; this.breath = this.foul(P.p) && !flying(P) && P.down <= 0 ? level.gas : 0; if (this.breath < TOXIC) { this.sick = Math.max(0, this.sick - h * 2); if (this.breath > .05 && !this.warned) { this.warned = true; eng.emit('gas', {}); } if (!this.breath) this.warned = false; return; }
-    if (!this.warned) { this.warned = true; eng.emit('gas', {}); } if ((this.sick += h) < TICK) return; this.sick = 0; const { shield } = P; P.shield = 0; this.wound(BITE, { ...P.p, vx: 0, vz: 0, by: null }); if (P.down <= 0) P.shield = shield; eng.emit('cough');
+    if (!this.warned) { this.warned = true; eng.emit('gas', {}); } if ((this.sick += h) < TICK) return; this.sick = 0; const { shield } = P; P.shield = 0; this.wound(BITE, { ...P.p, vx: 0, vz: 0, by: null }); if (P.down <= 0) P.shield = shield; this.noise('cough', null, 1);
   }
   progress(h) {
     const { eng: { player: P }, plan, log } = this; if (P.p.z > plan.yard.z - 1 && P.p.x > 3.6 && !flying(P) && log.goal === 'taken' && !this.left) { this.left = true; this.change({ do: 'done' }); return; } if ((this.look -= h) > 0) return; this.look = SEE; this.lead(); if (flying(P)) return;
