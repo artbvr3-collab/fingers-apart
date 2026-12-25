@@ -94,8 +94,16 @@ test('on all maps, 8 seeds: every landing is free, inside the map, and can be le
   } if (process.env.SHOW) console.log(n, 'landings');
 });
 /* before the rail of a stair in the factory, on the floor beside it: 2.4 m over her feet, 1.24 m, and on the stair itself; before a balcony whose floor she can reach, its rail not */
+/* she takes no hold at a floor over her with a rail on it (FEEL.railFloor); the pull-up over one is still there and stays in order */
+const FLOOR = FEEL.railFloor, pulls = t => { FEEL.railFloor = 9; t.after(() => { FEEL.railFloor = FLOOR; }); };
+test('no hold where a rail stands at the edge of a floor over her: neither from the ground nor in the air, by the rail or by the edge; a rail on her own floor is vaulted', () => {
+  const m = (y0, y, air) => { setLevel({ bounds: site(siteOf('factory')).bounds, solid: [{ x0: 1, x1: 6, z0: -3, z1: 3, y0: y0 - .25, y1: y0, kind: 'deck' }, { x0: .96, x1: 1.04, z0: -3, z1: 3, y0, y1: y0 + 1.1, kind: 'rail', thin: true }], zones: [{ id: 'a', rect: [-9, -9, 9, 9, -.1, 9] }], base: 0 }); const p = { x: .4, y, z: 0 }, d = { x: 1, z: 0 }; return air ? caught(p, d, { x: 2.85, y: 0, z: 0 }) : ahead(p, d, 2.85) || ahead(p, d, 0, -1, true) || onto(p, d, 2.85); };
+  for (const floor of [.3, .6, 1, 1.4, 1.8, 2.2, 2.4]) assert.equal(m(floor, 0), null, `${floor} m`); for (const under of [.1, .4, .8, 1.2, 1.6, 1.9]) assert.equal(m(5, 5 - under, true), null, `${under} m under it, in the air`); assert.ok(m(.2, 0) && !m(.2, 0).climb); assert.ok(m(5, 5.1, true) && !m(5, 5.1, true).climb, 'over it from above');
+  const e = alone(TALL), P = press(e); assert.equal(P.move, null); go(e, 1.5, F); assert.ok(P.p.z > -10.4, 'she stays before it');
+});
 const TALL = { at: [-.96, 0, -9.35], yaw: 0 }, LOW = { at: [.93, 0, -9.35], yaw: 0 }, press = (e, input = F, before = .1) => { go(e, before, input); go(e, H, { ...input, pressed: ['jump'] }); return e.player; }, turned = (w, deg) => ({ ...w, yaw: (w.yaw || 0) + deg * Math.PI / 180 });
-test('a stair rail: low with a hand on it, tall with both hands; straight and at an angle, pushed and standing; she stands on the stair behind it', () => {
+test('a stair rail: low with a hand on it, tall with both hands; straight and at an angle, pushed and standing; she stands on the stair behind it', t => {
+  pulls(t);
   for (const [name, where, state, y] of [['tall', TALL, 'climb', 1.43], ['low', LOW, 'vault', .3]]) for (const deg of [0, 30, -30, 45, -45]) for (const input of [F, {}]) {
     const e = alone(turned(where, deg)), text = `${name}, ${deg} degrees, ${input.ly ? 'jog' : 'standing'}`, P = press(e, input); assert.ok(P.move && (Math.abs(deg) > 30 || P.state === state), text); assert.ok(name !== 'tall' || P.move.over && P.move.high > 2 && P.move.rise === 0, text); const { yaw } = P; rest(e, input, q => q.move && assert.ok(Math.abs(q.yaw - yaw) < 1e-9)); go(e, .2);
     assert.ok(P.grounded && P.state === 'run', text); assert.ok(P.p.z < -10.4, `${text}: ${P.p.z}`); assert.ok(Math.abs(P.p.y - y) < .75, `${text}: ${P.p.y}`); assert.equal(hits(P.p.x, P.p.z, P.p.y, FEEL.tall, FEEL.radius - .01).length, 0, text);
@@ -107,7 +115,8 @@ test('from the stair over its rail: pushed however deep it is, only looking when
     const m = ahead({ x, y, z }, d, 2), s = ahead({ x, y, z }, d, 0, -1, true); if (!m || m.climb) continue; assert.ok(Math.abs(m.high - 1.06) < .3, `the real height, not that of the box: ${m.high}`); const down = y - support(m.to.x, m.to.z, m.to.y, .17); if (down > 1.35) { seen.deep++; assert.equal(s, null, `${down} m down`); } else if (down < 1.25) { seen[s ? 'near' : 'not']++; } }
   assert.ok(seen.near > 20 && seen.deep > 5 && seen.not <= 2, JSON.stringify(seen));
 });
-test('the edge of a floor under a rail she cannot reach: up and over; nobody ends on a rail; not at glass or a gate, not into something', () => {
+test('the edge of a floor under a rail she cannot reach: up and over; nobody ends on a rail; not at glass or a gate, not into something', t => {
+  pulls(t);
   const l = open(site(siteOf('factory'))), world = (y0, more = []) => { setLevel({ bounds: l.bounds, solid: [{ x0: 1, x1: 6, z0: -3, z1: 3, y0: y0 - .25, y1: y0, kind: 'deck' }, { x0: .96, x1: 1.04, z0: -3, z1: 3, y0, y1: y0 + 1.1, kind: 'rail', thin: true }, ...more], zones: [{ id: 'a', rect: [-9, -9, 9, 9, -.1, 9] }], base: 0 }); return ahead({ x: .3, y: 0, z: 0 }, { x: 1, z: 0 }, 2.85); };
   const m = world(2.2); assert.ok(m?.over && Math.abs(m.high - 2.2) < 1e-9 && Math.abs(m.rise - 1.1) < 1e-9); assert.ok(m.to.y === 2.2 && m.to.x > 1.35); assert.equal(world(2.6), null, 'out of reach'); assert.ok(world(1.2).rise === 0, 'the rail itself');
   for (const kind of ['glass', 'gate']) assert.equal(world(1.2, [{ x0: .94, x1: .96, z0: -3, z1: 3, y0: 1.2, y1: 4, kind, thin: true }]), null, kind); assert.equal(world(1.2, [{ x0: 1.6, x1: 1.8, z0: -3, z1: 3, y0: 1.2, y1: 4, kind: 'wall' }]), null, 'a wall behind it'); assert.equal(world(1.2, [{ x0: 0, x1: 4, z0: -3, z1: 3, y0: 3, y1: 4, kind: 'deck' }]), null, 'no room above');
@@ -116,15 +125,16 @@ test('at 30 and 45 degrees she goes over what she goes over straight on, and kee
   for (const deg of [0, 30, -30, 45, -45]) for (const [x1, kind] of [[1.08, 'rail'], [2.15, 'crate']]) { const l = open(site(siteOf('factory'))); setLevel({ bounds: l.bounds, solid: [{ x0: 1, x1, z0: -6, z1: 6, y0: 0, y1: 1.1, kind, thin: kind === 'rail' }], zones: [{ id: 'a', rect: [-9, -9, 9, 9, -.1, 9] }], base: 0 });
     const a = deg * Math.PI / 180, d = { x: Math.cos(a), z: Math.sin(a) }, p = { x: .4, y: 0, z: 0 }, m = ahead(p, d, 5); assert.ok(m, `${kind} ${deg}`); assert.ok(m.to.x > x1 + FEEL.radius - .01, `${kind} ${deg}: ${m.to.x}`); const v = t => { const a = wayOf(m, t), b = wayOf(m, t + H); return Math.hypot(b.x - a.x, b.z - a.z) / H; }; assert.ok(Math.abs(v(0) - 5) < .4 && Math.abs(v(m.time - H) - 5) < .4, `${kind} ${deg}: ${v(0)} and ${v(m.time - H)} m/s`); for (let t = 0; t < m.time - H; t += .02) assert.ok(v(t) > 1.9, `${kind} ${deg}: ${v(t)} m/s at ${t}`); }
 });
-test('rails on all maps, 3 seeds, straight and at an angle: every landing is free, inside the map and can be left; nothing but the rail is in the way', () => {
-  let n = 0, tall = 0; for (const plan of [...SITES, siteOf('crossdock'), siteOf('proving')]) for (let seed = 1; seed <= 3; seed++) {
+for (const seed of [1, 2, 3]) for (const old of [false, true]) test(`rails on all maps, seed ${seed}, ${old ? 'with pull-ups over them' : 'as the game is'}, straight and at an angle: every landing is free, inside the map and can be left; nothing but the rail is in the way`, t => {
+  if (old) pulls(t);
+  let n = 0, tall = 0; for (const plan of [...SITES, siteOf('crossdock'), siteOf('proving')]) {
     const l = site(plan, rng(seed)); setLevel(l); for (const b of l.solid) if (['rail', 'banister'].includes(b.kind)) { const X = b.x1 - b.x0 < b.z1 - b.z0, half = (X ? b.z1 - b.z0 : b.x1 - b.x0) / 2;
       for (let w = -half + .1; w < half; w += 1.3) for (const k of [1, -1]) for (const up of [1.1, 2.3, 3.5]) { const x = X ? b.x0 + .04 - k * .6 : (b.x0 + b.x1) / 2 + w, z = X ? (b.z0 + b.z1) / 2 + w : b.z0 + .04 - k * .6, y = support(x, z, b.y1 - up, .17); if (hits(x, z, y, 1.8, .34).length || !zoneAt(l.zones, { x, y: y + .3, z })) continue;
         for (const a of [0, .6]) for (const still of [false, true]) { const c = Math.cos(a) * k, s = Math.sin(a), d = X ? { x: c, z: s } : { x: s, z: c }, m = ahead({ x, y, z }, d, still ? 0 : 2.85, -1, still); if (!m) continue; n++; tall += +!!m.over; const { to } = m, ground = support(to.x, to.z, to.y, FEEL.radius * .5), text = `${plan.id} ${seed}: ${b.kind} from ${[x, y, z].map(q => q.toFixed(2))} along ${[d.x.toFixed(1), d.z.toFixed(1)]}`;
           for (const q of [to.y, ground]) assert.equal(hits(to.x, to.z, q, FEEL.tall, FEEL.radius - .01).length, 0, `${text}: into something`); assert.ok(zoneAt(l.zones, { ...to, y: ground + .3 }), `${text}: out of the map`); if (still) assert.ok(ground > y - FEEL.railDown - .01, `${text}: thrown off`); const e = wayOf(m, m.time), o = wayOf(m, 0); assert.ok(Math.hypot(e.x - to.x, e.y - to.y, e.z - to.z) < 1e-6 && Math.hypot(o.x - x, o.y - y, o.z - z) < 1e-6, text);
           for (let t = 0; t <= 1; t += .1) { const q = wayOf(m, t * m.time); assert.equal(hits(q.x, q.z, q.y, 1.2, FEEL.radius - .03).filter(c => !['rail', 'banister'].includes(c.kind) && !(c.y1 <= m.hand.y + (m.rise || 0) && !m.over)).length, 0, `${text}: in something at ${t}`); }
-          const free = (x, z) => { const g = support(x, z, ground, FEEL.radius * .5); return !hits(x, z, g, FEEL.tall, FEEL.radius - .01).length; }; assert.ok([...Array(16)].some((_, i) => { const a = i * Math.PI / 8, d = { x: Math.cos(a), z: Math.sin(a) }; return [.15, .3, .5].every(s => free(to.x + d.x * s, to.z + d.z * s)) || ahead({ ...to, y: ground }, d, 0); }), `${text}: a trap`); } } } }
-  if (process.env.SHOW) console.log(n, 'ways over a rail,', tall, 'pull-ups'); assert.ok(n > 3000 && tall > 1000, `${n}, ${tall}`);
+          const free = (x, z) => { const g = support(x, z, ground, FEEL.radius * .5); return !hits(x, z, g, FEEL.tall, FEEL.radius - .01).some(c => c.y1 > ground + .01); } /* what she steps down from is not in the way */; assert.ok([...Array(16)].some((_, i) => { const a = i * Math.PI / 8, d = { x: Math.cos(a), z: Math.sin(a) }; return [.15, .3, .5].every(s => free(to.x + d.x * s, to.z + d.z * s)) || ahead({ ...to, y: ground }, d, 0); }), `${text}: a trap`); } } } }
+  if (process.env.SHOW) console.log(n, 'ways over a rail,', tall, 'pull-ups'); assert.ok(old ? n > 1000 && tall > 330 : n > 300 && !tall, `${n}, ${tall}`);
 });
 test('the look belongs to the right stick, the camera is in no box and does not jerk', () => {
   for (const [where, start] of [[{}, begun], [{}, up], [STACK, pull]]) for (const pitch of [-.35, 0, .35]) for (const side of [1, -1]) {
@@ -193,7 +203,8 @@ test('up onto it: hands on the edge, nothing of the body in the box, nothing jum
     if (process.env.SHOW) console.log(text, 'hands on it', held.map(v => v.toFixed(2)).join(), 's, foot, hand, hem', worst.map(v => v.toFixed(3)).join()); assert.ok(tall ? Math.min(...held) > .4 : held[side > 0 ? 1 : 0] > .2, `${text}: hands on it ${held}`); assert.ok(worst.every(w => w < .2), `${text}: a jump of ${worst}`);
   }
 });
-test('over a tall rail: both hands on it, a foot steps on it, one hand stays; nothing jumps, nothing rests: both characters, both shoulders', () => {
+test('over a tall rail: both hands on it, a foot steps on it, one hand stays; nothing jumps, nothing rests: both characters, both shoulders', t => {
+  pulls(t);
   for (const manner of [null, TROT]) for (const side of [1, -1]) for (const gun of [0, 1, 'bare']) {
     const e = alone(TALL), P = e.player, pose = { manner }, text = `${manner ? 'Detective' : 'Scavenger'}, side ${side}, gun ${gun}`, h = 1 / 120; P.side = P.shoulder = side; if (gun === 'bare') P.bare = true; else P.weapon = gun; let last = null, m = null, stood = 0, both = 0, one = 0, worst = 0, order = []; const run = i => { e.frame(h, { ...idle, ...i }); figure(P, P.p, h, pose); }, note = n => order.includes(n) || order.push(n); for (let i = 0; i < 12; i++) run(F);
     for (let i = 0; i < 160; i++) { run({ ...F, pressed: i ? [] : ['jump'] }); m ||= P.move; assert.ok(m?.over, text); const M = pose.bones, { dir: d, hand } = m, right = { x: -d.z, z: d.x }, bar = q => hand.y + m.tilt * ((q[0] - hand.x) * right.x + (q[2] - hand.z) * right.z), off = q => Math.hypot((q[0] - hand.x) * d.x + (q[2] - hand.z) * d.z, q[1] - bar(q)), palms = [0, 1].map(k => off(palmOf(M, k)) < .09), feet = [0, 1].map(k => ankle(M, k));
@@ -203,7 +214,8 @@ test('over a tall rail: both hands on it, a foot steps on it, one hand stays; no
     if (process.env.SHOW) console.log(text, 'both hands', both.toFixed(2), 'one', one.toFixed(2), 'foot on it', stood.toFixed(2), 'fastest', worst.toFixed(3), order.join()); assert.ok(both > .35 && one > .08 && stood > .08, `${text}: ${both}, ${one}, ${stood}`); assert.equal(order.join(), 'both hands,foot on it,one hand', text); assert.ok(worst < .15, `${text}: ${worst} m in a picture`);
   }
 });
-test('the gun is on the back during a pull-up and never floats: once it is before her, a hand has it', () => {
+test('the gun is on the back during a pull-up and never floats: once it is before her, a hand has it', t => {
+  pulls(t);
   for (const [where, start] of [[STACK, pull], [TALL, e => press(e)]]) for (const side of [1, -1]) for (const gun of [0, 1, 2, 3]) { const e = alone(where), P = e.player, pose = {}, frame = e.frame.bind(e); P.side = P.shoulder = side; P.weapon = gun; let back = false, was = 0; e.frame = (dt, i) => { frame(dt, i); figure(P, P.p, dt, pose); back ||= pose.bare > .98; if (back && pose.bare < .45) { const g = place(pose.bones, BONE.gun, [0, -.075, -.012]), d = Math.min(...[0, 1].map(i => apart(g, palmOf(pose.bones, i)))); was = Math.max(was, d); } }; start(e); rest(e); go(e, .3); assert.ok(back && was < (side > 0 ? .13 : .18) /* the right hand takes it from the body and passes it to the left one, as everywhere */, `gun ${gun}, side ${side}: ${was} m from the hand`); }
 });
 test('hands open at an edge and the shoulders go up with them; running, aiming and reloading they are fists and the shoulders stay', () => {
@@ -217,7 +229,8 @@ test('hips, head and camera flow: no stop on the way, no kick from one step to t
     ['hips', 'head', 'camera'].forEach((part, k) => { const v = rows.slice(1).map((r, i) => r[k].map((c, j) => (c - rows[i][k][j]) / H)); let still = 0, jolt = 0, at = 0; v.forEach((q, i) => { if (i > 8 && i < n - 8 && Math.hypot(...q) < .12) still += H; const j = i ? Math.hypot(...q.map((c, j) => c - v[i - 1][j])) : 0; if (j > jolt) { jolt = j; at = i / n; } }); if (process.env.SHOW) console.log(name, part, 'still', still.toFixed(3), 'jolt', jolt.toFixed(2), 'at', at.toFixed(2)); assert.ok(still < .04, `${name}: ${part} still for ${still} s`); assert.ok(jolt < (part === 'camera' ? 1 : 3.5), `${name}: ${part} jolts by ${jolt} m/s at ${at}`); });
   }
 });
-test('the other player gets the whole move, and a bullet at the head meets the head that is drawn', () => {
+test('the other player gets the whole move, and a bullet at the head meets the head that is drawn', t => {
+  pulls(t);
   const e = new Engine(defaultSettings()), mate = new Mate(), m = new Versus(e, { place: 'crossdock', seed: 5, side: -1, mate, level: 3, status: () => '', ping: () => 0, match: freshMatch(), say() {} }), { rival } = m; m.t = 1;
   for (const [where, runs, state] of [[{}, 42, 'vault'], [{}, 57, 'climb'], [STACK, 63, 'climb'], [TALL, 12, 'climb']]) {
   const a = alone(where), P = a.player, own = {}, seen = {}, wire = () => { const q = unpack(JSON.parse(JSON.stringify(pack(P, 1)))); assert.ok(q); mate.show(q, q, 0, 0); mate.here = true; figure(P, P.p, 1 / 120, own); figure(mate, mate.p, 1 / 120, seen); }; for (let i = 0; i < runs; i++) { a.frame(1 / 120, { ...idle, ...F, pressed: i || state === 'climb' ? [] : ['sprint'] }); wire(); }
@@ -264,7 +277,8 @@ test('never glass, a shut gate, a wall, a roof, a sill, a stair, something narro
   const block = { x0: 1.2, x1: 4, z0: -4, z1: 4, y0: 4.5, y1: 9, kind: 'wall' }; assert.equal(get([thing(4.5), block]), null, 'something on it'); assert.equal(get([thing(4.5), { ...block, x0: 0, y0: 6.2 }]), null, 'a ceiling'); assert.ok(get([thing(4.5), { ...block, x0: 0, y0: 6.4 }])); assert.equal(get([thing(4.5), { ...block, x0: 1, x1: 1.06, y1: 6, kind: 'glass', thin: true }]), null, 'glass on its edge'); assert.equal(get([thing(4.5)], [-50, -50, 1.2, 50, -10, 50]), null, 'out of the map');
   const P = nearby([thing(4.5)], AT); setLevel({ solid: [thing(4.5)], shut: [], ramps: [], base: 0 }); assert.equal(caughtBy(P), null, 'no areas');
 });
-test('a floor above with a railing: over it, by the rail or by the edge under it; a rail at the height of her hips with one hand', () => {
+test('a floor above with a railing: over it, by the rail or by the edge under it; a rail at the height of her hips with one hand', t => {
+  pulls(t);
   for (const [floor, y, state] of [[5, 4.2, 'climb'], [5, 3.4, 'climb'], [5, 4.9, 'vault'], [5, 5.4, 'vault']]) for (const vy of [0, -1]) for (const vx of [0, 2.85]) { const P = nearby(balcony(floor), { x: .4, y }, { x: vx, y: vy }), text = `${y} under ${floor}, ${vx}, ${vy}`, m = caughtBy(P); assert.ok(m, text); assert.equal(P.state, state, text); while (P.move) steps(P, 1, {}, q => assert.ok(!hits(q.p.x, q.p.z, q.p.y, 1.2, FEEL.radius - .03).some(b => !b.thin), `${text}: in the floor at ${q.time / m.time}`)); steps(P, 20, { y: 0 }); assert.ok(P.grounded && P.p.y === floor && P.p.x > 1.04 + FEEL.radius - .01, `${text}: ${P.p.x}, ${P.p.y}`); }
 });
 test('at 0 to 44 degrees and turned to every side: caught, on top, no jump in place', () => {
@@ -286,7 +300,8 @@ test('a jump with nothing to catch is step for step the old one, Jump held or no
   const run = (zoned, solid, input) => { const P = nearby(solid, { x: -4 }); if (!zoned) setLevel({ solid, shut: [], ramps: [], base: 0 }); const out = []; steps(P, 60, input); steps(P, 260, { ...input, pressed: ['jump'] }, q => out.push([q.p.x, q.p.y, q.p.z, q.v.x, q.v.y, q.v.z, q.eye, q.dip, q.state].join())); return out; };
   for (const solid of [[], [thing(9, { kind: 'wall' })], [thing(3.4)], [thing(.7, { x0: -1.6 })]]) for (const input of [{}, { held: { jump: true } }, { x: .5, y: -.8 }]) assert.deepEqual(run(true, solid, input), run(false, solid, input), JSON.stringify(solid));
 });
-test('caught in the air: both hands get to the edge, no limb jumps, both characters; the other player sees the same', () => {
+test('caught in the air: both hands get to the edge, no limb jumps, both characters; the other player sees the same', t => {
+  pulls(t);
   const mate = new Mate(); for (const [name, solid, x] of [['2.9 m', [thing(2.9)], -.2], ['2 m', [thing(2)], -.2], ['balcony', balcony(2), -.2]]) for (const manner of [null, TROT]) for (const side of [1, -1]) {
     const P = nearby(solid, { x: -2 }), pose = { manner }, seen = { manner }, h = 2 * H, text = `${name}, ${manner ? 'Detective' : 'Scavenger'}, side ${side}`; P.side = P.shoulder = side; P.arms = GUNS; P.ammo = GUNS.map(w => w.mag); let last = null, m = null, worst = 0, done = false; const held = [0, 0];
     for (let i = 0; i < 400; i++) { const pressed = !done && P.p.x > x ? ['jump'] : []; done ||= pressed.length > 0; steps(P, 2, { y: m && !P.move ? 0 : -1, pressed }); m ||= P.move; const q = unpack(JSON.parse(JSON.stringify(pack(P, 1)))); mate.show(q, q, 0, 0); figure(P, P.p, h, pose); figure(mate, mate.p, h, seen); const M = pose.bones; assert.ok(M.every(Number.isFinite)); assert.equal(mate.state, P.state); if (P.move) for (const b of [BONE.head, BONE.arm[1] + 4, BONE.leg[0] + 4]) { const off = apart(place(M, b, [0, 1, 0]), place(seen.bones, b, [0, 1, 0])); assert.ok(off < .02, `${text}: bone ${b} is ${off} m off for the other one, ${P.state}, picture ${i}`); }

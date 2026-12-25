@@ -43,6 +43,7 @@ export const FEEL = {
   /* what she will catch in the air is seen so many seconds ahead: her arms go up to it, the gun to the back, the camera out. wide: metres the camera goes back for a climb and a catch,
      for something low this share of it; how quickly out and in again, 1/s, and the seconds it stays */
   soon: [.06, .13, .2, .28, .36], look: 1 / 40, keeps: .12, wide: .85, wideLow: .5, wideOut: 7, wideIn: 3.2, wideStay: .2,
+  railFloor: .24,                             // the floor a rail stands on is no more metres over her feet, or she takes no hold there: up a ledge only where there is no rail (owner). With more the pull-up at a rail and over it (`over` in vault.js) is back
   railDown: 1.3,                              // over a rail only by looking at it: the floor behind is no more metres down. Pushed over it she goes, however deep
   letGo: .1,                                  // the stick is let go; between this and `push` it is on its way
   edge: .5,                                   // up on top, the push that brought her there ends so many metres before a drop

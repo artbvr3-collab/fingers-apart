@@ -43,8 +43,8 @@ test('the gaps: a sprint and a jump carry her from container to container, up to
     const g = alone(), { eng, P } = g, along = () => yaw ? P.p.x : -P.p.z; put(g, x, v, y, yaw); let jumped = false; for (let i = 0; i < 150; i++) { const now = !jumped && edge - along() < before; jumped ||= now; eng.frame(H, { ...IDLE, ...(along() < edge + 1 || !P.grounded ? F : {}), pressed: now ? ['jump'] : i ? [] : ['sprint'] }); } assert.equal(P.p.y, high, `from ${x} ${v} at ${y}, ${before}`); assert.ok(along() > edge + 2);
   }
 });
-test('onto the balcony from the crates before it: over its bare edge, and over its rail', () => {
-  for (const x of [7.9, 11.3]) { const g = alone(); put(g, x, 29.9, 1.2); go(g.eng, .1, F); go(g.eng, .6, { ...F, pressed: ['jump'] }); go(g.eng, 2); assert.equal(g.P.p.y, 3.4, `${x}`); assert.ok(-g.P.p.z > 30.9); }
+test('onto the balcony from the crates before it: over its bare edge, not where it has a rail', () => {
+  for (const x of [7.9, 11.3]) { const g = alone(); put(g, x, 29.9, 1.2); go(g.eng, .1, F); go(g.eng, .6, { ...F, pressed: ['jump'] }); go(g.eng, 2); if (x === 7.9) { assert.equal(g.P.p.y, 3.4, `${x}`); assert.ok(-g.P.p.z > 30.9); } else assert.ok(g.P.p.y < 1.3 && !g.P.move, `${x}: ${g.P.p.y}`); }
 });
 test('under the scanners: standing she is held up, crouched and in a slide she gets through', () => {
   const g = alone(); put(g, 5.9, 6); go(g.eng, 2, F); assert.ok(-g.P.p.z < 7.7, 'upright'); go(g.eng, .5, { pressed: ['slide'] }); go(g.eng, 1.6, F); assert.ok(-g.P.p.z > 8.4, 'crouched');

@@ -26,12 +26,13 @@
 /* One move at a time, worked out once with the game's own rules and figure and then shown like a film: slowly, frame by frame, from any side.
    URL: ?move=climb&view=side&skin=hero&speed=0.25 */
 import { Scene } from './js/scene.js';
-import { Player } from './js/core/player.js';
+import { Player, FEEL } from './js/core/player.js';
 import { setLevel } from './js/core/world.js';
 import { figure } from './js/figure.js';
 import { SKINS } from './js/skins.js';
 import { DAY } from './js/gl.js';
 
+FEEL.railFloor = 9;   // “High rail”: in the game she takes no hold there, here it can still be seen
 const H = 1 / 240, FPS = 120, $ = id => document.getElementById(id), canvas = $('view'), scene = new Scene(canvas), q = new URLSearchParams(location.search);
 const box = (kind, z0, z1, y0, y1, more = {}) => ({ kind, x0: -2, x1: 2, z0, z1, y0, y1, ...more }), rail = (z, floor) => box('rail', z - .04, z + .04, floor, floor + 1.1, { thin: true });
 /* what stands there; the near side of everything is at z = 0 and she comes from +z. press: metres before it */

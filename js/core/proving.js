@@ -42,7 +42,7 @@ const THINGS = [
   ['crate', .5, 25.4, 2.1, 27, 1.5], ['stack', .5, 28.6, 2.1, 30.2, 2], ['container', .5, 31.8, 2.1, 34, 2.5],
   /* gaps: 2.2 m, 3 m, then higher and on to the balcony, an edge to catch */
   ['container', -4.3, 24.6, -1.5, 27.6, 2.4], ['container', -4.3, 29.8, -1.5, 32.8, 2.4], ['container', -4.3, 35.8, -1.5, 39.4, 2.4], ['container', .9, 36, 3.6, 39.4, 3.4],
-  /* on to the balcony from below: its bare edge, and a rail to pull up on and get over */
+  /* on to the balcony from below: its bare edge; where the rail is there is no hold */
   ['crate', 7, 29, 8.8, 30.4, 1.2], ['crate', 10.4, 29, 12.2, 30.4, 1.2],
   /* under it: posts, a low way, corners */
   ['column', 6.75, 35.6, 7.05, 35.9, LOW], ['column', 6.75, 39.8, 7.05, 40.1, LOW], ['column', 11.5, 31.1, 11.8, 31.4, LOW], ['partition', 10.6, 34, 10.9, 37, 2.5], ['partition', 12.4, 38.4, 14.8, 38.7, 2.5],
