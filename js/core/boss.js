@@ -18,7 +18,7 @@ import { clamp, wrap } from './util.js';
 
 export const BOSS = 30, ACTS = ['walk', 'reel', 'sweep', 'press', 'snap', 'sink', 'slam', 'howl', 'charge', 'stuck', 'hurt', 'rip', 'enter', 'take', 'dying'];
 export const TIME = { reel: .95, sweep: 1.95, press: .6, snap: .9, sink: .8, slam: 2.7, howl: .95, charge: 3.4, stuck: 2.8, hurt: 3, rip: 1.6, take: 9, dying: 3.4 };   // seconds
-const HP = 1100, PACE = [0, 3.1, 3.7, 6], SPIN = 4.3, GUN = { shots: 7, every: .1, rest: [0, 2.3, 1.9, 1.5], aim: .55, far: 46 }, REST = [0, 1.5, 1.2, .8], AGAIN = { sweep: 6.5, snap: 8, charge: 13 };   // by phase; seconds
+const HP = 1100, PACE = [0, 3.1, 3.7, 6], SPIN = 4.3, GUN = { shots: 7, every: .1, rest: [0, 2.3, 1.9, 1.5], aim: .55, far: 46 }, REST = [0, 1.5, 1.2, .8], AGAIN = { sweep: 6.5, snap: 8, charge: 13, turn: 4.5 }, ASTRAY = .7;   // by phase; seconds
 const BEHIND = 3, UNDER = 1.9, NEAR = 5.2, FAR = 9, CRUSHED = 3.4;   // seconds behind it, under it, until it does something; metres it wants to be from whom it hunts; ballast hits it that near
 const BLOW = { sweep: 48, snap: 42, slam: 70, charge: 66 };
 export const SHED = { x0: 12.8, x1: 20.2, v: 66 };
@@ -80,7 +80,11 @@ export class Boss extends Machine {
       if (this.since.sweep > AGAIN.sweep && here.some(o => { const d = flat(o.p, p); return d > 4 && d < 7 && o.p.y < 2; })) { this.way = w.rand() < .5 ? -1 : 1; return 'reel'; }
       if (phase < 3 && this.since.charge > AGAIN.charge && far > 9 && far < 27 && Math.abs(off) < .4 && q.p.y < 2 && here.includes(q) && this.ground.line(p, { x: p.x + (q.p.x - p.x) * .7, z: p.z + (q.p.z - p.z) * .7 })) return 'howl';
     }
-    const see = far < this.near + 1 && clear({ x: p.x, y: 2.6, z: p.z }, { x: q.p.x, y: q.p.y + 1.4, z: q.p.z }); if (far < this.near && see) { this.circle(want, q, far); return; } const to = this.ground.ahead(this.path, p); if (to && flat(to, p) > .4) this.toward(to, want, PACE[phase], 0); else if (Math.abs(off) > .6) want.yaw = head(p, q.p);
+    const see = far < this.near + 1 && clear({ x: p.x, y: 2.6, z: p.z }, { x: q.p.x, y: q.p.y + 1.4, z: q.p.z }); if (far < this.near && see) { this.circle(want, q, far); return; } const to = this.ground.ahead(this.path, p); if (to && flat(to, p) > .4) {
+      /* its way lies behind it: on its legs it would take ten seconds to turn, on a lame one it hardly walks meanwhile. So it swings round, told like every time */
+      const way = head(p, to); this.astray = Math.abs(wrap(way - body.yaw)) > 1.4 ? (this.astray || 0) + h : 0; if (this.astray > ASTRAY && this.rest <= 0 && this.since.snap > AGAIN.turn) { this.astray = 0; this.to = way; return 'press'; }
+      this.toward(to, want, PACE[phase], 0);
+    } else if (Math.abs(off) > .6) want.yaw = head(p, q.p);
   }
   /* near enough: it goes round whoever it hunts, looking at him, and turns back where there is no room */
   circle(want, q, far) {

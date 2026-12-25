@@ -47,6 +47,7 @@ Ten in four crews (two of them come only after the first container), a sniper on
 A knockdown: the friend helps up; alone after 45 s or when given up; both down: back to the last finished step, the beaten crews stay beaten. Balance at full damage, two walkers who never dodge or heal: 2 to 5
 knockdowns in a run, nearly all in the second phase of the boss. Rounds on the map: about 10,000 damage if every shot hit, against 2,500 of all who must or may be shot.
 The boss goes on along its path when it stands beside its squares (`rejoin`): going to the nearest square it turned round on one lame leg for many seconds at the lever.
+When its way lies behind it, it swings round as in its snap turn (`ASTRAY`): on a lame leg it turns 15 degrees a second and hardly walks meanwhile, and the second phase lasted up to five minutes. Now 30 to 130 s over twelve seeds.
 
 Its wreck pushes only with the hull: with its feet as well, 3 of 250 resting places beside a crate shut somebody in. The floors (nav.js) know nothing of it; whoever walks goes round it.
 
