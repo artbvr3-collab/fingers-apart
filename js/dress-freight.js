@@ -5,6 +5,7 @@ import { pipe, disc, belt, luck, DRAW } from './house.js';
 import { MADE, HANG, BODY, METAL, drum } from './gear.js';
 import { factoryDress } from './dress-factory.js';
 import { quayDress } from './dress-quay.js';
+import { rooms } from './dress-freight-rooms.js';
 
 const UP = 3.4, TOP = 6.8, W = 49.5, V = 99, SNOW = 19, WOOD = 15, E = 21, TILE = 23;   // materials of glsl.js
 const snow = hex('#7f8fa3'), trod = hex('#5f6d7e'), asphalt = hex('#4d5359'), concrete = hex('#85857f'), dark = hex('#20262a'), iron = hex('#454d53'), rust = hex('#7a4329'), steel = hex('#8b979d'), sun = hex('#d9a520'), cream = hex('#d8ceb4');
@@ -91,7 +92,8 @@ const made = Object.fromEntries(Object.entries({ ...DRAW, ...MADE, ...OWN }).map
 
 const dugAt = (x, v, r) => x > 26.4 - r && x < 33 + r && v > 50.6 - r && v < 53.9 + r;
 /* ---- what hangs, lies flat or stands beyond the walls. { at(x, z): the list of corners of that square; upright: a standing rectangle } */
-function extras({ level, at, upright }) {
+function extras(kit) {
+  const { level, at, upright } = kit; rooms(kit);
   const T = .15, flat = (x0, v0, x1, v1, y, col, m = 0) => { const n = Math.max(1, Math.ceil((v1 - v0) / 8)), k = Math.max(1, Math.ceil((x1 - x0) / 8)); for (let i = 0; i < n; i++) for (let j = 0; j < k; j++) { const a = x0 + (x1 - x0) * j / k, b = x0 + (x1 - x0) * (j + 1) / k, c = -(v0 + (v1 - v0) * i / n), d = -(v0 + (v1 - v0) * (i + 1) / n); quad(at((a + b) / 2, (c + d) / 2), [a, y, d], [a, y, c], [b, y, c], [b, y, d], [0, 1, 0], col, m); } };
   const slab = (x0, v0, y0, x1, v1, y1, col, m = 8) => box(at((x0 + x1) / 2, -(v0 + v1) / 2), x0, y0, -v1, x1, y1, -v0, col, m), free = (axis, c, a, b, y0, y1) => !level.holes.some(h => { const [k, w] = h.wall.split(' '); return k === axis && Math.abs(+w - c) < .3 && a < h.b + .35 && b > h.a - .35 && y0 < h.y1 + 1.35 && y1 > h.y0 - .2; });
   const run = (r, col, ...pts) => { for (let i = 0; i + 1 < pts.length; i++) { const [a, b] = [pts[i], pts[i + 1]], n = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 9)); for (let k = 0; k < n; k++) { const p = t => a.map((q, j) => q + (b[j] - q) * t), [u, w] = [p(k / n), p((k + 1) / n)]; pipe(at((u[0] + w[0]) / 2, -(u[1] + w[1]) / 2), [u[0], u[2], -u[1]], [w[0], w[2], -w[1]], r, col, 8, 7); } } };
