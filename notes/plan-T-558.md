@@ -54,26 +54,28 @@ At the start floodlights and ventilation are on.
 5. Back with the hook: up to the high door, over the roofs, the sniper on the rails, down into the control room and its crew.
 6. The crane puts containers on a few marked places only, and every move can be taken back. Each free place is good for something: one shuts the way reinforcements come,
    one gives cover in the yard, one shuts the depot. The first move is made in peace, the second under fire.
-7. The goal is lifted and the foreman comes, in a cargo suit. (1) No shot goes through his front: one lures him under the crane, the other drops a container; a lever in the yard does it too,
+7. The goal is lifted and the walking crane comes, the foreman in it. (1) No shot goes through its plates: one lures it under the yard crane, the other drops a container, which breaks a leg joint open; a lever in the yard does it too,
    a moment later, for when one of them is down. (2) He tears out the power: dark, he hunts; one keeps him busy, the other runs to the substation by the ways opened before, crane on, a second drop. (3) Open, quick, a plain fight.
 8. Take what is in the container, out through the main gate.
 
 ## Who is there
-Three crews of two or three (warehouse; one that roams and comes to noise; control room), one sniper, one loader, two watchers, the foreman. **Hard by who stands where, never by numbers.**
+Three crews of two or three (warehouse; one that roams and comes to noise; control room), one sniper, one loader, two watchers, the boss. **Hard by who stands where, never by numbers.**
 Equal health, shield and guns for all people, as everywhere. Every ambush can be noticed beforehand; the way back after a knockdown is short. Hints only on request, in three steps
 (where to look, what is wrong, what to do).
 
 ## Order of work: after every step there is something to play, committed
 1. The grey map, walkable for two from start to exit, and noclip. 2. The shared record: lines, switches, gates, gas, dark. 3. The hook to be found, shortcuts, progress that is kept.
-4. Common enemies: crews and sniper, loot, being picked up. 5. Crane and containers. 6. Loader and watchers. 7. The foreman. 8. The test of all states, balance, hints.
-If time or the limit runs out, the earlier steps count: a whole level without a boss is worth more than a boss without a level. Until the foreman is there the crew of the control room defends the container.
+4. Common enemies: crews and sniper, loot, being picked up. 5. Crane and containers. 6. Loader and watchers. 7. The boss. 8. The test of all states, balance, hints.
+If time or the limit runs out, the earlier steps count: a whole level without a boss is worth more than a boss without a level. Until the boss is there the crew of the control room defends the container.
 Looks, new sounds and light beyond the grey are not part of this.
 
 ## Models
 - Loader and watcher: sculpted in code. They are made of stiff parts, so there is no skin to bend; joints are turned, nothing more.
-- Foreman: "Sci-fi Industrial Robot (RIGGED)" by pirate8888, CC BY 4.0, 68.6 thousand faces, https://sketchfab.com/3d-models/sci-fi-industrial-robot-rigged-0c7f1e11f0604e21ac64ac0e71660153,
-  **if the owner has put it into `~/Downloads`** (Sketchfab wants his login). Its proportions are not human, so `tools/fit.mjs` will not do as it is; fewer triangles; credit in `people/CREDITS.md`.
-  Not there: a stand-in out of stiff parts of the same size, to be exchanged later.
+- Boss: **a walking crane**, the yard's own machine, about 4 m tall on four legs, a container on its back, the foreman in the cabin. The owner turned a finished man-shaped robot down
+  ("like out of a children's cartoon") and wants one that really walks and places its legs by itself. So no recorded clips: every foot stands still on the ground until the body has
+  moved on, then steps to where it will be needed, two opposite legs at a time, onto things too; the body is carried by the feet, sinks at every step and leans on slopes.
+  The sketch with all of the arithmetic: `notes/sketches/walker.html` (open it in a browser). Sculpted in code, stiff parts; take care of the look: plates, pistons, cables, worn paint, no toy proportions.
+  A finished model may take the place of the hull and the leg parts later, the gait stays.
 - Nothing is downloaded during the run.
 
 ## Known about the code

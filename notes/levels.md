@@ -36,7 +36,7 @@ Only when the players ask for one, never by themselves, however long they are st
 Eight stages, each with a check. A failed check goes back to the stage where the fault came in; it is not patched later. The examples are the trial level, the yard with the crane.
 
 1. **Passport.** One sentence: what we came for, what holds it, how we interfere, who answers. Several are written, the one least like the earlier maps is taken.
-   *Yard: the container lies buried and the crane has no power; we bring it to life, and the foreman comes out.*
+   *Yard: the container lies buried and the crane has no power; we bring it to life, and the foreman comes out in a walking crane.*
 2. **How the place works.** What can be switched and what that changes on the map. Check: a program goes through every state: the goal can always be reached, nobody can lock themselves in, the puzzle cannot be bypassed (snap hook and climbs included).
    *Yard: power for two lines of four (floodlights, gates, crane, ventilation) and a few places for containers.*
 3. **Rhythm, one to two hours in all, never more than three.** Quiet way in, first meeting with the mechanic, a fight, the mechanic under fire, a rest, a big fight, the boss. Check: never two new things in one place, a rest after every hard part.
@@ -46,7 +46,7 @@ Eight stages, each with a check. A failed check goes back to the stage where the
 5. **Enemies.** Every machine is met alone first, then together with people. At most three who shoot and one or two machines in a fight. Check: the room has what the machine needs, a straight run and a wall for the loader, a view for the watcher.
    *Yard: the loader prepares for the boss, the watcher goes blind when the floodlights have no power.*
 6. **Boss.** Armour that only the main mechanic takes off, then he changes the rules of the place, then a plain fight. Check: he cannot be beaten without the mechanic; with it rounds and attempts are enough, and it cannot be used up.
-   *Yard: a container on the foreman's cargo suit, a hunt in the dark, an open fight.*
+   *Yard: a container dropped on the walking crane, a hunt in the dark, an open fight.*
 7. **Balance and the blind test.** Bots play it many times; only how many enemies, where, and the supply are changed, never damage or health. Then an agent without hints tries to understand the puzzle. If it cannot, the map is changed, no text is added.
 8. **Looks, sound, release.** Everything that can be switched has one colour of its own. Check: enemies can be read (`light.test.mjs`), 100 fps, a short second blind test. What the players say afterwards becomes a rule in this file.
 
