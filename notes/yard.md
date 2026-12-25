@@ -60,6 +60,7 @@ The owner found the first night "bluish and like a cartoon". What makes it look 
 - The sky (`js/glsl-overcast.js`): low cloud, nearly without colour, lit from below by a town beyond the hills. Light, fill and grade are close to neutral: strong colours are only for the lines, the goal and the crew.
 - The snow (`js/glsl-snow.js`): `FLAKES`, strokes in a box around the eye, each lit by floodlight or flashlight, none under a roof (`out.snow` lists the roofs as boxes); `SNOW`, a thin haze that grows with the distance.
 - Materials with a relief, `bump()` in `js/glsl.js`: 24 asphalt with snow blown over it, 25 old brick, 26 lying snow, 27 weathered paint, 28 a printed label, 29 the floor of a workshop. Every fine pattern fades by the size of a pixel (`fwidth`), or it flickers far away. 24 and 29 have the puddles of 6, which the mirrors know.
+- The floodlights are one light, `light.sunny` in `js/core/freight.js`: 40 % weaker since 2026-12-26, the owner found the night too bright outside. The lamps in the halls have numbers of their own.
 - `grade.roll`: bright places give way sooner, so that a floor under a lamp keeps its pattern.
 A `//` comment in the middle of a line of a shader once switched off the colours of every map without an error; `tests/shaders.test.mjs` finds that. Whoever changes `glsl.js` or `glsl-site.js` compares pictures of an older map before and after.
 
