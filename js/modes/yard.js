@@ -108,7 +108,7 @@ export class Yard extends War {
   moving() { return { ...super.moving(), crane: this.crane.pack() }; }
   others({ a, b, k }, h) { const was = this.lift; if (b.m.crane) this.lift = craneOf(a.m.crane, b.m.crane, k) || was; if (!!was?.off !== !!this.lift?.off || was?.box !== this.lift?.box) this.shelve(); this.beasts({ a, b, k }, h); }
   /* nobody is left behind: the run ends when the other one is at the gate as well; a friend whose line is gone is not waited for */
-  waits(h) { const { mate } = this; if (!mate?.here || mate.p.z > -9) return false; if ((this.told = (this.told || 0) - h) <= 0) { this.told = 6; this.eng.emit('hint', { wait: true }); } return true; }
+  waits(h) { const { mate } = this; if (!mate?.here || mate.p.z > -9) return false; if ((this.calls = (this.calls || 0) - h) <= 0) { this.calls = 6; this.eng.emit('hint', { wait: true }); } return true; }
 
   /* ---- hints: asked for in the pause or in the console, never given by themselves ---- */
   askHint() { if (!this.host) { this.say({ k: 'yard', hint: true }); this.eng.emit('hint', { asked: true }); return; } this.heardAsk(0); }
