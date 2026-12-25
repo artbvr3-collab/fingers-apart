@@ -42,6 +42,18 @@ test('nothing jumps at the moment of the hit, no limb gets longer, and the game 
     assert.equal(JSON.stringify([f.p, f.v, f.low, f.yaw, f.ammo]), was);
   }
 });
+test('no elbow jumps round when somebody falls on it, and no arm is left stretched out over the head', () => {
+  setLevel(OPEN); for (let n = 0; n < 60; n++) {
+    const a = n * 2.4, b = n * 1.7, go = n % 4 ? 1 + n % 3 : 0, { fall } = hit([Math.sin(a) * go, -Math.cos(a) * go], { dir: [Math.sin(b), Math.cos(b)], seed: (n * .618) % 1, blast: n % 4 === 3 ? 1.4 + (n % 5) * .9 : 0 }, undefined, 30); let p = null, q = null, t = 0;
+    for (; !fall.done && t < 9; t += DT) { fall.step(DT); if (fall.steps) continue; const now = fall.x.slice(0, 21).map(k => k.slice()); if (q) now.forEach((k, i) => { const d = Math.hypot(...k.map((c, j) => c - 2 * p[i][j] + q[i][j])); assert.ok(d < .16, `fall ${n}: ball ${i} jumps ${d} m after ${fall.age} s`); }); q = p; p = now; }
+    assert.ok(fall.done && t < 7.9, `fall ${n} comes to rest`); for (const i of [0, 1]) assert.ok(apart(fall.x[9 + i], fall.x[2]) < .57, `fall ${n}: arm ${i} over the head`);
+  }
+});
+test('a frag takes every limb another way, the arms ahead of the legs, and the same seed gives the same fall', () => {
+  setLevel(OPEN); const thrown = seed => hit([0, 0], { dir: [1, 0], blast: 5, seed }).fall, a = thrown(.3), b = thrown(.3), c = thrown(.7), ahead = f => [13, 14, 17, 18].map(i => f.v[i][0]);
+  for (const f of [a, c]) { const [h0, h1, f0, f1] = ahead(f); assert.ok(Math.min(h0, h1) > Math.max(f0, f1) + 1); assert.ok(Math.abs(h0 - h1) > .05 || Math.abs(f0 - f1) > .05); }
+  assert.deepEqual(a.v, b.v); assert.notDeepEqual(ahead(a), ahead(c));
+});
 for (const plan of SITES) test(`${plan.id}: at every hiding place a body comes to rest on something, outside of walls`, () => {
   const level = site(plan, () => .4), bad = []; setLevel(level); let n = 0;
   for (const z of level.zones) for (const s of z.spots) {
