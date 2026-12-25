@@ -227,5 +227,5 @@ export class Yard extends War {
   beside(p, yaw) { Versus.prototype.beside.call(this, p, yaw); }
 
   get score() { const fly = flying(this.eng.player) ? 'Noclip' : ''; if (!this.mate) return fly; const ms = this.ping?.(); return this.status?.() || fly || (ms ? `Together, ${ms} ms there and back` : 'Together'); }
-  result() { return { ...super.result(), place: this.plan.id, falls: this.log.falls }; }
+  result() { return { ...super.result(), place: this.plan.id, falls: this.log.falls, kills: this.log.gone.length + (this.log.boss > 3 || this.log.goal === 'taken' ? 1 : 0) }; }   // whoever is down is down for both
 }
