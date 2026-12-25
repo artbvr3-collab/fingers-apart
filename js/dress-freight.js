@@ -147,5 +147,5 @@ export const freightDress = {
   foot(put, f, tint, id) { if (OPEN.has(id)) { put(f, f + .16, [snow, SNOW], .035); put(f + .16, f + .62, [hex('#6f706c'), 5], .02); return; } put(f, f + .12, [dark, PAINT], .02); put(f + .12, f + 1.2, [tint, id === 'yard-store' ? WOOD : PAINT]); put(f + 1.2, f + 1.27, [cream, PAINT], .012); },
   paint: { ...factoryDress.paint, sill: concrete, top: snow, deckUnder: [hex('#5a4f46'), 11], lidUnder: [hex('#5f5c56'), 5], deckEdge: hex('#8f5530'), lidEdge: iron, step: iron, treads: [hex('#7d868a'), hex('#6b7478')], hand: sun, bar: iron, roof: [hex('#5d5349'), WOOD], hole: rust, frame: hex('#3c464c'), sign: cream },
   shine: [[-22, 22, 22, 66, 0, -1], [-W, 0, W, V, 0, -1], [-W, 0, W, V, -3.4, -1], [-11, 66, 11, 77, TOP, .3]],
-  grade: { roll: .30, much: .94, cold: [.95, .99, 1.05], warm: [1.03, 1, .95] },
+  grade: { roll: .30, much: .94, cold: [.95, .99, 1.05], warm: [1.01, 1, .98] },
 };

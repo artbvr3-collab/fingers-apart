@@ -140,6 +140,7 @@ void main(){ vec4 a = uInv * vec4(uv * 2. - 1., 1, 1); vec3 d = a.xyz / a.w - uE
     else if (A > 0. && wv > 0.) t1 = 1e3; t1 = min(t1, min(far0, 24.)); if (t1 > t0) { float n = uSteps, h = (t1 - t0) / n; vec3 e = vec3(0); for (float i = 0.; i < n; i++) { float x = t0 + h * (i + dith); vec3 q = uEye + d * x, L = uTP - q; float r = length(L), k = torch(L, r) * smoothstep(.25, 1.6, r); if (uOut > 2.5) k *= pow(smoothstep(.9216, .992, dot(-L, uTD) / r), 1.5) * .8; vec3 z = spotUV(0, q); e += uTC * k * dust(q * 1.7) * texture(uLive, vec4(z.xy, 0., z.z - .0004)); } s += e * h * .34; } }
   for (int i = 0; i < ${SPOTS - 1}; i++) { if (i >= uFN) break; vec3 w = uFP[i].xyz - uEye; float x = clamp(dot(w, d), 0., far0), r = length(w - d * x); s += uFC[i].rgb * .35 / (1. + uFC[i].a * 1.6) * exp(-r * 1.6 / (1. + uFC[i].a * .25)) * step(length(w) - .6, far0 + r); }
   vec4 r, g, b; grid(uEye + d * D * .5, r, g, b); o = vec4((s + vec3(r.x, g.x, b.x) * .10 * D * open) * uFog, 1); }`;
+/* uRoll: how soon bright places give way, as on film */
 /* the last pass: deep blacks, shadows and lights in the tones of the place, never quite black where something can be */
 export const LAST = `${HEAD}
 in vec2 uv; out vec4 o; uniform sampler2D uT, uSoft, uBloom; ${DEPTH} uniform float uFx, uGlowK, uBright, uGrain, uMuch, uRoll; uniform vec3 uCold, uWarm;
@@ -147,5 +148,5 @@ vec3 film(vec3 c){ c = (c * (2.51 * c + .03)) / (c * (2.43 * c + .59) + .14); re
 void main(){ vec3 c = texture(uT, uv).rgb; float ao = 1.; vec3 air = vec3(0);
   if (uFx > 0.) { float z = far(uv), w = 0.; vec4 s = vec4(0); vec2 e = .5 / vec2(textureSize(uSoft, 0)); for (int y = -1; y <= 1; y += 2) for (int x = -1; x <= 1; x += 2) { vec2 q = uv + vec2(x, y) * e; float k = 1. / (.02 + abs(far(q) - z) / z); s += textureLod(uSoft, q, 0.) * k; w += k; } s /= w; ao = s.a; air = s.rgb; }
   float lum = max(c.r, max(c.g, c.b)); c *= mix(ao, 1., clamp(lum * .35 - .1, 0., .8)); c += air; c += texture(uBloom, uv).rgb * uGlowK; vec2 q = uv - .5; c *= 1. - dot(q, q) * .75;
-  c /= 1. + uRoll * max(dot(c, vec3(.3, .59, .11)) - .18, 0.); c = film(c * .95 * uBright);   // uRoll: how soon bright places give way, as on film float g = dot(c, vec3(.3, .59, .11)); c = mix(vec3(g), c, uMuch); c = mix(c, c * c * (3. - 2. * c), .25); c *= mix(uCold, uWarm, smoothstep(.05, .55, g));
+  c /= 1. + uRoll * max(dot(c, vec3(.3, .59, .11)) - .18, 0.); c = film(c * .95 * uBright); float g = dot(c, vec3(.3, .59, .11)); c = mix(vec3(g), c, uMuch); c = mix(c, c * c * (3. - 2. * c), .25); c *= mix(uCold, uWarm, smoothstep(.05, .55, g));
   o = vec4(c + (noise(gl_FragCoord.xy + uGrain) - .5) * .018, 1); }`;
