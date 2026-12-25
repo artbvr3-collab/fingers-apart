@@ -136,7 +136,7 @@ export class Yard extends War {
   struckDown(at) { const b = this.beast; if (!b?.crush(at)) return; this.burstAt(b.middle); this.tellFx('burst', [b.middle.x, b.middle.y, b.middle.z]); if (b.phase !== this.log.boss) this.change({ do: 'boss', v: b.phase }); }
   /* on every page: its steps, and what it does to whoever plays here */
   menace(h) {
-    const { eng, log } = this, P = eng.player, b = this.beast, pose = b?.pose || this.wreck; if (!pose) return; const up = P.down <= 0 && !flying(P); if (up && shoved(pose, P.p)) { P.v.x *= .9; P.v.z *= .9; }
+    const { eng, log } = this, P = eng.player, b = this.beast, pose = b?.pose || this.wreck; if (!pose) return; const up = P.down <= 0 && !flying(P); const { x, z } = P.p; if (up && shoved(b ? pose : { ...pose, legs: [] }, P.p)) { const a = P.p.x - x, c = P.p.z - z, l = Math.hypot(a, c) || 1, into = Math.min(0, (P.v.x * a + P.v.z * c) / l); P.v.x -= a / l * into; P.v.z -= c / l * into; }   // one slides along it; the feet of the wreck are in nobody's way: with a crate beside them they could shut somebody in
     if (!b) return; if (up && P.p.z < -SHED.v + .5 && P.p.x > SHED.x0 && P.p.x < SHED.x1 && P.p.y < 5) P.p.z = -SHED.v + .5; b.kick = Math.max(0, b.kick - h * 9); pose.legs.forEach((l, i) => { const was = (this.feet ||= [])[i]; this.feet[i] = l.down; if (l.down && was === false) { this.noise('stomp', l.foot, b.broken[i] ? .7 : 1.1, 34, { rate: .9 + (i & 1) * .08 }); this.shake(l.foot, b.act === 'charge' || b.act === 'snap' ? .5 : .2); } });
     if (this.blowOf !== b.act) { this.blowOf = b.act; this.blown = false; } if (up && !this.blown) { const q = b.blow(this.own); if (q) { this.blown = true; this.ranOver(q.dir, q.n); } }
   }

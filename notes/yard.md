@@ -48,6 +48,8 @@ A knockdown: the friend helps up; alone after 45 s or when given up; both down: 
 knockdowns in a run, nearly all in the second phase of the boss. Rounds on the map: about 10,000 damage if every shot hit, against 2,500 of all who must or may be shot.
 The boss goes on along its path when it stands beside its squares (`rejoin`): going to the nearest square it turned round on one lame leg for many seconds at the lever.
 
+Its wreck pushes only with the hull: with its feet as well, 3 of 250 resting places beside a crate shut somebody in. The floors (nav.js) know nothing of it; whoever walks goes round it.
+
 ## Hints (`js/core/yard-hints.js`)
 Never by themselves. Pause → Ask for a hint, or `hint` in the console; with two only when both have asked. Three for every step: where to look, what is wrong there, what to do.
 

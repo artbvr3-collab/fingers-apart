@@ -1,5 +1,5 @@
 /* node --test tests/yard-boss.test.mjs   the walking crane of the Freight Yard: how it comes, what it does, how it is beaten, by one and by two */
-import { test } from 'node:test'; import assert from 'node:assert/strict'; import { alone, two, put, still, hold, DT, immortal } from './yard-two.mjs'; import { FREIGHT_YARD as Y, TOP } from '../js/core/freight.js'; import { BOSS, footing } from '../js/core/boss.js'; import { cleanLog } from '../js/core/yard-log.js'; import { unpackStrider } from '../js/core/strider.js'; import { clear, setLevel } from '../js/core/world.js';
+import { test } from 'node:test'; import assert from 'node:assert/strict'; import { alone, two, put, still, hold, DT, immortal } from './yard-two.mjs'; import { FREIGHT_YARD as Y, TOP } from '../js/core/freight.js'; import { BOSS, footing } from '../js/core/boss.js'; import { cleanLog } from '../js/core/yard-log.js'; import { Strider, unpackStrider } from '../js/core/strider.js'; import { clear, setLevel } from '../js/core/world.js'; import { Walker } from './walker.mjs';
 const people = e => { e.foes = e.foes.filter(f => f.machine && !f.loader && !f.watcher); }, sum = e => e.player.hp + e.player.shield;
 /* the fight itself, without the way there */
 const fight = (m, phase = 1) => { m.deed('step', '7'); m.adopt({ ...m.log, boss: phase, n: m.log.n + 1 }); m.eng.foes = []; setLevel(m.level); m.giant(); return m.beast; };
@@ -29,4 +29,8 @@ test('two, over a bad line: both see it in the same place in the same mood, each
 });
 test('both down: it is there again in the phase it was in; a reload of the host too', () => {
   const { a, b, run } = two(); fight(a.m, 2); run(.5); for (const q of [a, b]) q.m.wound(900, { by: null, x: 0, z: 0, vx: 0, vz: 0 }); run(2.6); assert.equal(a.m.log.falls, 1); assert.equal(a.m.log.goal, 'up'); assert.equal(a.m.beast.phase, 2); assert.ok(a.e.player.down <= 0 && a.e.player.p.z > -22); assert.ok(b.m.beast); assert.ok(BOSS && TOP && hold && clear && unpackStrider);
+});
+test('its wreck shuts nobody in: only the hull is in the way, and whoever walks at it gets round it', () => {
+  const { e, m, run } = alone(), P = e.player; m.deed('foes', 'off'); m.leap(8); const s = new Strider({ x: 9, z: -52, yaw: 1 }, footing); s.p.y = 2; const wreck = s.pack(); wreck[1] = .9; m.adopt({ ...m.log, wreck }); run(.3); const w = m.wreck; assert.ok(w); const { foot } = w.legs[0]; put(e, foot.x, -foot.z); run(.2); assert.ok(Math.hypot(P.p.x - w.p.x, P.p.z - w.p.z) > 1, 'not in the hull');
+  const from = { x: w.p.x, v: -w.p.z + 5 }, to = { x: w.p.x, v: -w.p.z - 6 }, k = new Walker([to]); put(e, from.x, from.v); for (let t = 0; t < 20 && !k.idle; t += DT) { setLevel(e.level); e.frame(DT, k.input(e, DT)); } assert.ok(k.idle, `${P.p.x.toFixed(1)} ${(-P.p.z).toFixed(1)}`);
 });
