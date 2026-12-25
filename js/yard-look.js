@@ -2,13 +2,12 @@
    crane, signs at the doors that hang on a line, the mist of the gas. The colours of the lines are those of the cables on the walls (dress-freight.js). */
 import { hex } from './shapes.js';
 import { FREIGHT_YARD as Y, TOP } from './core/freight.js';
-import { PAPERS } from './core/yard-papers.js';
 import { yardShapes, put } from './yard-shapes.js';
 import { on, holder } from './core/yard-log.js';
 import { striderThings, striderLights, striderReady } from './strider-look.js';
 import { TIME } from './core/boss.js';
 import { machineThings } from './machine-look.js';
-import { BEAM, beamOf } from './core/yard-foes.js';
+import { paperThings, beamThings } from './level-look.js';
 
 export const LINE = { flood: [1.9, 1.95, 2.1], gates: [2.6, 1.35, .2], vent: [.25, 2.3, .7], crane: [.3, .95, 3] };
 const IRON = hex('#33383c'), PALE = hex('#a9aeb2'), YELLOW = hex('#d9a520'), FAR = 60, UPON = .02, THROW = 9; const arms = new Map();   // how the arm of each lever stands now
@@ -31,8 +30,7 @@ export function yardThings(items, scene, eng, flashes) {
   for (const { line, x, v, y, way } of Y.levers) if (near(x, -v, 40)) { const s = way === 180 ? 1 : -1; lever(line + y, x, y, -v - .45 * s, s > 0 ? 0 : Math.PI, on(log, line), line); }
   for (const [line, x, v, y] of LAMPS) if (near(x, -v)) shine(line, x, y, -v);
   { const { x, v, y } = Y.pull; if (near(x, -v)) { box(x - .42, y + 1.05, -v, .3, 2.1, .6, { tint: IRON }); lever('pull', x - .25, y, -v, Math.PI / 2, !lift?.held, 'crane'); shine('crane', x - .3, y + 2.2, -v, .14); } }
-  /* the sheets of paper on the walls; one that nobody has read yet catches the light */
-  PAPERS.forEach(({ at }, id) => { if (!at) return; const [x, v, y, way] = at; if (!near(x, -v, 26)) return; const flat = way % 180 === 0, l = log.papers.includes(id) ? .12 : .5; box(x, y + 1.5, -v, flat ? .34 : .014, .46, flat ? .014 : .34, { tint: hex('#e6dcc0'), glow: [.9 * l, .8 * l, .55 * l, 1], noShadow: true }); });
+  paperThings(items, scene, eng);
   { const { x, y, z, holds } = level.chests[0]; if (holds.length && near(x, z, 40)) box(x, y + .95 + Math.sin(T * 2) * .04, z, .5, .07, .5, { glow: [2.4, 1.7, .4, .8], noShadow: true }); }   // the chest with the hooks
   /* containers: where they stand, and the one that hangs on the hook */
   const body = (who, x, y, z, along) => { mesh(who, put(x, y, z, along === 'x' ? 0 : Math.PI / 2)); };
@@ -43,11 +41,7 @@ export function yardThings(items, scene, eng, flashes) {
   for (const s of [-1, 1]) { const x = s * 20.6; mesh('mast', put(x, 8.3, bz)); items.push({ mesh: scene.cap, a: [x, 20, bz], b: [s * 6, bridge.y1, bz], r: [.05, .05], tint: PALE, noShadow: true }); for (const [y, size] of [[20.6, .42], [14.6, .26]]) box(x, y, bz, size, size, size, { glow: [1.2 + 4.5 * Math.max(0, Math.sin(T * 1.6)) ** 3, .09, .04, 1], noShadow: true }); }
   mesh('trolley', put(at.x, bridge.y1 + .06, bz)); const low = at.y + 2.75, long = bridge.y0 - low; if (long > .05) for (const s of [-1, 1]) for (const q of [-1, 1]) box(at.x + s * .5, low + .3 + (long - .3) / 2, bz + q * .4, .04, long - .3, .04, { tint: PALE }); mesh('grab', put(at.x, at.y + 2.62, bz, at.along === 'v' ? Math.PI / 2 : 0)); shine('crane', at.x, bridge.y1 + .95, bz, .2);
   machineThings(items, scene, eng, T); giantThings(items, scene, eng, T, flashes);
-  /* the beam of the sniper: thin while it follows somebody, bright when it stands still; the line of his shot for a moment */
-  const ray = ({ from: a, dir: d, far }, thick, glow) => items.push({ mesh: scene.cap, a: [a.x, a.y, a.z], b: [a.x + d.x * far, a.y + d.y * far, a.z + d.z * far], r: [thick, thick], glow, alpha: glow[3], noShadow: true });
-  const until = l => { for (const q of [eng.player, eng.mate]) if (q?.p && !(q.down > 0)) { const x = q.p.x - l.from.x, y = q.p.y + 1.1 - l.from.y, z = q.p.z - l.from.z, s = x * l.dir.x + y * l.dir.y + z * l.dir.z; if (s > 0 && s < l.far && Math.hypot(x - l.dir.x * s, z - l.dir.z * s) < .3) l.far = s - .2; } return l; };   // it ends on a body
-  for (const f of eng.foes) if (f.sniper && f.dead <= 0 && f.low < .5 && !f.moving) { const lock = f.charge > 1 - BEAM.lock / BEAM.time; ray(until(beamOf(f)), lock ? .015 : .006, lock ? [6, .5, .2, 1] : [2.4 * (.35 + f.charge), .1, .06, .5]); }
-  for (const s of eng.mode.traces || []) { s.t0 ??= T; const k = 1 - (T - s.t0) / .3; if (k > 0) ray(s, .03 * k, [5 * k, 4 * k, 2.6 * k, k]); }
+  beamThings(items, scene, eng, T);
   if (lift?.off) { if (lift.box === 'load') mesh('ballast', put(at.x, at.y, bz)); else body(lift.box, at.x, at.y, bz, at.along || 'x'); }
   if (log.goal === 'up') for (const q of Y.pads) for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4 + .2, hot = lift?.held && Math.hypot(q.x - at.x, q.v - at.v) < .3; items.push({ mesh: scene.cap, a: [q.x + Math.sin(a) * 1.7, .03, -q.v + Math.cos(a) * 1.7], b: [q.x + Math.sin(a + .5) * 1.7, .03, -q.v + Math.cos(a + .5) * 1.7], r: [.07, .07], glow: hot ? [4, .4, .1, 1] : [1.6, 1.1, .2, .8], noShadow: true }); }
 }

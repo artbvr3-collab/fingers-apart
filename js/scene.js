@@ -9,7 +9,7 @@ import { LIGHT, RANGE, bake, flicker, grid } from './core/lamps.js';
 import { planting, loosePicture, dressOf } from './plant.js';
 import * as works from './core/site-light.js';
 import { site } from './core/site.js';
-import { siteOf } from './core/sites.js';
+import { siteOf, LEVELS } from './core/sites.js';
 import { surveying } from './core/site-trace.js';
 import { Works } from './gl-site.js';
 import { Bake } from './bake.js';
@@ -46,6 +46,8 @@ const LIES = { most: 6, long: 20, fade: 1.2, near: 8, throws: [5, 1.4] };   // b
 const NEAR = [.4, .75];   // metres from the camera at which the figure is gone and fully there, indoors
 const HITS = [C.red, C.white, C.sun], HEADS = [C.sun, C.white], SHARDS = [C.aqua, C.white], DUST = [C.white, C.tile, C.aqua], BRASS = [C.sun];
 
+/* what a level for two draws of its own, by the id of its plan: things(items, scene, eng, flashes), and misty(haze, eng) if something hangs in the air there */
+const LEVEL_LOOKS = { freight: { things: yardThings, misty } }, lookOf = ({ mode, level }) => mode?.through ? LEVEL_LOOKS[level.plan.id] : null, hazeOf = (eng, haze) => { const look = lookOf(eng); return look?.misty ? look.misty(haze, eng) : haze; };
 export class Scene {
   constructor(canvas) { this.canvas = canvas; this.r = new Renderer(canvas, markCanvas()); this.pool = this.r.mesh(pool()); this.cap = this.r.mesh(capsule()); this.flares = new Flares(this.cap); this.baton = new Baton(this.r, this.cap); this.theirs = new Baton(this.r, this.cap); this.snap = new Snap(this.r, this.cap); this.theirSnap = new Snap(this.r, this.cap); this.r.capsules(this.cap, this.r.mesh(capsule(8, 2))); this.buoy = this.r.mesh(lathe(BUOY)); this.ball = this.r.mesh(lathe(BEACH, 20)); this.yellow = this.r.mesh(lathe(YELLOW, 20)); this.post = this.r.mesh(cube(C.aqua)); this.cap2 = this.r.mesh(cube(C.white)); this.shutter = this.r.mesh(cubeOf(11)); this.thrown = new Thrown(this.r, this.cap); this.powder = new Powder(this.r); this.rings = []; this.sites = {}; this.kin = null; this.looks = new WeakMap(); this.met = 0; this.reset(); }
   /* the picture of a level is made once and kept until the next one; its bounced light is computed a little in every frame, the room of the player first */
@@ -175,7 +177,7 @@ export class Scene {
     const { fx } = this, power = eng.s.shake * (calm.matches ? .25 : 1); fx.t += dt; fx.since += dt; fx.zoom = clamp(ease(fx.zoom, 0, 13, dt), -.08, .08); fx.roll = clamp(ease(fx.roll, 0, 12, dt), -.06, .06); fx.shake = Math.min(1.2, ease(fx.shake, 0, 6, dt));
     const q = fx.shake * fx.shake * .06 * power, sx = Math.sin(fx.t * 71) * q, sy = Math.sin(fx.t * 97 + 1) * q, flat = Math.hypot(cam.f.x, cam.f.z) || 1, rx = -cam.f.z / flat, rz = cam.f.x / flat, tilt = (fx.roll + Math.sin(fx.t * 53) * q * .5 + fx.ring * Math.exp(-fx.since / .13) * Math.sin(fx.since * 91)) * power;
     const wide = 1 - fx.zoom * power, fovY = 2 * Math.atan(Math.tan(verticalFov(eng.s.fov, P.ads) / 2) * wide);
-    this.r.frame({ eye: [cam.x + rx * sx, cam.y + sy, cam.z + rz * sx], f: [cam.f.x, cam.f.y, cam.f.z], up: [rx * tilt, 1, rz * tilt], fovY, focus: [p.x + cam.f.x * 8, p.y, p.z + cam.f.z * 8], items, people: this.people, rough: this.rough, light, flashes, haze: m?.log ? misty(this.thrown.haze(m.nades, p), eng) : this.thrown.haze(m?.nades, p), powder: this.powder.step(dt, this.fires, calm.matches ? .35 : 1), detail: eng.s.detail ?? 2, bright: eng.s.bright ?? 1, time: this.clock });
+    this.r.frame({ eye: [cam.x + rx * sx, cam.y + sy, cam.z + rz * sx], f: [cam.f.x, cam.f.y, cam.f.z], up: [rx * tilt, 1, rz * tilt], fovY, focus: [p.x + cam.f.x * 8, p.y, p.z + cam.f.z * 8], items, people: this.people, rough: this.rough, light, flashes, haze: hazeOf(eng, this.thrown.haze(m?.nades, p)), powder: this.powder.step(dt, this.fires, calm.matches ? .35 : 1), detail: eng.s.detail ?? 2, bright: eng.s.bright ?? 1, time: this.clock });
     this.news.kills.length = this.news.booms.length = 0;
   }
   /* somebody falls: which way, how hard, and whether at once. from: where the shot came from */
@@ -198,7 +200,7 @@ export class Scene {
     this.person('hero', P, lies, this.pose, { own: true, alpha: k > .98 ? 1 : k > .02 ? k : 0, visor: -1, lamps: torch ? [Math.max(0, -this.pose.side), Math.max(0, this.pose.side)] : [0, 0] }, night && OWN_PARTS[this.r.people.worn]);
     if (eng.mate?.here) this.mate(items, flashes, eng, dt, night, edge);
     eng.foes.forEach((f, n) => {
-      if (f.mate || f.machine) return;   // drawn above, or by yard-look.js
+      if (f.mate || f.machine) return;   // drawn above, or by the look of the level
       const who = f.from || f, q = foes[n], body = this.bodies.find(b => b.who === f); if (f.dead > 0 && body) return; if (body) { body.who = null; body.t = Math.max(body.t, LIES.long); }   // a bot of the shooting range gets up again
       let pose = this.poses.get(f); if (!pose) this.poses.set(f, pose = { manner: MARCH }); if (!this.looks.has(who)) this.looks.set(who, LOOKS[this.met++ % LOOKS.length]);
       if (f.dead > 0) { const shot = this.news.kills.find(k => Math.hypot(k.at.x - f.p.x, k.at.y - f.p.y, k.at.z - f.p.z) < .5); this.bodies.push({ who: f, look: this.looks.get(who), fall: this.falling(f, q, pose, p, shot?.head), t: 0 }); this.poses.delete(f); return; } figure(f, q, dt, pose);
@@ -211,7 +213,7 @@ export class Scene {
       if (l.item > HOOK) { this.rounds(block, l, y); continue; }
       if (l.item > 3) { this.thrown.put(items, l.item, [l.x, y, l.z], [c * .3, 1, s * .3], 2.5); continue; }
       if (l.item === 0) { block(l, .46, .32, .2, y, C.red); block(l, .2, .06, .22, y, C.white); block(l, .06, .2, .22, y, C.white); } else if (l.item === 1) { items.push({ mesh: this.cap, a: [l.x - c * .14, y - .1, l.z - s * .14], b: [l.x + c * .14, y + .1, l.z + s * .14], r: [.07, .07], tint: C.sun }, { mesh: this.cap, a: [l.x + c * .14, y + .1, l.z + s * .14], b: [l.x + c * .24, y + .17, l.z + s * .24], r: [.02, .012], tint: C.steel }); } else if (l.item === 3) { block(l, .26, .34, .22, y, C.aqua); block(l, .28, .06, .24, y, C.white, .06); block(l, .12, .06, .12, y, C.steel, .2); } else { items.push({ mesh: this.cap, a: [l.x - c * .1, y, l.z - s * .1], b: [l.x + c * .1, y, l.z + s * .1], r: [.14, .14], tint: C.white }); block(l, .05, .3, .3, y, C.red); } }
-    if (level.zones) { this.gates(items, level); if (eng.mode.log) yardThings(items, this, eng, flashes); if (eng.mode.bout) boutThings(items, this, eng, flashes, calm.matches); return; }
+    if (level.zones) { this.gates(items, level); lookOf(eng)?.things(items, this, eng, flashes); if (eng.mode.bout) boutThings(items, this, eng, flashes, calm.matches); return; }
     for (const d of eng.level.gates) if (d.k < 1) { const { x0, x1, z0, z1, y1 } = d.box, w = x1 - x0, shift = Math.sign(d.x) * w * smooth(0, 1, d.k), slab = (sx, sy, sz, y, tint) => items.push({ mesh: this.cap2, m: new Float32Array([sx, 0, 0, 0, 0, sy, 0, 0, 0, 0, sz, 0, (x0 + x1) / 2 + shift, y, (z0 + z1) / 2, 1]), size: [sx, sy, sz], tint }); slab(w, y1, z1 - z0, y1 / 2, doorColour(eng.level.place)); slab(w, .12, z1 - z0 + .02, SIZE.low + .25, C.white); }
     /* a strip over every door: red is shut, green is open */
     for (const d of eng.level.gates) if (d.box.y1 === SIZE.doorHigh) items.push({ mesh: this.cap2, m: new Float32Array([.7, 0, 0, 0, 0, .07, 0, 0, 0, 0, .56, 0, d.x, SIZE.doorHigh + .16, d.z, 1]), size: [.7, .07, .56], glow: d.open ? [.1, 2.6, .7, 1] : [3, .07, .03, 1], noShadow: true });
@@ -246,7 +248,7 @@ export class Scene {
     const put = (mesh, x, y, z, sx, sy, sz, more) => items.push({ mesh, m: new Float32Array([sx, 0, 0, 0, 0, sy, 0, 0, 0, 0, sz, 0, x, y, z, 1]), size: [sx, sy, sz], ...more });
     for (const g of level.gates) if (g.k < 1 && !g.moving) { const { x0, x1, z0, z1, y0, y1 } = g.box, low = y0 + (y1 - y0) * smooth(0, 1, g.k), x = (x0 + x1) / 2, z = (z0 + z1) / 2; put(this.shutter, x, (low + y1) / 2, z, x1 - x0, y1 - low, z1 - z0, { tint: SHUT }); put(this.cap2, x, low + .08, z, x1 - x0 + .02, .16, z1 - z0 + .04, { tint: C.sun }); }
     for (const c of level.chests) if (Math.hypot(c.x - this.eye.x, c.z - this.eye.z) < 45) lid(items, put, this.cap2, c);
-    if (!level.plan.yardWorks) for (const s of this.strips) { if (Math.hypot(s.x - this.eye.x, s.z - this.eye.z) > 26) continue; const free = s.to === 'exit' ? level.gates.find(g => g.id === 'exit').open : level.zones.find(q => q.id === s.to).clear; put(this.cap2, s.x, s.y, s.z, s.axis === 'v' ? .9 : .06, .07, s.axis === 'v' ? .06 : .9, { glow: free ? [.1, 2.6, .7, 1] : [3, .07, .03, 1], noShadow: true }); }
+    if (!LEVELS.includes(level.plan)) for (const s of this.strips) { if (Math.hypot(s.x - this.eye.x, s.z - this.eye.z) > 26) continue; const free = s.to === 'exit' ? level.gates.find(g => g.id === 'exit').open : level.zones.find(q => q.id === s.to).clear; put(this.cap2, s.x, s.y, s.z, s.axis === 'v' ? .9 : .06, .07, s.axis === 'v' ? .06 : .9, { glow: free ? [.1, 2.6, .7, 1] : [3, .07, .03, 1], noShadow: true }); }
   }
   target(items, E, e, m, P) {
     if (E.life) { const r = E.shape.r * smooth(0, .12, E.pop) * (E.age > E.life - .5 ? .8 + .2 * Math.cos((E.life - E.age) * 40) : 1), c = Math.cos(E.pop * 3) * r, s = Math.sin(E.pop * 3) * r; items.push({ mesh: E.gun === 0 ? this.yellow : this.ball, m: new Float32Array([c, s, 0, 0, -s * .8, c * .8, r * .6, 0, s * .6, -c * .6, r * .8, 0, e.x, e.y, e.z, 1]), size: [r, r, r], glow: E.flash > 0 ? [2, 2, 1.8, E.flash * .6] : undefined }); return; }

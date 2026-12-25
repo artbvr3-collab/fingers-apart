@@ -1,4 +1,4 @@
-/* Hints for the Freight Yard. Only for whoever asks, and with two only when both ask (owner): nothing here ever speaks by itself. Every step of the way has three, one after the other:
+/* Hints for the Freight Yard (level-hints.js gives them to whoever asks). Every step of the way has three, one after the other:
    where to look, what is wrong there, what to do. stage(log) says which step the players are at, out of the record alone (yard-log.js). */
 import { on, bare } from './yard-log.js';
 
@@ -22,10 +22,4 @@ export function stage(l) {
   if (l.goal === 'taken') return 'out'; if (l.goal === 'free') return 'free'; if (l.goal === 'up') return l.boss === 0 ? 'coming' : l.boss === 1 ? on(l, 'crane') ? 'plates' : 'crane' : l.boss === 2 ? l.cut || !on(l, 'crane') ? 'dark' : 'again' : 'open';
   if (l.control) return !on(l, 'crane') ? 'crane' : bare(l) && !l.move ? 'lift' : 'pile'; if (l.hook) return 'control'; if (on(l, 'gates') || l.doors.includes('bolt-depot')) return 'hook'; return l.used ? 'gates' : 'power';
 }
-/* who has asked, and how much has been told. The page of the host keeps it */
-export class Hints {
-  told = {}; asked = [false, false];
-  /* side 0 or 1 asks; two: must both? Gives { id, n } when there is something to tell, else null */
-  ask(side, two, log) { this.asked[side] = true; if (two && !this.asked.every(Boolean)) return null; this.asked = [false, false]; const id = stage(log), n = Math.min(2, (this.told[id] ?? -1) + 1); this.told[id] = n; return { id, n }; }
-}
-export const hint = (id, n) => Object.hasOwn(STAGES, id) && STAGES[id][n] || null;
+export const HINTS = { stages: STAGES, stage };

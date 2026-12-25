@@ -4,7 +4,7 @@ import { SETTINGS, BLOCKS, UNIT } from './core/settings.js';
 import { ACTIONS, ACTION_NAME, bindingName, pressName, buttonName, pressure, assign, Capture, pushedAxis } from './core/bindings.js';
 import { makeReticle, drawReticle, conePixels } from './reticle.js';
 import { PLACES } from './core/plans.js';
-import { SITES, siteOf } from './core/sites.js';
+import { SITES, LEVELS, siteOf } from './core/sites.js';
 import { RULES } from './core/room.js';
 import { WAYS, SOLO, TOGETHER, TRAINING, MODE_NAME, nameOf, playersOf, find, playing } from './core/catalogue.js';
 import { KIT } from './modes/balls.js';
@@ -88,7 +88,7 @@ export class UI {
   }
   /* one thing to play: its name, for how many, what it is, how it went the last time */
   entry(e, onfocus) {
-    const { app } = this, run = store.last(e.mode ? e.id : 'rooms', 1, r => e.mode || siteOf(r.place)?.id === e.id)[0], kept = e.mode ? e.id !== 'free' : !siteOf(e.id).range && !siteOf(e.id).yardWorks;
+    const { app } = this, run = store.last(e.mode ? e.id : 'rooms', 1, r => e.mode || siteOf(r.place)?.id === e.id)[0], kept = e.mode ? e.id !== 'free' : !siteOf(e.id).range && !LEVELS.includes(siteOf(e.id));
     return h('button.go.entry', { type: 'button', onfocus, onclick: () => e.mode ? app.start(e.id) : app.start('rooms', e.id) }, h('b', {}, nameOf(e)), h('em', {}, playersOf(e)), h('span', {}, e.text), kept && h('i', {}, run ? `last time ${valueOf(run)}${e.mode ? `, difficulty ${dec(store.levels[e.id] || 0)}` : ''}` : 'not played yet'));
   }
   group(g, entries) { return h('.group', { role: 'group', 'aria-label': g.name }, h('h3', {}, g.name), entries); }
@@ -206,8 +206,8 @@ export class UI {
   }
 
   pause(mode, why, duo = false) {
-    const { app } = this, pad = this.padLine(), free = mode === 'free', yard = !!app.eng?.mode.yard, now = playing(mode, app.place, { two: duo, bout: !!app.eng?.mode.bout });
-    this.show('pause', h('section.sign.side', { style: 'margin:auto' }, h('.', {}, h('h2', {}, 'Paused'), h('p.now', {}, now.name), !yard && now.text && h('p.lead', {}, now.text)), why && h('p.lead', {}, why), duo && h('p.lead', {}, 'Your friend plays on.'), pad.el, h('.list', {}, h('button.go', { type: 'button', onclick: () => app.resume() }, h('b', {}, 'Resume')), yard && h('button.go', { type: 'button', onclick: () => { app.resume(); app.eng.mode.askHint(); } }, h('b', {}, 'Ask for a hint'), h('span', {}, duo ? 'You get it when you both ask' : 'Where to look, then what is wrong, then what to do')), duo && h('button.go', { type: 'button', onclick: () => this.lobby(app.mates, true) }, h('b', {}, 'Map and rules'), h('span', {}, 'For both of you, also the friendly fire')), h('button.go', { type: 'button', onclick: () => this.settings(() => this.pause(mode, '', duo), true) }, h('b', {}, 'Settings')), h('button.go', { type: 'button', onclick: () => this.check(() => this.pause(mode, '', duo)) }, h('b', {}, 'Gamepad and buttons'), h('span', {}, 'What each button does')), duo && h('button.go', { type: 'button', onclick: () => app.console.toggle(true) }, h('b', {}, 'Console'), h('span', {}, 'Also with the key above Tab, while you play')), duo && h('button.go', { type: 'button', onclick: () => app.mates.end() }, h('b', {}, 'Back to the lobby'), h('span', {}, 'Ends the run for both')), yard && h('button.go', { type: 'button', onclick: () => { const no = app.deed('noclip'); if (!no) app.resume(); } }, h('b', {}, app.eng.player.ghost ? 'Noclip off' : 'Noclip'), h('span', {}, 'Fly through everything, nobody notices you')), yard && !duo && h('button.go', { type: 'button', onclick: () => app.console.toggle(true) }, h('b', {}, 'Console'), h('span', {}, 'Also with the key above Tab, while you play')), !free && !duo && h('button.go', { type: 'button', onclick: () => app.restart() }, h('b', {}, 'Restart')), h('button.go', { type: 'button', onclick: () => app.quit() }, h('b', {}, 'Main menu'), !free && h('span', {}, duo ? 'You leave your friend' : 'This run won’t be saved')))), { tick: pad.tick, back: () => app.resume() });
+    const { app } = this, pad = this.padLine(), free = mode === 'free', level = !!app.eng?.mode.through, now = playing(mode, app.place, { two: duo, bout: !!app.eng?.mode.bout });
+    this.show('pause', h('section.sign.side', { style: 'margin:auto' }, h('.', {}, h('h2', {}, 'Paused'), h('p.now', {}, now.name), !level && now.text && h('p.lead', {}, now.text)), why && h('p.lead', {}, why), duo && h('p.lead', {}, 'Your friend plays on.'), pad.el, h('.list', {}, h('button.go', { type: 'button', onclick: () => app.resume() }, h('b', {}, 'Resume')), level && h('button.go', { type: 'button', onclick: () => { app.resume(); app.eng.mode.askHint(); } }, h('b', {}, 'Ask for a hint'), h('span', {}, duo ? 'You get it when you both ask' : 'Where to look, then what is wrong, then what to do')), duo && h('button.go', { type: 'button', onclick: () => this.lobby(app.mates, true) }, h('b', {}, 'Map and rules'), h('span', {}, 'For both of you, also the friendly fire')), h('button.go', { type: 'button', onclick: () => this.settings(() => this.pause(mode, '', duo), true) }, h('b', {}, 'Settings')), h('button.go', { type: 'button', onclick: () => this.check(() => this.pause(mode, '', duo)) }, h('b', {}, 'Gamepad and buttons'), h('span', {}, 'What each button does')), duo && h('button.go', { type: 'button', onclick: () => app.console.toggle(true) }, h('b', {}, 'Console'), h('span', {}, 'Also with the key above Tab, while you play')), duo && h('button.go', { type: 'button', onclick: () => app.mates.end() }, h('b', {}, 'Back to the lobby'), h('span', {}, 'Ends the run for both')), level && h('button.go', { type: 'button', onclick: () => { const no = app.deed('noclip'); if (!no) app.resume(); } }, h('b', {}, app.eng.player.ghost ? 'Noclip off' : 'Noclip'), h('span', {}, 'Fly through everything, nobody notices you')), level && !duo && h('button.go', { type: 'button', onclick: () => app.console.toggle(true) }, h('b', {}, 'Console'), h('span', {}, 'Also with the key above Tab, while you play')), !free && !duo && h('button.go', { type: 'button', onclick: () => app.restart() }, h('b', {}, 'Restart')), h('button.go', { type: 'button', onclick: () => app.quit() }, h('b', {}, 'Main menu'), !free && h('span', {}, duo ? 'You leave your friend' : 'This run won’t be saved')))), { tick: pad.tick, back: () => app.resume() });
   }
 
   /* the picture is gone and the browser does not bring it back; whatever was on the screen returns if it does after all */
@@ -218,10 +218,10 @@ export class UI {
   found() { if (this.name === 'gone') this.under(); this.under = null; }
 
   /* ---- results ---- */
-  /* the end of a level that is played through once (modes/yard.js); mates: both see it, and either of them ends it for both */
-  through(run, mates) {
+  /* the end of a level that is played through once (modes/level.js); mates: both see it, and either of them ends it for both; outro: its last sentence */
+  through(run, mates, outro) {
     const { app } = this, pad = this.padLine(), fact = (v, t) => h('div', {}, h('b', {}, v), h('span', {}, t)), end = mates ? btn('Back to the lobby', () => mates.end()) : btn('Once more', () => app.restart());
-    this.show('through', h('section.sign.wide', {}, h('h2', {}, `${siteOf(run.place).name}: out`), h('p.lead', {}, 'You got it, and you got out.'), h('.facts', {}, fact(clock(run.seconds), 'time'), fact(run.deaths, 'times knocked down'), fact(run.kills, 'enemies down'), run.fired > 0 && fact(`${Math.round(run.landed / run.fired * 100)}%`, 'shots that hit'), run.ofPapers && fact(`${run.papers} of ${run.ofPapers}`, 'papers found'), fact(`${run.chests} of ${run.ofChests}`, 'crates opened')), pad.el, h('.bar', {}, end, btn('Main menu', () => app.quit(), true))), { tick: pad.tick, focus: end });
+    this.show('through', h('section.sign.wide', {}, h('h2', {}, `${siteOf(run.place).name}: out`), h('p.lead', {}, outro), h('.facts', {}, fact(clock(run.seconds), 'time'), fact(run.deaths, 'times knocked down'), fact(run.kills, 'enemies down'), run.fired > 0 && fact(`${Math.round(run.landed / run.fired * 100)}%`, 'shots that hit'), run.ofPapers && fact(`${run.papers} of ${run.ofPapers}`, 'papers found'), fact(`${run.chests} of ${run.ofChests}`, 'crates opened')), pad.el, h('.bar', {}, end, btn('Main menu', () => app.quit(), true))), { tick: pad.tick, focus: end });
   }
   taxBlock(runs) {
     const { baseline, rows } = taxTable(runs.map(r => r.tax)), worst = rows.find(r => r.sure), top = Math.max(30, ...rows.filter(r => r.enough).map(r => r.tax)), box = h('.tax');

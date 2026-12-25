@@ -1,4 +1,4 @@
-/* Somebody who walks through the Freight Yard by a list of things to do, in the engine alone or through the pretend pad of a page:
+/* Somebody who walks through a level for two by a list of things to do, in the engine alone or through the pretend pad of a page:
      const w = new Walker([{ x: 0, v: 40 }, { x: 47.6, v: 40 }]); eng.frame(dt, w.input(eng, dt));      page: await __walker([...])
    A task is a place ({ x, v, y, near }: metres from the south, height of the floor) or a function (eng, walker, dt) that answers true when
    it is done and may set walker.hold = ['reload'], walker.press = ['jump'], walker.yaw, walker.go. It keeps to the ways of the enemies (core/nav.js). */

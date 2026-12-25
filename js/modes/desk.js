@@ -6,7 +6,7 @@ import { BOXES, SLOTS, loose, free, bare, holder } from '../core/yard-log.js';
 
 const WAY = { left: [1, 0], right: [-1, 0], up: [0, -1], down: [0, 1] }, TITLE = { a: 'the red container', b: 'the blue container' };
 export class Desk {
-  desk = true;
+  desk = 'crane';   // which panel shows it (js/hud.js: PANELS)
   constructor(mode) { this.mode = mode; this.box = null; this.cell = 0; }
   get log() { return this.mode.log; }
   /* what can be chosen now: { id, x, v, name, why: not possible, and the reason } */
