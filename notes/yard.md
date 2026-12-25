@@ -87,10 +87,11 @@ Never by themselves. Pause → Ask for a hint, or `hint` in the console; with tw
 14. Danger, reward, height: kept in part. The hook lies behind the loader; the roofs have only a few crates, more of them would be good.
 
 ## Frame times (1920x1080, 2026-12-25)
+After the realistic night, on a machine that was slower that evening: median 8.2 ms, worst 9.2 (start); the code before it, measured in the same minutes: 8.2 and 8.8. Compare only numbers of one sitting.
 18 places with their people: median 5.3 ms, worst 5.9 (warehouse). The fight with the walking crane: 4 ms in the mean, 6.3 at the 99th percentile. Its shapes are made with the first picture of the yard (`striderReady`);
 made when it came, they cost one frame of 112 ms.
 
 ## Open
-- Few things on the roofs. Ballast has no quiet first use (rule 6).
+- Ballast has no quiet first use (rule 6).
 - Nobody but scripts has played it: how hard it is for two people is a guess. `foes damage 0.5`, `foes aim 0.5` in the console, for both and kept.
 - The host's tab must stay visible, or the yard stands still for the friend.
