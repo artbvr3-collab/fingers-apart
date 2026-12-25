@@ -3,7 +3,8 @@
 Details that do not fit in `SOUL.md`. Newest decisions win: `plan-T-558.md` and `levels.md` stand over everything else about the big levels.
 
 Where the game is going
-- `plan-T-558.md`: brief for the freight yard, the first level for two with a puzzle and a boss
+- `plan-T-558.md`: brief for the freight yard, the first level for two with a puzzle and a boss, and the state of the run
+- `yard.md`: how the Freight Yard is built: places, locks, record, enemies, hints, the rules of level design one by one
 - `levels.md`: world and machines of the big levels, how hard, the eight stages of building one
 - `plan-T-552.md`: the way to levels played blind: decisions, steps, silence
 - `sketches/walker.html`: the gait of the walking crane, open it in a browser

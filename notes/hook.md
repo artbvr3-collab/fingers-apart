@@ -20,6 +20,7 @@ Owner's wish (2026-12-25): the grappling hook of ARC Raiders, with its controls.
 - The hook flies from the hand to what the reticle is on. Glass and shutters do not hold it, rails let it through. Nothing nearer than 2.2 m.
 - The hand goes to the anchor, not the feet. What stands in the way is climbed along. Too little progress for `stuck` seconds: it lets go.
 - An edge is caught without the stick, but not one more than `past` metres below the anchor: else every crate on the way ends the flight.
+- A wall is no hold, except one that carries a roof (`ledge` of a plan, only the Freight Yard): there the ring goes to the edge.
 - An edge with a rail on it is no hold for anybody (`railFloor` in `FEEL`): with the rope one gets over a rail only by aiming well above it.
 - After the rope (`P.flung`) the stick steers and never brakes. Crouch held on landing: a slide.
 - Up to a ceiling she stops 5 mm below it: with none, `resolve` pushes her sideways through the wall.

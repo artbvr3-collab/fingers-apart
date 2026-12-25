@@ -29,3 +29,40 @@ Doors: `exit` main gate (end). `apron` and `depot` hang on the line Gates. Bolte
 
 ## Containers
 Slots of the crane: `s1`, `s2` on top of the goal; `lane` shuts the gap to the North Lane (no reinforcements), `mid` cover against the sniper, `east` shuts the opening to the sidings (no loader). Every move can be taken back.
+
+## The record (`js/core/yard-log.js`)
+What is switched, opened, moved and beaten is one small numbered object; the host changes it, the guest asks, both draw and compute out of it. It is kept in the tab (`sessionStorage`), so a reload of
+either page goes on in the same place. `leap`/`step N` in the console jump to a step. Enemies, crane, machines and boss run on the page of the host; everybody decides on the own page whether they are hit.
+
+## The order of the locks
+Gates line → depot (loader) → store: the chest with the hooks → roofs and control room → crane → two containers away → lift the yellow one → the walking crane takes it → ballast → it tears the
+power out, back only in the substation → ballast → its open sides → open the container → out by the main gate, both together. With a hook from the start the gates can be skipped, nothing after that.
+- `tests/yard-states.test.mjs` cuts the map into pieces and goes through every record that can come about (7,664), from every place, with and without a hook: no dead end, no way round.
+- That test takes for granted that the hook gets one up. Until step 8 it mostly did not: hands take no `wall` (vault.js), and here nearly every roof ends in one. Now `ledge` of a plan marks walls that carry a
+  roof; the ring of the hook goes to that edge when it is aimed up to 1.6 m under it. Walls that stand free have no orange edge and are no hold. Other maps have no `ledge`. `tests/yard-route.test.mjs` climbs three of them.
+- `tests/route.mjs` is the whole way as tasks for two walkers: in the engine (`yard-route`, seconds) and in two pages of Chrome from the lobby (`yard-finish`, about four minutes, in real time).
+
+## Enemies
+Ten in four crews (two of them come only after the first container), a sniper on the rails, two watchers over the yard, a loader in the depot, the walking crane. In the dark they see 15 m, the sniper 20, the watchers nothing.
+A knockdown: the friend helps up; alone after 45 s or when given up; both down: back to the last finished step, the beaten crews stay beaten. Balance at full damage, two walkers who never dodge or heal: 2 to 5
+knockdowns in a run, nearly all in the second phase of the boss. Rounds on the map: about 10,000 damage if every shot hit, against 2,500 of all who must or may be shot.
+The boss goes on along its path when it stands beside its squares (`rejoin`): going to the nearest square it turned round on one lame leg for many seconds at the lever.
+
+## Hints (`js/core/yard-hints.js`)
+Never by themselves. Pause → Ask for a hint, or `hint` in the console; with two only when both have asked. Three for every step: where to look, what is wrong there, what to do.
+
+## The rules of level design, one by one (checked 2026-12-25 on pictures of 36 places and with counts)
+1. Landmark: **was broken**: the crane was seen from 12 % of the apron and 38 % of the lane. Two masts with red lamps, 20 m: 75 % and 84 %, sidings 90 %, yard all. The goal itself is framed by the first door.
+2. Leading: kept. Orange edges, painted band on the walls in a colour per place, signs over the doors, light in open doors.
+3. Lock before key: kept. High door, gas, roofs with orange edges, the dead crane, two red-lamped gates are all passed before the chest.
+4. Same looks, same works: kept. A colour per line at lever, gate and lamp; orange edge = hold.
+5. Loops: kept. Three bolted doors make the short ways back; every place but the store, the stair hall and the tunnel has two ways or more; the store pays with the hook.
+6. Four steps: kept for the lines, the crane and the hook; **broken on purpose** for ballast: its first use is in the fight. The crane that crushes whoever stands under a container has shown it before.
+7. Seeing what a switch did: kept in part. Lights and lamps in sight, the rest is heard: gates run, the crane hums, the fans start.
+8. No lock-in: kept, and tested in every state.
+9. A look before the fight: kept. The door of the gatehouse over the yard, the gallery over the depot, the gallery of the warehouse.
+10. Two or three ways in: kept. Yard nine openings, warehouse five, depot four; the rails are high and seen from everywhere.
+11. Cover: kept. Both heights in every fighting place, 2 to 3 m away at the median, 10 m at most under the open sky. The long lines over the yard belong to the sniper.
+12. Something to do: kept. Three in the warehouse between shelves and gallery, two walk the lane, three hold the room with the desk, one looks out from the rails, two are called.
+13. Quiet after hard: kept. The nearest way back in is never more than ten seconds away; after the loader the store, after the control room the desk.
+14. Danger, reward, height: kept in part. The hook lies behind the loader; the roofs have only a few crates, more of them would be good.

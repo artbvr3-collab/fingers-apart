@@ -9,8 +9,8 @@ It began as a gamepad trainer (pressing buttons must not disturb the aim of the 
 shooter for two friends**: connected levels in the way of a metroidvania, each with a puzzle and a boss, which an agent builds and the two play without
 knowing what is in them. The training modes stay.
 
-Where it stands (2026-12-25): the shooter, four maps with enemies for one player, a grey test map with a backpack and crates, and two players on one map
-**without** common enemies are in. The next thing is the first level of the new kind, the freight yard: `notes/plan-T-558.md`.
+Where it stands (2026-12-25): the shooter, four maps with enemies for one player, a grey test map with a backpack and crates, two players on one map, and the
+first level of the new kind, playable but still grey: the **Freight Yard**, for two with common enemies, a puzzle and a boss. `notes/yard.md`, brief `notes/plan-T-558.md`.
 The way there: `notes/plan-T-552.md`; world, machines and how a level is built: `notes/levels.md`.
 
 ## How it works
@@ -31,6 +31,7 @@ The way there: `notes/plan-T-552.md`; world, machines and how a level is built: 
 - **Hands**: gun on the back and shock baton (`notes/melee.md`), frag and smoke grenades (`notes/grenades.md`), snap hook (`notes/hook.md`), heals from the wheel (`notes/rooms.md`).
 - **Movement** after ARC Raiders: slide, roll, vaults, climbs, camera, sensitivity, buttons. `notes/arc-raiders.md`.
 - **Big levels**: so far only the test map Grey Field (88 x 99 m, for one player): finite rounds, special loads, crates, inventory. `notes/big.md`.
+- **Freight Yard** (`js/modes/yard.js`, for one or two): one record of everything that is switched and beaten (`js/core/yard-log.js`), people, machines and boss on the page of the host, seen by both. `notes/yard.md`.
 - **Two players** over a direct line, on every map but the test map: lobby with a password, rules both may change, friendly fire, a console, the arena Cross Dock. `notes/together.md`.
 - **Shooting range** with bots that stand still and an obstacle course: `notes/proving.md`.
 - **Training**: shooting balls (`balls`) and its three drills in the menu, the older modes under “Other modes”; how the button tax is measured: `notes/drills.md`.

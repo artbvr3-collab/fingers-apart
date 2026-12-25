@@ -1,0 +1,13 @@
+/* node --test tests/yard-finish.test.mjs   Two pages of Chrome begin the Freight Yard in the lobby, without a snap hook, and play it to the end in real time (five to seven minutes): tests/route.mjs through the
+   pretend pad. Only their aim is made easy, and the enemies hit for a fifth */
+import { test } from 'node:test'; import assert from 'node:assert/strict'; import { chrome, sleep } from '../tools/chrome.mjs'; import { yard, log } from './pair.mjs';
+test('from the lobby to the end: both walk, find the hook in the chest, beat the walking crane and leave', { skip: !chrome && 'no Chrome here', timeout: 640e3 }, async () => {
+  const y = await yard(), { a, b } = y, pages = [a, b]; try {
+    await a.eval(`trainer.eng.mode.deed('foes', 'damage 0.2'); 0`); assert.deepEqual(await Promise.all(pages.map(p => p.eval('trainer.eng.mode.heal.stock[6]'))), [0, 0]);
+    for (const [i, p] of pages.entries()) await p.eval(`(async () => { const [{ Walker }, { route, shooter }, { clear }] = await Promise.all([import('/tests/walker.mjs'), import('/tests/route.mjs'), import('/js/core/world.js')]); const w = window.__w = new Walker(route(${i})), hit = shooter(clear), own = w.input.bind(w); w.input = (eng, dt) => { hit(eng, dt); return own(eng, dt); }; __pad.bot = w; return 0; })()`);
+    const look = p => p.eval(`(() => { const m = trainer.eng?.mode, w = __w; return { state: trainer.state, over: !!m?.over, stuck: w.stuck, task: w.tasks[0]?.title, hook: m?.heal?.stock[6], says: document.getElementById('ui').innerText.slice(0, 200) }; })()`), seen = [], began = Date.now(); let q, had = [false, false];
+    for (;;) { await sleep(1000); q = await Promise.all(pages.map(look)); had = had.map((h, i) => h || q[i].hook === 1); const l = q[0].over ? null : await log(a), now = l && (l.goal === 'up' ? `boss ${l.boss}` : l.goal !== 'held' ? l.goal : l.control ? 'control' : l.hook ? 'hook' : l.depot ? 'depot' : 'start'); if (now && seen.at(-1) !== now) { seen.push(now); if (process.env.SHOW) console.log(`${((Date.now() - began) / 1000).toFixed(0)} s ${now}`); } if (q.every(p => p.over) || q.some(p => p.stuck) || Date.now() - began > 600e3) break; }
+    assert.ok(q.every(p => p.over), JSON.stringify([seen, q])); assert.deepEqual(had, [true, true]); assert.deepEqual(seen.filter(s => s !== 'free' && s !== 'boss 0'), ['start', 'depot', 'hook', 'control', 'boss 1', 'boss 2', 'boss 3', 'taken']);
+    await sleep(3500); for (const p of pages) { const { says } = await look(p); assert.match(says, /Freight Yard: out/); } if (process.env.SHOW) for (const [i, p] of pages.entries()) await p.shot(`${process.env.SHOW}/end-${i}.png`); assert.deepEqual([a.errors, b.errors], [[], []]);
+  } finally { await y.close(); }
+});

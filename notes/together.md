@@ -1,6 +1,6 @@
 # Playing together (T-545, T-546, T-551)
 
-Two players in one lobby, on any map but the grey test map (`MAPS` in `js/core/room.js`): the four sites, the arena Cross Dock, the shooting range. They see and hear each other (figure, skin, aim, shots, reload, grenades, baton, flashlight, steps); whether they can hurt each other is a rule. There are no enemies when two play. **Agreed, not begun:** common enemies, items and doors, what a pause means; the freight yard brings them (`plan-T-558.md`).
+Two players in one lobby, on any map but the grey test map (`MAPS` in `js/core/room.js`): the four sites, the arena Cross Dock, the shooting range. They see and hear each other (figure, skin, aim, shots, reload, grenades, baton, flashlight, steps); whether they can hurt each other is a rule. On those maps there are no enemies when two play. The Freight Yard is the exception: common enemies, doors, containers and progress, things for each of them, and a pause of one does not stop the yard for the other (`yard.md`). A tab of the host that is hidden does stop it: the browser halts it.
 
 ## How it goes
 - Menu → Play with a friend → Open a lobby shows the address and a password of six digits. The friend opens the address, types what they were told by voice, and is in: from outside the page begins with the digits. The same screen has them in the menu too, for the other way round. Both need a gamepad to play.
