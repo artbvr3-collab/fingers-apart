@@ -18,7 +18,7 @@ const turned = (v, a, b) => { const h = unit(add(a, b)), w = add(a.map(k => k * 
 /* M: the bones; chest: its frame; arm: along the right upper arm; v: metres a second to the right, up, ahead; still: 1 while rolling or lying: it goes along with the chest */
 export function cape(M, chest, arm, v, pose, dt, still) {
   const down = chest.y.map(k => -k), pace = Math.hypot(...v), t = pose.flap = (pose.flap ?? 0) + dt * (4 + pace * 1.6), blown = unit([-v[0] * CLOTH.wind, -1 - v[1] * CLOTH.wind * .7, -v[2] * CLOTH.wind]), now = pose.cape ??= REST.map(() => ({ d: blown.slice(), v: [0, 0, 0] }));
-  { const up = dot(arm, chest.y) + CLOTH.raised; if (up > 0) arm = unit(add(arm, chest.y, -up)); }   // an arm raised higher, to a gun on the back, comes out from under it
+  { const up = dot(arm, chest.y) + CLOTH.raised; if (up > 0) arm = unit(add(arm, chest.y, -up)); }   // an arm raised higher, to an edge, comes out from under it
   const lift = Math.atan2(dot(arm, chest.z), -dot(arm, chest.y) + .25), fore = clamp(lift, 0, 1.4) * CLOTH.beside, aft = clamp(-lift, 0, 1.4) * CLOTH.beside;
   REST.forEach((rest, i) => {
     const q = now[i], flap = CLOTH.flutter * Math.min(1, pace / 5), want = unit(mix(add(i ? blown : unit(mix(blown, arm, CLOTH.arm)), [Math.sin(t + i * 2), 0, Math.sin(t * 1.3 + i)], flap), i ? down : arm, still));

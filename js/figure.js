@@ -14,9 +14,13 @@ import { moving, armsOf, TROT } from './moves.js';
 import { cape } from './cape.js';
 import { ARM, LEG, BONE, BONES, REST, HEAD, NECK, CHEST, add, between, carry, cross, dot, frame, mix, spot, unit } from './bones.js';
 
-const SLUNG = [.55, .835];   // across the back: the butt points to the right shoulder, the gun lies flat
+/* A long gun on the body lies flat across the small of the back, the grip at the right side of the waist, where a hanging arm gets to it from below, the barrel down to the left. `at`: the grip, [right, up] from the
+   middle of the chest; lie: how far down from level the barrel points, an angle; off: metres further out than the first one. The second is that of two long ones that lies over the other, its grip above the first */
+const SLUNG = [{ at: [.14, -.28], lie: .68, off: 0 }, { at: [.17, -.22], lie: .95, off: .055 }], WAIST = .6;   // WAIST: how much it goes with the chest, the rest with the hips
+/* on its way there it goes round the right side of the body, the barrel down beside the leg: that place from the middle of the chest, and where barrel and upper side point */
+const BESIDE = [[.52, -.36, .02], [.10, -1, .12], [-.35, .085, 1]];
 /* A swap, seconds from its start: the old gun is on the body at `off`, the new one leaves it `on` before the end; between `from` and `to` the hand goes from one to the other, past a place beside the ribs, from the middle of the chest. wrist: radians it bends at most */
-const STOW = { off: .22, on: .27, from: .12, to: .38, hip: .215, past: [.37, -.15, .03], wrist: 1.05 };
+const STOW = { off: .22, on: .27, from: .12, to: .38, hip: .215, past: [.36, -.30, -.12], wrist: 1.05 };
 /* SMG, pistol, pump shotgun, rifle: metres from the grip to the muzzle, how high the barrel lies, metres to the other hand, and where that one loads */
 const UP = [0, 1, 0], MUZZLE = [.52, .33, .66, .78], BORE = [.004, .017, .022, .020], HOLD = [.25, 0, .25, .24], WELL = [[0, -.13, .1], [0, -.03, .06], [0, -.05, .11], [0, .01, .06]], PISTOL = 1, SHOTGUN = 2, RIFLE = 3;
 const STROKE = .085, BREAK = .62, HINGE = [0, -.012, .15];   // metres the pump goes back; radians the barrel of the rifle drops, and around what
@@ -220,10 +224,11 @@ function hanging(idle, k) {
   const [r, l] = idle.map(({ hand: h, barrel, k: much }, i) => { const e = i ? -1 : 1, own = unit(add(h.y, [0, -.4, .42])), z = barrel ? unit(mix(own, barrel, much)) : own, g = frame([0, 0, 0], add([-e * .12, .25, 1], z, -dot([-e * .12, .25, 1], z)), z), q = fist(e, spot(g, 0, -.075, -.012), g.z, g.y); return { ...g, o: add(h.o, q.o, -1) }; }), g = blend(l, r, k); return { ...g, o: add(g.o, [0, .1, .3], 4 * k * (1 - k)) };
 }
 
-/* Where a gun sits that is not in the hands: the pistol at the right hip, the barrel down; a long one across the back; of two long ones the second lies over the first the other way round */
+/* Where a gun sits that is not in the hands: the pistol at the right hip, the barrel down; a long one across the small of the back (SLUNG) */
 function stowed(kind, other, chest, pelvis, pose) {
   if (kind === PISTOL) return frame(spot(pelvis, pose.hip ?? STOW.hip, .035, -.045), add(pelvis.z, pelvis.x, .1), add(add(pelvis.y.map(v => -v), pelvis.z, -.12), pelvis.x, .1));
-  const over = other !== undefined && other !== PISTOL && kind > other, e = over ? -1 : 1, [a, b] = SLUNG; return frame(spot(chest, e * a * .14, b * .14 - .09, -(pose.sling ?? .36) - (over ? .06 : 0)), add(chest.y.map(v => v * a), chest.x, -b * e), add(chest.y.map(v => -v * b), chest.x, -a * e));
+  const { at: [x, y], lie, off } = SLUNG[+(other !== undefined && other !== PISTOL && kind > other)], c = Math.cos(lie), d = Math.sin(lie), low = CHEST - REST.pelvis.o[1], back = blend({ ...pelvis, o: spot(pelvis, 0, low, 0) }, chest, WAIST);
+  return frame(spot(back, x, y, -(pose.sling ?? .36) - off), add(back.y.map(v => v * c), back.x, -d), add(back.y.map(v => -v * d), back.x, -c));
 }
 /* the part of a long gun that moves: the pump goes back by `rack`, the barrel of the rifle drops around its hinge by the share `open` */
 function loosened(gun, open, rack) {
@@ -301,7 +306,7 @@ export function figure(P, pos, dt, pose) {
     const k = soft2('past', to.k, 32) * handy, up = soft2('raised', to.up, 32) * handy, back = soft2('drawn', to.back, 32) * handy; if (k > .001) grip = mix(grip, past, k); if (up > .001 || back > .001) { grip = add(grip, dir, -back); dir = swing(dir, flat, up); }
   } else pose.past = pose.pastLead = pose.raised = pose.raisedLead = pose.drawn = pose.drawnLead = undefined;
   const lay = -hand * (busy * .5 + low * .35 * (1 - nade)), tip = Math.min(1.9, heave * RECOIL.arms + flick * RECOIL.wrist), over = swing(unit(add(swing(UP, flat, Math.asin(clamp(dir[1], -1, 1))), unit(cross(UP, dir)), lay)), flat, tip); if (tip) dir = unit(add(swing(dir, flat, tip), sd, flick * shot.turn * .16)); let gun = frame(grip, over, dir); const dead = one && P.arms ? lag(P, G, pos, dt, pose, hand < 0 ? -1 : 1, easy) : null, step = pose.laden = ease(pose.laden ?? 0, smooth(.1, .7, G.go), 9, dt), heavy = dead ? easy * step * (1 - air * .4) : 0, idle = bare > .001 || change > .001 || easy > .001 ? [1, -1].map(e => { const sh = spot(chest, e * .18, .06, 0), plain = loosely(G, e, sh, walk, twist); const much = heavy * smooth(.1, 1, e * hand); return much > .001 ? laden(G, e, sh, much, twist, crouch, dead, plain, sh[2] - hip[2] - .06) : plain; }) : null; if (easy > .001) gun = blend(gun, hanging(idle, smooth(0, 1, (hand + 1) / 2)), easy);
-  if (change > .001) { gun = blend(gun, stowed(kind, P.other, chest, pelvis, pose), change); const round = 4 * change * (1 - change); gun = { ...gun, o: add(add(gun.o, chest.x, (one ? .10 : .32) * round), UP, (one ? 0 : .28) * round) }; }   // over the right shoulder, not through the chest
+  if (change > .001) { const to = stowed(kind, P.other, chest, pelvis, pose); if (one) { gun = blend(gun, to, change); gun = { ...gun, o: add(gun.o, chest.x, .4 * change * (1 - change)) }; } else { const [o, z, y] = BESIDE, turned = v => spot({ ...chest, o: [0, 0, 0] }, ...v), way = frame(spot(chest, ...o), turned(y), turned(z)); gun = blend(blend(gun, way, change), blend(way, to, change), change); } }   // round the right side, not through the body
   const spare = P.other === undefined || P.other === kind ? null : stowed(P.other, kind, chest, pelvis, pose);
   const at = (x, y, z) => spot(gun, x, y, z);   // gun.z looks out of the barrel, gun.y is its upper side
 
@@ -326,19 +331,20 @@ export function figure(P, pos, dt, pose) {
 
   const M = pose.bones ??= new Float32Array(BONES * 12), { arm, leg } = BONE, rough = pose.rough ??= [], put = (i, a, b, r, kind) => { const q = rough[i] ??= { r: [r, r], kind }; q.a = a; q.b = b; }; carry(M, BONE.pelvis, pelvis, REST.pelvis); carry(M, BONE.chest, chest, REST.chest); carry(M, BONE.head, head, REST.head); between(M, BONE.spine, BONE.pelvis, BONE.chest, [0, 1.12, 0]); between(M, BONE.neck, BONE.chest, BONE.head, [0, NECK, 0]); carry(M, BONE.gun, gun, REST.gun); if (spare) for (const i of [0, 1]) carry(M, BONE.spare + i, spare, REST.gun); pose.spare = spare ? P.other : null; const other = hands[hand >= 0 ? 1 : 0]; carry(M, BONE.mag, long ? loosened(gun, kind === RIFLE ? smooth(.03, .14, load) * smooth(.97, .86, load) * +(P.reload > 0) : 0, rack) : P.reload > 0 && away > 0 ? blend(gun, { ...gun, o: add(spot(other, (hand >= 0 ? -1 : 1) * .03, .078, 0), spot({ ...gun, o: [0, 0, 0] }, ...well), -1) }, smooth(0, .25, away)) : gun, REST.gun);
   put(0, spot(pelvis, 0, .03, 0), spot(chest, 0, -.06, 0), .15, 'suit'); put(1, spot(chest, -.1, .02, 0), spot(chest, .1, .02, 0), .115, 'plate'); put(2, spot(chest, 0, -.22, -.17), spot(chest, 0, .03, -.17), .09, 'pack'); put(3, spot(head, 0, 0, -.01), spot(head, 0, .045, -.01), .125, 'head'); put(4, spot(head, -.04, .035, .1), spot(head, .04, .035, .1), .036, 'eyes'); put(5, at(0, 0, one ? -.03 : -.18), at(0, 0, MUZZLE[kind]), .024, 'gun');
+  const letting = smooth(lerp(.45, .15, Math.min(1, pose.aim * 3)), .95, bare);   // how far the right hand has let go of a gun it puts away; about to catch an edge it does so sooner, for it has to get from the waist up there
   const legs = []; let right; for (const [i, e] of [[0, 1], [1, -1]]) {
     const Q = REST.limbs[i], b = arm[i], [out, lift, fore] = cw > 0 ? clip('shrug' + (e === C.e ? 'B' : 'A')) : NONE, sh = spot(chest, e * (.18 + out * cw), .06 + lift * cw, fore * cw); let open = 0, H = hands[i], held = 0, passing = 0, pole = add(add([0, -1, 0], [1, 0, 0], e * (.75 + .5 * roll - .48 * P.ads * ready)), [0, 0, 1], -.35);
     /* the hand at the gun goes to the back with it and lets go there; a grenade or something to heal with keeps the hand it is in */
     if (idle) {
-      const mine = smooth(0, 1, (e * hand + 1) / 2), own = e > 0 ? bare : change, k = own + easy * (1 - own), f = idle[i], free = 1 - lerp(heal, nade, mine), gone = (e > 0 ? smooth(.45, .95, bare) : lerp(change, smooth(.45, .95, change), climb) /* up there the gun comes close to the chest: it is taken over sooner */) * free * up;
-      /* the right hand puts the guns away and takes them, on whichever side they are carried; behind the back the elbow is up */
-      if (e > 0 && change > .001) { const to = smooth(0, .5, change) * free, way = spare ? pose.cross : 0, back = lerp(+!one, +(P.other !== PISTOL), way), all = smooth(.3, .9, change) * free * (1 - gone), high = all * back, grab = g => fist(1, spot(g, 0, -.075, -.012), g.z, g.y); const A = grab(gun), B = spare ? grab(spare) : A, past = one || P.other === PISTOL ? 4 * way * (1 - way) : 0, Q = blend(A, B, way), aside = add(spot(chest, ...STOW.past), mix(A.o, B.o, .5), -1);
-        H = blend(H, { ...Q, o: add(Q.o, aside, past) }, to); pole = add(mix(pole, [.45, .8, .5], high), [0, 0, 1], 4 * high * (1 - high)); pole = mix(pole, [.5, .1, -.9], all * (1 - back)); held = to * (1 - gone); passing = past * held; }
+      const mine = smooth(0, 1, (e * hand + 1) / 2), own = e > 0 ? bare : change, k = own + easy * (1 - own), f = idle[i], free = 1 - lerp(heal, nade, mine), gone = (e > 0 ? letting : lerp(change, smooth(.45, .95, change), climb) /* up there the gun comes close to the chest: it is taken over sooner */) * free * up;
+      /* the right hand puts the guns away and takes them, on whichever side they are carried; the elbow points back, never up */
+      if (e > 0 && change > .001) { const to = smooth(0, .5, change) * free, way = spare ? pose.cross : 0, all = smooth(.3, .9, change) * free * (1 - gone), grab = g => fist(1, spot(g, 0, -.075, -.012), g.z, g.y); const A = grab(gun), B = spare ? grab(spare) : A, past = one || P.other === PISTOL ? 4 * way * (1 - way) : 0, Q = blend(A, B, way), aside = add(spot(chest, ...STOW.past), mix(A.o, B.o, .5), -1);
+        H = blend(H, { ...Q, o: add(Q.o, aside, past) }, to); pole = mix(pole, [.95, -.2, -.35], all); held = to * (1 - gone); passing = past * held; }
       H = blend(H, f.hand, Math.max(gone, easy * (1 - mine))); pole = mix(pole, f.pole, k * up * (1 - lerp(heal, nade, mine) * own));
     }
     const hit = club && e === club.e; if (hit) { const [o, along, rod] = club.at.map(v => add(add([0, v[1], 0], sd, v[0] * e), face, v[2])); H = blend(H, fist(e, add(chestAt, o), along, rod), blow); pole = mix(pole, add([0, -.8, 0], sd, e * .9), blow); club.rod = rod; }
     /* the clip's arm, unless this one holds the gun, takes it from the body or holds something else */
-    const taken = Math.max(held, smooth(0, 1, (e * hand + 1) / 2) * (1 - smooth(.45, .95, bare)));
+    const taken = Math.max(held, smooth(0, 1, (e * hand + 1) / 2) * (1 - letting));
     if (cw > 0) { const n = e === C.e ? 'B' : 'A', k = cw * (1 - taken) * (1 - Math.max(heal, nade)), [y, z] = clip('grip' + n); H = blend(H, frame(add(sh, clip('hand' + n)), y, z), k); pole = mix(pole, clip('elbow' + n), k); }
     if (m && pose.grasp > .001 && e === m.e) { const k = open = pose.grasp * through(PALM, share); H = blend(H, palm, k); pole = mix(pole, [e * .8, .1, -.6], k); }
     if (q && pose.grasp > .001 && (tall || e === q.e)) { const k = open = pose.grasp * through(HOLDS[!tall ? 'low' : !q.over ? 'tall' : e === q.e ? 'stays' : 'leaves'], risen) * (tall ? 1 - taken * smooth(.4, .6, risen) : 1) /* it lets go for the gun */; H = blend(H, hold(e), k); pole = mix(pole, cw > 0 ? mix([e * .9, -.5, tall ? -.2 : -.6], C.clip === 'pull' ? clip('elbow' + (e === C.e ? 'B' : 'A')).map((v, i) => i === 1 ? Math.min(v, lerp(-.45, 1, smooth(-.12, .08, sh[1] - H.o[1]))) : v) : clip('elbowB').map((v, i) => i || e === C.e ? v : -v), cw) : [e * .9, -.5, tall ? -.2 : -.6], k); }
