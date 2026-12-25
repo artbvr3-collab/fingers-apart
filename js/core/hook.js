@@ -9,9 +9,9 @@
    The pull itself is a part of the body's step: player.js, haul(); the numbers are in rope.js. */
 import { SNAP, pullOf } from './rope.js';
 import { FEEL, HANDS } from './player.js';
-import { cast, meet } from './world.js';
+import { cast, meet, hits, support } from './world.js';
 
-const STEP = .5, FAR = 60, SIDE = .3, OVER = .06, SLIPS = new Set(['glass', 'gate']);   // metres: between two looks along the way (less than meet() allows); of the look; the hand beside the head and over the eyes
+const STEP = .5, FAR = 60, SIDE = .3, OVER = .06, EDGE = 1.6, UNDER = .15, BACK = .7, SLIPS = new Set(['glass', 'gate']);   // metres: between two looks along the way (less than meet() allows); of the look; the hand beside the head and over the eyes; so far below the edge of a roof the hook still goes to that edge, it holds so far under it, and there is a floor so far behind it
 
 export class Hook {
   constructor(eng, heal) { Object.assign(this, { eng, heal, P: eng.player, charge: 1, rest: 0, fired: 0 }); heal.hook = this; }
@@ -31,7 +31,7 @@ export class Hook {
     const { P, eng: { cam: c } } = this, s = Math.sin(P.yaw), k = Math.cos(P.yaw), f = c.f, body = { x: P.p.x, y: P.p.y + P.eye - P.dip + OVER, z: P.p.z }, out = { x: k * SIDE, y: 0, z: s * SIDE }, m = meet(body, out, .1), share = m ? Math.max(0, m.k - .02) : 1, from = { x: body.x + out.x * share, y: body.y, z: body.z + out.z * share };
     const deep = Math.max(c.far + SNAP.least, cast(c.x, c.y, c.z, f.x, f.y, f.z, FAR)), x = c.x + f.x * deep - from.x, y = c.y + f.y * deep - from.y, z = c.z + f.z * deep - from.z, l = Math.hypot(x, y, z) || 1, d = { x: x / l * STEP, y: y / l * STEP, z: z / l * STEP }, q = { ...from };
     for (let far = 0; far < FAR; far += STEP) {
-      const hit = meet(q, d, SNAP.r); if (hit) { const at = far + hit.k * STEP, to = { x: q.x + d.x * hit.k, y: q.y + d.y * hit.k, z: q.z + d.z * hit.k }; return { from, to, far: at, axis: hit.axis, sign: hit.sign, why: SLIPS.has(hit.box?.kind) ? 'slips' : at > SNAP.range ? 'far' : at < SNAP.least ? 'near' : '' }; }
+      const hit = meet(q, d, SNAP.r); if (hit) { const at = far + hit.k * STEP, to = { x: q.x + d.x * hit.k, y: q.y + d.y * hit.k, z: q.z + d.z * hit.k }, b = hit.box; if (b?.ledge && hit.axis !== 'y' && to.y > b.y1 - EDGE && to.y < b.y1 - UNDER && !hits(to.x, to.z, b.y1 + .02, .6, SIDE).length && Math.abs(support(to.x - (hit.axis === 'x' ? hit.sign * BACK : 0), to.z - (hit.axis === 'z' ? hit.sign * BACK : 0), b.y1) - b.y1) < .01) to.y = b.y1 - UNDER; return { from, to, far: at, axis: hit.axis, sign: hit.sign, why: SLIPS.has(hit.box?.kind) ? 'slips' : at > SNAP.range ? 'far' : at < SNAP.least ? 'near' : '' }; }
       q.x += d.x; q.y += d.y; q.z += d.z;
     }
     return { from, to: q, far: FAR, axis: '', sign: 0, why: 'far' };

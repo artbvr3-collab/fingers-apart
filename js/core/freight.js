@@ -126,6 +126,6 @@ export const FREIGHT = {
   zones: ZONES, holes: HOLES, links: [['yard-apron', 'yard-gate'], ['yard-tunnel', 'yard-sub'], ['yard-tunnel', 'yard-sidings'], ['yard-stairs', 'yard-control']], optional: [], shut: 0, roam: { from: 'yard-lane', rooms: ['yard-yard'] }, walls: WALLS, moving: FREIGHT_YARD.slots.map(slotBox),
   roofs: [[-11, 66, 11, 77, HUT], [-3.3, -4.4, 11, 0, 4.4], [-19.8, V, -13.2, V + 4.4, UP]], ground: [[-W, 0, W, V], [-3.3, -4.4, 11, 0], [-19.8, V, -13.2, V + 4.4]], dug: DUG, open: OPEN, air: [-W, 0, W, V],
   decks: DECKS, gaps: [[FLIGHT, 72.6, -1.8, 77, TOP]], stairs: STAIRS, rails: RAILS, panes: PANES, things: THINGS, loose: [], chests: CHESTS, shelves: SHELVES, checkpoints: STARTS,
-  start: { x: 0, y: 0, z: 2.8 }, yard: { x: 6.6, y: 0, z: 2.8 }, floors: [BASE, 0, UP, TOP], layered: true, high: HUT, bounds: { x0: -W - .4, x1: W + .4, z0: -V - 4.8, z1: 4.8 }, loud: [], crew: { zone: 'yard-lane', at: [-1, 1, 0], watch: { x: 0, y: 0, z: -40 } },
+  start: { x: 0, y: 0, z: 2.8 }, yard: { x: 6.6, y: 0, z: 2.8 }, floors: [BASE, 0, UP, TOP], layered: true, ledge: TOP, high: HUT, bounds: { x0: -W - .4, x1: W + .4, z0: -V - 4.8, z1: 4.8 }, loud: [], crew: { zone: 'yard-lane', at: [-1, 1, 0], watch: { x: 0, y: 0, z: -40 } },
   lamps: LAMPS, sky: [], bars: { x: 1, z: 2 }, light: { sun: unit([.42, .8, .36]), sunny: [1.7, 1.8, 1.95], sky: [.07, .1, .17], fog: .0026, fill: [.045, .048, .056] },
 };

@@ -10,6 +10,7 @@ import { shelf, crate, treasure, FEEDS } from '../core/pack.js';
 import { HOOKS, LINES, TOP, BOX, FREIGHT_YARD as Y } from '../core/freight.js';
 import { Crane, craneOf, under, LATE } from '../core/crane.js';
 import { Desk } from './desk.js';
+import { Hints, hint, STAGES } from '../core/yard-hints.js';
 import { Boss, BOSS, SHED, shoved } from '../core/boss.js';
 import { unpackStrider, SIZE } from '../core/strider.js';
 import { Machine } from '../core/machines.js';
@@ -63,6 +64,7 @@ export class Yard extends War {
   heard(q) {
     if (q.log) { const l = cleanLog(q.log); if (l && l.seed === this.seed && (this.host ? l.n > this.log.n : l.n > this.log.n || l.n === this.log.n && JSON.stringify(l) !== JSON.stringify(this.log))) this.adopt(l); }
     if (q.ask === true) this.say({ k: 'yard', log: this.log });
+    if (this.host && q.hint === true) this.heardAsk(1); if (!this.host && q.fx === 'hint' && Array.isArray(q.q) && q.q.length === 2 && q.q.every(Number.isInteger)) this.toldHint(q.q);
     this.heardWar(q); if (this.host && q.ballast && typeof q.ballast === 'object') this.ballast({ do: q.ballast.do === 'drop' ? 'drop' : 'hang', pad: Number.isInteger(q.ballast.pad) ? q.ballast.pad : 0, late: q.ballast.late === true });
     if (!this.host && q.fx === 'bang' && Array.isArray(q.q) && q.q.length === 4 && q.q.every(Number.isFinite) && BANGS[q.q[0]]) this.bang(BANGS[q.q[0]], { x: q.q[1], y: q.q[2], z: q.q[3] }); if (this.host && q.op) { const op = cleanOp(q.op); if (op && !this.change(op)) this.tell(); } if (this.host && Number.isInteger(q.step) && STEPS[q.step]) this.leap(q.step);
   }
@@ -105,6 +107,16 @@ export class Yard extends War {
   }
   moving() { return { ...super.moving(), crane: this.crane.pack() }; }
   others({ a, b, k }, h) { const was = this.lift; if (b.m.crane) this.lift = craneOf(a.m.crane, b.m.crane, k) || was; if (!!was?.off !== !!this.lift?.off || was?.box !== this.lift?.box) this.shelve(); this.beasts({ a, b, k }, h); }
+  /* nobody is left behind: the run ends when the other one is at the gate as well; a friend whose line is gone is not waited for */
+  waits(h) { const { mate } = this; if (!mate?.here || mate.p.z > -9) return false; if ((this.told = (this.told || 0) - h) <= 0) { this.told = 6; this.eng.emit('hint', { wait: true }); } return true; }
+
+  /* ---- hints: asked for in the pause or in the console, never given by themselves ---- */
+  askHint() { if (!this.host) { this.say({ k: 'yard', hint: true }); this.eng.emit('hint', { asked: true }); return; } this.heardAsk(0); }
+  heardAsk(side) {
+    const q = (this.hints ??= new Hints()).ask(side, !!this.mate?.here, this.log); if (q) { this.eng.emit('hint', { text: hint(q.id, q.n), n: q.n }); this.tellFx('hint', [Object.keys(STAGES).indexOf(q.id), q.n]); } else if (side) { this.eng.emit('hint', { friend: true }); } else { this.eng.emit('hint', { asked: true }); this.tellFx('hint', [-1, 0]); }
+  }
+  toldHint([i, n]) { if (i === -1) { this.eng.emit('hint', { friend: true }); return; } const text = hint(Object.keys(STAGES)[i], n); if (text) this.eng.emit('hint', { text, n }); }
+
   /* ---- the walking crane (core/boss.js) ---- */
   giant() {
     const { log, eng } = this, b = this.beast; if (log.goal !== 'up') { if (b || this.bait) eng.foes = eng.foes.filter(f => !f.boss && f !== this.bait); this.bait = null; return; } if (!log.tune.foes) { if (this.raised || log.boss) this.change({ do: 'free' }); return; }
@@ -190,7 +202,7 @@ export class Yard extends War {
     if (!this.warned) { this.warned = true; eng.emit('gas', {}); } if ((this.sick += h) < TICK) return; this.sick = 0; const { shield } = P; P.shield = 0; this.wound(BITE, { ...P.p, vx: 0, vz: 0, by: null }); if (P.down <= 0) P.shield = shield; this.noise('cough', null, 1);
   }
   progress(h) {
-    const { eng: { player: P }, plan, log } = this; if (P.p.z > plan.yard.z - 1 && P.p.x > 3.6 && !flying(P) && log.goal === 'taken' && !this.left) { this.left = true; this.change({ do: 'done' }); return; } if ((this.look -= h) > 0) return; this.look = SEE; this.lead(); if (flying(P)) return;
+    const { eng: { player: P }, plan, log } = this; if (P.p.z > plan.yard.z - 1 && P.p.x > 3.6 && !flying(P) && log.goal === 'taken' && !this.left && !this.waits(h)) { this.left = true; this.change({ do: 'done' }); return; } if ((this.look -= h) > 0) return; this.look = SEE; this.lead(); if (flying(P)) return;
     const here = this.at(P.p); if (here === 'yard-depot' && !log.depot) this.change({ do: 'reach', what: 'depot' }); if (here === 'yard-control' && !log.control) this.change({ do: 'reach', what: 'control' });
   }
   lead() { if (this.mate && this.rules?.arrow) Duo.prototype.lead.call(this); else this.way = null; }
@@ -206,7 +218,7 @@ export class Yard extends War {
   }
   /* what the console does; gives a line if it cannot be done now */
   deed(name, item = '') {
-    const P = this.eng.player; if (name === 'noclip') { if (P.down > 0) return 'Not at this moment'; this.ghost(); return ''; } if (name === 'heal') { if (P.down > 0) return 'Not at this moment'; P.hp = HEALTH; P.shield = P.plate; return ''; }
+    if (name === 'hint') { this.askHint(); return ''; } const P = this.eng.player; if (name === 'noclip') { if (P.down > 0) return 'Not at this moment'; this.ghost(); return ''; } if (name === 'heal') { if (P.down > 0) return 'Not at this moment'; P.hp = HEALTH; P.shield = P.plate; return ''; }
     if (name === 'line') { const line = LINES.find(l => l.startsWith(item) || NAMES[l].toLowerCase().startsWith(item)); if (!item || !line) return LINES.map(l => `${l}: ${on(this.log, l) ? 'on' : 'off'}`).join('\n'); this.change({ do: 'line', line }); return ''; }
     if (name === 'step') { const n = /^\d+$/.test(item) ? +item : STEPS.findIndex(s => item && s.name.toLowerCase().startsWith(item)); if (!STEPS[n]) return STEPS.map((s, i) => `${i}: ${s.name}${i === this.log.step ? ' (here)' : ''}`).join('\n'); this.leap(n); return ''; }
     if (name === 'foes') { const [what, v] = item.split(/\s+/), { tune } = this.log; if (what === 'on' || what === 'off') { this.change({ do: 'tune', tune: { foes: what === 'on' } }); return ''; } if ((what === 'aim' || what === 'damage') && Number.isFinite(+v) && v && +v >= (what === 'aim' ? .1 : 0) && +v <= 5) { this.change({ do: 'tune', tune: { [what]: +v } }); return ''; } return `foes ${tune.foes ? 'on' : 'off'}\nfoes aim ${tune.aim}\nfoes damage ${tune.damage}\n1 is as built, 0.1 to 5`; }

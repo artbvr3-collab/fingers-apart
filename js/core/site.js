@@ -19,6 +19,7 @@
      air: [x0, v0, x1, v1] where places without a roof are lit too; without it only what is indoors gets light
      shelves: things to find lie here; checkpoints: after a knockdown, the nearest nobody can see; start, yard: where a run begins and ends
      floors: the heights of all floors, [BASE, 0, UP] if left out; sky: holes in the roof, bars: how far apart and how many fields the bars across them make; snowfall: where flakes fall in
+     ledge: the height of roofs that are floors: hands hold on to a wall that ends there
      layered: floors lie over and under each other nearly everywhere: whoever steps off a crate looks for the floor beside it more carefully
        (the factory does without, its ways are tuned as they are)
      loud: areas that are never quiet; crew: who comes in through the exit at the end: into which area, where they stand (x), where they look
@@ -85,6 +86,8 @@ export function site(plan, rand = null) {
   for (const { id, kind, at: [x0, v0, x1, v1, y0, y1] } of plan.moving || []) gates.push({ id, moving: true, axis: 'v', open: true, k: 1, x: (x0 + x1) / 2, y: y0, z: -(v0 + v1) / 2, box: box(kind, x0, v0, x1, v1, y0, y1) });
   const ways = {}; for (const [a, b] of [...holes.filter(h => h.from).map(h => [h.from, h.to]), ...plan.links]) for (const z of [a, b]) ways[z] = (ways[z] || 0) + 1;
   if (rand) { const pool = [...plan.optional]; for (let n = 0; n < plan.shut && pool.length;) { const g = gate(pool.splice(Math.floor(rand() * pool.length), 1)[0]); if (ways[g.from] <= WAYS || ways[g.to] <= WAYS) continue; ways[g.from]--; ways[g.to]--; g.open = false; g.k = 0; n++; } }
+
+  if (plan.ledge) for (const b of solid) if (b.kind === 'wall' && Math.abs(b.y1 - plan.ledge) < .01) b.ledge = true;
 
   const zones = plan.zones.map(z => ({ ...z, y: z.y || 0, at: { x: z.at[0], y: z.y || 0, z: -z.at[1] }, spots: z.spots.map(s => spotOf(z, s)), doors: holes.filter(h => h.from === z.id || h.to === z.id).map(h => { const [axis, at] = h.wall.split(' '); return axis === 'v' ? { x: (h.a + h.b) / 2, y: h.y, z: -at } : { x: +at, y: h.y, z: -(h.a + h.b) / 2 }; }).concat((z.doors || []).map(([x, v]) => ({ x, y: z.y, z: -v }))), clear: false }));
   const { bounds } = plan, level = { place: plan.id, plan, base: BASE, bounds, solid, ramps, index: new Index(solid, bounds), shut: [], gates, holes, zones, loot: [], chests, camera: { ...CAMERA, rise: true }, lamps: hang(plan.lamps), high: plan.high, dug, sky: outside(plan), checkpoints: plan.checkpoints.map(([x, v, y]) => ({ x, y, z: -v })) };

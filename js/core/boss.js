@@ -40,7 +40,9 @@ class Ground {
   line(a, b) { const d = flat(a, b), n = Math.ceil(d / .5); for (let i = 1; i <= n; i++) if (!this.at(a.x + (b.x - a.x) * i / n, a.z + (b.z - a.z) * i / n)) return false; return true; }
   nearest(p, field = null) { let best = -1, far = Infinity; for (let c = 0; c < this.free.length; c++) if (this.free[c] && (!field || field[c] >= 0)) { const d = flat(this.mid(c), p); if (d < far) { far = d; best = c; } } return best; }
   field(p) { const { n, m, free } = this, f = new Int16Array(n * m).fill(-1), from = this.at(p.x, p.z) ? this.cell(p.x, p.z) : this.nearest(p); if (from < 0) return f; const q = [from]; f[from] = 0; for (let k = 0; k < q.length; k++) { const c = q[k], i = c % n; for (const [d, ok] of [[1, i < n - 1], [-1, i > 0], [n, c + n < n * m], [-n, c >= n]]) if (ok && free[c + d] && f[c + d] < 0) { f[c + d] = f[c] + 1; q.push(c + d); } } return f; }
-  ahead(f, p, k = 4) { let c = this.at(p.x, p.z) ? this.cell(p.x, p.z) : -1; if (c < 0 || f[c] < 0) return (c = this.nearest(p, f)) < 0 ? null : this.mid(c); for (let i = 0; i < k; i++) { let b = c; for (const d of [1, -1, this.n, -this.n, this.n + 1, this.n - 1, 1 - this.n, -1 - this.n]) if (f[c + d] >= 0 && f[c + d] < f[b]) b = c + d; if (b === c) break; c = b; } return this.mid(c); }
+  /* off the squares, beside a wall: the one close by from which it is not far any more, not the nearest, which may lie behind it */
+  rejoin(f, p) { let best = -1, least = Infinity; for (let c = 0; c < f.length; c++) if (f[c] >= 0) { const d = flat(this.mid(c), p); if (d < 2.4 && d * 1.2 + f[c] < least) { least = d * 1.2 + f[c]; best = c; } } return best < 0 ? this.nearest(p, f) : best; }
+  ahead(f, p, k = 4) { let c = this.at(p.x, p.z) ? this.cell(p.x, p.z) : -1; if (c < 0 || f[c] < 0) c = this.rejoin(f, p); if (c < 0) return null; for (let i = 0; i < k; i++) { let b = c; for (const d of [1, -1, this.n, -this.n, this.n + 1, this.n - 1, 1 - this.n, -1 - this.n]) if (f[c + d] >= 0 && f[c + d] < f[b]) b = c + d; if (b === c) break; c = b; } return this.mid(c); }
 }
 
 export class Boss extends Machine {
