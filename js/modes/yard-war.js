@@ -11,6 +11,7 @@ import { Site } from './site.js';
 import { harm } from './versus.js';
 import { FOLK, Hand, Sniper, Prey, Film, here, again, post, photo, cleanScene, show, beamOf, struckBy, BEAM } from '../core/yard-foes.js';
 import { Loader, Watcher, WATCHERS, LOADER, RUN_OVER, FLING } from '../core/machines.js';
+import { Boss, BOSS } from '../core/boss.js';
 import { Crew } from '../core/squad.js';
 import { spoils } from '../core/pack.js';
 import { FRAG } from '../core/heal.js';
@@ -53,7 +54,7 @@ export class War extends Field {
     const { eng, level } = this; this.clock += h; this.hush = Math.max(0, this.hush - h); if (!this.host) { this.watch(h); return; }
     for (const q of this.preys) if (q.down <= 0) { const noise = q.reload > 0 && !q.loading; q.loading = q.reload > 0; if (noise || q.running) for (const f of eng.foes) if (f.dead <= 0 && !f.machine) { const d = Math.hypot(f.p.x - q.p.x, f.p.y - q.p.y, f.p.z - q.p.z); if (noise && d < HEAR.reload) f.hear(q.p, f.kind === 'pusher'); if (q.running && d < HEAR.run) f.hear(q.p); } }
     const was = eng.foes.map(f => [f.p.x, f.p.z]), w = { ...place, preys: this.preys, dark: (a, b) => this.dark(a, b), free: s => !eng.foes.some(f => f.spot === s), token: f => eng.foes.filter(o => o !== f && o.prey === f.prey && o.burst > 0).length < TOKENS, shoot: (f, y) => this.shoot(f, y), snipe: f => this.snipe(f), warn: f => { this.tellFx('warn', [f.id]); this.warning(f); }, reload: (_, f) => { const at = { x: f.p.x, y: f.p.y + 1.2, z: f.p.z }; this.rattle(at); this.tellFx('reload', [at.x, at.y, at.z]); } };
-    for (const f of eng.foes) { if (f.vis && f.met === null) f.met = this.t; if (f.machine) { f.gun = f.dudFor(this.own) ? -1 : undefined; f.step(h, this.foe, this.iron); continue; } w.P = f.sniper ? null : f.pick(h, w); f.step(h, this.foe, w); }
+    for (const f of eng.foes) { if (f.vis && f.met === null) f.met = this.t; if (f.machine) { f.gun = f.dudFor(this.own) ? -1 : undefined; f.step(h, this.foe, f.boss ? this.steel : this.iron); continue; } w.P = f.sniper ? null : f.pick(h, w); f.step(h, this.foe, w); }
     this.apart(h, was); this.photograph(h);
   }
   /* bodies keep apart; whoever walks against another one in a narrow place gets past after a moment (as in fight.js) */
@@ -69,13 +70,14 @@ export class War extends Field {
   }
   clang(name, at, loud = 1, reach = 18) { this.noise(name, at, loud, reach); this.tellFx('clang', [SOUNDS.indexOf(name), at.x, at.y || 0, at.z, loud, reach]); }
   shake(at, force) { const { p } = this.eng.player; this.eng.emit('quake', { force: clamp(force * (1.2 - Math.hypot(p.x - at.x, p.z - at.z) / 26), 0, 1.2), at }); }
+  get beast() { return this.eng.foes.find(f => f.boss) || null; }
   ranOver(dir, n = RUN_OVER) { const P = this.eng.player; if (P.down > 0 || flying(P)) return; P.v.x += dir.x * FLING; P.v.z += dir.z * FLING; this.wound(n, { ...P.p, vx: dir.x, vz: dir.z, by: { far: true } }); this.shake(P.p, .9); }
   /* a machine is beaten */
   scrap(f) { const at = { ...f.middle }; this.kills++; this.burstAt(at); this.tellFx('scrap', [f.id, at.x, at.y, at.z]); if (this.host) this.change({ do: 'gone', id: f.id }); }
   burstAt(at) { const { p } = this.eng.player; this.eng.emit('blast', { at, far: Math.hypot(at.x - p.x, at.z - p.z), hits: 0 }); this.noise('break', at, 1.2, 26); }
   /* on the page of the guest: the machines as the picture has them */
   beasts({ a, b, k }) {
-    const { eng } = this; for (const [id, make] of [[LOADER, () => new Loader()], ...WATCHERS.map(q => [q.id, () => new Watcher(q)])]) { const q = b.m[`m${id}`]; let f = eng.foes.find(o => o.machine && o.id === id); if (!q || this.dying.has(id)) { if (f) eng.foes = eng.foes.filter(o => o !== f); continue; } if (!f) { f = make(); f.zone = this.level.zones[0]; eng.foes.push(f); } f.show(a.m[`m${id}`], q, k); f.gun = f.dudFor(this.own) ? -1 : undefined; }
+    const { eng } = this; { let f = this.beast; const q = b.m[`m${BOSS}`]; if (!q || this.log.goal !== 'up') { if (f) eng.foes = eng.foes.filter(o => o !== f); } else { const fresh = !f; f ??= new Boss(1, true); if (f.show(a.m[`m${BOSS}`], q, k)) { f.gun = f.dudFor(this.own) ? -1 : undefined; if (fresh) { f.zone = this.level.zones.find(z => z.id === 'yard-yard'); eng.foes.push(f); } } } } for (const [id, make] of [[LOADER, () => new Loader()], ...WATCHERS.map(q => [q.id, () => new Watcher(q)])]) { const q = b.m[`m${id}`]; let f = eng.foes.find(o => o.machine && o.id === id); if (!q || this.dying.has(id)) { if (f) eng.foes = eng.foes.filter(o => o !== f); continue; } if (!f) { f = make(); f.zone = this.level.zones[0]; eng.foes.push(f); } f.show(a.m[`m${id}`], q, k); f.gun = f.dudFor(this.own) ? -1 : undefined; }
   }
   photograph(h) { if (!this.mate || (this.filmed += h) < FILM) return; this.filmed = 0; this.send?.({ y: 1, t: Math.round(this.clock * 1000) / 1000, f: this.eng.foes.filter(f => f.dead <= 0 && !f.machine).map(photo), m: this.moving() }); }
   /* what else moves, by name: flat lists of numbers */
@@ -143,7 +145,7 @@ export class War extends Field {
     else if (q.fx === 'snipe' && list(a, 7) && Math.abs(Math.hypot(a[4], a[5], a[6]) - 1) < .02) this.crackle(spot(a.slice(1)), spot(a.slice(4)), { far: true }); else if (q.fx === 'warn' && list(a, 1)) { const f = eng.foes.find(o => o.id === a[0]); if (f) this.warning(f); }
     else if (q.fx === 'clang' && list(a, 6) && SOUNDS[a[0]]) this.noise(SOUNDS[a[0]], { x: a[1], y: a[2], z: a[3] }, Math.min(3, a[4]), Math.min(80, a[5])); else if (q.fx === 'quake' && list(a, 3)) this.shake({ x: a[0], z: a[1] }, Math.min(1.5, a[2])); else if (q.fx === 'run' && list(a, 2) && Math.abs(Math.hypot(...a) - 1) < .05) this.ranOver({ x: a[0], z: a[1] });
     else if (q.fx === 'spotted') eng.emit('spotted', {}); else if (q.fx === 'scrap' && list(a, 4)) { this.dying.add(a[0]); this.burstAt({ x: a[1], y: a[2], z: a[3] }); }
-    else if (q.fx === 'reload' && list(a, 3)) this.rattle(spot(a)); else if (q.fx === 'crack' && list(a, 3)) eng.emit('crack', { at: spot(a) }); else if (q.fx === 'fell' && list(a, 2)) { this.dying.add(a[0]); const f = eng.foes.find(o => o.puppet && o.id === a[0] && o.dead <= 0); if (f) { f.dead = .7; f.down = 1; f.hp = 0; eng.emit('kill', { at: { ...f.p }, head: !!a[1] }); } }
+    else if (q.fx === 'burst' && list(a, 3)) this.burstAt(spot(a)); else if (q.fx === 'reload' && list(a, 3)) this.rattle(spot(a)); else if (q.fx === 'crack' && list(a, 3)) eng.emit('crack', { at: spot(a) }); else if (q.fx === 'fell' && list(a, 2)) { this.dying.add(a[0]); const f = eng.foes.find(o => o.puppet && o.id === a[0] && o.dead <= 0); if (f) { f.dead = .7; f.down = 1; f.hp = 0; eng.emit('kill', { at: { ...f.p }, head: !!a[1] }); } }
   }
 
   /* ---- down, and up again ---- */

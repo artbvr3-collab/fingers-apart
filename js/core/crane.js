@@ -19,10 +19,13 @@ export class Crane {
   hang(i) { if (this.job?.do === 'fall' || !Y.pads[i] || this.held) return false; this.job = { do: 'hang', box: 'load', from: { ...DEPOT, y: TOPMOST - .6, turn: 0 }, to: { ...Y.pads[i], y: TOPMOST, turn: 0 }, pad: i, part: this.off && this.box === 'load' ? 2 : 0 }; return true; }
   get held() { return this.off && this.box === 'load' && !this.job; }
   drop(late = 0) { if (!this.held) return false; this.job = { do: 'fall', wait: late, v: 0 }; if (late) this.events.push({ name: 'warn', at: { ...this.at } }); return true; }
+  /* the last container is let down onto the back of the walking crane, that high */
+  give(y) { this.job = { do: 'give', y }; }
   clear() { this.job = null; this.off = false; this.box = null; }
   /* one step; live: does the line have power */
   step(h, live) {
     const { at, job } = this; this.speed = 0; if (!job) return; if (job.do === 'fall') { if ((job.wait -= h) > 0) return; job.v += FALL * h; at.y -= job.v * h; if (at.y <= 0) { at.y = 0; this.events.push({ name: 'impact', at: { ...at } }); this.job = null; this.off = false; this.box = null; } return; }
+    if (job.do === 'give') { at.y = go(at.y, job.y, HOIST * h); if (near(at.y, job.y)) { this.clear(); this.events.push({ name: 'given' }); } return; }
     if (!live) return; const fast = job.do === 'hang' ? RUN * 1.5 : RUN, move = q => { const x = at.x, v = at.v; at.x = go(at.x, q.x, fast * h); at.v = go(at.v, q.v, fast * h); at.turn = go(at.turn, q.turn, h * .9); this.speed = Math.hypot(at.x - x, at.v - v) / h; return near(at.x, q.x) && near(at.v, q.v) && near(at.turn, q.turn); }, hoist = y => { const was = at.y; at.y = go(at.y, y, HOIST * h); this.speed = Math.max(this.speed, Math.abs(at.y - was) / h); return near(at.y, y); };
     if (job.part === 0) { if (at.y < job.from.y && !hoist(TOPMOST)) return; if (move(job.from)) { job.part = 1; } } else if (job.part === 1) { if (hoist(job.from.y)) { this.wait += h; if (this.wait > GRIP) { this.wait = 0; this.off = true; this.box = job.box; job.part = 2; this.events.push({ name: 'grip', at: { ...at } }); } } }
     else if (job.part === 2) { if (hoist(TOPMOST)) { if (job.do === 'lift') { this.job = null; this.events.push({ name: 'lifted' }); return; } job.part = 3; } } else if (job.part === 3) { if (move(job.to)) { if (job.do === 'hang') { this.job = null; this.events.push({ name: 'hangs' }); return; } job.part = 4; this.events.push({ name: 'lowers', at: { ...at } }); } }

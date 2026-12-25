@@ -3,6 +3,8 @@
 import { hex } from './shapes.js';
 import { FREIGHT_YARD as Y, TOP } from './core/freight.js';
 import { on, holder } from './core/yard-log.js';
+import { striderThings, striderLights } from './strider-look.js';
+import { TIME } from './core/boss.js';
 import { machineThings } from './machine-look.js';
 import { BEAM, beamOf } from './core/yard-foes.js';
 
@@ -11,7 +13,13 @@ const PAINT = { a: hex('#8a4a33'), b: hex('#3d6a78'), goal: hex('#c8a53a') }, IR
 /* lamps that show whether a line is on: [line, x, v, y], beside the doors, at the mouths of the tunnel, on the crane */
 const LAMPS = [['gates', -21.7, 22.7, 3.4], ['gates', -21.7, 30.3, 3.4], ['gates', 39.1, 54.7, 3.4], ['gates', 46.7, 54.7, 3.4], ['vent', -28.2, 80.8, 1.3], ['vent', 26, 52.2, 1.3], ['crane', -19.6, 43.8, 2.6], ['crane', -2.2, 68.2, TOP + 1.3], ['flood', -19.6, 22.4, 5.8], ['flood', 19.6, 22.4, 5.8]];
 
-export function yardThings(items, scene, eng) {
+/* the walking crane, alive or as a wreck */
+function giantThings(items, scene, eng, T, flashes) {
+  const { mode } = eng, b = mode.beast, pose = b?.pose || mode.wreck; if (!pose) return; const at = b ? b.t / (TIME[b.act] || 1) : 0, dying = b?.act === 'dying' ? b.t / TIME.dying : 0;
+  const how = b ? { t: T, broken: b.broken, armour: b.phase > 2 ? 0 : 1, load: b.load, hot: b.act === 'press' || b.act === 'sink' ? at : b.vents ? 1 : 0, rage: b.act === 'howl' || b.act === 'reel' || b.act === 'charge' || b.act === 'sweep' ? 1 : b.phase === 3 ? .4 : 0, lit: dying > .2 ? Math.max(0, 1 - dying * 1.2) * (Math.sin(T * 40) > -.3) : 1 } : { t: T, broken: [true, false, false, true], armour: 0, load: true, lit: 0 };
+  striderThings(items, scene, pose, how); flashes?.push(...striderLights(pose, how)); if (b?.kick > .4 && pose.cab.muzzle) { const { x, y, z } = pose.cab.muzzle; flashes?.push({ at: [x, y, z], dir: [Math.sin(pose.cab.yaw), 0, -Math.cos(pose.cab.yaw)], reach: 8, colour: [6 * b.kick, 3.3 * b.kick, 1.3 * b.kick] }); }
+}
+export function yardThings(items, scene, eng, flashes) {
   const { mode: { log, lift }, level } = eng, { eye } = scene, T = performance.now() / 1000, box = (x, y, z, sx, sy, sz, more) => items.push({ mesh: scene.cap2, m: new Float32Array([sx, 0, 0, 0, 0, sy, 0, 0, 0, 0, sz, 0, x, y, z, 1]), size: [sx, sy, sz], ...more }), near = (x, z, d = FAR) => Math.hypot(x - eye.x, z - eye.z) < d, dark = c => [...c.map(v => v * .06), 1];
   const shine = (line, x, y, z, s = .16) => box(x, y, z, s, s, s, { glow: on(log, line) ? [...LINE[line], 1] : [.5 + .3 * Math.sin(T * 3), .03, .02, 1], noShadow: true });
   /* a lever: a plate on the wall, the arm up or down, its lamp in the colour of the line */
@@ -26,7 +34,7 @@ export function yardThings(items, scene, eng) {
   /* the crane: a beam across the yard, a trolley on it, ropes and the frame that grips a container */
   const { bridge } = Y, at = lift?.at || { x: 9, v: bridge.v, y: 5.2 }, bz = -at.v; for (const s of [-1, 1]) box(0, (bridge.y0 + bridge.y1) / 2, bz + s * .5, 43, bridge.y1 - bridge.y0, .22, { tint: YELLOW }); for (const s of [-1, 1]) { box(s * 21, 7.95, bz, .5, 1.1, 2.6, { tint: IRON }); box(s * 21, 7.1, bz, .4, .6, 3, { tint: IRON }); }
   box(at.x, bridge.y1 + .2, bz, 1.6, .4, 1.7, { tint: IRON }); const low = at.y + 2.75, long = bridge.y0 - low; if (long > .05) for (const s of [-1, 1]) for (const q of [-1, 1]) box(at.x + s * .5, low + long / 2, bz + q * .4, .04, long, .04, { tint: PALE }); box(at.x, low + .06, bz, at.along === 'v' ? .5 : 2.4, .16, at.along === 'v' ? 2.4 : .5, { tint: YELLOW }); shine('crane', at.x, bridge.y1 + .5, bz, .2);
-  machineThings(items, scene, eng, T);
+  machineThings(items, scene, eng, T); giantThings(items, scene, eng, T, flashes);
   /* the beam of the sniper: thin while it follows somebody, bright when it stands still; the line of his shot for a moment */
   const ray = ({ from: a, dir: d, far }, thick, glow) => items.push({ mesh: scene.cap, a: [a.x, a.y, a.z], b: [a.x + d.x * far, a.y + d.y * far, a.z + d.z * far], r: [thick, thick], glow, alpha: glow[3], noShadow: true });
   const until = l => { for (const q of [eng.player, eng.mate]) if (q?.p && !(q.down > 0)) { const x = q.p.x - l.from.x, y = q.p.y + 1.1 - l.from.y, z = q.p.z - l.from.z, s = x * l.dir.x + y * l.dir.y + z * l.dir.z; if (s > 0 && s < l.far && Math.hypot(x - l.dir.x * s, z - l.dir.z * s) < .3) l.far = s - .2; } return l; };   // it ends on a body

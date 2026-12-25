@@ -10,8 +10,12 @@ import { shelf, crate, treasure, FEEDS } from '../core/pack.js';
 import { HOOKS, LINES, TOP, BOX, FREIGHT_YARD as Y } from '../core/freight.js';
 import { Crane, craneOf, under, LATE } from '../core/crane.js';
 import { Desk } from './desk.js';
+import { Boss, BOSS, SHED, shoved } from '../core/boss.js';
+import { unpackStrider, SIZE } from '../core/strider.js';
+import { Machine } from '../core/machines.js';
+import { BULLET } from '../core/foe.js';
 import { STEPS, freshLog, apply, at, on, holder, cleanLog, cleanOp } from '../core/yard-log.js';
-import { HEALTH, GUNS } from '../core/combat.js';
+import { HEALTH, GUNS, STITCHER } from '../core/combat.js';
 import { freshRules } from '../core/room.js';
 import { close, zoneAt } from '../core/site.js';
 import { rng, clamp } from '../core/util.js';
@@ -22,6 +26,11 @@ const BESIDE = .8, SEE = .3, FILLED = .62, NADES = .16;   // metres from the sta
 
 const TELL = 4, KEEP = 1.5, NAMES = { flood: 'Floodlights', gates: 'Gates', vent: 'Ventilation', crane: 'Crane' };   // seconds between two times the host sends the record anyhow, and between two times the own state is kept for a reload of the page
 const LEAST = 2, RISE = 9, CLEAR = 5, TOXIC = .4, TICK = .45, BITE = 25, DIM = 1.6;   // magazines for each gun one never gets up with less than; the gas: seconds until the tunnel is full, until it is clear, from where on it bites, how often, how much; seconds the floodlights take
+/* the hook with the ballast on it, as something to shoot at */
+class Bait extends Machine {
+  bait = true; id = 31; from = { id: 31 }; hp = 1; shape = { r: 1.25, from: 0, to: 2.1, mid: 1.05 }; constructor(yard) { super(); this.yard = yard; this.zone = yard.level.zones[0]; }
+  get p() { const { at } = this.yard.lift || { at: { x: 0, y: 30, v: 0 } }; return { x: at.x, y: at.y, z: -at.v }; } get middle() { const { p } = this; return { ...p, y: p.y + 1 }; } dudFor() { return false; } struck() { this.yard.ballast({ do: 'drop' }); } step() {}
+}
 const CRUSHED = 90, CALLED = 5, SHUT = 14, BANGS = ['grip', 'land', 'lowers', 'warn', 'impact'];   // what a container costs whoever stands under it; seconds after the first container until the gate in the north opens, and until it shuts again
 export { NAMES as LINE_NAMES };
 
@@ -73,22 +82,22 @@ export class Yard extends War {
   /* what has just changed, for the ears and the notes on the screen */
   news(was, l) {
     const { eng, level } = this; if (l.jumps !== was.jumps) return; const p = eng.player.p; for (const line of LINES) if (on(l, line) !== on(was, line)) { const thrown = !on(l, line) && l.lines.some(q => !on(was, q)), lever = Y.levers.filter(q => q.line === line).sort((a, b) => Math.hypot(a.x - p.x, a.v + p.z, a.y - p.y) - Math.hypot(b.x - p.x, b.v + p.z, b.y - p.y))[0], at = { x: lever.x, y: lever.y, z: -lever.v }; eng.emit('line', { line, on: on(l, line), what: NAMES[line] }); if (!thrown) this.noise('lever', at, 1); this.noise(on(l, line) ? 'power-up' : 'power-down', null, .7); if (line === 'vent' && !on(l, line)) this.noise('gas', { x: 1.6, y: -3, z: -66 }, 1.4, 30); }
-    for (const id of l.doors) if (!was.doors.includes(id)) { const at = level.gates.find(g => g.id === id); eng.emit('bolt', { id }); this.noise('bolt', at, 1.2); } if (l.hook && !was.hook) eng.emit('found', { item: HOOK });
+    for (const id of l.doors) if (!was.doors.includes(id)) { const at = level.gates.find(g => g.id === id); eng.emit('bolt', { id }); this.noise('bolt', at, 1.2); } if (l.hook && !was.hook) eng.emit('found', { item: HOOK }); if (l.goal === 'up' && was.goal === 'held') eng.emit('giant', { v: 0 }); if (l.boss !== was.boss && l.boss) eng.emit('giant', { v: l.boss }); if (l.cut && !was.cut) eng.emit('giant', { v: 'cut' }); if (l.goal === 'free' && was.goal === 'up') eng.emit('giant', { v: 'free' });
   }
   noise(sound, at, loud = 1, reach = 18, more = {}) { this.eng.emit('noise', { sound, loud, reach, ...(at ? { at: { x: at.x, y: at.y || 0, z: at.z } } : {}), ...more }); }
   /* what hums now (audio.js) */
-  hums() { const { lift } = this, out = []; if (lift?.speed > .1) out.push({ id: 'crane', name: 'crane-move', at: { x: lift.at.x, y: 8, z: -lift.at.v }, gain: 1, reach: 20, rate: .8 + lift.speed * .05 }); for (const f of this.eng.foes) if (f.loader && f.state !== 'sleep' && f.dead <= 0) out.push({ id: 'loader', name: 'engine', at: { x: f.p.x, y: 1, z: f.p.z }, gain: 1, reach: 12, rate: .8 + Math.abs(f.speed) * .05 + (f.state === 'rev' ? .4 : 0) }); return out; }
+  hums() { const { lift } = this, out = [], b = this.beast; if (b) out.push({ id: 'giant', name: 'engine', at: { x: b.p.x, y: 3, z: b.p.z }, gain: 1.4, reach: 24, rate: .55 + Math.min(.5, Math.hypot(b.pose.v?.x || 0, b.pose.v?.z || 0) * .05) + (b.act === 'howl' ? .5 : 0) }); if (lift?.speed > .1) out.push({ id: 'crane', name: 'crane-move', at: { x: lift.at.x, y: 8, z: -lift.at.v }, gain: 1, reach: 20, rate: .8 + lift.speed * .05 }); for (const f of this.eng.foes) if (f.loader && f.state !== 'sleep' && f.dead <= 0) out.push({ id: 'loader', name: 'engine', at: { x: f.p.x, y: 1, z: f.p.z }, gain: 1, reach: 12, rate: .8 + Math.abs(f.speed) * .05 + (f.state === 'rev' ? .4 : 0) }); return out; }
 
   /* ---- the crane (core/crane.js). The host runs it; what happens there is told to the other one as `bang` ---- */
   power(line) { return on(this.log, line); }
   /* the ballast in the fight with the walking crane: { do: 'hang', pad } or { do: 'drop', late } */
   ballast(q) { if (!this.host) { this.say({ k: 'yard', ballast: q }); return; } if (this.log.goal !== 'up' || !this.power('crane')) return; q.do === 'drop' ? this.crane.drop(q.late ? LATE : 0) : this.crane.hang(q.pad); }
   /* the lever in the yard: it fetches ballast for the pad nearest to the walking crane, or lets go what hangs there, a moment later */
-  pull() { if (this.log.goal !== 'up') return; if (this.lift?.held) this.ballast({ do: 'drop', late: true }); else { const q = this.walker?.p || this.eng.player.p; this.ballast({ do: 'hang', pad: Y.pads.map((p, i) => [Math.hypot(p.x - q.x, p.v + q.z), i]).sort((a, b) => a[0] - b[0])[0][1] }); } this.noise('lever', { x: Y.pull.x, y: 0, z: -Y.pull.v }); }
+  pull() { if (this.log.goal !== 'up') return; if (this.lift?.held) this.ballast({ do: 'drop', late: true }); else { const q = this.beast?.p || this.eng.player.p; this.ballast({ do: 'hang', pad: Y.pads.map((p, i) => [Math.hypot(p.x - q.x, p.v + q.z), i]).sort((a, b) => a[0] - b[0])[0][1] }); } this.noise('lever', { x: Y.pull.x, y: 0, z: -Y.pull.v }); }
   hoist(h) {
-    const { crane, log } = this; if (!crane) return; if (log.move && !crane.job) crane.carry(log.move); else if (log.goal === 'up' && !this.raised && !crane.job) crane.lift(); if (!log.move && log.goal !== 'up' && crane.job) crane.clear();
+    const { crane, log } = this; if (!crane) return; if (log.move && !crane.job) crane.carry(log.move); else if (log.goal === 'up' && !log.boss && !this.raised && !crane.job) crane.lift(); if (!log.move && log.goal !== 'up' && crane.job) crane.clear();
     crane.step(h, on(log, 'crane')); const was = this.lift?.off; this.lift = crane.view; if (!!was !== this.lift.off) this.shelve(); for (const e of crane.events.splice(0)) {
-      const { x, v, y } = e.at || crane.at; if (e.name === 'land') this.change({ do: 'land' }); if (e.name === 'lifted') this.raised = true; if (BANGS.includes(e.name)) { this.bang(e.name, { x, y, z: -v }); this.tellFx('bang', [BANGS.indexOf(e.name), x, y, -v]); } if (e.name === 'impact') this.struckDown?.({ x, z: -v });
+      const { x, v, y } = e.at || crane.at; if (e.name === 'land') this.change({ do: 'land' }); if (e.name === 'lifted') this.raised = true; if (e.name === 'given') this.given = true; if (BANGS.includes(e.name)) { this.bang(e.name, { x, y, z: -v }); this.tellFx('bang', [BANGS.indexOf(e.name), x, y, -v]); } if (e.name === 'impact') this.struckDown({ x, z: -v });
     }
   }
   bang(name, at) {
@@ -96,18 +105,43 @@ export class Yard extends War {
   }
   moving() { return { ...super.moving(), crane: this.crane.pack() }; }
   others({ a, b, k }, h) { const was = this.lift; if (b.m.crane) this.lift = craneOf(a.m.crane, b.m.crane, k) || was; if (!!was?.off !== !!this.lift?.off || was?.box !== this.lift?.box) this.shelve(); this.beasts({ a, b, k }, h); }
+  /* ---- the walking crane (core/boss.js) ---- */
+  giant() {
+    const { log, eng } = this, b = this.beast; if (log.goal !== 'up') { if (b || this.bait) eng.foes = eng.foes.filter(f => !f.boss && f !== this.bait); this.bait = null; return; } if (!log.tune.foes) { if (this.raised || log.boss) this.change({ do: 'free' }); return; }
+    if (!b && (log.boss || this.raised)) { const f = new Boss(log.boss); f.zone = this.level.zones.find(z => z.id === 'yard-yard'); eng.foes.push(f); if (!log.boss) { this.given = false; this.clang('alarm', { x: 16.5, y: 4, z: -66 }, 2, 60); } }
+    /* one alone cannot stand at the desk and be hunted: he may shoot the hook open */
+    const hangs = !this.mate && this.lift?.held; if (hangs && !this.bait) eng.foes.push(this.bait = new Bait(this)); else if (!hangs && this.bait) { eng.foes = eng.foes.filter(f => f !== this.bait); this.bait = null; }
+  }
+  get steel() {
+    const yard = this; return this.anvil ??= { preys: this.preys, rand: () => this.rand(), get ground() { return JSON.stringify(yard.log.slots) + +!!yard.log.move; }, get hold() { return yard.raised && yard.lift?.box === 'goal'; }, get given() { return yard.given; }, get dark() { return yard.log.cut; }, noise: (name, at, loud = 1, reach = 30) => this.clang(name, at, loud, reach), quake: this.iron.quake,
+      take: () => this.crane.give(SIZE.belly + SIZE.load.y), ready: () => this.change({ do: 'boss', v: 1 }), rip: () => { this.change({ do: 'cut' }); this.clang('power-down', this.beast.p, 2, 60); this.shake(this.beast.p, .7); this.tellFx('quake', [this.beast.p.x, this.beast.p.z, .7]); }, beaten: f => { this.kills++; const at = f.middle; this.burstAt(at); this.tellFx('scrap', [BOSS, at.x, at.y, at.z]); this.change({ do: 'free', wreck: f.body.pack() }); }, fire: (f, from, q, k) => this.volley(f, from, q, k) };
+  }
+  /* one round out of the gun under its cabin: aimed as people aim, never quite where somebody runs */
+  volley(f, m, q, k) {
+    const far = Math.hypot(q.p.x - m.x, q.p.z - m.z) || 1, lead = k.lead * far / BULLET, g = () => (this.rand() + this.rand() - 1) * 2 * k.error * 1.25 * (1 + q.speed * .09), yaw = Math.atan2(q.p.x + q.v.x * lead - m.x, m.z - q.p.z - q.v.z * lead) + g(), rise = (q.p.y + q.tall * .62 - m.y) / far + g() * .5, v = BULLET / Math.hypot(1, rise), s = { x: m.x, y: m.y, z: m.z, vx: Math.sin(yaw) * v, vy: rise * v, vz: -Math.cos(yaw) * v, t: 0, near: false, weapon: STITCHER, by: f }, ear = this.eng.player.p;
+    f.kick = 1; this.shots.push(s); this.eng.emit('foeShot', { far: Math.hypot(ear.x - m.x, ear.y - m.y, ear.z - m.z), weapon: STITCHER, at: { x: m.x, y: m.y, z: m.z } }); this.tellFx('shot', [s.x, s.y, s.z, s.vx, s.vy, s.vz, STITCHER]);
+  }
+  struckDown(at) { const b = this.beast; if (!b?.crush(at)) return; this.burstAt(b.middle); this.tellFx('burst', [b.middle.x, b.middle.y, b.middle.z]); if (b.phase !== this.log.boss) this.change({ do: 'boss', v: b.phase }); }
+  /* on every page: its steps, and what it does to whoever plays here */
+  menace(h) {
+    const { eng, log } = this, P = eng.player, b = this.beast, pose = b?.pose || this.wreck; if (!pose) return; const up = P.down <= 0 && !flying(P); if (up && shoved(pose, P.p)) { P.v.x *= .9; P.v.z *= .9; }
+    if (!b) return; if (up && P.p.z < -SHED.v + .5 && P.p.x > SHED.x0 && P.p.x < SHED.x1 && P.p.y < 5) P.p.z = -SHED.v + .5; b.kick = Math.max(0, b.kick - h * 9); pose.legs.forEach((l, i) => { const was = (this.feet ||= [])[i]; this.feet[i] = l.down; if (l.down && was === false) { this.noise('stomp', l.foot, b.broken[i] ? .7 : 1.1, 34, { rate: .9 + (i & 1) * .08 }); this.shake(l.foot, b.act === 'charge' || b.act === 'snap' ? .5 : .2); } });
+    if (this.blowOf !== b.act) { this.blowOf = b.act; this.blown = false; } if (up && !this.blown) { const q = b.blow(this.own); if (q) { this.blown = true; this.ranOver(q.dir, q.n); } }
+  }
+  /* its wreck, as the record has it */
+  get wreck() { const { wreck } = this.log; if (this.wrecked !== wreck) { this.wrecked = wreck; this.ruin = wreck && unpackStrider(wreck); if (this.ruin) this.ruin.base = this.ruin.legs.reduce((n, l) => n + l.foot.y / 4, 0); } return this.ruin || null; }
   /* what the level does by itself, on the page of the host: after the first container the gate in the north opens and a crew comes; without a walking crane in this level the last container is free as soon as nobody defends it */
   course(h) {
     const { log } = this; if (!this.host) return; if (log.call === 0 && log.moves > 0 && !log.move) { if ((this.calm += h) > CALLED) { this.calm = 0; this.change({ do: 'call', v: 1 }); this.noise('alarm', { x: -16.5, y: 3, z: -99 }, 2, 60); this.tellFx('bang', [BANGS.indexOf('warn'), -16.5, 3, -99]); for (const f of this.eng.foes) if (f.from?.crew === 'call') f.hear(this.own.p); } } else if (log.call === 1 && (this.calm += h) > SHUT) { this.calm = 0; this.change({ do: 'call', v: 2 }); }
-    if (log.goal === 'up' && this.raised && !this.beast && !this.eng.foes.some(f => f.from?.crew === 'control' && f.dead <= 0)) this.change({ do: 'free' });
+    this.giant();
   }
   /* the gates as they should be; at once: without the time it takes them to move */
   gates(now = false) {
     const { level } = this; for (const g of level.gates) if (g.id !== 'start' && !g.moving) { const open = this.opens(g); if (open !== g.open && !now) this.noise('gate', g, 1.6, 20); g.open = open; if (now) g.k = +g.open; } if (now) { close(level); this.nav.gates(); }
   }
-  opens({ id }) { const { log } = this; return on(log, 'gates') && Y.gates.gates.includes(id) || log.doors.includes(id) || id === 'exit' && log.goal === 'taken' || id === 'call' && log.call === 1 || id === 'shed' && log.goal !== 'held'; }
+  opens({ id }) { const { log } = this; return on(log, 'gates') && Y.gates.gates.includes(id) || log.doors.includes(id) || id === 'exit' && log.goal === 'taken' || id === 'call' && log.call === 1 || id === 'shed' && log.goal === 'up' && log.boss === 0; }
   /* to a step of the way, for trying out */
-  leap(step) { if (!this.host) { this.say({ k: 'yard', step }); return; } this.crane.clear(); this.lift = null; this.raised = step >= 7; this.calm = 0; this.adopt({ ...at(step, this.log), jumps: this.log.jumps + 1 }); this.tell(); }
+  leap(step) { if (!this.host) { this.say({ k: 'yard', step }); return; } this.crane.clear(); this.lift = null; this.raised = false; this.given = false; this.calm = 0; if (this.beast) this.eng.foes = this.eng.foes.filter(f => !f.boss); this.adopt({ ...at(step, this.log), jumps: this.log.jumps + 1 }); this.tell(); }
   /* where this step begins; with a hook, if one belongs to it */
   place() { const [x, v, y] = STEPS[this.log.step].at; this.fallen = false; if (flying(this.eng.player)) this.ghost(false); this.saved = { ...this.heal.save(), pack: this.pack.save() }; this.stand({ x: x + (this.mate ? BESIDE * this.side : 0), y, z: -v }, 0); this.pack.restore(this.saved.pack); this.heal.stock[HOOK] = +this.log.hook; this.life++; }
   /* the own things and the place, for when the page is loaded again */
@@ -120,11 +154,11 @@ export class Yard extends War {
 
   /* ---- what the hands can reach besides crates: levers, bolts, the desk ---- */
   uses() {
-    const { plan } = this, list = Y.levers.map(({ line, x, v, y, way }) => ({ x, y, z: -v, way, line, time: .35, say: () => on(this.log, line) ? `Switch off: ${NAMES[line]}` : `Switch on: ${NAMES[line]}${this.log.lines.length > 1 ? ` (${NAMES[this.log.lines[0]]} goes off)` : ''}`, use: () => this.change({ do: 'line', line }) }));
+    const { plan } = this, dead = y => this.log.cut && y > 1, list = Y.levers.map(({ line, x, v, y, way }) => ({ x, y, z: -v, way, line, time: .35, no: 'Dead: it was torn out. The substation still works', say: () => dead(y) ? null : on(this.log, line) ? `Switch off: ${NAMES[line]}` : `Switch on: ${NAMES[line]}${this.log.lines.length > 1 ? ` (${NAMES[this.log.lines[0]]} goes off)` : ''}`, use: () => { if (this.log.cut) this.change({ do: 'mend' }); this.change({ do: 'line', line }); } }));
     for (const [id, from] of Object.entries(Y.bolts)) { const g = this.level.gates.find(q => q.id === id); list.push({ x: g.x, y: g.y || 0, z: g.z, far: 1.9, time: .9, when: () => !this.log.doors.includes(id), say: () => this.at(this.eng.player.p) === from ? 'Pull the bolt' : null, no: 'Bolted from the other side', use: () => this.change({ do: 'bolt', id }) }); }
     list.push({ x: Y.desk.x, y: Y.desk.y, z: -Y.desk.v, far: 1.7, time: .2, say: () => this.log.goal === 'free' || this.log.goal === 'taken' ? null : 'Steer the crane', no: 'Nothing left to lift', use: () => { this.bag = new Desk(this); this.grab = null; this.heal.relax(); const { buf } = this.eng.player; for (const a in buf) buf[a] = 0; } });
     list.push({ x: Y.pull.x, y: Y.pull.y, z: -Y.pull.v, far: 1.7, time: .3, when: () => this.log.goal === 'up', say: () => !this.power('crane') ? null : this.lift?.held ? 'Let the ballast fall' : 'Bring ballast', no: 'No power for the crane', use: () => this.pull() });
-    { const s = Y.slots[0]; list.push({ x: s.x, y: 0, z: -s.v, far: 4, wide: true, time: 1.2, when: () => this.log.goal === 'free', say: () => 'Open the yellow container', use: () => this.change({ do: 'goal' }) }); }
+    { const s = Y.slots[0], yard = this; list.push({ get x() { return yard.wreck?.p.x ?? s.x; }, y: 0, get z() { return yard.wreck?.p.z ?? -s.v; }, far: 4.2, wide: true, time: 1.2, when: () => this.log.goal === 'free', say: () => 'Open the yellow container', use: () => this.change({ do: 'goal' }) }); }
     if (this.mate) { const M = this.mate; list.push({ get x() { return M.p.x; }, get y() { return M.p.y; }, get z() { return M.p.z; }, far: 1.9, time: DOWN.help, when: () => M.here && !!M.down, say: () => 'Help your friend up', use: () => this.say({ k: 'yard', up: true }) }); }
     return list;
   }
@@ -145,7 +179,7 @@ export class Yard extends War {
   collect() { super.collect(); for (const l of this.loot) if (l.taken && l.id !== undefined && !this.mine.has(l.id) && !this.log.taken.includes(l.id)) this.gone(l.id); }
 
   step(h, pressed) {
-    super.step(h, pressed); this.lying(h); this.hoist(h); if (this.t > 0) this.course(h); if (this.bag?.desk && Math.hypot(this.eng.player.p.x - Y.desk.x, this.eng.player.p.z + Y.desk.v) > 2.6) this.shut(); const { rules, heal, hook, level, log, eng: { player: P } } = this; for (const [k, to, up, down] of [['flood', +on(log, 'flood'), DIM, DIM / 3], ['gas', +!on(log, 'vent'), RISE, CLEAR]]) level[k] = clamp(level[k] + (to > level[k] ? h / up : -h / down), Math.min(to, level[k]), Math.max(to, level[k]));
+    super.step(h, pressed); this.lying(h); this.hoist(h); if (this.t > 0) this.course(h); this.menace(h); if (this.bag?.desk && Math.hypot(this.eng.player.p.x - Y.desk.x, this.eng.player.p.z + Y.desk.v) > 2.6) this.shut(); const { rules, heal, hook, level, log, eng: { player: P } } = this; for (const [k, to, up, down] of [['flood', +on(log, 'flood'), DIM, DIM / 3], ['gas', +!on(log, 'vent'), RISE, CLEAR]]) level[k] = clamp(level[k] + (to > level[k] ? h / up : -h / down), Math.min(to, level[k]), Math.max(to, level[k]));
     if ((this.told += h) > TELL && this.host) this.tell(); if ((this.kept += h) > KEEP) { this.kept = 0; this.store(); } if (this.t < 0 || this.over) return; if (rules.ammo) P.ammo = P.arms.map(w => w.mag); if (rules.items) { heal.stock.forEach((n, i) => { if (i !== HOOK) heal.stock[i] = ITEMS[i].max; }); hook.charge = 1; } this.choke(h);
   }
   /* is there gas at this point? */
