@@ -54,7 +54,14 @@ Its wreck pushes only with the hull: with its feet as well, 3 of 250 resting pla
 ## The look (`js/dress-freight.js`; what moves: `js/yard-shapes.js`, `js/yard-look.js`)
 A snowy winter night. Each place has walls, floor and one strong colour of its own; what stands under the open sky carries snow, 2 cm over its box at most. The four lines are cables in their colours on the walls, from the levers of the
 substation to the gates, the tunnel and the crane. The goal is the only white container. Windows, trusses, pipes, icicles and what stands beyond the outer walls (silos, chimneys, sheds, poles) come from `extras()` and stop nobody.
-Snow is darker than one thinks (#7f8fa3): the moon and the floodlights wash anything lighter out to plain white. Lamps in the halls are `SODIUM`, not `WARM`: with that every wall turned the same orange.
+Lamps in the halls are `SODIUM`, not `WARM`: with that every wall turned the same orange.
+
+The owner found the first night "bluish and like a cartoon". What makes it look like a photograph now, all of it only here (`out.snow`, `grade.roll` and materials 24-29; the other maps draw the same pixels as before):
+- The sky (`js/glsl-overcast.js`): low cloud, nearly without colour, lit from below by a town beyond the hills. Light, fill and grade are close to neutral: strong colours are only for the lines, the goal and the crew.
+- The snow (`js/glsl-snow.js`): `FLAKES`, strokes in a box around the eye, each lit by floodlight or flashlight, none under a roof (`out.snow` lists the roofs as boxes); `SNOW`, a thin haze that grows with the distance.
+- Materials with a relief, `bump()` in `js/glsl.js`: 24 asphalt with snow blown over it, 25 old brick, 26 lying snow, 27 weathered paint, 28 a printed label, 29 the floor of a workshop. Every fine pattern fades by the size of a pixel (`fwidth`), or it flickers far away. 24 and 29 have the puddles of 6, which the mirrors know.
+- `grade.roll`: bright places give way sooner, so that a floor under a lamp keeps its pattern.
+A `//` comment in the middle of a line of a shader once switched off the colours of every map without an error; `tests/shaders.test.mjs` finds that. Whoever changes `glsl.js` or `glsl-site.js` compares pictures of an older map before and after.
 
 ## What happened there (`js/core/yard-papers.js`)
 Twelve sheets of paper on the walls, the last one in the white container. They tell why everybody left, what is in the container and why the foreman sits in the walking crane; some help with the puzzle. One reads by the same button as

@@ -18,7 +18,7 @@ void main(){
   vec3 m = c - uEye; float k = length(m); if (k < .45 || k > BOX * .5 || roofed(c)) return; vec3 d = m / k; vec4 q = uVP * vec4(c, 1); if (q.w < .2 || abs(q.x) > q.w * 1.1 || abs(q.y) > q.w * 1.1) return;
   float size = .0035 + .0042 * r2.z, wide = max(size * (1. + .9 * smoothstep(1.6, .5, k)), k * uPixel * .8), len = .017 + wide; vec3 fall = normalize(V), side = normalize(cross(fall, d) + 1e-5);
   vec3 w = (uMoonM * vec4(c, 1)).xyz * .5 + .5, L = uTP - c; vec3 e = uSunC * textureLod(uMoon, vec3(w.xy, w.z - .001), 0.) * (.30 + .5 * pow(max(dot(d, uSun), 0.), 4.)) + uTC * torch(L, length(L)) * .30 + vec3(.022, .023, .026);
-  vLight = e * min(1., size * size / (wide * wide) * 1.6) * smoothstep(.45, .9, k) * smoothstep(BOX * .5, BOX * .36, k); vec2 p = vec2(gl_VertexID & 1, gl_VertexID >> 1) * 2. - 1.; vLong = len / wide; vAt = vec2(p.x, p.y * vLong); gl_Position = uVP * vec4(c + side * p.x * wide + fall * p.y * len, 1);
+  vLight = e * min(1., size * size / (wide * wide) * 1.6) * smoothstep(.8, 1.9, k) * smoothstep(BOX * .5, BOX * .36, k); vec2 p = vec2(gl_VertexID & 1, gl_VertexID >> 1) * 2. - 1.; vLong = len / wide; vAt = vec2(p.x, p.y * vLong); gl_Position = uVP * vec4(c + side * p.x * wide + fall * p.y * len, 1);
 }`, FRAG: `${HEAD}
 in vec2 vAt; in vec3 vLight; flat in float vLong; out vec4 o; uniform sampler2D uD;
 void main(){ if (gl_FragCoord.z > texelFetch(uD, ivec2(gl_FragCoord.xy), 0).r) discard; vec2 p = vAt; p.y -= clamp(p.y, 1. - vLong, vLong - 1.); o = vec4(vLight * smoothstep(1., .25, length(p)), 0); }` };
