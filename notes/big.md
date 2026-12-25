@@ -21,6 +21,7 @@ A plan switches all of this on with `pack: true`; the older maps know nothing of
   The first version let her walk on and handed only some of the buttons to the pack; the D-pad then also switched the flashlight (owner: it does not catch the input).
 - D-pad or left stick: move. A: use, carry the gun, put on, load. Y: between quick use and the pack; with six full slots it asks which one. X: put down. B or View: close.
 - Look: what is there is a pale plate like the signs over the doors, an empty place a dark recess, yellow is where the cursor is. The pictures are drawn from the models of the game by a small rasteriser on a canvas, one a frame during the countdown (3-30 ms each).
+- It costs no frame time: 2.8 ms a frame open or shut (1920 x 1080, without waiting for the screen), the longest frame while opening 9.3 ms.
 
 ## Crates (`js/modes/field.js`)
 Hold Reload .9 s at a crate, .3 s for what is left in it or lies on the floor; shorter than .2 s it is a reload. What does not fit stays inside. After a knockdown everything is as it was at the last save.
