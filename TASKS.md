@@ -28,13 +28,13 @@
 - [ ] T-551 Lobby for two — a one-time password in place of links, map and rules (friendly fire and more) for both, also during a run, a console; open until the owner has played it with the friend over the internet (`js/core/room.js`, `notes/together.md`)
 - [ ] T-552 Levels to be played blind — one prompt, a whole level with a puzzle and a boss that the owner knows nothing of; first the parts and an open trial level; the plan: `notes/plan-T-552.md`
 - [ ] T-554 Inventory, ammunition, crates — slots for two guns, a shield, six quick slots and a backpack, two special loads, crates; only on the test map; open until the owner has played it, then tune shields, supply and slots (`js/core/pack.js`, `js/modes/bag.js`, `notes/big.md`)
+- [ ] T-558 Trial level: the freight yard with the crane — for two, from start to boss in one long run: built, painted, with sounds and music; open until both have played it, then tune; notes: `notes/yard.md`, `notes/music.md`, brief: `notes/plan-T-558.md`
 
 ## Next
 - [ ] T-555 Two against common enemies — enemies, loot, crates, doors and falls shared by both players; what the yard needs of it is made in T-558, here is what is left (T-552, step 3)
 - [ ] T-560 Two machines for the yard: loader and watcher — the loader rams and is open from behind while it is stuck in a wall, the watcher sweeps a beam and calls whoever is near; no guns, one or two at a time; made in T-558, here is what is left (T-552, `notes/levels.md`)
 - [ ] T-556 Parts for levels — levers, keys, power, moving platforms, doors with a condition, progress that is kept; what the yard needs of it is made in T-558 (T-552, step 3)
 - [ ] T-557 Parts for a boss — phases, armour, weak places, one boss to try: the walking crane is made in T-558, here is what is left (T-552, step 3)
-- [ ] T-558 Trial level: the freight yard with the crane — for two, from start to boss in one long run, grey first; then looks, played by both, then tuned; brief: `notes/plan-T-558.md`
 - [ ] T-559 The prompt for a secret level — rules, checks, a tester without hints, silence about what is in it (T-552, step 5)
 
 ## Ideas
