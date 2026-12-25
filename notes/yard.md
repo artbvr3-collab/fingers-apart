@@ -66,3 +66,12 @@ Never by themselves. Pause → Ask for a hint, or `hint` in the console; with tw
 12. Something to do: kept. Three in the warehouse between shelves and gallery, two walk the lane, three hold the room with the desk, one looks out from the rails, two are called.
 13. Quiet after hard: kept. The nearest way back in is never more than ten seconds away; after the loader the store, after the control room the desk.
 14. Danger, reward, height: kept in part. The hook lies behind the loader; the roofs have only a few crates, more of them would be good.
+
+## Frame times (1920x1080, 2026-12-25)
+18 places with their people: median 5.3 ms, worst 5.9 (warehouse). The fight with the walking crane: 4 ms in the mean, 6.3 at the 99th percentile. Its shapes are made with the first picture of the yard (`striderReady`);
+made when it came, they cost one frame of 112 ms.
+
+## Open
+- Grey boxes, machines apart. No secret, no story, few things on the roofs. Ballast has no quiet first use (rule 6).
+- Nobody but scripts has played it: how hard it is for two people is a guess. `foes damage 0.5`, `foes aim 0.5` in the console, for both and kept.
+- The host's tab must stay visible, or the yard stands still for the friend.

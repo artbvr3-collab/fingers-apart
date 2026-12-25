@@ -3,7 +3,7 @@
 import { hex } from './shapes.js';
 import { FREIGHT_YARD as Y, TOP } from './core/freight.js';
 import { on, holder } from './core/yard-log.js';
-import { striderThings, striderLights } from './strider-look.js';
+import { striderThings, striderLights, striderReady } from './strider-look.js';
 import { TIME } from './core/boss.js';
 import { machineThings } from './machine-look.js';
 import { BEAM, beamOf } from './core/yard-foes.js';
@@ -20,6 +20,7 @@ function giantThings(items, scene, eng, T, flashes) {
   striderThings(items, scene, pose, how); flashes?.push(...striderLights(pose, how)); if (b?.kick > .4 && pose.cab.muzzle) { const { x, y, z } = pose.cab.muzzle; flashes?.push({ at: [x, y, z], dir: [Math.sin(pose.cab.yaw), 0, -Math.cos(pose.cab.yaw)], reach: 8, colour: [6 * b.kick, 3.3 * b.kick, 1.3 * b.kick] }); }
 }
 export function yardThings(items, scene, eng, flashes) {
+  striderReady(scene);   // its shapes are made with the first picture of the yard, not when it comes: that was a jolt of a tenth of a second
   const { mode: { log, lift }, level } = eng, { eye } = scene, T = performance.now() / 1000, box = (x, y, z, sx, sy, sz, more) => items.push({ mesh: scene.cap2, m: new Float32Array([sx, 0, 0, 0, 0, sy, 0, 0, 0, 0, sz, 0, x, y, z, 1]), size: [sx, sy, sz], ...more }), near = (x, z, d = FAR) => Math.hypot(x - eye.x, z - eye.z) < d, dark = c => [...c.map(v => v * .06), 1];
   const shine = (line, x, y, z, s = .16) => box(x, y, z, s, s, s, { glow: on(log, line) ? [...LINE[line], 1] : [.5 + .3 * Math.sin(T * 3), .03, .02, 1], noShadow: true });
   /* a lever: a plate on the wall, the arm up or down, its lamp in the colour of the line */
