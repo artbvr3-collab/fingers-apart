@@ -203,6 +203,14 @@ test('up onto it: hands on the edge, nothing of the body in the box, nothing jum
     if (process.env.SHOW) console.log(text, 'hands on it', held.map(v => v.toFixed(2)).join(), 's, foot, hand, hem', worst.map(v => v.toFixed(3)).join()); assert.ok(tall ? Math.min(...held) > .4 : held[side > 0 ? 1 : 0] > .2, `${text}: hands on it ${held}`); assert.ok(worst.every(w => w < .2), `${text}: a jump of ${worst}`);
   }
 });
+test('a pull-up: she pushes herself up first, then each knee comes forward over the edge; no leg goes out sideways, no foot behind her back', () => {
+  for (const top of [1.5, 2, 2.5, 2.9]) for (const manner of [null, TROT]) for (const side of [1, -1]) {
+    const P = nearby([thing(top)], { x: -1 }), pose = { manner }, text = `${top} m, ${manner ? 'Detective' : 'Scavenger'}, side ${side}`; P.side = P.shoulder = side; let m = null, out = 0, behind = -1, done = false;
+    for (let i = 0; i < 700 && !(m && !P.move); i++) { const pressed = !done && P.p.x > (top > 2.5 ? -.2 : .35) ? ['jump'] : []; done ||= pressed.length > 0; steps(P, 2, { pressed }); figure(P, P.p, 2 * H, pose); m ||= P.move; if (!P.move || P.time / m.time < .2) continue;
+      for (const k of [0, 1]) { const M = pose.bones, hip = place(M, BONE.leg[k] + 1, REST.limbs[k].leg[0].o), q = knee(M, k), a = ankle(M, k); out = Math.max(out, Math.atan2((q[2] - hip[2]) * (k ? -1 : 1), Math.hypot(q[0] - hip[0], q[1] - hip[1])) * 180 / Math.PI); behind = Math.max(behind, a[1] - hip[1]); } }
+    assert.ok(m?.climb && m.high > FEEL.vaultTo, `${text}: no pull-up`); if (process.env.SHOW) console.log(text, 'thigh out', out.toFixed(0), 'ankle over the hip', behind.toFixed(2)); assert.ok(out < 45, `${text}: a thigh is ${out} degrees out to the side`); assert.ok(behind < -.15, `${text}: an ankle comes up to ${behind} m from the hip`);
+  }
+});
 test('over a tall rail: both hands on it, a foot steps on it, one hand stays; nothing jumps, nothing rests: both characters, both shoulders', t => {
   pulls(t);
   for (const manner of [null, TROT]) for (const side of [1, -1]) for (const gun of [0, 1, 'bare']) {
