@@ -27,7 +27,7 @@ First version of the loader: cover does not break, it drives round it or hits it
 
 ## Hard, never by numbers (owner, 2026-12-25)
 Both players have finished Elden Ring and the like and want it hardcore, but not by a mass of enemies to shoot down. So it gets harder by who stands where, who
-works with whom and what the place does, never by more of the same. More than one foreign crew on a map; more places than the six of the first sketch of the yard, and some height.
+works with whom and what the place does, never by more of the same. More than one foreign crew on a map; about twelve places, on several heights, and a good part of them under the open sky, not only rooms.
 
 ## Hints
 Only when the players ask for one, never by themselves, however long they are stuck (owner, 2026-12-25: a hint that comes when one has nearly got it spoils the fun).
@@ -39,7 +39,7 @@ Eight stages, each with a check. A failed check goes back to the stage where the
    *Yard: the container lies buried and the crane has no power; we bring it to life, and the foreman comes out.*
 2. **How the place works.** What can be switched and what that changes on the map. Check: a program goes through every state: the goal can always be reached, nobody can lock themselves in, the puzzle cannot be bypassed (snap hook and climbs included).
    *Yard: power for two lines of four (floodlights, gates, crane, ventilation) and a few places for containers.*
-3. **Rhythm, about 15 minutes.** Quiet way in, first meeting with the mechanic, a fight, the mechanic under fire, a rest, a big fight, the boss. Check: never two new things in one place, a rest after every hard part.
+3. **Rhythm, one to two hours in all, never more than three.** Quiet way in, first meeting with the mechanic, a fight, the mechanic under fire, a rest, a big fight, the boss. Check: never two new things in one place, a rest after every hard part.
    *Yard: the first container is moved in silence, the second under fire.*
 4. **Grey map.** Rooms, cover, heights, ways round, no decoration. Check: the tests of the sites (everything can be reached and left, nobody gets stuck).
    *Yard: open in the middle, buildings at the edges, the crane seen from everywhere.*
