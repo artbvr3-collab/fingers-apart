@@ -42,8 +42,8 @@ const THINGS = [
 ];
 const CHECKPOINTS = [[-6.4, 1.4, 0], [-9.4, 9.6, 0], [6.4, 1.4, UP], [-13.2, 1.6, UP], [-13.2, 9.8, UP], [-9, 23.2, 0], [-11, 31.8, 0]].flatMap(([x, v, y]) => [[x, v, y], [-x, V - v, y]]);
 const LAMPS = both([
-  [0, -2.2, 2.95, 'tube', PALE, 14, 8], [-3.8, 12.4, 5.6, 'bell', WARM, 62, 9.5], [-1.4, 5, 2.85, 'cage', WARM, 15, 7.5], [4.6, 4.4, 2.85, 'cage', WARM, 12, 6.5], [-10.4, 4.6, 2.85, 'tube', PALE, 12, 6.5], [-10, 15.2, 2.85, 'tube', WARM, 11, 6.5], [-10, 25, 2.85, 'tube', PALE, 12, 6.5],
-  [1, 4.6, 6.4, 'cage', WARM, 18, 7], [-10.6, 5, 6.4, 'cage', COLD, 13, 7], [-10.4, 14.6, 6.4, 'cage', WARM, 15, 7], [-10, 27.4, 6.4, 'cage', PALE, 13, 7],
+  [0, -2.2, 2.95, 'tube', PALE, 29, 8], [-3.8, 12.4, 5.6, 'bell', WARM, 78, 9.5], [-1.4, 5, 2.85, 'cage', WARM, 32, 7.5], [4.6, 4.4, 2.85, 'cage', WARM, 25, 6.5], [-10.4, 4.6, 2.85, 'tube', PALE, 25, 6.5], [-10, 15.2, 2.85, 'tube', WARM, 23, 6.5], [-10, 25, 2.85, 'tube', PALE, 25, 6.5],
+  [1, 4.6, 6.4, 'cage', WARM, 62, 8.5], [-10.6, 5, 6.4, 'cage', COLD, 46, 8], [-10.4, 14.6, 6.4, 'cage', WARM, 54, 8], [-10, 27.4, 6.4, 'cage', PALE, 46, 8],
 ], ([x, v, ...more]) => [-x, V - v, ...more]);
 export const VANTRY = {
   id: 'vantry', name: 'Vantry’s', text: 'An auction house on the night it was left', goal: '', arena: true, about: 'An auction house on two floors, a gallery around the hall',
@@ -52,5 +52,5 @@ export const VANTRY = {
   decks: [[-W, 0, -IN, V], [IN, 0, W, V], [-IN, 0, IN, FROM], [-IN, TO, IN, V]], gaps: GAPS, stairs: STAIRS, rails: RAILS, things: THINGS, loose: [], shelves: [], checkpoints: CHECKPOINTS, start: { x: 0, y: 0, z: 2.8 }, yard: { x: 0, y: 0, z: -V - 2.8 }, floors: [0, UP], layered: true,
   high: TOP, bounds: { x0: -W - .4, x1: W + .4, z0: -V - 4.8, z1: 4.8 }, loud: [], crew: { zone: 'vantry-hall', at: [0], watch: { x: 0, y: 0, z: 0 } },
   lamps: LAMPS, sky: both([[-5.4, 11, -2, 15.4]]).concat(both([[2.4, 11, 5.8, 15.4]])), bars: { x: .85, z: 3 },
-  light: { sun: unit([.30, .86, .26]), sunny: [.62, .98, 1.7], sky: [.09, .15, .28], fog: .007, fill: [.018, .018, .021] },
+  light: { sun: unit([.30, .86, .26]), sunny: [.62, .98, 1.7], sky: [.14, .21, .36], fog: .007, fill: [.045, .042, .044] },
 };

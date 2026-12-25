@@ -36,8 +36,8 @@ const THINGS = [
 ];
 const CHECKPOINTS = [[-9.8, 9.9, 0], [9.8, 3.6, 0], [-9.6, 12.4, 0], [9.9, 17.2, 0], [-9.8, 21.4, 0], [0, 1.4, 0]].flatMap(([x, v, y]) => [[x, v, y], [-x, V - v, y]]);
 const LAMPS = both([
-  [0, -2.2, 2.95, 'tube', PALE, 14, 9], [-6.4, 5.5, 5, 'cage', WARM, 46, 9], [6.4, 5.5, 5, 'cage', WARM, 46, 9],
-  [-8.2, 13.2, 3, 'tube', WARM, 15, 6.5], [-2.8, 13.2, 3, 'tube', PALE, 12, 6.5], [2.8, 13.2, 3, 'tube', PALE, 12, 6.5], [8.2, 13.2, 3, 'tube', WARM, 15, 6.5], [-7, 17, 3, 'cage', HOT, 13, 7], [7, 17, 3, 'cage', HOT, 13, 7],
+  [0, -2.2, 2.95, 'tube', PALE, 24, 9], [-6.4, 5.5, 5, 'cage', WARM, 46, 9], [6.4, 5.5, 5, 'cage', WARM, 46, 9],
+  [-8.2, 13.2, 3, 'tube', WARM, 26, 6.5], [-2.8, 13.2, 3, 'tube', PALE, 20, 6.5], [2.8, 13.2, 3, 'tube', PALE, 20, 6.5], [8.2, 13.2, 3, 'tube', WARM, 26, 6.5], [-7, 17, 3, 'cage', HOT, 22, 7], [7, 17, 3, 'cage', HOT, 22, 7],
   [-7.2, 23, 5.8, 'bell', WARM, 72, 9.5],
 ], ([x, v, y, kind, colour, ...more]) => [-x, V - v, y, kind, colour === WARM && v > 20 ? COLD : colour, ...more]).concat([[0, MID, 5.9, 'bell', PALE, 34, 8]]);
 
@@ -51,5 +51,5 @@ export const MARROW = {
   decks: [[-EDGE, 18.7, EDGE, 27.5]], gaps: [], stairs: STAIRS, rails: RAILS, things: THINGS, loose: [], shelves: [], checkpoints: CHECKPOINTS, start: { x: 0, y: 0, z: 2.8 }, yard: { x: 0, y: 0, z: -V - 2.8 }, floors: [0, UP],
   high: TOP, bounds: { x0: -W - .4, x1: W + .4, z0: -V - 4.8, z1: 4.8 }, loud: [], crew: { zone: 'marrow-hold', at: [0], watch: { x: 0, y: 0, z: 0 } },
   lamps: LAMPS, sky: both([[-6.6, 20.6, -3.6, 24.4]], turn), bars: { x: 1.5, z: 2 },
-  light: { sun: unit([.10, .42, .62]), sunny: [4.6, 2.5, 1.15], sky: [.42, .36, .50], fog: .006, fill: [.022, .020, .024] },   // an evening that does not end; the sun stands over the bow, so it is in nobody's eyes in a duel
+  light: { sun: unit([.10, .42, .62]), sunny: [3.1, 1.75, .85], sky: [.42, .36, .50], fog: .006, fill: [.036, .033, .038] },   // an evening that does not end; the sun stands over the bow, so it is in nobody's eyes in a duel
 };

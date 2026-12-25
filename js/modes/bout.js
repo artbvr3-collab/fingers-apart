@@ -11,7 +11,7 @@ const CLOCKS = ['phase', 'lift', 'drill'], NAME = { front: 'Front line', lift: '
 
 export class Bout extends Versus {
   constructor(eng, o) {
-    super(eng, o); const { bout: goal } = this.plan; Object.assign(this, { bout: freshBout(goal.kind, o.seed), goal, ages: { phase: 0, lift: 0, drill: 0 }, told: 0, now: 0, hit: null, target: null, grab: null, rung: '' }); this.place();
+    super(eng, o); const { bout: goal } = this.plan; Object.assign(this, { bout: freshBout(goal.kind, o.seed), goal, ages: { phase: 0, lift: 0, drill: 0 }, told: 0, now: 0, hit: null, target: null, grab: null, rung: '', left: -1 }); this.place();
   }
   /* whatever the room says: here they can hurt each other */
   obey(rules) { super.obey({ ...rules, ff: true }); }
@@ -112,7 +112,7 @@ export class Bout extends Versus {
     }
     if (l.kind === 'lift') {
       if (l.phase === 'fight' && l.lift.here && !was.lift.here) { this.note(`The lift is here: ${goal.names[l.lift.at]}`); this.eng.emit('lift', { here: true, at: this.spot(goal.lifts[l.lift.at]) }); }
-      if (l.lift.no > was.lift.no) { this.note(`Next lift: ${goal.names[l.lift.at]}`); this.eng.emit('lift', { here: false, at: this.spot(goal.lifts[was.lift.at]) }); }
+      if (l.lift.no > was.lift.no) { this.left = was.lift.at; this.note(`Next lift: ${goal.names[l.lift.at]}`); this.eng.emit('lift', { here: false, at: this.spot(goal.lifts[was.lift.at]) }); }
       for (const who of [me, you]) if (l.game === was.game && l[who] > was[who]) { this.note(own(who) ? `${l[who] - was[who]} sent down` : `They have sent down ${l[who] - was[who]}`, own(who) ? 'ok' : 'bad'); this.eng.emit('banked', { own: own(who), at: this.spot(goal.lifts[l.lift.at]) }); }
       if (l.carry[me] > was.carry[me]) this.note(`+${l.carry[me] - was.carry[me]}. You carry ${l.carry[me]}`); else if (l.streak[you] > was.streak[you] && was.carry[me]) this.note(`They have taken your ${was.carry[me]}`, 'bad');
     }

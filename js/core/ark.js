@@ -38,8 +38,8 @@ const THINGS = [
 ];
 const CHECKPOINTS = [[-12.4, 1.2, 0], [12.4, 1.2, 0], [-7, 6.6, 0], [7, 6.6, 0], [-13.4, 8.6, UP], [13.4, 8.6, UP], [-6.6, 28.6, 0], [6.6, 28.6, 0], [-10, 36, 0], [10, 36, 0]];
 const LAMPS = [
-  [0, -2.2, 2.95, 'tube', PALE, 14, 8], [0, V + 2.2, 2.95, 'tube', PALE, 14, 8], [0, 3, 5.8, 'bell', WARM, 46, 8], [0, 22.6, 6, 'cage', GREEN, 30, 8.5], [0, 34, 5.6, 'bell', PALE, 44, 8.5],
-  ...[[-10, 11.4, 2.85, 'tube', PINK, 24, 7], [-9.4, 16.6, 2.85, 'tube', PINK, 14, 6], [-9.8, 12.6, 6.4, 'tube', PINK, 26, 7.5], [-10, 22.4, 6.4, 'bell', WARM, 48, 8.5], [-9.6, 34.4, 5.2, 'cage', PALE, 22, 7], [-9.4, 3.6, 5.6, 'cage', PALE, 20, 7]].flatMap(([x, v, y, kind, colour, ...more]) => [[x, v, y, kind, colour, ...more], [-x, v, y, kind, colour === PINK ? COLD : colour, ...more]]),
+  [0, -2.2, 2.95, 'tube', PALE, 24, 8], [0, V + 2.2, 2.95, 'tube', PALE, 24, 8], [0, 3, 5.8, 'bell', WARM, 78, 8], [0, 22.6, 6, 'cage', GREEN, 51, 8.5], [0, 34, 5.6, 'bell', PALE, 75, 8.5],
+  ...[[-10, 11.4, 2.85, 'tube', PINK, 41, 7], [-9.4, 16.6, 2.85, 'tube', PINK, 24, 6], [-9.8, 12.6, 6.4, 'tube', PINK, 44, 7.5], [-10, 22.4, 6.4, 'bell', WARM, 82, 8.5], [-9.6, 34.4, 5.2, 'cage', PALE, 37, 7], [-9.4, 3.6, 5.6, 'cage', PALE, 34, 7]].flatMap(([x, v, y, kind, colour, ...more]) => [[x, v, y, kind, colour, ...more], [-x, v, y, kind, colour === PINK ? COLD : colour, ...more]]),
 ];
 export const ARK = {
   id: 'ark', name: 'The Ark', text: 'A seed vault, overgrown from inside', goal: '', arena: true, about: 'A seed vault, overgrown from inside: a garden between two sealed cells',
@@ -48,5 +48,5 @@ export const ARK = {
   decks: [[-W, LOCK, -IN, SEAL], [IN, LOCK, W, SEAL], [-IN, HIGH, IN, 17.9]], gaps: [], stairs: STAIRS, rails: RAILS, things: THINGS, loose: [], shelves: [], checkpoints: CHECKPOINTS, start: { x: 0, y: 0, z: 2.8 }, yard: { x: 0, y: 0, z: -V - 2.8 }, floors: [0, UP],
   high: TOP, bounds: { x0: -W - .4, x1: W + .4, z0: -V - 4.8, z1: 4.8 }, loud: [], crew: { zone: 'ark-garden', at: [0], watch: { x: 0, y: 0, z: 0 } },
   lamps: LAMPS, sky: [[-3, 9, 3, 14.6], [-2.2, 19, 2.2, 23.4]], bars: { x: 1.5, z: 3 },
-  light: { sun: unit([.16, .90, -.20]), sunny: [3.4, 2.9, 1.9], sky: [.26, .36, .34], fog: .010, fill: [.017, .020, .020] },
+  light: { sun: unit([.16, .90, -.20]), sunny: [3.4, 2.9, 1.9], sky: [.26, .36, .34], fog: .010, fill: [.036, .042, .041] },
 };
