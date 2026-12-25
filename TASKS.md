@@ -31,13 +31,13 @@
 - [ ] T-558 Trial level: the freight yard with the crane — both have played it to the end on 2026-12-26: the boss is very good, people and the loader too easy, the map too square and empty; that goes into the second level (T-564). Left here, if wanted: the lit lever in the yard should say that it is not needed yet, the way on after the boss plainer, harder crews; notes: `notes/yard.md`, `notes/levels.md`
 - [ ] T-562 Three contests for two — Front line (The Marrow), Last lift (Vantry's), The drill (The Ark), each on a map of its own; everything is in, open until the owner has played them with the friend and heard the ten sounds and two pieces of music; then tune times and scores (`js/core/bout.js`, `notes/bouts.md`)
 - [ ] T-563 New menu — Play alone, Play with a friend, Training; every map and mode says what it is and for how many, contests stand beside their map, settings in six blocks, the buttons can be looked up in the pause; open until the owner has found their way in it with a real pad (`js/core/catalogue.js`, `notes/menu.md`)
+- [ ] T-564 Second level for two, played blind — one long run builds, paints and tests it; brief: `notes/plan-T-564.md`, prompt to paste into a new chat: `notes/prompt-T-564.txt`; what is in it stands only in `notes/sealed/`, not to be opened before playing
 
 ## Next
 - [ ] T-555 Two against common enemies — enemies, loot, crates, doors and falls shared by both players; what the yard needs of it is made in T-558, here is what is left (T-552, step 3)
 - [ ] T-560 Two machines for the yard: loader and watcher — the loader rams and is open from behind while it is stuck in a wall, the watcher sweeps a beam and calls whoever is near; no guns, one or two at a time; made in T-558, here is what is left (T-552, `notes/levels.md`)
 - [ ] T-556 Parts for levels — levers, keys, power, moving platforms, doors with a condition, progress that is kept; what the yard needs of it is made in T-558 (T-552, step 3)
 - [ ] T-557 Parts for a boss — phases, armour, weak places, one boss to try: the walking crane is made in T-558, here is what is left (T-552, step 3)
-- [ ] T-564 Second level for two, played blind — one long run builds, paints and tests it; brief: `notes/plan-T-564.md`, prompt to paste into a new chat: `notes/prompt-T-564.txt`; what is in it stands only in `notes/sealed/`, not to be opened before playing
 
 ## Ideas
 - [ ] T-561 Two more machines: cutter and repairer — the cutter comes through low passages to whoever stays in one place, the repairer gets machines up again; to be made in T-564 (T-552, `notes/levels.md`)
