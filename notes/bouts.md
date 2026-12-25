@@ -1,0 +1,25 @@
+# Three contests for two (bouts)
+
+Asked for by the owner on 2026-12-25: more maps for one against one, with modes that are **about shooting** (tag, crowds and ball games were turned down) and not the obvious ones (no flags, no king of the hill).
+The world is **after the end**: everything was left behind by people long gone. Base: `js/core/bout.js` (the record, no DOM), `js/modes/bout.js` (what all three share), `js/bout-look.js` (what moves and shines).
+
+| map | mode | where |
+|---|---|---|
+| The Marrow (`marrow`) | **Front line** | a freighter that lies aground on a sea that dried up |
+| Vantry's (`vantry`) | **Last lift** | an auction house on the night it was left |
+| The Ark (`ark`) | **The drill** | a seed vault, overgrown from inside |
+
+## Rules
+- **Front line.** Five parts of the ship in a row, the shutters between them down. Both begin at the two ends of the middle one. Whoever wins the duel moves the front one part towards the other's end; whoever breaks through the last part wins. After `LATE` duels one counts for two parts, so that no match goes on for ever.
+- **Last lift.** Points are made of kills and nothing else: a trophy for each, the second in a row is worth two, from the third on three. They count only when they have been sent down with the lift: it comes to one of three landings, says so before, and stays for a while; hold Reload there. Whoever falls loses all they carry to the other one. First to `BANK`.
+- **The drill.** Rounds without getting up again, the sides change every round. One brings a drill to either of two sealed cells (hold Reload), it works by itself and is loud; the other one has to stop it (hold Reload). A kill, a cell that is open, a drill that is stopped, or no drill in time ends the round. First to `ROUNDS`.
+- Both fall within `GRACE`: a draw. In Front line and in the drill the duel is fought again, in Last lift each gets what the other one carried.
+- Nobody can hide for good: after `SEEK` seconds of a duel on the ship an arrow leads both to each other.
+- Same guns, health and pocket for both at the beginning of every duel.
+- The rule “Mode of the map” switched off makes a plain duel of any of the three maps (`modes/versus.js`).
+
+## How it works
+- One numbered record, as in the Freight Yard: the page of the host changes it, the guest asks (`{ k: 'bout', op }`), the higher number counts. Clocks are not in the record: with it goes how old the phase is.
+- Whoever falls says so (as in `versus.js`), so no hit is decided twice.
+- The host waits when the friend is away; when they are back the duel begins anew.
+- Every map is fair: the ship and the auction house look the same when turned half round the middle; in the Ark both play both sides.
