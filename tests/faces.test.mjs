@@ -4,10 +4,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { site } from '../js/core/site.js';
-import { SITES, ARENAS, RANGES } from '../js/core/sites.js';
+import { SITES, ARENAS, RANGES, TRIALS, LEVELS } from '../js/core/sites.js';
 import { FREIGHT } from '../js/core/freight.js';
 import { survey } from '../js/core/site-trace.js';
-import { plant, loosePicture } from '../js/plant.js';
+import { plant, loosePicture, dressOf } from '../js/plant.js';
 
 const SAME = .0008, NARROW = .035, NEAR = .012;   // metres: apart and still one plane; an overlap nobody notices; how far before a face its onlooker is
 
@@ -30,4 +30,9 @@ function fights(plan) {
 }
 for (const plan of [...SITES, ...ARENAS, ...RANGES, FREIGHT]) test(`${plan.id}: no two faces of different looks lie in one plane`, () => {
   const all = fights(plan); assert.equal(all.length, 0, `${all.length} pairs, among them\n${all.slice(0, +process.env.SHOW || 8).join('\n')}`);
+});
+
+/* plant.js paints the wall itself from 1.28 m over a floor on; `foot` of the dress has to fill everything below that, or one looks through the wall */
+for (const plan of [...SITES, ...ARENAS, ...RANGES, ...TRIALS, ...LEVELS]) test(`${plan.id}: the foot of the walls reaches up to the wall in every area`, () => {
+  for (const { id } of plan.zones) { const bands = []; dressOf(plan.id).foot((a, b) => bands.push([a, b]), 0, [.5, .5, .5], id); let y = 0; for (const [a, b] of bands.sort((p, q) => p[0] - q[0])) { assert.ok(a < y + .001, `${id}: open from ${y} to ${a} m`); y = Math.max(y, b); } assert.ok(y > 1.279, `${id}: open from ${y} m on`); }
 });
