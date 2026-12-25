@@ -1,9 +1,9 @@
 /* What two players have agreed on: the map, the rules and the run that is on. Either of them may change anything at any time, in the lobby and
    during a run. Every change makes a new record with the next number, and the higher number counts on both sides; when both change something
    at the same moment, the host's record stays. No DOM, no network; whatever comes from the other machine goes through roomOf(). */
-import { SITES, ARENAS, RANGES, siteOf } from './sites.js';
+import { SITES, ARENAS, RANGES, LEVELS, siteOf } from './sites.js';
 
-export const MAPS = [...SITES, ...ARENAS, ...RANGES];
+export const MAPS = [...SITES, ...ARENAS, ...RANGES, ...LEVELS];
 const times = v => `× ${v}`;
 /* `list`: the values there are, `def`: the usual one; fight: it only means something with friendly fire */
 export const RULES = [

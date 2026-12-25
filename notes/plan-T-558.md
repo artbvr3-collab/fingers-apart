@@ -86,7 +86,8 @@ First the gait, the gun, the arm and the snap turn; slam and charge after that, 
 1. The grey map, walkable for two from start to exit, and noclip. 2. The shared record: lines, switches, gates, gas, dark. 3. The hook to be found, shortcuts, progress that is kept.
 4. Common enemies: crews and sniper, loot, being picked up. 5. Crane and containers. 6. Loader and watchers. 7. The boss. 8. The test of all states, balance, hints.
 If time or the limit runs out, the earlier steps count: a whole level without a boss is worth more than a boss without a level. Until the boss is there the crew of the control room defends the container.
-Looks, new sounds and light beyond the grey are not part of this.
+Looks and light beyond the grey are not part of this. New sounds are (owner, during the run, 2026-12-25): they are made with the local model on this Mac (Stable Audio 3, `tools/sounds.py`), nothing is downloaded.
+Each step gets its sounds when it works: levers and lines, gates, gas, the crane and containers, the loader, the watchers, the walking crane.
 
 ## Models
 - Loader and watcher: sculpted in code. They are made of stiff parts, so there is no skin to bend; joints are turned, nothing more.
@@ -115,3 +116,9 @@ Looks, new sounds and light beyond the grey are not part of this.
   does: look at this session by its id (`get_session` with "self" gives it); if it is not working, send it "Go on with the goal". It changes no files itself, so there are never two who write here.
   At 98 % of the weekly limit: stop with a clean, playable state and write the report.
 - The report, in Russian: what can be played now and how to start it, what is missing, what was decided, what he should pay attention to while playing.
+
+## State of the run
+
+One line per step, newest last. Decisions of the design: `notes/yard.md`.
+
+- Step 1, done: the whole map stands in grey (`js/core/freight.js`), alone from the menu or for two from the lobby, start to exit on foot, noclip from the pause menu or the console. Gates are all open, nothing is locked yet.

@@ -20,6 +20,7 @@ import { Free } from './modes/free.js';
 import { Versus } from './modes/versus.js';
 import { Proving } from './modes/proving.js';
 import { Field } from './modes/field.js';
+import { Yard } from './modes/yard.js';
 import { Together, kept } from './together.js';
 import { Console } from './console.js';
 import { DEEDS } from './core/commands.js';
@@ -50,12 +51,12 @@ const app = {
   /* place: a site, a range or a test map (those are no choice of a building and are not kept) or, with ?old, one of the older buildings or 'any' for a new one of them every time; left out, the last choice stays; what the menu does not offer becomes the first site */
   start(id, place) {
     this.part();
-    if (!this.input.raw) { ui.check(); return; } const { range, trial } = id === 'rooms' && siteOf(place) || {}; if (range || trial) this.place = place; else { if (place) this.pick = place; if (id === 'rooms') { if (!this.offers(this.pick)) this.pick = SITES[0].id; const other = PLACES.filter(p => p.id !== this.place); this.place = this.pick !== 'any' ? this.pick : other[Math.floor(Math.random() * other.length)].id; } }
+    if (!this.input.raw) { ui.check(); return; } const { range, trial, yardWorks } = id === 'rooms' && siteOf(place) || {}; if (range || trial || yardWorks) this.place = place; else { if (place) this.pick = place; if (id === 'rooms') { if (!this.offers(this.pick)) this.pick = SITES[0].id; const other = PLACES.filter(p => p.id !== this.place); this.place = this.pick !== 'any' ? this.pick : other[Math.floor(Math.random() * other.length)].id; } }
     const runs = store.last('track', 6), counts = {}; for (const r of runs) for (const [a, v] of Object.entries(r.tax.acts)) counts[a] = (counts[a] || 0) + v.n;
-    this.eng = new Engine(this.settings); new (range ? Proving : id === 'rooms' && siteOf(this.place) ? siteOf(this.place).pack ? Field : Site : MODES[id])(this.eng, { level: id === 'rooms' ? this.settings.level : nextStart(store.levels[id] ?? (id === 'balls' ? store.levels.precise : ['turn', 'circuit', 'range'].includes(id) ? store.levels.balls : 0)), counts, place: this.place }); scene.reset(); this.go(); this.wait = 0;
+    this.eng = new Engine(this.settings); new (yardWorks ? Yard : range ? Proving : id === 'rooms' && siteOf(this.place) ? siteOf(this.place).pack ? Field : Site : MODES[id])(this.eng, { level: id === 'rooms' ? this.settings.level : nextStart(store.levels[id] ?? (id === 'balls' ? store.levels.precise : ['turn', 'circuit', 'range'].includes(id) ? store.levels.balls : 0)), counts, place: this.place }); scene.reset(); this.go(); this.wait = 0;
   },
   /* the same once more */
-  restart() { const { range, trial } = this.eng.level?.plan || {}; this.start(this.eng.mode.id, range || trial ? this.place : undefined); },
+  restart() { const { range, trial, yardWorks } = this.eng.level?.plan || {}; this.start(this.eng.mode.id, range || trial || yardWorks ? this.place : undefined); },
   /* playing together: a lobby is opened here ({ role: 'host' }), or one is entered with the code its password gave ({ role: 'guest', code }) */
   mates: null,
   meet(o) { this.part(); this.pick = siteOf(this.pick)?.id || SITES[0].id; this.mates = new Together(this, { place: this.pick, ...o }); this.lobby(); },
@@ -66,7 +67,7 @@ const app = {
   /* the run both have agreed on begins, or somebody is back in it. A friend may also come later */
   both() {
     const { mates } = this, { room: { run: { place, seed }, rules }, mate, host } = mates; if (mates.running) mate.reset(); mates.running = seed; this.place = place; if (SITES.some(s => s.id === place)) this.pick = place;
-    this.eng = new Engine(this.settings); new (siteOf(place).range ? Proving : Versus)(this.eng, { place, seed, side: host ? -1 : 1, mate, rules, status: () => mates.trouble, ping: () => mates.ping, match: mates.match, say: q => mates.say(q) }); scene.reset(); this.go(); this.wait = 0;
+    this.eng = new Engine(this.settings); new (siteOf(place).yardWorks ? Yard : siteOf(place).range ? Proving : Versus)(this.eng, { place, seed, side: host ? -1 : 1, mate, rules, status: () => mates.trouble, ping: () => mates.ping, match: mates.match, say: q => mates.say(q) }); scene.reset(); this.go(); this.wait = 0;
   },
   /* one of the two has changed something: `lines` say what */
   agreed(was, { rules, place }, theirs, lines) {
@@ -76,10 +77,14 @@ const app = {
   go() { scene.dress(this.settings.skin); scene.ready(); ui.hide(); goOn(); this.behind = null; document.body.classList.add('lit');   // whoever is still being made is waited for in frame()
     hudBox.hidden = false; document.body.classList.add('play'); this.state = 'play'; this.pace.start(this.eng.level ? 'rooms' : 'pool'); setPlace(this.eng.mode.id === 'rooms' ? this.place : 'pool'); },
   stop() { hudBox.hidden = true; document.body.classList.remove('play'); this.still = true; setPlace(null); },
+  /* something the console or a button does to the run, alone or for both; gives a line if it cannot be done */
+  deed(name, item) { return this.mates ? this.mates.deed(name, item) : this.eng?.mode.yard ? this.eng.mode.deed(name, item) : 'Only during a run'; },
   pause(why) { if (this.state !== 'play') return; this.state = 'pause'; this.stop(); ui.pause(this.eng.mode.id, why, !!this.mates); ui.settle(); },
   paused() { ui.pause(this.eng.mode.id, '', !!this.mates); },
   resume() { if (!this.input.raw) return; this.eng.mode.heal?.relax(); this.go(); this.wait = 1; },
   quit() { this.part(); this.state = 'menu'; this.eng = null; this.stop(); document.body.classList.remove('lit'); ui.menu(); },
+  /* a level that is played through once: what it was like, for both */
+  through() { this.state = 'results'; this.stop(); play({ name: 'end' }); ui.through(this.eng.mode.result(), this.mates); ui.settle(); },
   finish() { const m = this.eng.mode, run = { at: Date.now(), ...m.result() }; if (m.id !== 'rooms') store.levels[m.id] = m.diff.level; store.addRun(run); this.state = 'results'; this.stop(); play({ name: 'end' }); ui.results(run); ui.settle(); },
 };
 const ui = new UI(app), hud = new Hud(), typed = app.console = new Console(app), stages = {}, back = document.getElementById('back');
@@ -117,7 +122,7 @@ function frame(now) {
       if (!own && input.pressed.includes('light') && eng.level?.zones && eng.player.down <= 0) { app.torch = !app.torch; play({ name: 'light', on: app.torch }); }
       if (app.wait > 0) app.wait -= dt; else eng.frame(dt, { ...input.sticks, held: input.held, pressed: input.pressed.filter(a => a !== 'light') });
       listen(eng.player.p, eng.player.yaw); app.mates?.tell(eng.events); for (const e of eng.events.splice(0)) { scene.event(e); hud.event(e, eng.mode); play(e); const r = app.settings.rumble && RUMBLE[e.name]?.(e); if (r) input.rumble(...r); }
-      if (eng.mode.over) app.finish(); else { size(); scene.draw(eng, dt, { torch: app.torch }); steps.after(eng, scene).forEach(play); hud.draw(eng, dt, input, app.wait); show(app.pace.play(real * 1000)); }
+      if (eng.mode.over) eng.mode.yard ? app.through() : app.finish(); else { size(); scene.draw(eng, dt, { torch: app.torch }); steps.after(eng, scene).forEach(play); hud.draw(eng, dt, input, app.wait); show(app.pace.play(real * 1000)); }
     }
   } else { const next = app.mates?.room.place || app.pick; if (scene && now > SOON && scene.wants(next) && scene.prepare(next)) app.still = true; if (scene && app.state === 'menu') behind(); app.pace.rest(real * 1000); ui.nav(input.nav, dt, input.navHeld); ui.tick?.(dt); if (app.still && scene && app.state !== 'play') { app.still = false; still(); } }
 }

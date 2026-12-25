@@ -15,8 +15,9 @@ import { cisternDress } from './dress-cistern.js';
 import { crossdockDress } from './dress-crossdock.js';
 import { provingDress } from './dress-proving.js';
 import { greyDress } from './dress-greyfield.js';
+import { freightDress } from './dress-freight.js';
 
-const DRESS = { factory: factoryDress, institute: instituteDress, quay: quayDress, cistern: cisternDress, crossdock: crossdockDress, proving: provingDress, greyfield: greyDress };
+const DRESS = { factory: factoryDress, institute: instituteDress, quay: quayDress, cistern: cisternDress, crossdock: crossdockDress, proving: provingDress, greyfield: greyDress, freight: freightDress };
 export const dressOf = place => DRESS[place];
 const SQUARE = 11, EDGE = 1.1, FEET = 1.2;
 const dark = hex('#24282b'), iron = hex('#4a5157'), grey = hex('#8d8a82');

@@ -17,8 +17,10 @@ export const TAP = .2, OPEN = .9, TAKE = .3;   // seconds: a shorter press is a 
 const STILL = { lx: 0, ly: 0, rx: 0, ry: 0, held: {}, pressed: [] }, LID = .35, FULL = 2.5, HEARD = 6;   // a pad nobody touches; seconds a lid takes; between two notes that nothing fits any more; metres a crate is heard
 
 export class Field extends Site {
+  /* an empty pack, before the level gets its things */
+  unpack() { const P = this.eng.player; this.pack = new Pack(P, this.heal, this.eng.emit); this.bag = this.grab = this.target = null; this.deaf = undefined; this.chosen = `${P.slots}`; this.note = 0; this.dice = rng(1 + Math.floor(this.rand() * 1e6)); }
   fill() {
-    const P = this.eng.player, { level } = this; this.pack = new Pack(P, this.heal, this.eng.emit); this.bag = this.grab = this.target = null; this.deaf = undefined; this.chosen = `${P.slots}`; this.note = 0; this.dice = rng(1 + Math.floor(this.rand() * 1e6)); super.fill();
+    const P = this.eng.player, { level } = this; this.unpack(); super.fill();
     for (const l of level.loot) if (l.item !== FRAG && l.item !== SMOKE) Object.assign(l, shelf(this.dice, P.slots)); for (const c of level.chests) c.holds = crate(this.dice, P.slots);
     const free = [...level.chests]; for (const things of treasure(this.dice, P.slots)) if (free.length) free.splice(Math.floor(this.dice() * free.length), 1)[0].holds.push(...things);
   }

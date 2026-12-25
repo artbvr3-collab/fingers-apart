@@ -2,7 +2,7 @@
      const c = await open(); const p = await c.page(); await p.go(); await p.eval('...'); await p.shot('a.png'); await c.close();
    p.key('ArrowDown') is a real press of a key: the browser lets the page do what needs one.
    In the page: __pad.on = true connects the pad, __pad.b[i] / __pad.a[i] are its buttons and axes,
-   __bot(options) lets tests/bot.mjs play through that pad, __times collects frame times. */
+   __bot(options) lets tests/bot.mjs play through that pad, __walker(tasks) tests/walker.mjs, __times collects frame times. */
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -22,6 +22,7 @@ const PAD = `(() => {
     return [{ id: P.id, index: 0, connected: true, mapping: P.mapping, timestamp: now, axes: [...P.a], buttons: P.b.map(v => ({ value: v, pressed: v > .5, touched: v > 0 })) }, null, null, null];
   };
   window.__bot = async o => { const { Bot } = await import('/tests/bot.mjs'); P.bot = new Bot(o); };
+  window.__walker = async (tasks, o) => { const { Walker } = await import('/tests/walker.mjs'); P.bot = new Walker(tasks, o); };
   window.__tap = async (i, ms = 90) => { P.b[i] = 1; await new Promise(r => setTimeout(r, ms)); P.b[i] = 0; await new Promise(r => setTimeout(r, 90)); };
   window.__times = []; window.__work = []; let t0 = 0; const raf = window.requestAnimationFrame.bind(window); window.requestAnimationFrame = f => raf(t => { if (t0) __times.push(t - t0); t0 = t; const a = performance.now(); f(t); __work.push(performance.now() - a); });
   let draws = 0; for (const k of ['drawArrays']) { const f = WebGL2RenderingContext.prototype[k]; WebGL2RenderingContext.prototype[k] = function (...a) { draws++; return f.apply(this, a); }; } Object.defineProperty(window, '__draws', { get: () => draws });

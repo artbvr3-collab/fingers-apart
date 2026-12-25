@@ -37,7 +37,7 @@ const box = (kind, x0, v0, x1, v1, y0, y1, more) => ({ x0: Math.min(x0, x1), x1:
 const minus = (list, [a, b, c, d]) => list.flatMap(([x0, v0, x1, v1]) => { if (a >= x1 || c <= x0 || b >= v1 || d <= v0) return [[x0, v0, x1, v1]]; const l = Math.max(x0, a), r = Math.min(x1, c); return [[x0, v0, l, v1], [r, v0, x1, v1], [l, v0, r, b], [l, d, r, v1]].filter(q => q[2] - q[0] > .001 && q[3] - q[1] > .001); });
 const tall = { door: [0, SIZE.doorHigh], under: [0, SIZE.under], window: [SIZE.low, SIZE.windowHigh] };
 /* is there nothing but the sky over this point? Null for a plan that is all indoors */
-const outside = ({ air, roofs }) => air ? (x, y, z) => x > air[0] && x < air[2] && -z > air[1] && -z < air[3] && !roofs.some(([a, b, c, d, top]) => top >= y && x > a - T && x < c + T && -z > b - T && -z < d + T) : null;
+const outside = ({ air, roofs, decks }) => air ? (x, y, z) => x > air[0] && x < air[2] && -z > air[1] && -z < air[3] && ![...roofs, ...decks.filter(d => d[4] > UP)].some(([a, b, c, d, top]) => top >= y && x > a - T && x < c + T && -z > b - T && -z < d + T) : null;
 const openings = plan => plan.holes.map(([id, wall, a, b, from, to, o = {}]) => { const kind = o.kind || 'door', y = o.y || 0, [y0, y1] = o.tall || tall[kind]; return { id, wall, a, b, from, to, kind, y, y0: y + y0, y1: y + y1, gate: !!o.gate || plan.optional.includes(id) }; });
 
 function walls(solid, list, holes) {

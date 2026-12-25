@@ -1,6 +1,6 @@
 /* Meshes built in code: the pool and what stands around it, the buoy, simple solids. Colours are linear. */
 import { floor, slope, HALF_X, HALF_Z, RIM, BLOCKS } from './core/world.js';
-import { SITES, ARENAS, RANGES, TRIALS } from './core/sites.js';
+import { SITES, ARENAS, RANGES, TRIALS, LEVELS } from './core/sites.js';
 import { MARKS as METRES } from './core/proving.js';
 export const hex = h => [1, 3, 5].map(i => Math.pow(parseInt(h.slice(i, i + 2), 16) / 255, 2.2));
 export const C = { tile: hex('#d3e9e6'), aqua: hex('#3f98a3'), navy: hex('#12345b'), red: hex('#e23d28'), sun: hex('#f2b820'), white: hex('#f6f7f2'), deck: hex('#c9cfc6'), grass: hex('#6f8f5a'), skin: hex('#c98f6b'), steel: hex('#8a979e') };
@@ -37,7 +37,7 @@ export const YELLOW = BEACH.map(([r, y], i) => [r, y, i === 5 || i === 6 ? C.nav
 
 /* everything written on walls: one sheet of rows, 4 cells in each */
 export const MARKS = ['1.4 m', '2.2 m', '3.2 m', 'NO DIVING'];
-const AREAS = [...SITES, ...ARENAS, ...RANGES, ...TRIALS].flatMap(s => s.zones), FAR = METRES;   // the ids of the areas are different in all sites; metres on the wall of the firing lane
+const AREAS = [...SITES, ...ARENAS, ...RANGES, ...TRIALS, ...LEVELS].flatMap(s => s.zones), FAR = METRES;   // the ids of the areas are different in all sites; metres on the wall of the firing lane
 export const SHEET = { rows: 13 + AREAS.length + FAR.length, digits: 4, names: { baths: 6, station: 7, lab: 8, depot: 9 }, exit: 10, quay: 11 + AREAS.length, cistern: 12 + AREAS.length, far: Object.fromEntries(FAR.map((m, i) => [m, 13 + AREAS.length + i])), areas: Object.fromEntries(AREAS.map((z, i) => [z.id, 11 + i])) };
 export function markCanvas() {
   const c = document.createElement('canvas'); c.width = 512; c.height = SHEET.rows * 128; const g = c.getContext('2d'); g.fillStyle = '#000'; g.fillRect(0, 0, 512, c.height); g.fillStyle = '#fff'; g.textAlign = 'center'; g.textBaseline = 'middle'; const font = '"Avenir Next", Bahnschrift, "Segoe UI", sans-serif';

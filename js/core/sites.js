@@ -6,4 +6,5 @@ import { CISTERN } from './cistern.js';
 import { CROSSDOCK } from './crossdock.js';
 import { PROVING } from './proving.js';
 import { GREYFIELD } from './greyfield.js';
-export const SITES = [FACTORY, INSTITUTE, QUAY, CISTERN], ARENAS = [CROSSDOCK], RANGES = [PROVING], TRIALS = [GREYFIELD], siteOf = id => [...SITES, ...ARENAS, ...RANGES, ...TRIALS].find(s => s.id === id);   // nobody clears the last two: ARENAS are for two players against each other (modes/versus.js), RANGES to practise in, alone or together (modes/proving.js); TRIALS try out what the big levels need
+import { FREIGHT } from './freight.js';
+export const SITES = [FACTORY, INSTITUTE, QUAY, CISTERN], ARENAS = [CROSSDOCK], RANGES = [PROVING], TRIALS = [GREYFIELD], LEVELS = [FREIGHT], siteOf = id => [...SITES, ...ARENAS, ...RANGES, ...TRIALS, ...LEVELS].find(s => s.id === id);   // nobody clears the last two: ARENAS are for two players against each other (modes/versus.js), RANGES to practise in, alone or together (modes/proving.js); TRIALS try out what the big levels need; LEVELS are the big ones, played through once by two (modes/yard.js)
