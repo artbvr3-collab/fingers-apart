@@ -97,7 +97,7 @@ export class Renderer {
     /* the shadow map follows the player in whole texels, or the edges would crawl */
     const L = lookAlong([0, 0, 0], light.sun.map(k => -k)), tx = 2 * HALF / MAP, c = [0, 1, 2].map(r => L[r] * focus[0] + L[4 + r] * focus[1] + L[8 + r] * focus[2]), lx = Math.round(c[0] / tx) * tx, ly = Math.round(c[1] / tx) * tx;
     const O = new Float32Array([1 / HALF, 0, 0, 0, 0, 1 / HALF, 0, 0, 0, 0, -1 / 40, 0, -lx / HALF, -ly / HALF, c[2] / 40, 1]), SM = mul(O, L), LM = lamps.map(l => lampView(l.at));
-    const crowd = this.people, all = () => true, whole = q => (q.alpha ?? 1) >= 1, ghost = q => !whole(q) && q.alpha > .01; crowd.take(people, eye);
+    const crowd = this.people, all = () => true, whole = q => (q.alpha ?? 1) >= 1, ghost = q => !whole(q) && q.alpha > .01; if (W) W.now = time; crowd.wind = [W?.look.wind?.cloth || 0, time % 3600]; crowd.take(people, eye);
     const solid = [], thin = [], casters = [], one = [], shadow = [], see = []; for (const i of items) { const clear = (i.alpha ?? 1) < 1; if (i.a) { (clear ? thin : one).push(i); if (!i.noShadow && !clear) shadow.push(i); } else { (clear ? see : solid).push(i); if (!i.noShadow && !clear && !(W && i === W.house)) casters.push(i); } } this.fill(this.lots[0], one); this.fill(this.lots[1], shadow); this.fill(this.lots[2], thin);
     gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.disable(gl.BLEND); gl.depthMask(true); for (const [u, k] of [[0, gl.TEXTURE_2D], [2, gl.TEXTURE_2D_ARRAY]]) this.bind(u, k, null);
     gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(1.5, 2); gl.useProgram(this.dark.p);

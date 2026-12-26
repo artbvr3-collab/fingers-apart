@@ -9,13 +9,15 @@ export const ROW = BONES * 3 + 2;   // numbers of one person on the sheet of bon
 export const VERT = `${HEAD}
 layout(location=0) in vec3 aP; layout(location=1) in vec3 aN; layout(location=2) in vec3 aC; layout(location=3) in vec4 aQ; layout(location=4) in vec4 aW;   // packed by people.js
  layout(location=5) in vec3 aO;
-uniform mat4 uVP; uniform highp sampler2D uBones; uniform int uRow, uOn;   // uOn: bones further on, for the second gun
+uniform mat4 uVP; uniform highp sampler2D uBones; uniform int uRow, uOn; uniform vec2 uWind;   // uOn: bones further on, for the second gun
 out vec3 vP, vN, vC, vU, vR, vQ, vO; out vec2 vW; flat out float vM; flat out vec4 vG, vS; flat out float vA; invariant gl_Position;
 vec4 row(int b, int r){ return texelFetch(uBones, ivec2(b * 3 + r, uRow), 0); }
 void main(){
   int a = int(aW.x + .5) + uOn, b = int(aW.y + .5); float share = aQ.w / 255.; vec4 x = row(a, 0), y = row(a, 1), z = row(a, 2); if (share > .001) { x = mix(x, row(b, 0), share); y = mix(y, row(b, 1), share); z = mix(z, row(b, 2), share); }
   if (aW.w > .5) { int c = int(aW.z + .5); share = aW.w / 255.; x = mix(x, row(c, 0), share); y = mix(y, row(c, 1), share); z = mix(z, row(c, 2), share); }   // a third bone, for cloth (tools/coat.mjs)
-  vec4 p = vec4(aP, 1); vP = vec3(dot(x, p), dot(y, p), dot(z, p)); vN = vec3(dot(x.xyz, aN), dot(y.xyz, aN), dot(z.xyz, aN)); vO = vec3(dot(x.xyz, aO), dot(y.xyz, aO), dot(z.xyz, aO)); vC = aC * aC; vU = vec3(0); vW = aO.xy; if (aQ.x > 8.5) vO = vN; vR = aP;   // a painted figure has its place in the picture there instead
+  vec4 p = vec4(aP, 1); float hang = 0.; { vec3 on = vec3(aW.x, aW.y, aW.w > .5 ? aW.z : 0.), k = vec3(1. - aQ.w / 255., aQ.w / 255., 0.) * (1. - aW.w / 255.) + vec3(0, 0, aW.w / 255.); hang = dot(k, step(26.5, on) * step(on, vec3(29.5))); }   // how much of it is the cloth of a coat or a cape
+  vP = vec3(dot(x, p), dot(y, p), dot(z, p)); vN = vec3(dot(x.xyz, aN), dot(y.xyz, aN), dot(z.xyz, aN)); vO = vec3(dot(x.xyz, aO), dot(y.xyz, aO), dot(z.xyz, aO)); if (uWind.x > 0. && hang > .01) { float w = vP.y * 9. + vP.x * 5. + vP.z * 4., t = uWind.y; vP += normalize(vN) * uWind.x * hang * (sin(w + t * 6.3) * .010 + sin(w * 1.9 - t * 9.1) * .005); }   // the wind runs through it
+  vC = aC * aC; vU = vec3(0); vW = aO.xy; if (aQ.x > 8.5) vO = vN; vR = aP;   // a painted figure has its place in the picture there instead
   vQ = vec3(aQ.x, aQ.y / 255., aQ.z / 127. - 1.); vM = 20.; vG = texelFetch(uBones, ivec2(${BONES * 3}, uRow), 0); vS = texelFetch(uBones, ivec2(${BONES * 3 + 1}, uRow), 0); vA = vS.x;
   gl_Position = uVP * vec4(vP, 1);
 }`;
