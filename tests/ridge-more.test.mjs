@@ -77,5 +77,6 @@ test('what the light opens out of sight is told to both in words, once, and not 
   const { a, b, run } = pair({ place: 'ridge', Level: Ridge }); a.m.deed('foes', 'off'); run(2); const A = heard(a), B = heard(b);
   a.m.deed('mirror', 'm1 north'); run(4); for (const q of [A, B]) assert.deepEqual(q, ['The copper lamps are lit: the gate in the Boiler Hall is open']);
   a.m.deed('mirror', 'm1 east'); run(18); for (const q of [A, B]) { assert.equal(q.length, 2); assert.match(q[1], /has shut again/); }
-  a.m.deed('step', '6'); run(3); assert.equal(A.length, 2); assert.equal(B.length, 2);
+  a.m.deed('step', '7'); run(3); for (const q of [A, B]) { assert.ok(!q.slice(2).some(t => /melted/.test(t)), 'told what was done before'); q.length = 2; }
+  a.m.deed('mirror', 'm6 north'); run(6); for (const q of [A, B]) { const t = q.slice(2).join('; '); assert.match(t, /Keep the light on it.*the great door is open/); }
 });

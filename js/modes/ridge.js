@@ -2,7 +2,7 @@
    the light and what it does (core/ridge-works.js), the air that carries people, two crews that come when they are called, and the keeper of the hall (core/ridge-boss.js).
      The host runs the works. What lasts is in the record; how long something still glows or stands open goes over with the pictures (`net`). How long a mirror still turns every page counts for itself.
      `net` is the works: War has a `works` of its own */
-import { HINTS, DONE } from '../core/ridge-hints.js';
+import { HINTS, DONE, WARM } from '../core/ridge-hints.js';
 import { PAPERS } from '../core/ridge-papers.js';
 import { Level } from './level.js';
 import { RIDGE_WORKS as W, KEEPER as HALL, LINE, TOP } from '../core/ridge.js';
@@ -22,6 +22,7 @@ const { MIRRORS, points, lasting, LAST } = book, TURNED = { north: 0, east: Math
 /* nobody has a compass: which way it will point, as whoever stands there sees it */
 const seen = (to, yaw) => { if (to === 'up') return 'straight up'; const a = Math.abs(wrap(TURNED[to] - yaw)); return a < Math.PI / 4 ? 'away from you' : a > Math.PI * .75 ? 'towards you' : wrap(TURNED[to] - yaw) > 0 ? 'to the right' : 'to the left'; };
 const PUSH = 8, HEFT = 60, STEPS = .34, CLIMB = 3.2;   // m/s a blow of HEFT throws somebody back; seconds between two steps on the iron stair, until the door over it opens
+const SOLDER = W.receivers.filter(r => r.kind === 'solder').map(r => r.id);
 const STANDS = ['phase', 'armour', 'hp', 'opened', 'rage'];   // what of the keeper is kept over a reload of the host's page
 const TIMED = W.receivers.map(r => r.id);
 /* on the same side of a gate or a wall */
@@ -60,8 +61,8 @@ export class Ridge extends Level {
   }
   /* both are told in words what works now and what has stopped, each page out of its own works; not what stood so when the page was loaded or the record changed under it */
   announce() {
-    const { net, log } = this, key = `${log.jumps} ${log.falls ?? 0}`, now = Object.keys(DONE).filter(id => net.works(id)), was = this.working; this.working = { key, now }; if (!was || was.key !== key || this.t < 1 || log.boss) return;
-    const id = now.find(q => !was.now.includes(q)) ?? was.now.find(q => !now.includes(q)); if (id) this.eng.emit('works', { id, text: DONE[id][+!now.includes(id)] });
+    const { net, log } = this, key = `${log.jumps} ${log.falls ?? 0}`, now = Object.keys(DONE).filter(id => net.works(id) || net.melted(id)), warm = SOLDER.find(id => net.state.on[id] > .1 && !net.melted(id)), was = this.working; this.working = { key, now, warm }; if (!was || was.key !== key || this.t < 1 || log.boss) return;
+    const id = now.find(q => !was.now.includes(q)) ?? was.now.find(q => !now.includes(q)); if (id && DONE[id][+!now.includes(id)]) this.eng.emit('works', { id, text: DONE[id][+!now.includes(id)] }); else if (warm && was.warm !== warm) this.eng.emit('works', { id: warm, text: WARM });
   }
   /* something has happened in the works, on the page of the host */
   worked({ id, what }) {
