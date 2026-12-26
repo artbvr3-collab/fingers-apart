@@ -72,3 +72,10 @@ test('the page of the host loaded again in the last fight: it goes on as it stoo
     const p = one(L); p.run(1); const b = p.m.beast; assert.ok(b, `${n}: nobody there`); for (const [k, v] of Object.entries(set)) assert.equal(b[k], v, `${n}: ${k}`); assert.equal(p.m.stood, null);
   }
 });
+test('what the light opens out of sight is told to both in words, once, and not after a jump', () => {
+  const heard = q => { const out = []; const emit = q.e.emit.bind(q.e); q.e.emit = (name, x) => { if (name === 'works') out.push(x.text); return emit(name, x); }; return out; };
+  const { a, b, run } = pair({ place: 'ridge', Level: Ridge }); a.m.deed('foes', 'off'); run(2); const A = heard(a), B = heard(b);
+  a.m.deed('mirror', 'm1 north'); run(4); for (const q of [A, B]) assert.deepEqual(q, ['The copper lamps are lit: the gate in the Boiler Hall is open']);
+  a.m.deed('mirror', 'm1 east'); run(18); for (const q of [A, B]) { assert.equal(q.length, 2); assert.match(q[1], /has shut again/); }
+  a.m.deed('step', '6'); run(3); assert.equal(A.length, 2); assert.equal(B.length, 2);
+});

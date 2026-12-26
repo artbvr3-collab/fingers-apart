@@ -2,7 +2,7 @@
    the light and what it does (core/ridge-works.js), the air that carries people, two crews that come when they are called, and the keeper of the hall (core/ridge-boss.js).
      The host runs the works. What lasts is in the record; how long something still glows or stands open goes over with the pictures (`net`). How long a mirror still turns every page counts for itself.
      `net` is the works: War has a `works` of its own */
-import { HINTS } from '../core/ridge-hints.js';
+import { HINTS, DONE } from '../core/ridge-hints.js';
 import { PAPERS } from '../core/ridge-papers.js';
 import { Level } from './level.js';
 import { RIDGE_WORKS as W, KEEPER as HALL, LINE, TOP } from '../core/ridge.js';
@@ -53,9 +53,15 @@ export class Ridge extends Level {
       const l = lasting(log); if (leap) { n.state = { ...fresh(W), ...l }; n.key = null; } else { for (const { id } of W.mirrors) if (n.state.m[id] !== l.m[id]) n.turn(id, l.m[id]); Object.assign(n.state, { melted: l.melted, port: l.port, doors: l.doors }); if (was.boss !== log.boss || was.goal !== log.goal) n.key = null; if (was.goal === 'held' && log.goal !== 'held') n.state.turn[LAST] = WORKS.turn; } n.close();
     }, leap);
   }
-  stir(h) {
+  stir(h) { this.turning(h); this.announce(); }
+  turning(h) {
     const { net, log } = this; if (!this.host) { this.work(n => { const { turn } = n.state; for (const id in turn) if ((turn[id] -= h) <= 0) delete turn[id]; n.close(); }); return; }
     for (const q of this.work(n => n.step(h))) this.worked(q); if (log.goal === 'free' && net.works('core')) this.change({ do: 'open' });
+  }
+  /* both are told in words what works now and what has stopped, each page out of its own works; not what stood so when the page was loaded or the record changed under it */
+  announce() {
+    const { net, log } = this, key = `${log.jumps} ${log.falls ?? 0}`, now = Object.keys(DONE).filter(id => net.works(id)), was = this.working; this.working = { key, now }; if (!was || was.key !== key || this.t < 1 || log.boss) return;
+    const id = now.find(q => !was.now.includes(q)) ?? was.now.find(q => !now.includes(q)); if (id) this.eng.emit('works', { id, text: DONE[id][+!now.includes(id)] });
   }
   /* something has happened in the works, on the page of the host */
   worked({ id, what }) {

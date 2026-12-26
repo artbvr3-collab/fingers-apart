@@ -19,9 +19,15 @@ export const STAGES = {
   take: ['It has come down into the middle of the hall.', 'Nobody guards it any more.', 'Stand next to it and hold Reload.'],
   out: ['At the far end of the hall there is a gate that was shut until now.', 'It is open, and there is daylight in it.', 'Go out through that gate, both of you.'],
 };
+/* what the light has just done somewhere else, for both: whoever turns a mirror mostly does not see it. [it works now, it has stopped]; solder melts once */
+export const DONE = {
+  r1: ['The copper lamps are lit: the gate in the Boiler Hall is open', 'The gate in the Boiler Hall has shut again'], r2: ['The copper lamps are lit: a gate in the Mirror Gallery is open', 'The gate in the Mirror Gallery has shut again'],
+  r3: ['The copper lamps are lit: a gate in the Salt Works is open', 'The gate in the Salt Works has shut again'], f1: ['Hot air rises in the shaft behind the Boiler Hall', 'The air in the shaft is cooling down'], f2: ['Hot air rises from the Salt Cellar, up past the gallery', 'The air above the Salt Cellar is cooling down'],
+  f3: ['Hot air rises in the Salt Works', 'The air in the Salt Works is cooling down'], f4: ['Hot air rises on the West Roofs', 'The air on the West Roofs is cooling down'],
+};
 export function stage(l) {
   if (l.goal === 'taken') return 'out'; if (l.goal === 'open') return 'take'; if (l.goal === 'free') return 'core'; if (l.boss) return ['plates', 'carries', 'floor'][l.boss - 1];
-  if (l.melted.includes('s3')) return 'plates'; if (l.melted.includes('s2')) return l.salt || l.doors.includes('bolt-yard') ? points(l, 'm5') === 'north' ? 'door' : 'salt' : 'cut'; if (l.port) return 'cellar'; if (l.melted.includes('s1')) return 'port'; if (l.roof) return 'bridge'; return l.call || points(l, 'm1') === 'north' ? 'rise' : 'mirror';   // north: onto the plate that opens the first gate
+  if (l.melted.includes('s3')) return 'plates'; if (l.melted.includes('s2')) return l.salt || l.doors.includes('bolt-yard') ? points(l, 'm5') === 'north' ? 'door' : 'salt' : 'cut'; if (l.port) return 'cellar'; if (l.melted.includes('s1')) return 'port'; if (l.roof) return 'bridge'; return l.call || points(l, 'm1') !== 'east' ? 'rise' : 'mirror';   // turned at all: over the plate that opens the first gate, on to the grate
 }
 /* where the arrow leads for a while after a hint: the next thing to put a hand on. In the last fight nowhere, there one has to look oneself */
 const [FIRST, SECOND, THIRD, FOURTH, FIFTH, SIXTH, LAST] = [['Mirror 1', -36.6, 22.6, 0], ['Mirror 2', -26.4, 22.7, 0], ['Mirror 3', -28, 23, TOP], ['Mirror 4', 32, 22.9, 0], ['Mirror 5', 1.2, 23.4, 0], ['Mirror 6', -.8, 42.6, 0], ['Mirror 7', 1.4, 62.6, 0]].map(([name, ...at], i) => { const { x, v, y } = MIRRORS[`m${i + 1}`]; return { name, at, on: [x, v, y] }; }), way = (l, id) => points(l, id);
