@@ -80,3 +80,7 @@ test('what the light opens out of sight is told to both in words, once, and not 
   a.m.deed('step', '7'); run(3); for (const q of [A, B]) { assert.ok(!q.slice(2).some(t => /melted/.test(t)), 'told what was done before'); q.length = 2; }
   a.m.deed('mirror', 'm6 north'); run(6); for (const q of [A, B]) { const t = q.slice(2).join('; '); assert.match(t, /Keep the light on it.*the great door is open/); }
 });
+test('up in the nest while the air under it is hot: the wheel there lets both come down again', () => {
+  const { a, b, run } = pair({ place: 'ridge', Level: Ridge }); a.m.deed('foes', 'off'); a.m.deed('step', '2'); a.m.deed('mirror', 'm1 east'); a.m.deed('mirror', 'm2 up'); run(4); assert.ok(a.m.net.works('f4')); for (const q of [a, b]) put(q, -27, 7.4, 10.7); run(.3);
+  const wheel = b.m.uses().find(u => Math.hypot(u.x + 27.8, u.z + 7) < .1 && u.when() && u.say()); assert.ok(wheel, 'no wheel'); wheel.use(); run(7); assert.ok(!a.m.net.works('f4')); for (const q of [a, b]) put(q, -26.4, 11, 10.7); run(4); for (const q of [a, b]) assert.ok(q.e.player.p.y < 7, `${q.e.player.p.y}`);
+});

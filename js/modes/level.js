@@ -156,9 +156,9 @@ export class Level extends War {
     const { eng: { player: P }, log } = this; if (!flying(P) && this.book.ends(log) && this.beyond(P.p) && !this.left && !this.waits(h)) { this.left = true; this.change({ do: 'done' }); return; } if ((this.look -= h) > 0) return; this.look = SEE; this.lead(); if (flying(P)) return;
     const what = this.reaches[this.at(P.p)]; if (what && !log[what]) this.change({ do: 'reach', what });
   }
-  /* whoever has asked for a hint is shown the way there for a while: hints.where(id, log) gives { at: [x, v, y] to stand, name, on: the thing itself, pointed at once one is there } or null */
+  /* whoever has asked for a hint is shown the way there for a while: hints.where(id, log, level) gives { at: [x, v, y] to stand, name, on: the thing itself, pointed at once one is there } or null */
   seek(id) { this.sought = { id, till: this.t + SOUGHT }; this.look = 0; }
-  lead() { const s = this.sought, w = s && this.t < s.till && this.hints.where?.(s.id, this.log); if (w) { this.wayTo(w.name, { x: w.at[0], y: w.at[2], z: -w.at[1] }); this.way.led = true; if (this.way.far > 1.6) return; if (w.on) { const p = this.eng.player.p, [x, v, y] = w.on; this.way = { name: w.name, to: { x, y, z: -v }, x, z: -v, far: Math.hypot(x - p.x, v + p.z), rise: 0, led: true }; return; } } this.sought = null; if (this.mate && this.rules?.arrow) Duo.prototype.lead.call(this); else this.way = null; }
+  lead() { const s = this.sought, w = s && this.t < s.till && (this.hints.stage(this.log) === s.id) && this.hints.where?.(s.id, this.log, this); if (w) { this.wayTo(w.name, { x: w.at[0], y: w.at[2], z: -w.at[1] }); this.way.led = true; if (this.way.far > 1.6) return; if (w.on) { const p = this.eng.player.p, [x, v, y] = w.on; this.way = { name: w.name, to: { x, y, z: -v }, x, z: -v, far: Math.hypot(x - p.x, v + p.z), rise: 0, led: true }; return; } } this.sought = null; if (this.mate && this.rules?.arrow) Duo.prototype.lead.call(this); else this.way = null; }
   lob(d) { Duo.prototype.lob.call(this, d); }
   save() { this.saved = { ...this.heal.save(), pack: this.pack.save() }; }
   /* on the feet again where the last step begins, with everything one has and never with less than a start */

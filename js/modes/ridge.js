@@ -61,7 +61,7 @@ export class Ridge extends Level {
   }
   /* both are told in words what works now and what has stopped, each page out of its own works; not what stood so when the page was loaded or the record changed under it */
   announce() {
-    const { net, log } = this, key = `${log.jumps} ${log.falls ?? 0}`, now = Object.keys(DONE).filter(id => net.works(id) || net.melted(id)), warm = SOLDER.find(id => net.state.on[id] > .1 && !net.melted(id)), was = this.working; this.working = { key, now, warm }; if (!was || was.key !== key || this.t < 1 || log.boss) return;
+    const { net, log } = this, key = `${log.jumps} ${log.falls ?? 0}`, now = Object.keys(DONE).filter(id => net.works(id) || net.melted(id)), warm = SOLDER.find(id => net.state.on[id] > .1 && !net.melted(id)), was = this.working; this.working = { key, now, warm }; if (this.mate && !this.mate.here) this.mute = this.t + 3; if (!was || was.key !== key || this.t < Math.max(3, this.mute || 0) || log.boss) return;
     const id = now.find(q => !was.now.includes(q)) ?? was.now.find(q => !now.includes(q)); if (id && DONE[id][+!now.includes(id)]) this.eng.emit('works', { id, text: DONE[id][+!now.includes(id)] }); else if (warm && was.warm !== warm) this.eng.emit('works', { id: warm, text: WARM });
   }
   /* something has happened in the works, on the page of the host */

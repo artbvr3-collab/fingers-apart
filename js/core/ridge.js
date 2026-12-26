@@ -149,7 +149,7 @@ export const RIDGE_WORKS = {
     mirror('m1', -35.2, 24.2, 0, ['east', 'north', 'south']), mirror('m2', -26.4, 24.2, 0, ['east', 'up']), mirror('m3', -26.4, 24.2, TOP, ['south', 'east', 'north']), mirror('m4', 33, 24.2, 0, ['east', 'south', 'north']),
     mirror('m5', 0, 24.2, 0, ['east', 'north']), mirror('m6', 0, 41.8, 0, ['east', 'north', 'west']), mirror('m7', 0, 63.8, 0, ['north', 'east', 'south', 'west', 'up']),
   ],
-  cranks: [{ mirror: 'm7', x: -13, v: 63.8, y: UP }, { mirror: 'm5', x: 0, v: 25.6, y: TOP }],   // a second place to turn one from; that of m5 is on the bridge over it, or somebody whose friend is lost beyond the ravine could never get the light back
+  cranks: [{ mirror: 'm7', x: -13, v: 63.8, y: UP }, { mirror: 'm5', x: 0, v: 25.6, y: TOP }, { mirror: 'm3', x: -27.8, v: 7, y: NEST }],   // a second place to turn one from; that of m5 is on the bridge over it, or somebody whose friend is lost beyond the ravine could never get the light back; that of m3 is in the nest, or both could ride up there and never come down: hot air lets nobody sink
   receivers: [
     plate('r1', 'steam', -35.2, 33, 0, { gate: 'steam-1' }), plate('r2', 'steam', 46.2, 24.2, 0, { gate: 'steam-2' }), plate('r3', 'steam', -15.4, 41.8, 0, { gate: 'steam-3' }),
     plate('f1', 'flue', -35.2, 8.8, 0), plate('f2', 'flue', 33, 31.9, 0), plate('f3', 'flue', 9.9, 41.8, 0), plate('f4', 'flue', -26.4, 13.2, TOP),
