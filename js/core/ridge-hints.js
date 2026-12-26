@@ -20,6 +20,6 @@ export const STAGES = {
 };
 export function stage(l) {
   if (l.goal === 'taken') return 'out'; if (l.goal === 'open') return 'take'; if (l.goal === 'free') return 'core'; if (l.boss) return ['plates', 'carries', 'floor'][l.boss - 1];
-  if (l.melted.includes('s3')) return 'plates'; if (points(l, 'm5') === 'north') return 'door'; if (l.melted.includes('s2')) return l.doors.includes('bolt-yard') ? 'salt' : 'cut'; if (l.port) return 'cellar'; if (l.melted.includes('s1')) return 'port'; if (l.roof) return 'bridge'; return l.call || points(l, 'm1') !== 'east' ? 'rise' : 'mirror';
+  if (l.melted.includes('s3')) return 'plates'; if (points(l, 'm5') === 'north') return 'door'; if (l.melted.includes('s2')) return l.doors.includes('bolt-yard') ? 'salt' : 'cut'; if (l.port) return 'cellar'; if (l.melted.includes('s1')) return 'port'; if (l.roof) return 'bridge'; return l.call || points(l, 'm1') === 'north' ? 'rise' : 'mirror';   // north: onto the plate that opens the first gate
 }
 export const HINTS = { stages: STAGES, stage };

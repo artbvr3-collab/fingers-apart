@@ -4,7 +4,7 @@
      call: somebody has told him where they are, and he comes, until he has met one
      unseen: [[x, v, y], …] places he comes in at instead, the first one nobody looks at */
 import { Hand, Puppet } from './level-foes.js';
-import { STITCHER, ANVIL, TORO, FERRO } from './combat.js';
+import { STITCHER, ANVIL, TORO } from './combat.js';
 import { UP } from './site.js';
 import { TOP } from './ridge.js';
 import { clear } from './world.js';
@@ -45,13 +45,13 @@ export const FOLK = [
   { id: 5, crew: 'b', kind: 'runner', weapon: STITCHER, zone: 'ridge-bridge', at: [24.4, 27, TOP], watch: [-20, 25], free: true, hunt: true, call: true },
   { id: 6, crew: 'b', kind: 'pusher', weapon: ANVIL, zone: 'ridge-roofs', at: [-43.4, 8.2, TOP], watch: [-30, 20], free: true, hunt: true, call: true, when: l => l.melted.includes('s1'), unseen: [[-43.4, 8.2, TOP], [-44, 31, TOP], [-23.6, 5.2, TOP]] },
   { id: 7, crew: 'c', kind: 'runner', weapon: STITCHER, zone: 'ridge-gallery', at: [37.4, 20.4, 0], watch: [22, 24], make: Operator },
-  { id: 8, crew: 'c', kind: 'camper', weapon: FERRO, zone: 'ridge-gallery', at: [41.4, 24, UP], watch: [22, 24], free: true, sniper: true, posts: [24, 19] },
+  { id: 8, crew: 'c', kind: 'camper', weapon: ANVIL, zone: 'ridge-gallery', at: [41.4, 24, UP], watch: [22, 24], free: true },
   { id: 9, crew: 'c', kind: 'pusher', weapon: TORO, zone: 'ridge-gallery', at: [38.4, 32.2, TOP], watch: [20, 28], hunt: true, make: Bearer, puppet: Bearing },
   { id: 10, crew: 'd', kind: 'camper', weapon: ANVIL, zone: 'ridge-cut', at: [-5.1, 30, 0], watch: [6, 18] },
   { id: 11, crew: 'd', kind: 'runner', weapon: STITCHER, zone: 'ridge-cut', at: [5.4, 30.6, 0], watch: [16, 20] },
   { id: 12, crew: 'e', kind: 'pusher', weapon: TORO, zone: 'ridge-salt', at: [-8.2, 44.6, 0], watch: [8, 36], make: Bearer, puppet: Bearing },
   { id: 13, crew: 'e', kind: 'runner', weapon: STITCHER, zone: 'ridge-salt', at: [9.4, 47, 0], watch: [8, 36] },
-  { id: 14, crew: 'e', kind: 'pusher', weapon: ANVIL, zone: 'ridge-salt', at: [17, 44, 0], watch: [10, 36] },
+  { id: 14, crew: 'e', kind: 'camper', weapon: STITCHER, zone: 'ridge-salt', at: [17, 44, 0], watch: [10, 36] },
   { id: 15, crew: 'f', kind: 'runner', weapon: STITCHER, zone: 'ridge-fins', at: [-20.4, 54.4, 0], watch: [-17, 48], hunt: true, call: true, when: l => l.call === 2, free: true },
   { id: 16, crew: 'f', kind: 'pusher', weapon: TORO, zone: 'ridge-fins', at: [-22.4, 57.4, 0], watch: [-17, 48], hunt: true, call: true, when: l => l.call === 2, free: true },
 ];
