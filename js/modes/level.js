@@ -77,7 +77,7 @@ export class Level extends War {
   /* Something is to change. The host does it and tells the other one; the guest asks, and it is done when the answer is there. false: it cannot be */
   change(op) { if (!this.host) { this.say({ k: 'level', op }); return true; } const l = this.book.apply(this.log, op); if (!l) return false; this.adopt(l); this.tell(); return true; }
   tell() { this.told = 0; if (this.mate) this.say({ k: 'level', log: this.log }); }
-  adopt(l) { const was = this.log; this.log = l; this.follow(false, was); this.news(was, l); }
+  adopt(l) { const was = this.log; this.log = l; this.kept = KEEP; this.follow(false, was); this.news(was, l); }   // kept at the next step: if the host loads the page again, both go by what they have kept
   /* the line is there again, or somebody has come back: both say what they know, the newer counts */
   joined() { this.say({ k: 'level', ask: true, log: this.log }); }
   heard(q) {
@@ -114,7 +114,7 @@ export class Level extends War {
   toldHint([i, n]) { if (i === -1) { this.eng.emit('hint', { friend: true }); return; } const text = hint(this.hints.stages, Object.keys(this.hints.stages)[i], n); if (text) this.eng.emit('hint', { text, n }); }
 
   /* the own things and the place, for when the page is loaded again; those of another level are none */
-  store() { const P = this.eng.player; if (!this.keep || P.down > 0 || flying(P)) return; const { level, seed, log, heal, pack } = this; this.keep.set({ place: this.plan.id, seed, log, p: { ...P.p }, yaw: P.yaw, hp: P.hp, shield: P.shield, ammo: [...P.ammo], heal: heal.save(), pack: pack.save(), holds: level.chests.map(c => c.holds) }); }
+  store() { const P = this.eng.player; if (!this.keep) return; const { level, seed, log, heal, pack } = this; if (P.down > 0 || flying(P)) { const q = this.keep.get(); if (q && q.place === this.plan.id && q.seed === seed) this.keep.set({ ...q, log }); return; } this.keep.set({ place: this.plan.id, seed, log, p: { ...P.p }, yaw: P.yaw, hp: P.hp, shield: P.shield, ammo: [...P.ammo], heal: heal.save(), pack: pack.save(), holds: level.chests.map(c => c.holds) }); }
   recall() {
     const q = this.keep?.get(); if (q?.seed !== this.seed || q.place !== this.plan.id) return; const log = this.book.cleanLog(q.log), P = this.eng.player; if (!log) return; try {
       this.log = log; this.jumps = log.jumps; this.heal.restore(q.heal); this.pack.restore(q.pack); if (q.hp > 0) P.hp = q.hp; P.shield = Math.min(P.plate, q.shield); P.ammo = q.ammo; q.holds.forEach((h, i) => { this.level.chests[i].holds = h; }); P.p = { ...q.p }; this.eng.face(q.yaw); this.eng.snap(); this.t = Math.max(this.t, -.4);
