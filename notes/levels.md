@@ -97,8 +97,12 @@ Eight stages, each with a check. A failed check goes back to the stage where the
 7. **Balance and the blind test.** Bots play it many times; what is changed is where enemies stand, how well they aim, how hard they hit, and the supply; never how many there are, never their health. Then an agent without hints tries to understand the puzzle. If it cannot, the map is changed, no text is added.
 8. **Looks, sound, release.** Everything that can be switched has one colour of its own. Check: enemies can be read (`light.test.mjs`), 100 fps, a short second blind test. What the players say afterwards becomes a rule in this file.
 
-Checks that exist: ways, stuck enemies, light, frame times, a quarter of ammunition to spare, the walk through all states, two walkers who use levers and the hook. Missing, and part of the brief for the second level
-(`plan-T-564.md`): fights measured one by one, holes in the picture, the blind tester.
+Checks that exist: ways, stuck enemies, light, frame times, a quarter of ammunition to spare, the walk through all states, two walkers who use levers and the hook; and since the second level four more, all for any level:
+- fights one by one: `node tests/bench.mjs LEVEL [FIGHT] seeds=20 aim=.5` (two pretend players; at least 30 seeds before a verdict, 12 can be off by a third);
+- holes in the picture: `node tools/holes.mjs LEVEL --state all`; what is harmless is written down with its reason in `tools/levels/LEVEL.mjs`;
+- contact sheets of everything one can see: `node tools/walkby.mjs LEVEL DIR --only way|walls|edges|states|boss`, or one picture with `--at=x,v,y,yaw,pitch`;
+- the blind tester: an agent that sees only pictures and words, `node tools/blind.mjs start LEVEL --calm [--from STEP] --session=NAME`. One from the start and one for every part.
+What the blind testers taught: there is no compass on the screen, so no text may say north or west; the same name over two doors sends people through the wrong one; a way down needs a sign and a lamp of its own; a long hint goes in several lines below the reticle.
 A bot shows that a map can be finished, not that it is fun.
 
 ## Our defaults, not confirmed by the owner yet

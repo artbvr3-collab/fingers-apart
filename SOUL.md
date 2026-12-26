@@ -11,7 +11,8 @@ knowing what is in them. The training modes stay.
 
 Where it stands (2026-12-26): the shooter, four maps with enemies for one player, a grey test map with a backpack and crates, two players on one map, and the
 first level of the new kind, with a look and a story of its own: the **Freight Yard**, for two with common enemies, a puzzle and a boss. `notes/yard.md`, brief `notes/plan-T-558.md`.
-Both played it on 2026-12-26: the boss is what they want, people were too easy, the map too square. Next is a second level, played blind: `notes/plan-T-564.md` (T-564).
+Both played it on 2026-12-26: the boss is what they want, people were too easy, the map too square. The second level for two, **Hallam Ridge**, is built and waits to be played blind (brief `notes/plan-T-564.md`, T-564); what is in it stands only in `notes/sealed/`.
+What every level for two shares is `js/modes/level.js` and `js/core/level-log.js`; a level adds its map, record, machines, hints and papers.
 The way there: `notes/plan-T-552.md`; world, machines and how a level is built: `notes/levels.md`.
 
 ## How it works
