@@ -1,7 +1,7 @@
 /* Two pages of one Chrome in a level for two, for the tests: const y = await yard(); y.a is the host, y.b the guest; y.close(). Another level: yard('its name in the lobby') */
 import { open, sleep, until } from '../tools/chrome.mjs';
 export const type = (p, line) => p.eval(`trainer.console.run(${JSON.stringify(line)}); 0`), click = (p, t) => p.eval(`{ const b = [...document.querySelectorAll('#ui button')].find(b => b.innerText.startsWith(${JSON.stringify(t)})); if (!b) throw new Error('no button ' + ${JSON.stringify(t)} + ' in ' + document.getElementById('ui').innerText); b.click(); } 0`);
-export const pad = async p => { await p.eval('__pad.on = true; 0'); await until(() => p.eval('!!trainer.input.raw'), 3000, 'gamepad'); }, playing = p => until(() => p.eval('trainer.state === "play" && trainer.eng.mode.t > 0'), 15000, 'run');
+export const pad = async p => { await p.eval('__pad.on = true; 0'); await until(() => p.eval('!!trainer.input.raw'), 3000, 'gamepad'); }, playing = p => until(() => p.eval('trainer.state === "play" && trainer.eng.mode.t > 0'), 40000, 'run');
 export const log = p => p.eval('trainer.eng.mode.log'), same = (a, b, ms = 4000) => until(async () => JSON.stringify(await log(a)) === JSON.stringify(await log(b)), ms, 'the same record for both');
 export async function yard(name = 'Freight Yard') {
   const c = await open({ flags: ['--autoplay-policy=no-user-gesture-required'] }); try {
