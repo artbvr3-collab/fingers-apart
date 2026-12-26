@@ -4,6 +4,7 @@
    `glass` is a soup of its own: one looks through it, but where a body bumps into a pane it has to be there. Letters (`ink`) lie on plates that are drawn, they are left out. */
 import { cast, setLevel, Index } from '../js/core/world.js';
 import { Floors } from '../js/core/nav.js';
+const MATERIALS = 32;   // how many there are: glsl.js paints 0 to 29, rock and grass (30, 31) lie on photographs, js/stuffs.js
 
 /* ---- a tree over triangles; both sides of a triangle count, as in the renderer ---- */
 const BINS = 12, LEAF = 4;
@@ -127,7 +128,7 @@ export async function compare({ level, plan, scene, plain = null, eyes = Infinit
   const owned = (p, o) => { const x = Math.min(p[o], p[o + 3], p[o + 6]), X = Math.max(p[o], p[o + 3], p[o + 6]), y = Math.min(p[o + 1], p[o + 4], p[o + 7]), Y = Math.max(p[o + 1], p[o + 4], p[o + 7]), z = Math.min(p[o + 2], p[o + 5], p[o + 8]), Z = Math.max(p[o + 2], p[o + 5], p[o + 8]); if (Y < base + .06) return true; for (const l of [level.index.at((x + X) / 2, (z + Z) / 2), level.shut]) for (const b of l) if (x > b.x0 - .06 && X < b.x1 + .06 && y > b.y0 - .06 && Y < b.y1 + .06 && z > b.z0 - .06 && Z < b.z1 + .06) return true; return false; };
   for (const s of [still, ...(whole ? [whole.j] : [])]) for (let i = 0; i < s.m.length; i++) {
     if (i % 4000 === 0) await rest(); const o = i * 9, y0 = Math.min(s.p[o + 1], s.p[o + 4], s.p[o + 7]), y1 = Math.max(s.p[o + 1], s.p[o + 4], s.p[o + 7]); if (y1 < base - .01) continue;
-    const odd = !(s.m[i] >= 0 && s.m[i] < 30) || !Number.isInteger(s.m[i]) || !Number.isFinite(s.c[i * 3] + s.c[i * 3 + 1] + s.c[i * 3 + 2]), bare = odd || plain && s.name !== 'moving' && (same(s, i, plain.wall) || same(s, i, plain.floor)); if (!bare && (y0 > 60 || owned(s.p, o))) continue;
+    const odd = !(s.m[i] >= 0 && s.m[i] < MATERIALS) || !Number.isInteger(s.m[i]) || !Number.isFinite(s.c[i * 3] + s.c[i * 3 + 1] + s.c[i * 3 + 2]), bare = odd || plain && s.name !== 'moving' && (same(s, i, plain.wall) || same(s, i, plain.floor)); if (!bare && (y0 > 60 || owned(s.p, o))) continue;
     for (const [x, y, z] of points(s.p, o)) {
       if (bare && !(inside(x, y, z, -.001))) { const u = [3, 4, 5].map(k => s.p[o + k] - s.p[o + k - 3]), w = [6, 7, 8].map(k => s.p[o + k] - s.p[o + k - 6]), n = [u[1] * w[2] - u[2] * w[1], u[2] * w[0] - u[0] * w[2], u[0] * w[1] - u[1] * w[0]].map(Math.abs); note('bare', odd ? `material ${s.m[i]}` : 'fallback look', n.indexOf(Math.max(...n)), x, y, z, null); }
       if (out(x, z)) continue; const d = dist(x, y, z); if (d < .06) continue; const walk = under(x, y, z, L.body, .32, 1.75); if (!walk && (d < L.shoot || !under(x, y, z, 1.2, .32, L.reach))) continue; note(walk ? 'walk through' : 'shoot through', s === still ? 'picture' : 'moving', 3, x, y, z, null);
