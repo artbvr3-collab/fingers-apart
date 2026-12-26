@@ -65,3 +65,10 @@ test('the last fight is the same on both pages over a poor line', () => {
 test('somebody alone gets through all of it', () => {
   const q = alone({ seed: 4 }); step(q, 9); q.m.change({ do: 'call', v: 2 }); for (const id of [15, 16]) q.m.change({ do: 'gone', id }); only(q, KEEPER); const input = bot(q, 4); let t = 0; for (; t < 900 && q.m.log.goal === 'held'; t += DT) q.run(1e-9, input()); assert.notEqual(q.m.log.goal, 'held', `not in ${t.toFixed(0)} s, ${q.m.log.falls} falls`);
 });
+test('the page of the host loaded again in the last fight: it goes on as it stood; after a knockdown of both it is whole', () => {
+  let kept = null; const keep = { get: () => kept && JSON.parse(kept), set: q => { kept = JSON.stringify(q); } }, L = { place: 'ridge', Level: Ridge, keep };
+  for (const [n, set] of [[1, { armour: 2, rage: 2 }], [2, { opened: 2, hp: 310, armour: 0 }], [3, { hp: 200, armour: 0 }]]) {
+    kept = null; const q = one(L); q.m.deed('foes', 'damage 0'); q.m.deed('step', '9'); q.run(.6); put(q, 5, 57); q.run(1.5); if (n > 1) { q.e.foes = q.e.foes.filter(f => !f.boss); q.m.change({ do: 'boss', v: n }); q.run(.5); } Object.assign(q.m.beast, set); q.run(1.7);
+    const p = one(L); p.run(1); const b = p.m.beast; assert.ok(b, `${n}: nobody there`); for (const [k, v] of Object.entries(set)) assert.equal(b[k], v, `${n}: ${k}`); assert.equal(p.m.stood, null);
+  }
+});

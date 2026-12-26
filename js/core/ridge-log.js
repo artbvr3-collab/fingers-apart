@@ -17,7 +17,7 @@ export const STEPS = [
   { name: 'Port', at: [21, 28.6, 0], has: l => l.port },
   { name: 'Cellar', at: [32, 14.8, 0], has: l => l.melted.includes('s2') },
   { name: 'Cut', at: [7.7, 16.5, 0], has: l => l.doors.includes('bolt-yard') },
-  { name: 'Salt Works', at: [9.6, 35.4, 0], has: l => points(l, 'm5') === 'north' },
+  { name: 'Salt Works', at: [9.6, 35.4, 0], has: l => l.salt && points(l, 'm5') === 'north' },
   { name: 'Great door', at: [1.4, 48.4, 0], has: l => l.melted.includes('s3') },
   { name: 'Keeper', at: [2, 49.2, 0], has: l => l.boss > 0 },
   { name: 'Beaten', at: [2, 57, 0], has: l => l.goal !== 'held' },
@@ -30,7 +30,7 @@ export const lasting = l => ({ m: { ...l.m }, melted: [...l.melted], port: l.por
 
 const next = (from, to) => l => l.goal === from ? { goal: to } : null, add = (l, k, v) => l[k].includes(v) ? null : { [k]: [...l[k], v] };
 export const { freshLog, apply, at, cleanLog, cleanOp, ends } = makeLog({
-  steps: STEPS, ends: l => l.goal === 'taken', bolts: BOLTS, papers: PAPERS, flags: ['roof'],
+  steps: STEPS, ends: l => l.goal === 'taken', bolts: BOLTS, papers: PAPERS, flags: ['roof', 'salt'],
   fresh: () => ({ m: Object.fromEntries(W.mirrors.map(q => [q.id, q.start])), melted: [], port: false, cut: [], goal: 'held' }),
   does: {
     mirror: (l, { id, to }) => turns(l, id, to) ? { m: { ...l.m, [id]: to } } : null,
@@ -45,7 +45,7 @@ export const { freshLog, apply, at, cleanLog, cleanOp, ends } = makeLog({
   at: (l, from) => {
     const turn = o => Object.entries(o).forEach(([id, name]) => { l.m[id] = way(id, name); });
     if (from(1)) turn({ m1: 'north' }); if (from(2)) { turn({ m1: 'south' }); l.roof = true; } if (from(3)) { turn({ m1: 'east', m2: 'up', m3: 'east' }); l.melted = ['s1']; l.doors = ['bolt-roof']; } if (from(4)) { turn({ m2: 'east' }); l.port = true; }
-    if (from(5)) { turn({ m4: 'south' }); l.melted = ['s1', 's2']; } if (from(6)) l.doors = ['bolt-roof', 'bolt-yard']; if (from(7)) turn({ m5: 'north' }); if (from(8)) { turn({ m6: 'north' }); l.melted = ['s1', 's2', 's3']; } if (from(9)) l.boss = 1; if (from(10)) Object.assign(l, { boss: 3, goal: 'free' }); if (from(11)) { turn({ m7: 'up' }); l.goal = 'taken'; }
+    if (from(5)) { turn({ m4: 'south' }); l.melted = ['s1', 's2']; } if (from(6)) l.doors = ['bolt-roof', 'bolt-yard']; if (from(7)) { turn({ m5: 'north' }); l.salt = true; } if (from(8)) { turn({ m6: 'north' }); l.melted = ['s1', 's2', 's3']; } if (from(9)) l.boss = 1; if (from(10)) Object.assign(l, { boss: 3, goal: 'free' }); if (from(11)) { turn({ m7: 'up' }); l.goal = 'taken'; }
   },
   clean: q => {
     const { m, melted, cut, goal } = q; if (!m || typeof m !== 'object' || !W.mirrors.every(p => whole(m[p.id], 0, p.names.length - 1)) || !of(melted, SOLDERS) || !of(cut, W.keeper.vats.map((_, i) => i)) || !GOAL.includes(goal) || q.boss > 3) return null;

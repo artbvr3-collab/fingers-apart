@@ -21,13 +21,13 @@ export const STAGES = {
 };
 export function stage(l) {
   if (l.goal === 'taken') return 'out'; if (l.goal === 'open') return 'take'; if (l.goal === 'free') return 'core'; if (l.boss) return ['plates', 'carries', 'floor'][l.boss - 1];
-  if (l.melted.includes('s3')) return 'plates'; if (points(l, 'm5') === 'north') return 'door'; if (l.melted.includes('s2')) return l.doors.includes('bolt-yard') ? 'salt' : 'cut'; if (l.port) return 'cellar'; if (l.melted.includes('s1')) return 'port'; if (l.roof) return 'bridge'; return l.call || points(l, 'm1') === 'north' ? 'rise' : 'mirror';   // north: onto the plate that opens the first gate
+  if (l.melted.includes('s3')) return 'plates'; if (l.melted.includes('s2')) return l.salt || l.doors.includes('bolt-yard') ? points(l, 'm5') === 'north' ? 'door' : 'salt' : 'cut'; if (l.port) return 'cellar'; if (l.melted.includes('s1')) return 'port'; if (l.roof) return 'bridge'; return l.call || points(l, 'm1') === 'north' ? 'rise' : 'mirror';   // north: onto the plate that opens the first gate
 }
 /* where the arrow leads for a while after a hint: the next thing to put a hand on. In the last fight nowhere, there one has to look oneself */
 const [FIRST, SECOND, THIRD, FOURTH, FIFTH, SIXTH, LAST] = [['Mirror 1', -36.6, 22.6, 0], ['Mirror 2', -26.4, 22.7, 0], ['Mirror 3', -28, 23, TOP], ['Mirror 4', 32, 22.9, 0], ['Mirror 5', 1.2, 23.4, 0], ['Mirror 6', -.8, 42.6, 0], ['Mirror 7', 1.4, 62.6, 0]].map(([name, ...at]) => ({ name, at })), way = (l, id) => points(l, id);
 const WHERE = {
   mirror: () => FIRST, rise: l => way(l, 'm1') === 'south' ? { name: 'Shaft', at: [-37, 5.5, 0] } : FIRST, bridge: l => way(l, 'm1') !== 'east' ? FIRST : way(l, 'm2') !== 'up' ? SECOND : THIRD, port: l => way(l, 'm1') !== 'east' ? FIRST : way(l, 'm2') !== 'east' ? SECOND : { name: 'Lever', at: [21, 28.6, 0] },
-  cellar: () => FOURTH, cut: () => ({ name: 'Orange door', at: [7.7, 16.5, 0] }), salt: () => FIFTH, door: () => SIXTH, core: () => LAST, take: () => ({ name: 'What you came for', at: [0, 62, 0] }), out: () => ({ name: 'Way out', at: [0, 79, 0] }),
+  cellar: l => way(l, 'm5') !== 'east' ? { name: 'Wheel, turn it back', at: [0, 25, TOP] } : way(l, 'm2') !== 'east' ? SECOND : FOURTH, cut: () => ({ name: 'Orange door', at: [7.7, 16.5, 0] }), salt: () => FIFTH, door: () => SIXTH, core: () => LAST, take: () => ({ name: 'What you came for', at: [0, 62, 0] }), out: () => ({ name: 'Way out', at: [0, 79, 0] }),
 };
 export const where = (id, l) => WHERE[id]?.(l) || null;
 export const HINTS = { stages: STAGES, stage, where };

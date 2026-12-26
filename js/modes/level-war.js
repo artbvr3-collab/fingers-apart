@@ -162,13 +162,14 @@ export class War extends Field {
   }
 
   /* ---- down, and up again ---- */
+  get patience() { return 0; }   // seconds a friend whose line is gone is waited for, before somebody who lies there counts as both down: he may only be loading his page again
   get helper() { const { mate } = this; return !!mate?.here && !mate.down && !this.status?.(); }
   floored() { const P = this.eng.player; this.shut?.(); this.lies = .001; this.gave = 0; this.asked = 0; P.down = DOWN.bleed + DOWN.least; }
   /* the friend has helped */
   risen() { const P = this.eng.player; this.lies = 0; this.fallen = false; P.down = 0; P.hp = DOWN.hp; P.shield = 0; P.hurt = 0; this.life++; this.eng.emit('risen', {}); }
   lying(h) {
     const { eng, mate } = this, P = eng.player; if (this.lies) { this.lies += h; const held = eng.input?.held?.reload; this.gave = held && this.lies > DOWN.least ? this.gave + h : 0; if (this.lies > DOWN.least && this.helper && (this.gave > DOWN.give || P.down < .1)) { this.lies = 0; P.down = 0; this.again(); } else P.down = Math.max(P.down, .05); }
-    if (!this.host) return; const all = P.down > 0 && this.lies > DOWN.least && (!mate?.here || mate.down || !!this.status?.()); if (all && !this.wiped) { this.wiped = true; this.change({ do: 'fall', ids: again(this.log, [...this.folk, ...this.machineKinds().filter(q => q.crew)]) }); } else if (P.down <= 0) this.wiped = false;
+    if (!this.host) return; const away = mate && (!mate.here || !!this.status?.()); this.lonely = away ? (this.lonely || 0) + h : 0; const all = P.down > 0 && this.lies > DOWN.least && (away ? this.lonely > this.patience : !mate || mate.down); if (all && !this.wiped) { this.wiped = true; this.change({ do: 'fall', ids: again(this.log, [...this.folk, ...this.machineKinds().filter(q => q.crew)]) }); } else if (P.down <= 0) this.wiped = false;
   }
   /* both were down (level-log.js: falls): up again at the last step, and whoever is left of the crews is back in his place */
   regroup() { this.lies = 0; this.wiped = false; this.eng.player.down = 0; this.again(); if (this.host) { this.shots = []; this.people(); } }

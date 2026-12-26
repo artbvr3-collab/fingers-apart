@@ -86,9 +86,9 @@ export class Level extends War {
     if (this.host && q.hint === true) this.heardAsk(1); if (!this.host && q.fx === 'hint' && Array.isArray(q.q) && q.q.length === 2 && q.q.every(Number.isInteger)) this.toldHint(q.q);
     this.heardWar(q); if (this.host && q.op) { const op = this.book.cleanOp(q.op); if (op && !this.change(op)) this.tell(); } if (this.host && Number.isInteger(q.step) && this.book.STEPS[q.step]) this.leap(q.step);
   }
-  /* the level as the record says */
+  /* the level as the record says. Whoever is no longer among the beaten, after both were down, is seen by the guest again */
   follow(now = false, was = null) {
-    const { level, log, mine } = this; if (was && was.jumps !== log.jumps) mine.clear(); const gone = new Set([...log.taken, ...mine]); level.loot = level.loot.filter(l => !l.drop || gone.has(l.id) || log.drops.some(d => d.id === l.id));
+    const { level, log, mine } = this; if (was) for (const id of was.gone) if (!log.gone.includes(id)) this.dying.delete(id); if (was && was.jumps !== log.jumps) mine.clear(); const gone = new Set([...log.taken, ...mine]); level.loot = level.loot.filter(l => !l.drop || gone.has(l.id) || log.drops.some(d => d.id === l.id));
     const me = this.host ? 0 : 1; for (const d of log.drops) { if (gone.has(d.id) || d.of !== undefined && d.of !== me) continue; const l = level.loot.find(q => q.id === d.id); if (l) l.n = d.n; else level.loot.push({ ...d, drop: true, taken: false }); }
     for (const l of level.loot) if (l.id !== undefined) l.taken = gone.has(l.id); for (const c of level.chests) c.open = c.open || log.chests.includes(c.id); this.shape(now, was); this.gates(now);
     if (log.jumps !== this.jumps) { this.jumps = log.jumps; this.falls = log.falls; this.lies = 0; this.eng.player.down = 0; this.place(); if (this.ready && this.host) this.people(); } else if (log.falls !== this.falls) { this.falls = log.falls; this.regroup(); } else this.muster(was); if (log.done) this.over = true;

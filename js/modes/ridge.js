@@ -22,6 +22,7 @@ const { MIRRORS, points, lasting, LAST } = book, TURNED = { north: 0, east: Math
 /* nobody has a compass: which way it will point, as whoever stands there sees it */
 const seen = (to, yaw) => { if (to === 'up') return 'straight up'; const a = Math.abs(wrap(TURNED[to] - yaw)); return a < Math.PI / 4 ? 'away from you' : a > Math.PI * .75 ? 'towards you' : wrap(TURNED[to] - yaw) > 0 ? 'to the right' : 'to the left'; };
 const PUSH = 8, HEFT = 60, STEPS = .34, CLIMB = 3.2;   // m/s a blow of HEFT throws somebody back; seconds between two steps on the iron stair, until the door over it opens
+const STANDS = ['phase', 'armour', 'hp', 'opened', 'rage'];   // what of the keeper is kept over a reload of the host's page
 const TIMED = W.receivers.map(r => r.id);
 /* on the same side of a gate or a wall */
 const inHall = p => p.x > HALL.x0 && p.x < HALL.x1 && -p.z > HALL.v0 + .2 && -p.z < HALL.v1;   // the keeper has to do with nobody else
@@ -31,11 +32,13 @@ const across = (g, a, b) => g.axis === 'v' ? (a.z - g.z) * (b.z - g.z) < 0 : (a.
 const TOLD = { 1: ['It hangs from the roof. No shot goes through its plates', 'bad', 3.4], 2: ['It has taken the mirror', 'bad', 3.4], 3: ['Its arms have given way: shoot', 'ok', 3], free: ['It is down. The way for the light is free', 'ok', 3], open: ['It is open', 'ok', 3] };
 
 export class Ridge extends Level {
-  get book() { return book; } get folk() { return FOLK; } get reaches() { return { 'ridge-roofs': 'roof' }; }
+  get book() { return book; } get folk() { return FOLK; } get reaches() { return { 'ridge-roofs': 'roof', 'ridge-salt': 'salt' }; } get patience() { return 10; }
   get hints() { return HINTS; } get papers() { return PAPERS; }
   get intro() { return 'What you came for is sealed in the great hall at the far end. Nothing here opens by hand'; } get outro() { return 'You got it, and you got out.'; }
   get tries() { return { mirror: 'mirror m1 north: turn a mirror (m1 to m7)' }; } get sounds() { return [...super.sounds, 'grab', 'hiss', 'howl', 'gas', 'lever', 'bolt', 'crane-land', 'power-up', 'step-metal']; }
-  begin() { const { nav, level } = this, gates = nav.gates.bind(nav); this.net = new Works(level, W, { ...fresh(W), ...lasting(this.log) }); nav.gates = () => { gates(); for (const u of this.net.closed(nav)) nav.blocked[u] = 1; }; Object.assign(this, { trail: 0, sear: 0, climb: 0, anew: false }); nav.gates(); }
+  begin() { const { nav, level } = this, gates = nav.gates.bind(nav); this.net = new Works(level, W, { ...fresh(W), ...lasting(this.log) }); nav.gates = () => { gates(); for (const u of this.net.closed(nav)) nav.blocked[u] = 1; }; Object.assign(this, { trail: 0, sear: 0, climb: 0, anew: false, stood: this.host && this.keep?.get()?.keeper || null }); nav.gates(); }
+  /* how the last fight stands, for when the host loads his page again in the middle of it */
+  store() { super.store(); const b = this.beast, q = this.host && b && !(b.dead > 0) && this.keep?.get(); if (q) this.keep.set({ ...q, keeper: STANDS.map(k => b[k]) }); }
 
   /* ---- the works ---- */
   /* Something is done with them. Gates take their time to move, though the light goes through at once; the ways follow. now: without the time */
@@ -148,14 +151,15 @@ export class Ridge extends Level {
   keeper() {
     const { log, eng } = this, b = this.beast; if (this.anew) { this.anew = false; if (b) eng.foes = eng.foes.filter(f => f !== b); this.change({ do: 'whole' }); return; } if (log.goal !== 'held') { if (b && !(b.dead > 0)) eng.foes = eng.foes.filter(f => f !== b); return; }
     const inside = this.preys.some(q => q.down <= 0 && this.at(q.p) === 'ridge-hall' && -q.p.z > 52.4); if (!log.tune.foes) { if (inside) this.change({ do: 'free' }); return; } if (!log.boss) { if (inside) this.change({ do: 'boss', v: 1 }); return; }
-    if (!b) { const f = this.built({ make: () => new Keeper(HALL, log.boss), zone: 'ridge-hall' }); eng.foes.push(f); this.clang('servo', f.p, 1.8, 60); }
+    if (!b) { const f = this.built({ make: () => new Keeper(HALL, log.boss), zone: 'ridge-hall' }), q = this.stood; this.stood = null; if (Array.isArray(q) && q[0] === log.boss && q.every(Number.isFinite)) STANDS.forEach((k, i) => { f[k] = q[i]; }); eng.foes.push(f); this.clang('servo', f.p, 1.8, 60); }
   }
   course() {
     const { log } = this; if (log.call < 2 && !this.climb && log.tune.foes && [12, 13, 14].filter(id => log.gone.includes(id)).length > 2 && this.preys.some(q => this.at(q.p) === 'ridge-salt')) { this.climb = CLIMB; this.change({ do: 'call', v: 2 }); }   // the last crew comes up the iron stair outside, heard before it is there
+    if (log.call > 1 && !this.climb && !log.doors.includes('bolt-fins')) this.climb = STEPS;   // the host has loaded his page again while they were on the stair
     this.keeper();
   }
-  regroup() { super.regroup(); if (this.host) this.anew = this.log.goal === 'held' && (this.log.boss > 0 || this.log.cut.length > 0); }
-  unwind() { this.climb = 0; this.anew = false; if (this.beast) this.eng.foes = this.eng.foes.filter(f => !f.boss); }
+  regroup() { super.regroup(); this.stood = null; if (this.host) this.anew = this.log.goal === 'held' && (this.log.boss > 0 || this.log.cut.length > 0); }
+  unwind() { this.stood = null; this.climb = 0; this.anew = false; if (this.beast) this.eng.foes = this.eng.foes.filter(f => !f.boss); }
   get theme() { return this.log.goal === 'held' && this.log.boss ? 'boss' : null; }
   get felled() { return +(this.log.goal !== 'held'); }
 
