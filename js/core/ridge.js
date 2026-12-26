@@ -204,7 +204,7 @@ const STARTS = [[0, -2.2, 0], [0, 2.4, 0], [9.6, 11.6, 0], [-14, 6.4, BASE], [-2
 
 export const RIDGE = {
   id: 'ridge', name: 'Hallam Ridge', text: 'A long level made for two, played through once, one to two hours', goal: '', big: true, pack: true, bare: true, ridgeWorks: RIDGE_WORKS,
-  zones: ZONES, holes: HOLES, signs: [['x', -11, 1, 3.85, 1.75, 2.6, 'ridge-boiler']],   // the stair in the first yard is the way there, the door beside it is not
+  zones: ZONES, holes: HOLES, unsigned: ['west-in'], signs: [['x', -11, 1, 3.85, 1.75, 2.6, 'ridge-boiler']],   // the stair in the first yard is the way there, the door beside it is not
   links: [['ridge-gate', 'ridge-pipes'], ['ridge-pipes', 'ridge-boiler'], ['ridge-boiler', 'ridge-roofs'], ['ridge-receiver', 'ridge-roofs'], ['ridge-roofs', 'ridge-bridge'], ['ridge-gallery', 'ridge-cellar'], ['ridge-cellar', 'ridge-cut']], optional: [], shut: 0, walls: WALLS,
   moving: [{ id: 'leaf', kind: 'leaf-up', at: [LEAF[0] - .25, LEAF[1] + .1, LEAF[0], LEAF[3] - .1, TOP, TOP + 8.8] }, { id: 'flap-2', kind: 'flap', at: [30.95, 32.05, 35.05, 35.05, TOP - .12, TOP] }],
   roofs: [[-22, 7.7, -11, 12.1, 4.4], [-3.3, -4.4, 3.3, 0, UP], [-44, 15.4, -35.2, 17.6, HUT], [19.8, 8.8, 46.2, 35.2, ROOF], [-15.4, 33, 19.8, 50.6, TOP], [-28.6, 45.1, -24.2, 49.5, ROOF], [-15.4, 50.6, 15.4, 77, HALL]], ground: GROUND, dug: DUG, open: OPEN, air: [-46.2, 0, 46.2, 81.4],
