@@ -1,0 +1,62 @@
+/* The machines of Hallam Ridge and the plates some of its people carry (core/ridge-machines.js, core/ridge-foes.js), drawn out of a few baked shapes and capsules.
+   What one of them is about to do is told by its light, as in machine-look.js: pale is harmless, orange gets ready, red hurts; green cells are where it can be hurt */
+import { box, hex } from './shapes.js';
+import { pipe } from './house.js';
+import { INK as K, shade, turn, chance } from './ridge-shapes.js';
+import { dish, used } from './ridge-gear.js';
+import { keeperThings } from './ridge-boss-look.js';
+import { RAY, CUT, MEND } from './core/ridge-machines.js';
+
+const BONE = hex('#cfc9b8'), DARK = hex('#1b1e21'), TRACK = hex('#24282b'), CELLS = [.35, 2.8, .9], HOT = [9, 7.4, 4.8, 1];
+const dome = (o, x, z, l, sides = 14) => turn(o, x, z, l.map(([y, r, c, m = 0]) => [y, r, c, m]), sides);
+/* ahead is +z, the floor is y 0 */
+const cutter = () => {
+  const o = []; for (const s of [-1, 1]) { for (let i = 0; i < 9; i++) { const z = -.62 + i * .13; box(o, s * .41 - .1, .015, z, s * .41 + .1, .07, z + .09, TRACK, 0); box(o, s * .41 - .1, .33, z, s * .41 + .1, .37, z + .09, TRACK, 0); } box(o, s * .41 - .085, .07, -.6, s * .41 + .085, .33, .5, DARK, 0); for (const z of [-.5, -.06, .4]) pipe(o, [s * .32, .19, z], [s * .53, .19, z], .13, K.steel, 0, 12); }
+  used(o, -.31, .2, -.62, .31, .5, .34, K.black, 2); for (let i = 0; i < 4; i++) { const k = i / 4; box(o, -.34 + k * .1, .5 + i * .06, -.5 + i * .07, .34 - k * .1, .56 + i * .06, .3 - i * .05, shade(BONE, .9 + (i % 2) * .1), 0); } box(o, -.345, .44, -.5, .345, .5, .3, K.rust, 0);
+  for (const s of [-1, 1]) { pipe(o, [s * .22, .42, .3], [s * .07, .5, .72], .055, K.steel, 0, 8); box(o, s * .3 - .03, .56, -.52, s * .3 + .03, .9, -.46, K.black, 0); } box(o, -.33, .86, -.53, .33, .92, -.45, K.black, 0); box(o, -.24, .3, -.72, .24, .62, -.62, DARK, 0); box(o, -.1, .7, -.05, .1, .78, .16, K.black, 0); return o;
+};
+/* the saw: teeth that rake, a red hub band. Lies in the x-z plane */
+const saw = () => { const o = []; dome(o, 0, 0, [[-.014, .02, K.steel], [-.014, .37, K.steel], [.014, .37, K.silver], [.014, .12, K.rust], [.05, .1, K.black], [.05, 0, K.black]], 28); for (let i = 0; i < 18; i++) { const a = i / 18 * 6.28319, b = a + .30, p = (t, r, y) => [Math.sin(t) * r, y, Math.cos(t) * r]; for (const y of [-.012, .012]) o.push(...[p(a, .36, y), p(b, .36, y), p(b + .06, .47, y)].flatMap(v => [...v, 0, Math.sign(y), 0, ...hex('#c9d2d6'), 0])); } return o; };
+const mender = () => { const o = []; for (const s of [-1, 1]) { box(o, s * .27 - .08, .02, -.34, s * .27 + .08, .3, .34, TRACK, 0); for (const z of [-.22, .22]) pipe(o, [s * .18, .15, z], [s * .37, .15, z], .11, K.steel, 0, 10); } box(o, -.26, .26, -.3, .26, .36, .3, K.black, 0); dome(o, 0, 0, [[.36, .3, K.white], [.7, .32, K.white], [.7, .325, K.cobalt], [.78, .325, K.cobalt], [.78, .31, K.white], [.92, .2, K.white], [.95, .09, K.black], [1.02, .09, K.black], [1.02, 0, K.black]], 16); for (const s of [-1, 1]) pipe(o, [s * .3, .74, .02], [s * .4, .74, .02], .07, K.black, 0, 9); for (let i = 0; i < 3; i++) box(o, -.13, .44 + i * .07, .3, .13, .47 + i * .07, .335, K.black, 0); return o; };
+/* the head of the mender: two lenses on a short neck */
+const head = () => { const o = []; box(o, -.17, -.09, -.12, .17, .09, .1, K.white, 0); box(o, -.18, -.03, -.13, .18, .03, .08, K.cobalt, 0); for (const s of [-1, 1]) dish(o, s * .09, 0, [[.1, .06, K.black], [.15, .055, K.black], [.15, .04, K.black], [.12, 0, K.black]], 10); pipe(o, [.12, .09, -.05], [.16, .34, -.09], .012, K.black, 0, 5); return o; };
+/* a dish that hangs in the light: gold hoop, dark back with vanes; looks along +z */
+const glint = () => { const o = []; dish(o, 0, 0, [[-.32, 0, DARK], [-.32, .14, DARK], [-.18, .24, K.black], [-.04, .34, K.black], [.04, .56, K.gold], [.12, .6, K.gold], [.12, .55, K.gold], [.05, .42, hex('#c6dbe6')], [-.01, .16, hex('#e4f0f4')], [-.01, 0, K.black]], 26); for (let i = 0; i < 4; i++) { const a = i * 1.5708 + .785, c = Math.cos(a), s = Math.sin(a); for (const [r0, r1, z0, z1] of [[.34, .82, -.2, -.04], [.7, .86, -.28, -.14]]) { const w = .05; box(o, ...[c * r0, s * r0].map(v => v - w), z0, ...[c * r0, s * r0].map(v => v + w), z1, K.steel, 0); pipe(o, [c * r0, s * r0, (z0 + z1) / 2], [c * r1, s * r1, z0], .045, BONE, 0, 6); } } for (let i = 0; i < 3; i++) { const a = i / 3 * 6.28319 + .5; pipe(o, [Math.cos(a) * .5, Math.sin(a) * .5, .08], [Math.cos(a) * .06, Math.sin(a) * .06, .34], .014, K.black, 0, 5); } return o; };
+/* a plate cut out of a mirror: three panes in a frame of iron, a slit to look through, gold corners. The outer side is +z */
+const plate = () => { const o = []; for (const [x0, x1, z0, z1, k] of [[-.52, -.2, -.1, 0, 0], [-.2, .2, 0, 0, 1], [.2, .52, 0, -.1, 2]]) { const n = [-(z1 - z0), 0, x1 - x0], l = Math.hypot(...n); for (const [y0, y1, c] of [[-.8, .32, hex('#aebfc9')], [.46, .8, hex('#9fb3bf')]]) for (let i = 0; i < 4; i++) { const a = y0 + (y1 - y0) * i / 4, b = y0 + (y1 - y0) * (i + 1) / 4, P = [[x0, a, z0], [x1, a, z1], [x1, b, z1], [x0, b, z0]], col = shade(c, .82 + chance(i, k, y0) * .3); for (const [s, d] of [[1, .012], [-1, -.012]]) for (const j of [0, 1, 2, 0, 2, 3]) o.push(P[j][0], P[j][1], P[j][2] + d, ...n.map(v => v / l * s), ...(s > 0 ? col : K.black), 0); } for (const y of [-.8, .32, .46, .8]) pipe(o, [x0, y, z0], [x1, y, z1], .028, K.black, 0, 6); } for (const [x, z] of [[-.52, -.1], [-.2, 0], [.2, 0], [.52, -.1]]) pipe(o, [x, -.8, z], [x, .8, z], .024, K.black, 0, 6); for (const x of [-.52, .52]) for (const y of [-.8, .8]) box(o, x - .05, y - .05, -.15, x + .05, y + .05, -.05, K.gold, 0); return o; };
+const MAKE = { cutter, saw, mender, head, glint, plate }, made = new WeakMap(); const shapes = ({ r }) => { let m = made.get(r); if (!m) { m = {}; for (const [k, f] of Object.entries(MAKE)) m[k] = r.mesh(f()); made.set(r, m); } return m; };
+export const figureShapes = MAKE;
+
+const unit = a => { const l = Math.hypot(...a) || 1; return a.map(v => v / l); }, cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+/* a place with an own right, up and ahead; pitch: nose down, roll: to its right */
+export function stand(p, yaw, pitch = 0, roll = 0) {
+  const s = Math.sin(yaw), c = Math.cos(yaw), a = Math.cos(pitch), b = Math.sin(pitch); let Z = [s * a, -b, -c * a], Y = [s * b, a, -c * b], X = cross(Y, Z); if (roll) { const u = Math.cos(roll), w = Math.sin(roll), A = X; X = X.map((v, i) => v * u + Y[i] * w); Y = Y.map((v, i) => v * u - A[i] * w); }
+  const o = [p.x, p.y, p.z], at = (x, y, z) => o.map((v, i) => v + X[i] * x + Y[i] * y + Z[i] * z); return { at, X, Y, Z, m: (x = 0, y = 0, z = 0, spin = 0, k = 1) => { const e = at(x, y, z), u = Math.cos(spin), w = Math.sin(spin), A = X.map((v, i) => (v * u - Z[i] * w) * k), B = X.map((v, i) => (v * w + Z[i] * u) * k); return new Float32Array([...A, 0, ...Y.map(v => v * k), 0, ...B, 0, ...e, 1]); } };   // local x is its left: a turned picture would show, letters there are none
+}
+export function ridgeFigures(items, scene, eng, T, flashes) {
+  const S = shapes(scene), { eye } = scene, bar = (a, b, r, more) => items.push({ mesh: scene.cap, a, b, r: Array.isArray(r) ? r : [r, r], ...more }), put = (name, m, more) => items.push({ mesh: S[name], m, ...more }), lit = c => ({ glow: [...c, 1], noShadow: true });
+  for (const f of eng.foes) if (!(f.dead > 0) && Math.hypot(f.p.x - eye.x, f.p.z - eye.z) < 90) {
+    if (f.bearer) { const up = f.plate, q = stand({ x: f.p.x, y: f.p.y, z: f.p.z }, f.yaw, up ? -.05 : .5, up ? 0 : .2); put('plate', q.m(up ? 0 : -.5, up ? .98 : .75, up ? .6 : .2)); }
+    else if (f.cutter) cutterThings(S, put, bar, lit, f, T); else if (f.mender) menderThings(S, put, bar, lit, f, T); else if (f.glint) glintThings(put, bar, lit, f, T);
+  }
+  keeperThings(items, scene, eng, T, flashes);
+}
+function cutterThings(S, put, bar, lit, f, T) {
+  const wreck = f.wreck, wind = f.state === 'wind', lunge = f.state === 'lunge', jam = f.state === 'jam', shake = wind ? Math.sin(T * 80) * .012 : jam ? Math.sin(T * 37) * .02 : 0, q = stand({ x: f.p.x, y: f.p.y + shake + (wreck ? .03 : 0), z: f.p.z }, f.yaw, wreck ? .1 : wind ? -.10 : lunge ? .05 : 0, wreck ? .22 : 0), hot = wind ? Math.min(1, f.t / CUT.wind) : lunge ? 1 : 0;
+  put('cutter', q.m(), wreck ? { tint: [.45, .42, .4] } : {}); put('saw', q.m(0, .5, .74, T * 38 * f.spin % 6.28319), hot ? { glow: [6, .9 * (1 - hot * .5), .15, .25 + .7 * hot] } : {});
+  if (f.spin > .5 && !wreck) bar(q.at(0, .5, .74), q.at(0, .505, .74), .47, { glow: hot ? [5, .7, .12, 1] : [.5, .52, .5, 1], alpha: hot ? .16 : .08, noShadow: true });
+  const c = wreck ? [.03, .03, .03] : f.state === 'sleep' ? [.25, .18, .08] : hot ? [7, .5, .1] : jam ? [.2, 1.6, .5] : [3, 2.1, .8]; for (const s of [-.13, .13]) bar(q.at(s, .74, .165), q.at(s, .74, .185), .05, lit(c));
+  const cell = wreck ? .02 : jam ? 1.3 + .5 * Math.sin(T * 14) : .32; for (const y of [.38, .46, .54]) bar(q.at(-.17, y, -.735), q.at(.17, y, -.735), .026, lit(CELLS.map(v => v * cell)));
+  if (jam) for (let i = 0; i < 9; i++) { const k = (T * 2.6 + i / 9) % 1, w = i * 2.4 + Math.floor(T * 2.6 + i / 9); const e = q.at(Math.sin(w) * k * .9, .5 + Math.cos(w * 1.3) * k * .5 + k * .4 - k * k, 1.05 - k * .5); bar(e, e, .016 * (1 - k), lit([7, 4, 1])); }
+  if (wreck) for (let i = 0; i < 4; i++) { const k = (T * .4 + i / 4) % 1, e = q.at(Math.sin(i * 3 + T) * .12, .8 + k * 1.3, -.1); bar(e, e, .07 + k * .2, { glow: [.07, .065, .06, 1], alpha: .32 * (1 - k), noShadow: true }); }
+}
+function menderThings(S, put, bar, lit, f, T) {
+  const mend = f.state === 'mend', q = stand(f.p, f.yaw, mend ? .16 : 0), bob = Math.sin(T * 3) * .015; put('mender', q.m()); const h = stand(Object.fromEntries(['x', 'y', 'z'].map((k, i) => [k, q.at(0, 1.13 + bob, .04)[i]])), f.yaw + (mend ? 0 : Math.sin(T * 1.7) * .5), mend ? .5 : 0); put('head', h.m()); for (const s of [-.09, .09]) bar(h.at(s, 0, .13), h.at(s, 0, .15), .038, lit([.5, 1.8, 3.6])); bar(h.at(-.16, .36, -.09), h.at(-.16, .37, -.09), .03, lit(mend ? [1, 3, 6] : [.3, .8, 1.6]));
+  for (const s of [-1, 1]) { const w = mend ? Math.sin(T * 5 + s) * .08 : 0, a = q.at(s * .4, .74, .02), b = q.at(s * .5, .62 + w, .42), c = q.at(s * .16, mend ? .42 : .6, .8 + w * .5); bar(a, b, .04, { tint: K.black }); bar(b, c, .032, { tint: K.steel }); bar(b, b, .055, { tint: K.cobalt }); if (mend && Math.sin(T * 47 + s * 2) > -.4) { bar(c, q.at(s * .1 + Math.sin(T * 61) * .06, .3, .98), .012, lit([3, 6, 11])); bar(c, c, .10, { glow: [2, 4, 8, 1], alpha: .4, noShadow: true }); } }
+  if (mend) { const k = Math.min(1, f.work / MEND.time); for (let i = 0; i < 10; i++) { const a = i / 10 * 6.28319, e = q.at(Math.sin(a) * .42, 1.62, Math.cos(a) * .42); bar(e, e, .035, lit(i / 10 < k ? [.5, 2, 4.4] : [.05, .09, .16])); } }   // how far it is, seen across the room
+}
+function glintThings(put, bar, lit, f, T) {
+  const { p, dir: d } = f, hum = f.state === 'hum', ray = f.state === 'ray', fallen = f.state === 'fallen', k = hum ? Math.min(1, f.t / RAY.hum) : 0, pitch = Math.asin(Math.max(-1, Math.min(1, -d.y))), q = stand({ x: p.x, y: p.y + (hum || ray || fallen ? 0 : Math.sin(T * 2) * .05), z: p.z }, Math.atan2(d.x, -d.z), fallen ? 1.1 : pitch, hum ? Math.sin(T * 40) * .03 * k : 0); put('glint', q.m());
+  bar(q.at(0, 0, .34), q.at(0, 0, .37), .055, lit(ray ? HOT.slice(0, 3) : hum ? [3 + 5 * k, 1.4 + 1.5 * k, .3] : fallen ? [.1, .09, .08] : [.9, .8, .6])); if (hum || ray) bar(q.at(0, 0, .02), q.at(0, 0, .04), ray ? .42 : .1 + .3 * k, { glow: ray ? [7, 5.4, 3, 1] : [4, 1.5, .3, 1], alpha: ray ? .9 : .3 + .4 * k, noShadow: true }); for (let i = 0; i < 4; i++) { const a = i * 1.5708, e = q.at(Math.cos(a) * .2, Math.sin(a) * .2, -.31); bar(e, e, f.open ? .06 : .03, lit(CELLS.map(v => v * (f.open ? 1.3 + .4 * Math.sin(T * 12) : .25)))); }
+  if (!hum && !ray) return; const { from, dir, far } = f.ray, a = [from.x, from.y, from.z], b = [from.x + dir.x * far, from.y + dir.y * far, from.z + dir.z * far]; if (ray) { bar(a, b, .055, { glow: HOT, noShadow: true }); bar(a, b, .2, { glow: [4, 2.2, .8, 1], alpha: .22, noShadow: true }); bar(b, b, .24, { glow: HOT, noShadow: true }); } else { bar(a, b, .010 + .012 * k, { glow: [4, 1.4, .25, 1], alpha: .7, noShadow: true }); bar(b, b, .10 + .10 * k + .03 * Math.sin(T * 30), { glow: [5, 1.4, .2, 1], alpha: .7, noShadow: true }); }
+}

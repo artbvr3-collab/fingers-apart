@@ -38,9 +38,9 @@ export class Ridge extends Level {
   /* ---- the works ---- */
   /* Something is done with them. Gates take their time to move, though the light goes through at once; the ways follow. now: without the time */
   work(f, now = false) {
-    const { net, level, log } = this, key = net.key, was = level.gates.map(g => [g.open, g.k]), out = f(net); if (net.key === key) return out;
-    if (log.boss >= 2 && log.goal === 'held') { const i = net.segments.findIndex(s => s.hit.mirror === LAST); if (i >= 0) net.segments.length = i + 1; }   // the keeper has the mirror: from there on it is his
-    if (!now) level.gates.forEach((g, i) => { const [open, k] = was[i]; g.k = k; if (g.open !== open) this.noise('gate', g, 1.6, 20); }); close(level); this.nav.gates(); return out;
+    const { net, level, log } = this, key = net.key, was = level.gates.map(g => [g.open, g.k]), out = f(net);
+    if (log.boss >= 2 && log.goal === 'held') { const i = net.segments.findIndex(s => s.hit.mirror === LAST); if (i >= 0) net.segments.length = i + 1; }   // the keeper has the mirror: from there on it is his. Before the return: the net may have been reckoned anew and come to the same key
+    if (net.key === key) return out; if (!now) level.gates.forEach((g, i) => { const [open, k] = was[i]; g.k = k; if (g.open !== open) this.noise('gate', g, 1.6, 20); }); close(level); this.nav.gates(); return out;
   }
   opens(g) { return this.net.opens(g.id) ?? super.opens(g); }
   shape(now, was) {
@@ -159,9 +159,9 @@ export class Ridge extends Level {
   }
   notice(e) { return e.name === 'giant' ? TOLD[e.v] || null : e.name === 'molten' ? ['Something has melted through', 'ok', 2] : null; }
   hums() {
-    const out = super.hums(), { p } = this.eng.player, hum = (id, name, at, gain, reach, rate) => out.push({ id, name, at, gain, reach, rate }); let best = null, far = 14; for (const s of this.net.segments) { const c = k => clamp(p[k], Math.min(s.from[k], s.to[k]), Math.max(s.from[k], s.to[k])), at = { x: c('x'), y: c('y'), z: c('z') }, d = Math.hypot(at.x - p.x, at.y - p.y, at.z - p.z); if (d < far) { far = d; best = { at, thin: s.thin }; } } if (best) hum('light', 'gas', best.at, best.thin ? .15 : .5, 7, best.thin ? 1.6 : .7);
+    const out = super.hums(), { p } = this.eng.player, hum = (id, name, at, gain, reach, rate) => out.push({ id, name, at, gain, reach, rate }); let best = null, far = 14; for (const s of this.net.segments) { const c = k => clamp(p[k], Math.min(s.from[k], s.to[k]), Math.max(s.from[k], s.to[k])), at = { x: c('x'), y: c('y'), z: c('z') }, d = Math.hypot(at.x - p.x, at.y - p.y, at.z - p.z); if (d < far) { far = d; best = { at, thin: s.thin }; } } if (best) hum('light', 'beam', best.at, best.thin ? .15 : .5, 7, best.thin ? 1.6 : .7);
     for (const r of W.receivers) if (r.kind === 'steam' && this.net.works(r.id)) { const g = this.level.gates.find(q => q.id === r.gate); hum(`steam-${r.id}`, 'gas', { x: g.x, y: (g.y || 0) + 1.5, z: g.z }, .9, 34, 1.1); }
-    for (const f of this.eng.foes) if (!(f.dead > 0)) { if (f.cutter && f.spin > .08) hum(`cut-${f.id}`, 'engine', { ...f.p }, .4 + f.spin, 14, 1.2 + f.spin); if (f.glint && (f.state === 'hum' || f.state === 'ray')) hum(`glint-${f.id}`, 'crane-move', { ...f.p }, 1.2, 22, f.state === 'hum' ? 1.2 + f.t * .4 : 2); if (f.mender && f.state === 'mend') hum('mend', 'gas', { ...f.p }, .8, 16, 1.8); } return out;
+    for (const f of this.eng.foes) if (!(f.dead > 0)) { if (f.cutter && f.spin > .08) hum(`cut-${f.id}`, 'saw', { ...f.p }, .4 + f.spin, 14, .7 + f.spin * .5); if (f.glint && (f.state === 'hum' || f.state === 'ray')) hum(`glint-${f.id}`, 'beam', { ...f.p }, 1.2, 22, f.state === 'hum' ? 1.2 + f.t * .4 : 2); if (f.mender && f.state === 'mend') hum('mend', 'gas', { ...f.p }, .8, 16, 1.8); } return out;
   }
 
   /* ---- out ---- */

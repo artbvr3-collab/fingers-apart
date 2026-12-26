@@ -46,7 +46,8 @@ export function soup(name, data, m = null, tint = null) {
   return { name, p, m: mat, c };
 }
 /* a round stick between two points, six-sided */
-export function stick(name, a, b, [r0, r1]) {
+export function stick(name, a, b, [r0, r1]) { if (a.every((v, i) => v === b[i])) b = [b[0], b[1] + 1e-4, b[2]];   // a ball has no direction
+ 
   const d = b.map((v, i) => v - a[i]), l = Math.hypot(...d) || 1, w = l > 1e-3 ? d.map(v => v / l) : [0, 1, 0], s = Math.abs(w[1]) < .9 ? [0, 1, 0] : [1, 0, 0], cr = (p, q) => [p[1] * q[2] - p[2] * q[1], p[2] * q[0] - p[0] * q[2], p[0] * q[1] - p[1] * q[0]], u0 = cr(w, s), ul = Math.hypot(...u0), u = u0.map(v => v / ul), v = cr(w, u), at = (o, r, i, k) => o.map((q, j) => q + w[j] * r * k + (u[j] * Math.cos(i * 1.0472) + v[j] * Math.sin(i * 1.0472)) * r), out = []; for (let i = 0; i < 6; i++) { const [p, q, e, f] = [at(a, r0, i, -.5), at(a, r0, i + 1, -.5), at(b, r1, i + 1, .5), at(b, r1, i, .5)]; out.push(...p, ...q, ...e, ...p, ...e, ...f); } const n = out.length / 9;
   return { name, p: new Float32Array(out), m: new Float32Array(n), c: new Float32Array(n * 3).fill(.5) };
 }

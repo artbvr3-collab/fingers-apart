@@ -119,5 +119,10 @@
   "drill-stop": {"prompt": "TrackType: SFX. An electric drill motor is switched off, spins down quickly and stops with a metal clack, close, dry", "seconds": 3, "takes": 5, "picks": [1], "length": 1.8, "fade": 0.6, "level": 0.06},
   "pod-open": {"prompt": "TrackType: SFX. A sealed laboratory pod bursts open, heavy steel latch releases, strong hiss of pressurised gas, glass and metal rattle", "seconds": 4, "takes": 5, "picks": [2], "length": 2.8, "fade": 1.0, "level": 0.08},
   "horn": {"prompt": "TrackType: SFX. One short deep blast of an old cargo ship horn, powerful brass foghorn, echo over open desert", "seconds": 5, "takes": 5, "picks": [1], "length": 3.4, "fade": 1.6, "level": 0.06},
-  "gavel": {"prompt": "TrackType: SFX. A wooden auction gavel strikes a sound block once, sharp dry knock, in a big wooden hall", "seconds": 2, "takes": 5, "picks": [2], "length": 1.0, "fade": 0.5, "level": 0.07}
+  "gavel": {"prompt": "TrackType: SFX. A wooden auction gavel strikes a sound block once, sharp dry knock, in a big wooden hall", "seconds": 2, "takes": 5, "picks": [2], "length": 1.0, "fade": 0.5, "level": 0.07},
+  "grab": {"prompt": "TrackType: SFX. A giant steel hand slams shut around a thick iron beam, deep heavy thud with a low metal clank, in a big factory hall", "seconds": 2, "takes": 5, "picks": [1], "length": 0.9, "fade": 0.45, "level": 0.13},
+  "hiss": {"prompt": "TrackType: SFX. A burst of high pressure steam escapes from a valve, short sharp hiss that dies away, close", "seconds": 3, "takes": 5, "picks": [2], "length": 1.4, "fade": 0.8, "level": 0.12},
+  "howl": {"prompt": "TrackType: SFX. A huge old machine howls, a long rising metallic moan from an iron throat, steam whistle and grinding steel, echo in a big hall", "seconds": 5, "takes": 5, "picks": [5], "length": 3.4, "fade": 1.4, "level": 0.17},
+  "beam": {"prompt": "TrackType: SFX. High voltage electricity buzzes through a power line, steady bright buzzing hum with fine crackle, constant, close", "seconds": 12, "takes": 5, "picks": [5], "loop": 8, "from": 1, "level": 0.05},
+  "saw": {"prompt": "TrackType: SFX. A big circular saw blade spins fast without cutting, steady high whine and electric motor, constant, close", "seconds": 12, "takes": 5, "picks": [3], "loop": 8, "from": 1, "level": 0.05}
 }

@@ -6,6 +6,7 @@ import { HEAD, SKY, DEPTH, TOOLS, GGX, SURFACE } from './glsl.js';
 import { NONE, MOON } from './core/site-trace.js';
 import { FOES } from './models.js';
 import { OVERCAST } from './glsl-overcast.js';
+import { UPLAND } from './glsl-upland.js';
 
 export const SHINES = 12, MANY = 128, SPOTS = 5, AIRY = 6, PEOPLE = 8, LIMBS = 1024, SOLIDS = 6;   // floors that are mirrors; lamps; the flashlight, up to three shots, blasts or signal rockets, and the moon; lamps whose light hangs in the air; people in a reflection, the capsules of everybody on the map (17 each) and loose boxes in a reflection
 const f = v => { const s = String(v); return /[.e]/.test(s) ? s : s + '.'; }, vec = a => `vec3(${a.map(f)})`;
@@ -115,8 +116,10 @@ vec3 dawn(vec3 d, float s){
   if (to > .2 && side > .05 && side < .62 && e < .055) { float top = .008 + .003 * n2(vec2(side * 90., 1.)); float light = step(abs(side - .60), .0035) * step(e, .044) + step(abs(side - .60), .0055) * step(abs(e - .036), .002); if ((e > -.012 && e < top) || light > 0. && e > -.01) c = mix(vec3(.09, .10, .13), haze, .35); c += vec3(3., 1.6, .7) * smoothstep(.0045, .001, length(vec2(side - .60, e - .040))) * step(.5, fract(uTime * .22)); }
   return c; }
 ${OVERCAST}
+${UPLAND}
 void main(){ vec4 q = uInv * vec4(uv * 2. - 1., 1, 1); vec3 d = normalize(q.xyz / q.w - uEye); float s = max(dot(d, uSun), 0.);
   if (uOut < .5) { float cloud = n2(d.xz / (d.y + .2) * 2.) * .6 + n2(d.xz / (d.y + .2) * 5.) * .4; vec3 c = mix(vec3(.035,.055,.10), vec3(.10,.15,.25), cloud) + vec3(.35,.5,.8) * (pow(s, 12.) * .5 + pow(s, 200.) * 1.5) + vec3(5., 6., 7.5) * smoothstep(.9990, .9994, s); o = vec4(c, 1); return; }
+  if (uOut > 3.5) { o = vec4(upland(d, s), 1); return; }
   if (uOut > 2.5) { o = vec4(overcast(d, s), 1); return; }
   if (uOut > 1.5) { o = vec4(dawn(d, s), 1); return; }
   float a = atan(d.x, -d.z), e = d.y / max(length(d.xz), .001); vec2 b = normalize(d.xz), w = d.xz / (max(d.y, 0.) + .22) + uTime * vec2(.012, .006); float cloud = n2(w * 1.6) * .5 + n2(w * 3.7) * .3 + n2(w * 8.) * .2, gap = smoothstep(.60, .42, cloud);
@@ -137,7 +140,7 @@ void main(){ vec4 a = uInv * vec4(uv * 2. - 1., 1, 1); vec3 d = a.xyz / a.w - uE
   /* the beam is narrow: its own steps, only between the places where the look enters and leaves the cone */
   { const float C = .9216, C2 = C * C; vec3 w = uEye - uTP; float dv = dot(d, uTD), wv = dot(w, uTD), A = dv * dv - C2, B = 2. * (dv * wv - dot(d, w) * C2), K = wv * wv - dot(w, w) * C2, det = B * B - 4. * A * K, t0 = 0., t1 = 0.;
     if (det > 0.) { float h = sqrt(det), u0 = (-B - h) / (2. * A), u1 = (-B + h) / (2. * A); if (u0 > u1) { float x = u0; u0 = u1; u1 = x; } bool in0 = wv > 0. && K > 0.; if (A < 0.) { t0 = max(u0, 0.); t1 = u1; if (wv + dv * .5 * (max(u0, 0.) + u1) < 0.) t1 = t0; } else { if (in0) { t0 = 0.; t1 = u0 > 0. ? u0 : 1e3; } else { t0 = u1 > 0. && wv + dv * u1 > 0. ? u1 : u0 > 0. && wv + dv * u0 > 0. ? u0 : 1e3; t1 = 1e3; } } }
-    else if (A > 0. && wv > 0.) t1 = 1e3; t1 = min(t1, min(far0, 24.)); if (t1 > t0) { float n = uSteps, h = (t1 - t0) / n; vec3 e = vec3(0); for (float i = 0.; i < n; i++) { float x = t0 + h * (i + dith); vec3 q = uEye + d * x, L = uTP - q; float r = length(L), k = torch(L, r) * smoothstep(.25, 1.6, r); if (uOut > 2.5) k *= pow(smoothstep(.9216, .992, dot(-L, uTD) / r), 1.5) * .8; vec3 z = spotUV(0, q); e += uTC * k * dust(q * 1.7) * texture(uLive, vec4(z.xy, 0., z.z - .0004)); } s += e * h * .34; } }
+    else if (A > 0. && wv > 0.) t1 = 1e3; t1 = min(t1, min(far0, 24.)); if (t1 > t0) { float n = uSteps, h = (t1 - t0) / n; vec3 e = vec3(0); for (float i = 0.; i < n; i++) { float x = t0 + h * (i + dith); vec3 q = uEye + d * x, L = uTP - q; float r = length(L), k = torch(L, r) * smoothstep(.25, 1.6, r); if (abs(uOut - 3.) < .5) k *= pow(smoothstep(.9216, .992, dot(-L, uTD) / r), 1.5) * .8; vec3 z = spotUV(0, q); e += uTC * k * dust(q * 1.7) * texture(uLive, vec4(z.xy, 0., z.z - .0004)); } s += e * h * .34; } }
   for (int i = 0; i < ${SPOTS - 1}; i++) { if (i >= uFN) break; vec3 w = uFP[i].xyz - uEye; float x = clamp(dot(w, d), 0., far0), r = length(w - d * x); s += uFC[i].rgb * .35 / (1. + uFC[i].a * 1.6) * exp(-r * 1.6 / (1. + uFC[i].a * .25)) * step(length(w) - .6, far0 + r); }
   vec4 r, g, b; grid(uEye + d * D * .5, r, g, b); o = vec4((s + vec3(r.x, g.x, b.x) * .10 * D * open) * uFog, 1); }`;
 /* uRoll: how soon bright places give way, as on film */
