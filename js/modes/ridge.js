@@ -15,10 +15,12 @@ import { close, BASE, UP } from '../core/site.js';
 import { GUNS } from '../core/combat.js';
 import { FEEDS } from '../core/pack.js';
 import { clear } from '../core/world.js';
-import { clamp, lerp } from '../core/util.js';
+import { clamp, lerp, wrap } from '../core/util.js';
 import { flying } from '../core/ghost.js';
 
-const { MIRRORS, points, lasting, LAST } = book, SAID = { up: 'straight up' };
+const { MIRRORS, points, lasting, LAST } = book, TURNED = { north: 0, east: Math.PI / 2, south: Math.PI, west: -Math.PI / 2 };
+/* nobody has a compass: which way it will point, as whoever stands there sees it */
+const seen = (to, yaw) => { if (to === 'up') return 'straight up'; const a = Math.abs(wrap(TURNED[to] - yaw)); return a < Math.PI / 4 ? 'away from you' : a > Math.PI * .75 ? 'towards you' : wrap(TURNED[to] - yaw) > 0 ? 'to the right' : 'to the left'; };
 const PUSH = 8, HEFT = 60, STEPS = .34, CLIMB = 3.2;   // m/s a blow of HEFT throws somebody back; seconds between two steps on the iron stair, until the door over it opens
 const TIMED = W.receivers.map(r => r.id);
 /* on the same side of a gate or a wall */
@@ -31,7 +33,7 @@ const TOLD = { 1: ['It hangs from the roof. No shot goes through its plates', 'b
 export class Ridge extends Level {
   get book() { return book; } get folk() { return FOLK; } get reaches() { return { 'ridge-roofs': 'roof' }; }
   get hints() { return HINTS; } get papers() { return PAPERS; }
-  get intro() { return 'What you came for is sealed in the hall in the north. Nothing here opens by hand'; } get outro() { return 'You got it, and you got out.'; }
+  get intro() { return 'What you came for is sealed in the great hall at the far end. Nothing here opens by hand'; } get outro() { return 'You got it, and you got out.'; }
   get tries() { return { mirror: 'mirror m1 north: turn a mirror (m1 to m7)' }; } get sounds() { return [...super.sounds, 'grab', 'hiss', 'howl', 'gas', 'lever', 'bolt', 'crane-land', 'power-up', 'step-metal']; }
   begin() { const { nav, level } = this, gates = nav.gates.bind(nav); this.net = new Works(level, W, { ...fresh(W), ...lasting(this.log) }); nav.gates = () => { gates(); for (const u of this.net.closed(nav)) nav.blocked[u] = 1; }; Object.assign(this, { trail: 0, sear: 0, climb: 0, anew: false }); nav.gates(); }
 
@@ -145,7 +147,7 @@ export class Ridge extends Level {
   /* ---- what the hands can reach besides crates ---- */
   uses() {
     const list = [], gate = id => this.level.gates.find(g => g.id === id), crank = (id, x, v, y, more) => list.push({ x, y, z: -v, far: 1.9, time: WORKS.hand, wide: true, no: 'It carries this mirror', when: () => id !== LAST || this.log.goal !== 'open',
-      say: () => { const q = MIRRORS[id], to = q.names[(this.log.m[id] + 1) % q.names.length]; return id === LAST && this.log.boss >= 2 && this.log.goal === 'held' ? null : `Turn the mirror ${SAID[to] || to}${this.net.segments.some(s => s.hit.mirror === id) ? '' : ': no light on it now'}`; }, use: () => this.change({ do: 'mirror', id, to: (this.log.m[id] + 1) % MIRRORS[id].names.length }), ...more });
+      say: () => { const q = MIRRORS[id], to = q.names[(this.log.m[id] + 1) % q.names.length]; return id === LAST && this.log.boss >= 2 && this.log.goal === 'held' ? null : `Turn the mirror ${seen(to, this.eng.player.yaw)}${this.net.segments.some(s => s.hit.mirror === id) ? '' : ': no light on it now'}`; }, use: () => this.change({ do: 'mirror', id, to: (this.log.m[id] + 1) % MIRRORS[id].names.length }), ...more });
     for (const { id, x, v, y } of W.mirrors) crank(id, x, v, y); for (const { mirror, x, v, y } of W.cranks) crank(mirror, x, v, y);
     for (const [id, { x, v, y }] of Object.entries(W.valves)) { const g = gate(id), at = { x, y, z: -v }; list.push({ ...at, far: 1.6, time: .5, wide: true, when: () => !across(g, at, this.eng.player.p) && !this.net.opens(id), say: () => 'Open the gate by hand, for a moment', use: () => this.valve(id) }); }
     for (const [id, { x, v, y }] of Object.entries(W.bolts)) { const g = gate(id), at = { x, y, z: -v }; list.push({ x: g.x, y: g.y || y, z: g.z, far: 1.9, time: .9, when: () => !this.log.doors.includes(id), say: () => across(g, at, this.eng.player.p) ? null : 'Pull the bolt', no: 'Bolted from the other side', use: () => this.change({ do: 'bolt', id }) }); }

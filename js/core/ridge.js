@@ -181,11 +181,12 @@ const THINGS = [...AREAS.flatMap(a => a.cover.map(([t]) => t)), ...MIRRORS, ['le
   ...pillars([[-10.5, 61], [-10.5, 68.4], [10.5, 61], [10.5, 66.4]], 0, HALL - SLAB, .8), ['crucible', -2.2, 61.6, 2.2, 66, HALL - SLAB - 9.6, 9.6], ...KEEPER.vats.map(({ x, v }) => ['post', x - .25, v - .25, x + .25, v + .25, 1.1]),
   ...pillars([[-12.3, 57.2], [12.3, 57.2], [-12.3, 64.9], [12.3, 64.9]], 0, LOW)];
 const LAMPS = [
+  [-7.6, 3.85, 3.3, 'cage', WARM, 45, 9],
   [-14.6, 8, -.55, 'tube', WARM, 51, 9], [-14, 3.8, -.55, 'cage', WARM, 27, 7], [-21.4, 8, -.55, 'cage', WARM, 27, 7], [0, -2.2, 2.95, 'tube', PALE, 21, 8],
   [-30, 8, 5.8, 'bell', WARM, 225, 13], [-40, 11, 2.9, 'tube', PALE, 45, 9], [-40, 6, 5.8, 'bell', WARM, 135, 10], [-31, 15.9, 5.7, 'tube', WARM, 60, 9], [-41.6, 13, 5.7, 'cage', WARM, 45, 8], [-16.5, 9.9, 3.6, 'tube', PALE, 51, 8], [-34, 23, 5.8, 'bell', COLD, 255, 14], [-25, 28, 5.8, 'bell', COLD, 130, 12], [-36, 30.6, 2.9, 'tube', PALE, 45, 8],
   [28, 20, 9.4, 'bell', PALE, 300, 15], [38, 26, 9.4, 'bell', PALE, 300, 15], [33, 11, 2.9, 'tube', PALE, 36, 7], [24, 32, 9.6, 'tube', COLD, 90, 9], [38.6, 33, 9.6, 'tube', COLD, 75, 9], [43.6, 18.4, 2.9, 'tube', COLD, 36, 7], [26, 31.4, 2.9, 'cage', PALE, 36, 8], [43.4, 12, 2.9, 'cage', PALE, 36, 8],
   [28.4, 22, -.55, 'tube', COLD, 60, 9], [26, 11.4, -.55, 'tube', COLD, 51, 8], [42.4, 13, -.55, 'tube', COLD, 51, 8], [42.8, 27.4, -.55, 'cage', WARM, 27, 7], [24.8, 32.4, -.55, 'cage', COLD, 27, 7], [36.4, 31, -.55, 'cage', COLD, 27, 7],
-  [-9, 44, 5.9, 'bell', PALE, 175, 14], [9.6, 47.4, 5.9, 'bell', PALE, 225, 13], [5, 36.4, 5.9, 'bell', PALE, 195, 12], [17, 41, 5.9, 'tube', WARM, 90, 9], [-26.4, 47.2, 3.2, 'cage', WARM, 27, 7],
+  [-9, 44, 5.9, 'bell', PALE, 140, 14], [9.6, 47.4, 5.9, 'bell', PALE, 160, 13], [5, 36.4, 5.9, 'bell', PALE, 140, 12], [17, 41, 5.9, 'tube', WARM, 90, 9], [-26.4, 47.2, 3.2, 'cage', WARM, 27, 7],
   [-12.6, 54.6, 2.9, 'cage', WARM, 36, 8], [12.6, 72.6, 2.9, 'cage', WARM, 36, 8], [13.6, 55.6, 2.9, 'cage', WARM, 27, 7], [-8.6, 58, 10.6, 'bell', WARM, 345, 16], [8.6, 70, 10.6, 'bell', WARM, 345, 16], [8.6, 58, 10.6, 'bell', PALE, 285, 14], [-8.6, 70, 10.6, 'bell', PALE, 285, 14],
 ];
 /* crates, [x, v, y, the side they open to]. The better a thing, the more it is seen where it lies */
@@ -203,7 +204,8 @@ const STARTS = [[0, -2.2, 0], [0, 2.4, 0], [9.6, 11.6, 0], [-14, 6.4, BASE], [-2
 
 export const RIDGE = {
   id: 'ridge', name: 'Hallam Ridge', text: 'A long level made for two, played through once, one to two hours', goal: '', big: true, pack: true, bare: true, ridgeWorks: RIDGE_WORKS,
-  zones: ZONES, holes: HOLES, links: [['ridge-gate', 'ridge-pipes'], ['ridge-pipes', 'ridge-boiler'], ['ridge-boiler', 'ridge-roofs'], ['ridge-receiver', 'ridge-roofs'], ['ridge-roofs', 'ridge-bridge'], ['ridge-gallery', 'ridge-cellar'], ['ridge-cellar', 'ridge-cut']], optional: [], shut: 0, walls: WALLS,
+  zones: ZONES, holes: HOLES, signs: [['x', -11, 1, 3.85, 1.75, 2.6, 'ridge-boiler']],   // the stair in the first yard is the way there, the door beside it is not
+  links: [['ridge-gate', 'ridge-pipes'], ['ridge-pipes', 'ridge-boiler'], ['ridge-boiler', 'ridge-roofs'], ['ridge-receiver', 'ridge-roofs'], ['ridge-roofs', 'ridge-bridge'], ['ridge-gallery', 'ridge-cellar'], ['ridge-cellar', 'ridge-cut']], optional: [], shut: 0, walls: WALLS,
   moving: [{ id: 'leaf', kind: 'leaf-up', at: [LEAF[0] - .25, LEAF[1] + .1, LEAF[0], LEAF[3] - .1, TOP, TOP + 8.8] }, { id: 'flap-2', kind: 'flap', at: [30.95, 32.05, 35.05, 35.05, TOP - .12, TOP] }],
   roofs: [[-22, 7.7, -11, 12.1, 4.4], [-3.3, -4.4, 3.3, 0, UP], [-44, 15.4, -35.2, 17.6, HUT], [19.8, 8.8, 46.2, 35.2, ROOF], [-15.4, 33, 19.8, 50.6, TOP], [-28.6, 45.1, -24.2, 49.5, ROOF], [-15.4, 50.6, 15.4, 77, HALL]], ground: GROUND, dug: DUG, open: OPEN, air: [-46.2, 0, 46.2, 81.4],
   decks: DECKS, gaps: GAPS.filter(g => g[4] > 0), stairs: STAIRS, rails: RAILS, panes: PANES, things: THINGS, loose: [], chests: CHESTS, shelves: SHELVES, checkpoints: STARTS,

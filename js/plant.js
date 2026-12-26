@@ -88,6 +88,7 @@ export function* planting(level, survey) {
     axis === 'v' ? box(o, mid - w / 2 - .06, y - .04, Math.min(c + s * .15, f), mid + w / 2 + .06, y + h + .04, Math.max(c + s * .15, f), paint.sign, 0) : box(o, Math.min(c + s * .15, f), y - .04, mid - w / 2 - .06, Math.max(c + s * .15, f), y + h + .04, mid + w / 2 + .06, paint.sign, 0);
     const d = axis === 'v' ? s : -s, P = [[-1, y], [1, y], [1, y + h], [-1, y + h]].map(([k, yy]) => axis === 'v' ? [mid + d * k * w / 2, yy, g] : [g, yy, mid + d * k * w / 2]), n = axis === 'v' ? [0, 0, s] : [s, 0, 0]; for (const j of [0, 1, 2, 0, 2, 3]) q.push(...P[j], ...n, ...back[j], dim, 12);
   };
+  for (const [axis, c, s, mid, y, w, to] of level.plan.signs || []) plate(axis, axis === 'v' ? -c : c, s, axis === 'v' ? mid : -mid, y, w, SHEET.areas[to]);   // over a way that is no door, like a stair down: [axis, the wall, the side of it (1: south or east), the middle, height, width, area]
   const strips = [];
   for (const h of level.holes) {
     const [axis, k] = h.wall.split(' '), c = axis === 'v' ? -k : +k, [a, b] = axis === 'v' ? [h.a, h.b] : [-h.b, -h.a], mid = (a + b) / 2, col = h.kind === 'under' ? paint.low : paint.frame, top = h.kind === 'under' ? h.y + SIZE.doorHigh : h.y1, put = (p, q, y0, y1, out = .21) => axis === 'v' ? box(lot(lots, mid, c), p, y0, c - out, q, y1, c + out, col, M) : box(lot(lots, c, mid), c - out, y0, p, c + out, y1, q, col, M);
