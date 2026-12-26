@@ -1,6 +1,6 @@
 /* node --test tests/ridge-foes.test.mjs   the crews and machines of Hallam Ridge (owner: do not read this before you have played it), in the engine, without a browser. The names are neutral, because they are printed. How hard a fight is, tells tests/bench.mjs */
 import { test } from 'node:test'; import assert from 'node:assert/strict'; import { Ridge } from '../js/modes/ridge.js'; import { FOLK, Bearer } from '../js/core/ridge-foes.js'; import { Cutter, Mender, Glint, CUT } from '../js/core/ridge-machines.js'; import { MIRRORS } from '../js/core/ridge-log.js'; import { WORKS } from '../js/core/ridge-works.js';
-import { RIDGE_WORKS as W, TOP } from '../js/core/ridge.js'; import { setLevel } from '../js/core/world.js'; import { still, DT, alone as one, two as pair, put, foe, immortal } from './yard-two.mjs';
+import { RIDGE_WORKS as W, TOP } from '../js/core/ridge.js'; import { setLevel } from '../js/core/world.js'; import { still, hold, DT, alone as one, two as pair, put, foe, immortal } from './yard-two.mjs';
 const L = { place: 'ridge', Level: Ridge }, alone = o => one({ ...L, ...o }), two = o => pair({ ...L, ...o }), BASE = -3.4, step = (q, n) => { q.m.deed('step', String(n)); q.run(.6); }, room = [-60, -20, 60, 90, -6, 14];
 test('kinds: sixteen in crews of two or three, alike in health, everybody stands where one can stand', () => {
   assert.equal(FOLK.length, 16); for (const c of new Set(FOLK.map(q => q.crew))) assert.ok([2, 3].includes(FOLK.filter(q => q.crew === c).length), c); const { m } = alone(), ids = m.machineKinds().map(q => q.id); assert.equal(new Set([...FOLK.map(q => q.id), ...ids]).size, FOLK.length + ids.length); for (const c of FOLK) { const f = m.born(c); assert.deepEqual([f.hp, f.shield], [100, 70]); assert.ok(m.nav.cell(f.p.x, f.p.z, f.p.y) >= 0, `${c.id}`); }
@@ -15,6 +15,10 @@ test('the machine 41: it says so before it jumps, hurts only then, and outlasts 
 test('the light burns whoever stands in it, on both pages, and not whoever rolls below it', () => {
   const { a, b, run } = two({ lost: 0 }); a.m.deed('foes', 'off'); run(.3); for (const q of [a, b]) { const P = q.e.player; put(q, -30, 24.2); immortal(q); run(WORKS.every * 2 + .1); assert.ok(170 - P.hp - P.shield >= WORKS.hurt, 'it does not burn'); put(q, -28.6, 29.6); q.e.face(Math.PI); immortal(q); let n = 0;
     for (let t = 0; t < 3 && -P.p.z > 21.6; t += DT) { const go = { ...still, ly: -1, held: { sprint: true }, pressed: [] }; if (n || -P.p.z < 26.2) { n++; if (n === 1 || n === 7) go.pressed = ['slide']; } run(1e-9, q === a ? go : still, q === b ? go : still); } assert.ok(-P.p.z < 23, `only to ${(-P.p.z).toFixed(1)}, ${P.state}`); assert.equal(P.hp + P.shield, 170, 'burned on the way below'); }
+});
+test('whoever fell in the light and is helped up has time to walk out of it, and is burnt again if he stays', () => {
+  const { a, b, run } = two({ lost: 0 }); a.m.deed('foes', 'off'); run(.3); put(b, -30, 24.2); run(4); assert.ok(b.e.player.down > 0); put(a, -30, 22.8); a.e.face(0); run(.3); run(DT, { ...hold, pressed: ['reload'] }); for (let t = 0; t < 4 && b.e.player.down > 0; t += DT) run(1e-9, hold);
+  assert.equal(b.e.player.down, 0); run(WORKS.spare - .5); assert.equal(b.e.player.hp, 45); run(2); assert.ok(b.e.player.hp < 45 || b.e.player.down > 0);
 });
 test('warm air carries up in all four shafts', () => {
   for (const f of W.flues) { const q = alone(), { e, m, run } = q; m.deed('foes', 'off'); const [a, b, c, d] = f.at; put(q, (a + c) / 2, (b + d) / 2, f.y0); for (let t = 0; t < 5; t += DT) { m.net.state.hold[f.plate] = 4; m.net.close(); run(1e-9); } assert.ok(e.player.p.y > f.y1 + .2, `${f.id}: ${e.player.p.y}`); }

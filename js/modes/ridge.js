@@ -71,8 +71,23 @@ export class Ridge extends Level {
   heard(q) { super.heard(q); if (this.host && typeof q.valve === 'string') this.valve(q.valve); }
 
   /* ---- what it does to whoever is in it ---- */
+  /* where players get to: through the light, which nobody else walks into, through what they can open by hand from where they are, and up the warm air */
+  guide(to) {
+    const { nav, level, eng: { player: { p } } } = this, me = nav.cell(p.x, p.z, p.y), hot = W.flues.filter(f => this.net.works(f.plate)), key = `${hot.map(f => f.id + (p.y > f.y0 + 2))} ${level.gates.map(g => +(g.k > .6)).join('')}`; let g = this.paths;
+    if (!g) { g = this.paths = Object.create(nav); g.blocked = new Uint8Array(nav.n); g.kept = new Map(); }
+    const to_ = (x, z, y) => g.field(x, z, y)[me] >= 0;
+    const hands = Object.entries({ ...W.bolts, ...W.valves }), near = () => hands.filter(([id, q]) => !g.open.has(id) && to_(q.x, -q.v, q.y));
+    if (g.key !== key || near().length) {   // the ways to every bolt are kept, so that a step costs nothing
+      g.key = key; const open = g.open = new Set(), up = []; for (const f of hot) if (p.y > f.y0 + 2) { const [a, b, c, d] = f.at; for (let u = 0; u < nav.n; u++) if (nav.X[u] > a && nav.X[u] < c && -nav.Z[u] > b && -nav.Z[u] < d && Math.abs(nav.Y[u] - f.y0) < 1) up.push(u); }   // nobody falls down a shaft while warm air rises in it
+      const shut = () => { g.blocked.fill(0); g.kept.clear(); nav.under.forEach((o, i) => { const q = level.gates[i]; if (q.k < .6 && !open.has(q.id)) for (const u of o) g.blocked[u] = 1; }); for (const u of up) g.blocked[u] = 1; };
+      shut(); for (let more = true; more;) { more = false; for (const [id] of near()) { open.add(id); more = true; } if (more) shut(); }
+    }
+    if (to_(to.x, to.z, to.y)) return { nav: g, via: null };
+    for (const f of W.flues) { const [a, b, c, d] = f.at, x = (a + c) / 2, z = -(b + d) / 2, top = g.cell(to.x, to.z, to.y); if (top >= 0 && to_(x, z, f.y0) && [[a - .8, z], [c + .8, z], [x, -b + .8], [x, -d - .8]].some(([u, w]) => { const k = g.cell(u, w, f.y1); return k >= 0 && g.field(to.x, to.z, to.y)[k] >= 0; })) return { nav: g, via: { x, z, y: f.y0 } }; }
+    return { nav: g, via: null };
+  }
   menace(h) {
-    const { eng: { player: P }, net } = this, up = P.down <= 0 && !flying(P); this.sear = Math.max(0, this.sear - h); if (up && !this.sear && !this.over && net.burns(P.p, P.tall)) { const n = WORKS.warms[this.scald ?? 0] ?? WORKS.hurt; if (!this.scald && !(this.warned > this.t)) { this.warned = this.t + 25; this.eng.emit('locked', { why: 'The light burns. Slide under it' }); } this.scald = (this.scald || 0) + 1; this.cool = WORKS.cools; this.sear = WORKS.every; this.noise('burn', P.p, 1); this.wound(n, { ...P.p, vx: 0, vz: 0, by: null }); } if (this.scald && (this.cool -= h) <= 0) this.scald = 0;
+    const { eng: { player: P }, net } = this, up = P.down <= 0 && !flying(P); this.sear = Math.max(0, this.sear - h); this.spared = P.down > 0 ? WORKS.spare : Math.max(0, (this.spared || 0) - h); if (up && !this.sear && !this.spared && !this.over && net.burns(P.p, P.tall)) { const n = WORKS.warms[this.scald ?? 0] ?? WORKS.hurt; if (!this.scald && !(this.warned > this.t)) { this.warned = this.t + 25; this.eng.emit('locked', { why: 'The light burns. Slide under it' }); } this.scald = (this.scald || 0) + 1; this.cool = WORKS.cools; this.sear = WORKS.every; this.noise('burn', P.p, 1); this.wound(n, { ...P.p, vx: 0, vz: 0, by: null }); } if (this.scald && (this.cool -= h) <= 0) this.scald = 0;
     if (this.host && (this.trail -= h) < 0) { this.trail = 3; for (const f of this.eng.foes) if (f.from?.call && f.dead <= 0 && !f.met) { if (f.see) f.met = true; else { const q = this.preys.filter(o => o.down <= 0).sort((a, b) => Math.hypot(a.p.x - f.p.x, a.p.z - f.p.z) - Math.hypot(b.p.x - f.p.x, b.p.z - f.p.z))[0]; if (q) f.hear(q.p, true); } } }   // whoever was called knows the way until he has met somebody
     if (this.host) for (const f of [...this.eng.foes]) {
       if (!f.machine && f.dead <= 0) { const { p, dry } = f, hot = net.burns(p, WORKS.tall); if (hot && dry && Math.hypot(dry.x - p.x, dry.z - p.z) < .5 && !net.burns(dry, WORKS.tall)) { p.x = dry.x; p.z = dry.z; } else if (!hot) f.dry = { ...p }; }   // nobody of them walks into it; only whom it is turned on is burned
