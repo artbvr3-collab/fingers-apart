@@ -42,7 +42,7 @@ export const FOLK = [
   { id: 2, crew: 'a', kind: 'runner', weapon: STITCHER, zone: 'ridge-boiler', at: [-24.6, 14.6, 0], watch: [-24, 20], hunt: true, call: true, when: l => l.call === 1, unseen: [[-19.4, 10.6, 0], [-13, 9, 0]] },
   { id: 3, crew: 'a', kind: 'pusher', weapon: TORO, zone: 'ridge-boiler', at: [-31.2, 14.2, 0], watch: [-35, 20], hunt: true, call: true, when: l => l.call === 1, unseen: [[-18.6, 9.2, 0], [-12.4, 11, 0]] },
   { id: 4, crew: 'b', kind: 'pusher', weapon: TORO, zone: 'ridge-bridge', at: [22.6, 28.6, TOP], watch: [-20, 25], free: true, hunt: true, call: true, make: Bearer, puppet: Bearing },
-  { id: 5, crew: 'b', kind: 'runner', weapon: STITCHER, zone: 'ridge-bridge', at: [24.4, 27, TOP], watch: [-20, 25], free: true, hunt: true, call: true },
+  { id: 5, crew: 'b', kind: 'pusher', weapon: STITCHER, zone: 'ridge-bridge', at: [24.4, 27, TOP], watch: [-20, 25], free: true, hunt: true, call: true },
   { id: 6, crew: 'b', kind: 'pusher', weapon: ANVIL, zone: 'ridge-roofs', at: [-43.4, 8.2, TOP], watch: [-30, 20], free: true, hunt: true, call: true, when: l => l.melted.includes('s1'), unseen: [[-43.4, 8.2, TOP], [-44, 31, TOP], [-23.6, 5.2, TOP]] },
   { id: 7, crew: 'c', kind: 'runner', weapon: STITCHER, zone: 'ridge-gallery', at: [37.4, 20.4, 0], watch: [22, 24], make: Operator },
   { id: 8, crew: 'c', kind: 'camper', weapon: ANVIL, zone: 'ridge-gallery', at: [41.4, 24, UP], watch: [22, 24], free: true },
