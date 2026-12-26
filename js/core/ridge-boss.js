@@ -14,7 +14,7 @@ export const PLATES = 3, SIXTHS = 6, NEED = .4, RAYS = 3;   // groups of plates,
 const HP = { carry: 930, plain: 1800 }, SHARE = 1 / 3;      // health of the second and the third phase; the share one opening may take
 export const TIME = { hang: .9, swing: .92, hunt: .64, draw: 1, drop: .3, low: 2.4, haul: 1.1, wind: .95, wipe: .6, load: .9, throw: .5, reel: 1.6, take: 1.1, rip: 2.2, fall: .7, open: 6, climb: 1.8, crash: 1.5, rise: 1.3, gallop: 2.6, rear: .8, pound: .45, tired: 1.9, dying: 4, glare: 3.2 };
 export const ACTS = ['hang', 'swing', 'draw', 'drop', 'low', 'haul', 'wind', 'wipe', 'load', 'throw', 'reel', 'take', 'rip', 'fall', 'open', 'climb', 'crash', 'rise', 'gallop', 'rear', 'pound', 'tired', 'dying', 'glare'];
-export const BLOWS = { slam: 58, near: 1.9, far: 4.2, wipe: 38, salt: 34, saltFar: 1.7, pound3: 3.6, ray: 6, every: .25, ram: 50, pound: 46 };
+export const BLOWS = { slam: 54, near: 1.9, far: 4.2, wipe: 38, salt: 34, saltFar: 1.7, pound3: 3.6, ray: 5, every: .25, ram: 46, pound: 42 };
 /* it makes openings itself when nothing succeeds. First phase, seconds since the last plate: from `careless` on it comes down into a burning line as well, from `lured` on it goes to one by itself, from `brittle` on (somebody has taken the light away from the hall) a group breaks when it comes down hard; second: seconds with the light until its own arms give way, and how long before they are seen to glow */
 export const PATIENCE = { careless: 26, lured: 42, brittle: 58, strain: 30, glow: 7 };
 /* whoever has come alone has nobody to turn a mirror or to help him up: what he does counts for more, what is done to him for less */

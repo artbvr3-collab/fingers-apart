@@ -18,8 +18,8 @@ const K = INK, some = (b, k, list) => list[Math.floor(luck(b, k) * list.length) 
 /* what an area is made of: wall and floor, [colour, material] */
 const LOOK = {
   'ridge-gate': { wall: [hex('#bdbbb1'), STONE], floor: [hex('#918a7c'), SLAB] }, 'ridge-roofs': { wall: [hex('#bfc2be'), STONE], floor: [hex('#8b979d'), SLAB] }, 'ridge-bridge': { wall: [hex('#c4c6c2'), STONE], floor: [hex('#74828b'), RIB] },
-  'ridge-pipes': { wall: [hex('#8d6c55'), BRICK], floor: [hex('#6f665b'), SLAB] }, 'ridge-boiler': { wall: [hex('#a8674b'), BRICK], floor: [hex('#8a7768'), SLAB] }, 'ridge-receiver': { wall: [hex('#dcdbd2'), TILE], floor: [hex('#9d9d98'), SLAB] },
-  'ridge-gallery': { wall: [hex('#6377a4'), PAINT], floor: [hex('#8b939f'), 6] }, 'ridge-cellar': { wall: [hex('#a7c3d0'), STONE], floor: [hex('#94a9b4'), SLAB] }, 'ridge-cut': { wall: [hex('#bcae93'), STONE], floor: [hex('#a08457'), STONE] },
+  'ridge-pipes': { wall: [hex('#ad8568'), BRICK], floor: [hex('#8b8072'), SLAB] }, 'ridge-boiler': { wall: [hex('#a8674b'), BRICK], floor: [hex('#8a7768'), SLAB] }, 'ridge-receiver': { wall: [hex('#dcdbd2'), TILE], floor: [hex('#9d9d98'), SLAB] },
+  'ridge-gallery': { wall: [hex('#7f95c4'), PAINT], floor: [hex('#8b939f'), 6] }, 'ridge-cellar': { wall: [hex('#a7c3d0'), STONE], floor: [hex('#94a9b4'), SLAB] }, 'ridge-cut': { wall: [hex('#bcae93'), STONE], floor: [hex('#a08457'), STONE] },
   'ridge-salt': { wall: [hex('#ddd5ce'), STONE], floor: [hex('#bfb2ad'), SLAB] }, 'ridge-fins': { wall: [hex('#a2603f'), SHEET], floor: [hex('#8b7f86'), SLAB] }, 'ridge-hall': { wall: [hex('#6a6358'), SHEET], floor: [hex('#7d7466'), SLAB] },
 };
 /* what stands about there: painted cases in two colours, or the kind that belongs only there */
