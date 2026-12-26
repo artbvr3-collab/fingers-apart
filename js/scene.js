@@ -78,18 +78,18 @@ export class Scene {
     return { level, survey: found, sky, light, house, ink: { mesh: r.mesh(ink), parts: inkParts, alpha: .99 }, glass: glass.length ? { mesh: r.mesh(glass), parts: glassParts, alpha: .98 } : null, strips, g, rough: works.bake(level, g), layer: g.n[2], trace: new Bake(light, sky), first: true };
   }
   /* is the light of a place as good as it gets? */
-  traced(place) { return this.sites[place]?.done?.light.ready === 1; }
+  traced(place) { const l = this.sites[place]?.done?.light; return !!l && l.ready === 1 && l.whole; }
   /* in a menu there is time: the people are made, the site is built and its light traced before anybody goes there. After that
      it costs nothing. True when there is something new to see. `ready`: a run starts; are all the people there? */
   ready() { const { people } = this.r; if (!people.done) people.make(); return people.done; }
   dress(skin) { return this.r.people.dress(skin); }
   /* is there something left to do for this place? */
   wants(place) { return this.r.people.news || !this.r.people.done || !!siteOf(place) && !this.traced(place); }
-  prepare(place) { if (this.r.people.news) { this.r.people.news = false; return true; } if (!this.r.people.done) return this.r.people.make(REST); const w = this.raise(place, REST); if (w && w.light.ready < 1) { w.trace.step(REST, true); if (w.trace.done) w.light.take(w.trace, 1); } }
+  prepare(place) { if (this.r.people.news) { this.r.people.news = false; return true; } if (!this.r.people.done) return this.r.people.make(REST); const w = this.raise(place, REST); if (w && !w.light.whole) w.light.sheets(); if (w && w.light.ready < 1) { w.trace.step(REST, true); if (w.trace.done) w.light.take(w.trace, 1); } }
   /* somebody is already in the site: a rough bounced light is computed first, some milliseconds of it in every frame, while the
      card traces the good one bit by bit; then that comes in softly */
   settle(first) {
-    const { trace, light, g } = this.works, dt = clamp((performance.now() - (this.then || 0)) / 1000, 0, .05); this.then = performance.now(); if (light.ready === 1) return; if (first && trace.left < NEARLY) trace.step(NEARLY * 2, true); else if (!trace.done) trace.step(PLAY);
+    const { trace, light, g } = this.works, dt = clamp((performance.now() - (this.then || 0)) / 1000, 0, .05); this.then = performance.now(); if (!light.whole) light.sheets(); if (light.ready === 1) return; if (first && trace.left < NEARLY) trace.step(NEARLY * 2, true); else if (!trace.done) trace.step(PLAY);
     if (trace.done) { if (first) light.take(trace, 1); else light.take(trace, Math.min(1, light.ready + dt / COME), [g.x, g.y, g.z, 0, ...g.size, 0]); return; }
     const w = this.works; if (!w.rough) return; const t = performance.now(), last = w.layer, ms = first ? FIRST : SLICE; let c = last; while (performance.now() - t < ms) { const q = w.rough.next(); if (q.done) { w.rough = null; this.r.setGrid(g.n, g.sheets); return; } if (q.value.whole) c = q.value.c; } if (c < last) { this.r.patchGrid(g.n, g.sheets, c, last - 1); w.layer = c; }
   }

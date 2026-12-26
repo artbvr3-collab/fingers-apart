@@ -32,7 +32,7 @@ from urllib.parse import unquote, urlsplit
 ROOT = Path(__file__).resolve().parent
 HOST = "127.0.0.1"
 PORT = 8819
-SERVED = {"index.html", "style.css", "cover.jpg", "icon.png", "app.webmanifest", "backs", "js", "people", "sounds", "tests"}   # tests: the bot plays inside the page
+SERVED = {"index.html", "style.css", "cover.jpg", "icon.png", "app.webmanifest", "backs", "js", "people", "sounds", "stuffs", "tests"}   # tests: the bot plays inside the page
 LAUNCHD_SOCKET = "Listeners"   # the key under Sockets in deploy/com.pr1ce.fingers-apart.plist
 SHARE = ROOT / ".share"        # written by tools/share.py: its process and the address from outside
 PROBE_ONLY_IDLE = 60.0         # woken by a health probe alone: go back to sleep quickly

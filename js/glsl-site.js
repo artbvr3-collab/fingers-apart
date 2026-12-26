@@ -7,6 +7,7 @@ import { NONE, MOON } from './core/site-trace.js';
 import { FOES } from './models.js';
 import { OVERCAST } from './glsl-overcast.js';
 import { UPLAND } from './glsl-upland.js';
+import { STUFFS, LAID } from './stuffs.js';
 
 export const SHINES = 12, MANY = 128, SPOTS = 5, AIRY = 6, PEOPLE = 8, LIMBS = 1024, SOLIDS = 6;   // floors that are mirrors; lamps; the flashlight, up to three shots, blasts or signal rockets, and the moon; lamps whose light hangs in the air; people in a reflection, the capsules of everybody on the map (17 each) and loose boxes in a reflection
 const f = v => { const s = String(v); return /[.e]/.test(s) ? s : s + '.'; }, vec = a => `vec3(${a.map(f)})`;
@@ -61,9 +62,9 @@ uniform float uMirror;
 /* four places on the rim first: where they agree there is no edge of a shadow, and that is nearly everywhere */
 float soft(highp sampler2DArrayShadow m, vec3 q, float layer, float r){ if (q.x < 0. || q.y < 0. || q.x > 1. || q.y > 1.) return 0.; float s = 0.; for (int k = 5; k < 9; k++) s += texture(m, vec4(q.xy + DISC[k] * r, layer, q.z)); if (s < .001 || s > 3.999 || uTaps < 6.) return s * .25; for (int k = 0; k < 5; k++) s += texture(m, vec4(q.xy + DISC[k] * r, layer, q.z)); return s / 9.; }
 float moon(vec3 p){ vec3 q = (uMoonM * vec4(p, 1)).xyz * .5 + .5; float s = 0.; for (int k = 5; k < 9; k++) s += texture(uMoon, vec3(q.xy + DISC[k] * uMoonK.x, q.z - uMoonK.y)); return s * .25; }
-${more}
+${more}${body ? '' : STUFFS}
 void main(){
-${body || SURFACE}
+${body || SURFACE.replace('int m = int(vM + .5);', 'int sheet = stuffed(vM), m = sheet < 0 ? int(vM + .5) : -1;') + LAID}
 ${body ? '' : `  if (m == 17) { o = vec4(c * uL[int(vU.x) * 3 + 1].z, 1); return; }             // the glass of a lamp
   /* a pane, vC: where on it and how high it is. Clear in the middle, frost along the edges, more of a mirror the flatter one looks */
   if (m == 18) {
@@ -146,9 +147,14 @@ void main(){ vec4 a = uInv * vec4(uv * 2. - 1., 1, 1); vec3 d = a.xyz / a.w - uE
 /* uRoll: how soon bright places give way, as on film */
 /* the last pass: deep blacks, shadows and lights in the tones of the place, never quite black where something can be */
 export const LAST = `${HEAD}
-in vec2 uv; out vec4 o; uniform sampler2D uT, uSoft, uBloom; ${DEPTH} uniform float uFx, uGlowK, uBright, uGrain, uMuch, uRoll; uniform vec3 uCold, uWarm;
+in vec2 uv; out vec4 o; uniform sampler2D uT, uSoft, uBloom; ${DEPTH} uniform float uFx, uGlowK, uBright, uGrain, uMuch, uRoll, uSharp; uniform vec3 uCold, uWarm;
 vec3 film(vec3 c){ c = (c * (2.51 * c + .03)) / (c * (2.43 * c + .59) + .14); return pow(clamp(c, 0., 1.), vec3(1. / 2.2)); }
-void main(){ vec3 c = texture(uT, uv).rgb; float ao = 1.; vec3 air = vec3(0);
+/* The picture inside is smaller than the canvas; enlarging it washes it out. What a place has over its four neighbours is given back, less where the contrast is strong already, and never
+   beyond what lies around it, so that no edge gets a halo. The light is squeezed first, or a lamp would outweigh everything */
+vec3 crisp(vec2 at){ vec3 c = texture(uT, at).rgb; if (uSharp <= 0.) return c; vec2 e = 1. / vec2(textureSize(uT, 0)); vec3 a = texture(uT, at + vec2(e.x, 0)).rgb, b = texture(uT, at - vec2(e.x, 0)).rgb, d = texture(uT, at + vec2(0, e.y)).rgb, f = texture(uT, at - vec2(0, e.y)).rgb;
+  c /= 1. + max(c.r, max(c.g, c.b)); a /= 1. + max(a.r, max(a.g, a.b)); b /= 1. + max(b.r, max(b.g, b.b)); d /= 1. + max(d.r, max(d.g, d.b)); f /= 1. + max(f.r, max(f.g, f.b)); vec3 lo = min(c, min(min(a, b), min(d, f))), hi = max(c, max(max(a, b), max(d, f))); float g = max(hi.r, max(hi.g, hi.b)), k = 1. - smoothstep(.10, .60, (g - min(lo.r, min(lo.g, lo.b))) / (g + .02));
+  c = clamp(c + (c - (a + b + d + f) * .25) * uSharp * mix(.35, 1., k), lo, hi); return c / max(1. - max(c.r, max(c.g, c.b)), .002); }
+void main(){ vec3 c = crisp(uv); float ao = 1.; vec3 air = vec3(0);
   if (uFx > 0.) { float z = far(uv), w = 0.; vec4 s = vec4(0); vec2 e = .5 / vec2(textureSize(uSoft, 0)); for (int y = -1; y <= 1; y += 2) for (int x = -1; x <= 1; x += 2) { vec2 q = uv + vec2(x, y) * e; float k = 1. / (.02 + abs(far(q) - z) / z); s += textureLod(uSoft, q, 0.) * k; w += k; } s /= w; ao = s.a; air = s.rgb; }
   float lum = max(c.r, max(c.g, c.b)); c *= mix(ao, 1., clamp(lum * .35 - .1, 0., .8)); c += air; c += texture(uBloom, uv).rgb * uGlowK; vec2 q = uv - .5; c *= 1. - dot(q, q) * .75;
   c /= 1. + uRoll * max(dot(c, vec3(.3, .59, .11)) - .18, 0.); c = film(c * .95 * uBright); float g = dot(c, vec3(.3, .59, .11)); c = mix(vec3(g), c, uMuch); c = mix(c, c * c * (3. - 2. * c), .25); c *= mix(uCold, uWarm, smoothstep(.05, .55, g));
