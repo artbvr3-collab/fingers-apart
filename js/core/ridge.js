@@ -102,7 +102,7 @@ const DECKS = [
   [-22, 33, -15.4, 37.4, UP], [-18.7, 37.4, -15.4, 57.2, UP],   // the condensers
   [-15.4, 50.6, -12.1, 73.7, UP], [12.1, 50.6, 15.4, 73.7, UP], [-12.1, 50.6, -6.6, 53.9, UP], [6.6, 50.6, 12.1, 53.9, UP], [-15.4, 73.7, 15.4, 77, UP],   // the furnace hall
 ];
-const GAPS = [[-39.45, 2.35, -34.25, 8.65, TOP], [-43.85, 15.55, -38.2, 17.45, TOP], [-26.95, 23.65, -25.85, 24.75, TOP], [-28.45, 8.95, -24.35, 13.05, TOP - 99], [30.95, 32.05, 35.05, 35.05, TOP]];
+const GAPS = [[-39.44, 2.36, -34.26, 8.64, TOP], [-43.84, 15.56, -38.2, 17.44, TOP], [-26.95, 23.65, -25.85, 24.75, TOP], [-28.45, 8.95, -24.35, 13.05, TOP - 99], [30.95, 32.05, 35.05, 35.05, TOP]];
 const STAIRS = [
   [2.3, 5.4, 'x', -4.2 - R, 1, BASE], [3.4, 6.5, 'x', -32.1 + R, -1, BASE], [10, 13.1, 'x', -30 + R, -1, BASE],
   [-33.9, -32.2, 'v', 13.2 - R, 1, 0], [15.55, 17.45, 'x', -38.2 - R, 1, UP], [30.9, 32.7, 'x', -30.6 + R, -1, 0],
@@ -141,7 +141,7 @@ const plate = (id, kind, x, v, y, more) => ({ id, kind, x, v, y: y + LINE, ...mo
 /* a shaft in which hot air carries people up: where, from which floor to which one */
 const flue = (id, plate, at, y0, y1, more) => ({ id, plate, at, y0, y1, ...more });
 /* what core/ridge-boss.js wants to know of its hall: the holds under the roof, the walls, the middle, and the posts on the floor to which the vats over them are tied */
-export const KEEPER = { xs: Array.from({ length: 9 }, (_, i) => (i - 4) * 2.2), vs: Array.from({ length: 9 }, (_, i) => 63.8 + (i - 4) * 2.2), y: 8.9, x0: -15.4, v0: 50.6, x1: 15.4, v1: 77, x: 0, v: 63.8, vats: [[-3.2, 58.6], [8.2, 59.4], [-8.4, 65.2], [7.8, 65.4], [-8, 70.4], [2.4, 71]].map(([x, v]) => ({ x, v })) };
+export const KEEPER = { up: UP, xs: Array.from({ length: 9 }, (_, i) => (i - 4) * 2.2), vs: Array.from({ length: 9 }, (_, i) => 63.8 + (i - 4) * 2.2), y: 8.9, x0: -15.4, v0: 50.6, x1: 15.4, v1: 77, x: 0, v: 63.8, vats: [[-3.2, 58.6], [8.2, 59.4], [-8.4, 65.2], [7.8, 65.4], [-8, 70.4], [2.4, 71]].map(([x, v]) => ({ x, v })) };
 export const RIDGE_WORKS = {
   source: { x: -46, v: 24.2, y: LINE, way: 'east' },
   /* the positions of a mirror are the ways it can send the light; the first one of `start` counts at the beginning. `up` ends at the mirror over it */
@@ -181,12 +181,12 @@ const THINGS = [...AREAS.flatMap(a => a.cover.map(([t]) => t)), ...MIRRORS, ['le
   ...pillars([[-10.5, 61], [-10.5, 68.4], [10.5, 61], [10.5, 66.4]], 0, HALL - SLAB, .8), ['crucible', -2.2, 61.6, 2.2, 66, HALL - SLAB - 9.6, 9.6], ...KEEPER.vats.map(({ x, v }) => ['post', x - .25, v - .25, x + .25, v + .25, 1.1]),
   ...pillars([[-12.3, 57.2], [12.3, 57.2], [-12.3, 64.9], [12.3, 64.9]], 0, LOW)];
 const LAMPS = [
-  [-14.6, 8, -.55, 'tube', WARM, 34, 9], [-14, 3.8, -.55, 'cage', WARM, 18, 7], [-21.4, 8, -.55, 'cage', WARM, 18, 7], [0, -2.2, 2.95, 'tube', PALE, 14, 8],
-  [-30, 8, 5.8, 'bell', WARM, 150, 13], [-40, 11, 2.9, 'tube', PALE, 30, 9], [-40, 6, 5.8, 'bell', WARM, 90, 10], [-16.5, 9.9, 3.6, 'tube', PALE, 34, 8], [-34, 23, 5.8, 'bell', COLD, 170, 14], [-25, 28, 5.8, 'bell', COLD, 120, 12], [-36, 30.6, 2.9, 'tube', PALE, 30, 8],
-  [28, 20, 9.4, 'bell', PALE, 200, 15], [38, 26, 9.4, 'bell', PALE, 200, 15], [33, 11, 2.9, 'tube', PALE, 24, 7], [24, 32, 9.6, 'tube', COLD, 60, 9], [43.6, 18.4, 2.9, 'tube', COLD, 24, 7],
-  [28.4, 22, -.55, 'tube', COLD, 40, 9], [26, 11.4, -.55, 'tube', COLD, 34, 8], [42.4, 13, -.55, 'tube', COLD, 34, 8], [42.8, 27.4, -.55, 'cage', WARM, 18, 7], [24.8, 32.4, -.55, 'cage', COLD, 18, 7], [36.4, 31, -.55, 'cage', COLD, 18, 7],
-  [-9, 44, 5.9, 'bell', PALE, 170, 14], [9.6, 47.4, 5.9, 'bell', PALE, 150, 13], [5, 36.4, 5.9, 'bell', PALE, 130, 12], [17, 41, 5.9, 'tube', WARM, 60, 9], [-26.4, 47.2, 3.2, 'cage', WARM, 18, 7],
-  [-8.6, 58, 10.6, 'bell', WARM, 230, 16], [8.6, 70, 10.6, 'bell', WARM, 230, 16], [8.6, 58, 10.6, 'bell', PALE, 190, 14], [-8.6, 70, 10.6, 'bell', PALE, 190, 14],
+  [-14.6, 8, -.55, 'tube', WARM, 51, 9], [-14, 3.8, -.55, 'cage', WARM, 27, 7], [-21.4, 8, -.55, 'cage', WARM, 27, 7], [0, -2.2, 2.95, 'tube', PALE, 21, 8],
+  [-30, 8, 5.8, 'bell', WARM, 225, 13], [-40, 11, 2.9, 'tube', PALE, 45, 9], [-40, 6, 5.8, 'bell', WARM, 135, 10], [-16.5, 9.9, 3.6, 'tube', PALE, 51, 8], [-34, 23, 5.8, 'bell', COLD, 255, 14], [-25, 28, 5.8, 'bell', COLD, 180, 12], [-36, 30.6, 2.9, 'tube', PALE, 45, 8],
+  [28, 20, 9.4, 'bell', PALE, 300, 15], [38, 26, 9.4, 'bell', PALE, 300, 15], [33, 11, 2.9, 'tube', PALE, 36, 7], [24, 32, 9.6, 'tube', COLD, 90, 9], [43.6, 18.4, 2.9, 'tube', COLD, 36, 7],
+  [28.4, 22, -.55, 'tube', COLD, 60, 9], [26, 11.4, -.55, 'tube', COLD, 51, 8], [42.4, 13, -.55, 'tube', COLD, 51, 8], [42.8, 27.4, -.55, 'cage', WARM, 27, 7], [24.8, 32.4, -.55, 'cage', COLD, 27, 7], [36.4, 31, -.55, 'cage', COLD, 27, 7],
+  [-9, 44, 5.9, 'bell', PALE, 255, 14], [9.6, 47.4, 5.9, 'bell', PALE, 225, 13], [5, 36.4, 5.9, 'bell', PALE, 195, 12], [17, 41, 5.9, 'tube', WARM, 90, 9], [-26.4, 47.2, 3.2, 'cage', WARM, 27, 7],
+  [-8.6, 58, 10.6, 'bell', WARM, 345, 16], [8.6, 70, 10.6, 'bell', WARM, 345, 16], [8.6, 58, 10.6, 'bell', PALE, 285, 14], [-8.6, 70, 10.6, 'bell', PALE, 285, 14],
 ];
 /* crates, [x, v, y, the side they open to]. The better a thing, the more it is seen where it lies */
 const CHESTS = [
@@ -208,5 +208,5 @@ export const RIDGE = {
   roofs: [[-22, 7.7, -11, 12.1, 4.4], [-3.3, -4.4, 3.3, 0, UP], [-44, 15.4, -35.2, 17.6, HUT], [19.8, 8.8, 46.2, 35.2, ROOF], [-15.4, 33, 19.8, 50.6, TOP], [-28.6, 45.1, -24.2, 49.5, ROOF], [-15.4, 50.6, 15.4, 77, HALL]], ground: GROUND, dug: DUG, open: OPEN, air: [-46.2, 0, 46.2, 81.4],
   decks: DECKS, gaps: GAPS.filter(g => g[4] > 0), stairs: STAIRS, rails: RAILS, panes: PANES, things: THINGS, loose: [], chests: CHESTS, shelves: SHELVES, checkpoints: STARTS,
   start: { x: 0, y: 0, z: 2.8 }, yard: { x: 0, y: 0, z: -79.6 }, floors: [BASE, 0, UP, TOP], layered: true, high: ROOF, bounds: { x0: -46.6, x1: 47.7, z0: -81.8, z1: 4.8 }, loud: [], crew: { zone: 'ridge-salt', at: [-1, 1, 0], watch: { x: 0, y: 0, z: -40 } },
-  lamps: LAMPS, sky: [[30.6, 15.6, 34, 23], [36, 15.6, 39.4, 23], [-5, 38.5, 2, 44], [-13.2, 58, -11.4, 70]], bars: { x: 1, z: 2 }, light: { sun: unit([-.62, .52, .40]), sunny: [3.4, 2.9, 2.2], sky: [.50, .72, 1.05], fog: .0020, fill: [.012, .013, .016] },
+  lamps: LAMPS, sky: [[30.6, 15.6, 34, 23], [36, 15.6, 39.4, 23], [-5, 38.5, 2, 44], [-13.2, 58, -11.4, 70]], bars: { x: 1, z: 2 }, light: { sun: unit([-.62, .52, .40]), sunny: [2.75, 2.15, 1.42], sky: [.42, .62, .94], fog: .0016, fill: [.040, .050, .066] },
 };

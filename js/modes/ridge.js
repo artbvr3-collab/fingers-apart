@@ -2,14 +2,18 @@
    the light and what it does (core/ridge-works.js), the air that carries people, two crews that come when they are called, and the keeper of the hall (core/ridge-boss.js).
      The host runs the works. What lasts is in the record; how long something still glows or stands open goes over with the pictures (`net`). How long a mirror still turns every page counts for itself.
      `net` is the works: War has a `works` of its own */
+import { HINTS } from '../core/ridge-hints.js';
+import { PAPERS } from '../core/ridge-papers.js';
 import { Level } from './level.js';
 import { RIDGE_WORKS as W, KEEPER as HALL, LINE, TOP } from '../core/ridge.js';
 import { Works, WORKS, fresh } from '../core/ridge-works.js';
-import { Keeper, KEEPER } from '../core/ridge-boss.js';
+import { Keeper, KEEPER, LONE } from '../core/ridge-boss.js';
 import { FOLK } from '../core/ridge-foes.js';
 import { Cutter, Mender, Glint, CUTTERS, MENDER, GLINTS } from '../core/ridge-machines.js';
 import * as book from '../core/ridge-log.js';
 import { close, BASE, UP } from '../core/site.js';
+import { GUNS } from '../core/combat.js';
+import { FEEDS } from '../core/pack.js';
 import { clear } from '../core/world.js';
 import { clamp, lerp } from '../core/util.js';
 import { flying } from '../core/ghost.js';
@@ -18,13 +22,15 @@ const { MIRRORS, points, lasting, LAST } = book, SAID = { up: 'straight up' };
 const PUSH = 8, HEFT = 60, STEPS = .34, CLIMB = 3.2;   // m/s a blow of HEFT throws somebody back; seconds between two steps on the iron stair, until the door over it opens
 const TIMED = W.receivers.map(r => r.id);
 /* on the same side of a gate or a wall */
+const inHall = p => p.x > HALL.x0 && p.x < HALL.x1 && -p.z > HALL.v0 + .2 && -p.z < HALL.v1;   // the keeper has to do with nobody else
+const RELIEF = [[0, 1], [2, 2], [3, 1]], MAGS = 3;   // ITEMS (core/heal.js): a medkit, bandages, a charge for the shield; magazines for each gun, or somebody who has come back once too often has nothing to shoot with
 const across = (g, a, b) => g.axis === 'v' ? (a.z - g.z) * (b.z - g.z) < 0 : (a.x - g.x) * (b.x - g.x) < 0;
 /* what the keeper is up to, on the screen */
 const TOLD = { 1: ['It hangs from the roof. No shot goes through its plates', 'bad', 3.4], 2: ['It has taken the mirror', 'bad', 3.4], 3: ['Its arms have given way: shoot', 'ok', 3], free: ['It is down. The way for the light is free', 'ok', 3], open: ['It is open', 'ok', 3] };
 
 export class Ridge extends Level {
   get book() { return book; } get folk() { return FOLK; } get reaches() { return { 'ridge-roofs': 'roof' }; }
-  get hints() { return { stages: { way: ['Look where the light ends.', 'A mirror sends it another way.', 'What is lit by it opens, melts, or blows.'] }, stage: () => 'way' }; }   // ridge-hints.js takes the place of this
+  get hints() { return HINTS; } get papers() { return PAPERS; }
   get intro() { return 'What you came for is sealed in the hall in the north. Nothing here opens by hand'; } get outro() { return 'You got it, and you got out.'; }
   get tries() { return { mirror: 'mirror m1 north: turn a mirror (m1 to m7)' }; } get sounds() { return [...super.sounds, 'grab', 'hiss', 'howl', 'gas', 'lever', 'bolt', 'crane-land', 'power-up', 'step-metal']; }
   begin() { const { nav, level } = this, gates = nav.gates.bind(nav); this.net = new Works(level, W, { ...fresh(W), ...lasting(this.log) }); nav.gates = () => { gates(); for (const u of this.net.closed(nav)) nav.blocked[u] = 1; }; Object.assign(this, { trail: 0, sear: 0, climb: 0, anew: false }); nav.gates(); }
@@ -33,13 +39,13 @@ export class Ridge extends Level {
   /* Something is done with them. Gates take their time to move, though the light goes through at once; the ways follow. now: without the time */
   work(f, now = false) {
     const { net, level, log } = this, key = net.key, was = level.gates.map(g => [g.open, g.k]), out = f(net); if (net.key === key) return out;
-    if (log.boss === 2 && log.goal === 'held') { const i = net.segments.findIndex(s => s.hit.mirror === LAST); if (i >= 0) net.segments.length = i + 1; }   // the keeper has the mirror: from there on it is his
+    if (log.boss >= 2 && log.goal === 'held') { const i = net.segments.findIndex(s => s.hit.mirror === LAST); if (i >= 0) net.segments.length = i + 1; }   // the keeper has the mirror: from there on it is his
     if (!now) level.gates.forEach((g, i) => { const [open, k] = was[i]; g.k = k; if (g.open !== open) this.noise('gate', g, 1.6, 20); }); close(level); this.nav.gates(); return out;
   }
   opens(g) { return this.net.opens(g.id) ?? super.opens(g); }
   shape(now, was) {
     const { log } = this, leap = now || was?.jumps !== log.jumps; this.work(n => {
-      const l = lasting(log); if (leap) { n.state = { ...fresh(W), ...l }; n.key = null; } else { for (const { id } of W.mirrors) if (n.state.m[id] !== l.m[id]) n.turn(id, l.m[id]); Object.assign(n.state, { melted: l.melted, port: l.port, doors: l.doors }); if (was.boss !== log.boss || was.goal !== log.goal) n.key = null; } n.close();
+      const l = lasting(log); if (leap) { n.state = { ...fresh(W), ...l }; n.key = null; } else { for (const { id } of W.mirrors) if (n.state.m[id] !== l.m[id]) n.turn(id, l.m[id]); Object.assign(n.state, { melted: l.melted, port: l.port, doors: l.doors }); if (was.boss !== log.boss || was.goal !== log.goal) n.key = null; if (was.goal === 'held' && log.goal !== 'held') n.state.turn[LAST] = WORKS.turn; } n.close();
     }, leap);
   }
   stir(h) {
@@ -112,10 +118,15 @@ export class Ridge extends Level {
 
   /* ---- the keeper of the hall ---- */
   get steel() {
-    const ridge = this, { net } = this; return this.crane ??= { preys: this.preys, rand: () => this.rand(), burning: (p, r, low, high) => !!net.burns({ x: p.x, y: low, z: p.z }, high - low, r + WORKS.radius), noise: (name, at, loud = 1, reach = 30) => this.clang(name, at, loud, reach), quake: this.iron.quake, hit: (q, n, dir, quiet) => this.blow(q, n, dir, quiet),
-      take: () => { this.shake(HALL, .6); }, phase: v => this.change({ do: 'boss', v }), cut: i => { this.change({ do: 'cut', i }); const { x, v } = HALL.vats[i]; this.clang('crash', { x, y: 0, z: -v }, 1.8, 50); }, get vats() { return HALL.vats.map((_, i) => !ridge.log.cut.includes(i)); },
+    const ridge = this, { net } = this; return this.crane ??= { get preys() { return ridge.preys.filter(q => inHall(q.p)); }, rand: () => this.rand(), burning: (p, r, low, high) => !!net.burns({ x: p.x, y: low, z: p.z }, high - low, r + WORKS.radius), noise: (name, at, loud = 1, reach = 30) => this.clang(name, at, loud, reach), quake: this.iron.quake, get lone() { return !ridge.mate; }, hit: (q, n, dir, quiet) => this.blow(q, this.mate ? n : Math.ceil(n * LONE.takes), dir, quiet),
+      take: () => { this.shake(HALL, .6); }, phase: v => { this.change({ do: 'boss', v }); this.relief(); }, cut: i => { this.change({ do: 'cut', i }); const { x, v } = HALL.vats[i]; this.clang('crash', { x, y: 0, z: -v }, 1.8, 50); }, get vats() { return HALL.vats.map((_, i) => !ridge.log.cut.includes(i)); },
       beaten: f => { this.kills++; const at = { ...f.middle }; this.burstAt(at); this.tellFx('scrap', [KEEPER, at.x, at.y, at.z]); this.change({ do: 'free' }); } };
   }
+  /* what falls out of it when something of it has broken for good: something to heal and to shoot with, for each of the two his own */
+  relief() { const { beast: b } = this; if (!b) return; for (const of of this.mate ? [0, 1] : [0]) {
+      const p = b.ground.near({ x: b.p.x + (of ? 1.7 : -1.7), z: b.p.z }), guns = of ? [this.mate.weapon, this.mate.other].filter(g => GUNS[g]) : this.eng.player.slots, shots = {}; for (const g of guns) shots[FEEDS[g]] = (shots[FEEDS[g]] || 0) + MAGS * Math.max(4, GUNS[g].mag);
+      [...RELIEF, ...Object.entries(shots).map(([k, n]) => [+k, n])].forEach(([item, n], i) => this.change({ do: 'drop', thing: { id: this.fresh(), x: p.x + (i % 2 ? .3 : -.3), y: 0, z: p.z + (i > 1 ? .3 : -.3), item, n, of } }));
+    } }
   /* He wakes when somebody comes into his hall. After a knockdown of both he and what hangs there are whole */
   keeper() {
     const { log, eng } = this, b = this.beast; if (this.anew) { this.anew = false; if (b) eng.foes = eng.foes.filter(f => f !== b); this.change({ do: 'whole' }); return; } if (log.goal !== 'held') { if (b && !(b.dead > 0)) eng.foes = eng.foes.filter(f => f !== b); return; }
@@ -134,7 +145,7 @@ export class Ridge extends Level {
   /* ---- what the hands can reach besides crates ---- */
   uses() {
     const list = [], gate = id => this.level.gates.find(g => g.id === id), crank = (id, x, v, y, more) => list.push({ x, y, z: -v, far: 1.9, time: WORKS.hand, wide: true, no: 'It carries this mirror', when: () => id !== LAST || this.log.goal !== 'open',
-      say: () => { const q = MIRRORS[id], to = q.names[(this.log.m[id] + 1) % q.names.length]; return id === LAST && this.log.boss === 2 && this.log.goal === 'held' ? null : `Turn the mirror ${SAID[to] || to}${this.net.segments.some(s => s.hit.mirror === id) ? '' : ': no light on it now'}`; }, use: () => this.change({ do: 'mirror', id, to: (this.log.m[id] + 1) % MIRRORS[id].names.length }), ...more });
+      say: () => { const q = MIRRORS[id], to = q.names[(this.log.m[id] + 1) % q.names.length]; return id === LAST && this.log.boss >= 2 && this.log.goal === 'held' ? null : `Turn the mirror ${SAID[to] || to}${this.net.segments.some(s => s.hit.mirror === id) ? '' : ': no light on it now'}`; }, use: () => this.change({ do: 'mirror', id, to: (this.log.m[id] + 1) % MIRRORS[id].names.length }), ...more });
     for (const { id, x, v, y } of W.mirrors) crank(id, x, v, y); for (const { mirror, x, v, y } of W.cranks) crank(mirror, x, v, y);
     for (const [id, { x, v, y }] of Object.entries(W.valves)) { const g = gate(id), at = { x, y, z: -v }; list.push({ ...at, far: 1.6, time: .5, wide: true, when: () => !across(g, at, this.eng.player.p) && !this.net.opens(id), say: () => 'Open the gate by hand, for a moment', use: () => this.valve(id) }); }
     for (const [id, { x, v, y }] of Object.entries(W.bolts)) { const g = gate(id), at = { x, y, z: -v }; list.push({ x: g.x, y: g.y || y, z: g.z, far: 1.9, time: .9, when: () => !this.log.doors.includes(id), say: () => across(g, at, this.eng.player.p) ? null : 'Pull the bolt', no: 'Bolted from the other side', use: () => this.change({ do: 'bolt', id }) }); }

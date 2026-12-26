@@ -19,12 +19,12 @@ export const STEPS = [
   { name: 'Cut', at: [7.7, 16.5, 0], has: l => l.doors.includes('bolt-yard') },
   { name: 'Salt Works', at: [9.6, 35.4, 0], has: l => points(l, 'm5') === 'north' },
   { name: 'Great door', at: [1.4, 48.4, 0], has: l => l.melted.includes('s3') },
-  { name: 'Keeper', at: [0, 53, 0], has: l => l.boss > 0 },
-  { name: 'Beaten', at: [0, 57, 0], has: l => l.goal !== 'held' },
+  { name: 'Keeper', at: [2, 49.2, 0], has: l => l.boss > 0 },
+  { name: 'Beaten', at: [2, 57, 0], has: l => l.goal !== 'held' },
   { name: 'Taken', at: [0, 73, 0], has: l => l.goal === 'taken' },
 ];
 /* may this mirror be turned to there? */
-export const turns = (l, id, to) => Object.hasOwn(MIRRORS, id) && whole(to, 0, MIRRORS[id].names.length - 1) && l.m[id] !== to && !(id === LAST && l.boss === 2 && l.goal === 'held');
+export const turns = (l, id, to) => Object.hasOwn(MIRRORS, id) && whole(to, 0, MIRRORS[id].names.length - 1) && l.m[id] !== to && !(id === LAST && l.boss >= 2 && l.goal === 'held');
 /* what the works (ridge-works.js) are to be like by this record: the lasting part of their state */
 export const lasting = l => ({ m: { ...l.m }, melted: [...l.melted], port: l.port, doors: [...l.doors] });
 
