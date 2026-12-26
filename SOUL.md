@@ -38,7 +38,7 @@ The way there: `notes/plan-T-552.md`; world, machines and how a level is built: 
 - **Three contests for two**, each with a map of its own, all about shooting: Front line (The Marrow, a stranded ship), Last lift (Vantry's, an auction house), The drill (The Ark, an overgrown seed vault). `notes/bouts.md`.
 - **Shooting range** with bots that stand still and an obstacle course: `notes/proving.md`.
 - **Training**: shooting balls (`balls`) and its three drills, five modes for one skill each; how the button tax is measured: `notes/drills.md`.
-- **Characters**: Scavenger, Detective, Astronaut, Andromeda, only looks: `notes/people.md`. Light: `notes/light.md`. Sound: `notes/sound.md`. Music follows the fight, in the menu and the buildings: `notes/music.md`.
+- **Characters**: Scavenger, Detective, Astronaut, Andromeda, only looks: `notes/people.md`. Light, photographs on materials, horizon: `notes/light.md`. Sound: `notes/sound.md`. Music follows the fight, in the menu and the buildings: `notes/music.md`.
 - **Menu**: Play alone, Play with a friend, Training; what each thing is and for how many comes from `js/core/catalogue.js`, where everything new needs an entry. Settings, full screen, pads: `notes/menu.md`.
 
 ## Rules of the owner
