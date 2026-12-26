@@ -102,7 +102,7 @@ export const FRAG = frag();
 /* The night outside. uOut 0: clouds over the holes in the roof. 1: mountains under a torn sky, and snow driving past: `far` and `close`
    ridges, a slope of snow below, flakes in three depths that move with the wind and not with the player */
 export const NIGHT = `${HEAD}
-in vec2 uv; out vec4 o; uniform mat4 uInv; uniform vec3 uEye; uniform float uOut, uTime; ${SKY}
+in vec2 uv; out vec4 o; uniform mat4 uInv; uniform vec3 uEye; uniform float uOut, uTime; uniform sampler2D uBack; uniform vec3 uBackK; ${SKY}
 /* how high the ridge stands in a direction (east, south); noise in the plane, so that it closes behind one's back */
 float ridge(vec2 a, float k, float s){ float h = 0., w = .5; for (int i = 0; i < 5; i++) { h += w * (1. - abs(n2(a * k + s) * 2. - 1.)); k *= 2.1; w *= .48; s += 7.3; } return h; }
 /* snow and rock on a slope, by which way it falls */
