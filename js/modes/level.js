@@ -6,7 +6,7 @@
    What a level has to give, as getters or methods and never as fields: the constructor here uses them before fields of a subclass are there
      book                its record, what makeLog() of core/level-log.js gives
      folk                its people, a table (core/level-foes.js)
-     hints               { stages, stage(log) } (core/level-hints.js)
+     hints               { stages, stage(log), where(id, log) } (core/level-hints.js)
      intro               one sentence for the countdown
    and may give
      begin()             what else it needs, before its record is followed for the first time; every page
@@ -45,7 +45,7 @@ import { support } from '../core/world.js';
 import { fly, land, flying } from '../core/ghost.js';
 
 const BESIDE = .8, SEE = .3, FILLED = .62, NADES = .16;   // metres from the start to each of the two; seconds between two looks for the way to the friend; how many of the shelves have something, how much of that are grenades
-const TELL = 4, KEEP = 1.5, LEAST = 2, NEAR = 12, RAD = Math.PI / 180;   // seconds between two times the host sends the record anyhow, and between two times the own state is kept for a reload of the page; magazines for each gun one never gets up with less than; metres to the way out
+const TELL = 4, KEEP = 1.5, LEAST = 2, NEAR = 12, SOUGHT = 25, RAD = Math.PI / 180;   // (SOUGHT: seconds the arrow stays after a hint) seconds between two times the host sends the record anyhow, and between two times the own state is kept for a reload of the page; magazines for each gun one never gets up with less than; metres to the way out
 
 export class Level extends War {
   through = true; duo = true;
@@ -109,9 +109,9 @@ export class Level extends War {
   /* ---- hints: asked for in the pause or in the console, never given by themselves ---- */
   askHint() { if (!this.host) { this.say({ k: 'level', hint: true }); this.eng.emit('hint', { asked: true }); return; } this.heardAsk(0); }
   heardAsk(side) {
-    const q = (this.asker ??= new Hints(this.hints)).ask(side, !!this.mate?.here, this.log); if (q) { this.eng.emit('hint', { text: q.text, n: q.n }); this.tellFx('hint', [Object.keys(this.hints.stages).indexOf(q.id), q.n]); } else if (side) { this.eng.emit('hint', { friend: true }); } else { this.eng.emit('hint', { asked: true }); this.tellFx('hint', [-1, 0]); }
+    const q = (this.asker ??= new Hints(this.hints)).ask(side, !!this.mate?.here, this.log); if (q) { this.seek(q.id); this.eng.emit('hint', { text: q.text, n: q.n }); this.tellFx('hint', [Object.keys(this.hints.stages).indexOf(q.id), q.n]); } else if (side) { this.eng.emit('hint', { friend: true }); } else { this.eng.emit('hint', { asked: true }); this.tellFx('hint', [-1, 0]); }
   }
-  toldHint([i, n]) { if (i === -1) { this.eng.emit('hint', { friend: true }); return; } const text = hint(this.hints.stages, Object.keys(this.hints.stages)[i], n); if (text) this.eng.emit('hint', { text, n }); }
+  toldHint([i, n]) { if (i === -1) { this.eng.emit('hint', { friend: true }); return; } const text = hint(this.hints.stages, Object.keys(this.hints.stages)[i], n); if (text) { this.seek(Object.keys(this.hints.stages)[i]); this.eng.emit('hint', { text, n }); } }
 
   /* the own things and the place, for when the page is loaded again; those of another level are none */
   store() { const P = this.eng.player; if (!this.keep) return; const { level, seed, log, heal, pack } = this; if (P.down > 0 || flying(P)) { const q = this.keep.get(); if (q && q.place === this.plan.id && q.seed === seed) this.keep.set({ ...q, log }); return; } this.keep.set({ place: this.plan.id, seed, log, p: { ...P.p }, yaw: P.yaw, hp: P.hp, shield: P.shield, ammo: [...P.ammo], heal: heal.save(), pack: pack.save(), holds: level.chests.map(c => c.holds) }); }
@@ -156,7 +156,9 @@ export class Level extends War {
     const { eng: { player: P }, log } = this; if (!flying(P) && this.book.ends(log) && this.beyond(P.p) && !this.left && !this.waits(h)) { this.left = true; this.change({ do: 'done' }); return; } if ((this.look -= h) > 0) return; this.look = SEE; this.lead(); if (flying(P)) return;
     const what = this.reaches[this.at(P.p)]; if (what && !log[what]) this.change({ do: 'reach', what });
   }
-  lead() { if (this.mate && this.rules?.arrow) Duo.prototype.lead.call(this); else this.way = null; }
+  /* whoever has asked for a hint is shown the way there for a while: hints.where(id, log) gives { at: [x, v, y], name } or null */
+  seek(id) { this.sought = { id, till: this.t + SOUGHT }; this.look = 0; }
+  lead() { const s = this.sought, w = s && this.t < s.till && this.hints.where?.(s.id, this.log); if (w) { this.wayTo(w.name, { x: w.at[0], y: w.at[2], z: -w.at[1] }); if (this.way.far > 1.6) return; } this.sought = null; if (this.mate && this.rules?.arrow) Duo.prototype.lead.call(this); else this.way = null; }
   lob(d) { Duo.prototype.lob.call(this, d); }
   save() { this.saved = { ...this.heal.save(), pack: this.pack.save() }; }
   /* on the feet again where the last step begins, with everything one has and never with less than a start */

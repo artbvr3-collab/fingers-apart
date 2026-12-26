@@ -15,6 +15,7 @@ export const WORKS = {
   core: { wait: 4, hold: .5 },               // the bottom of the crucible: that long in the light and it opens, if the record lets it
   radius: .35, body: .3, tall: 1.8, low: .9, // metres: the line; whoever stands in it; high as somebody standing, and as somebody who slides, who passes under it
   hurt: 24, every: .25,                      // what it takes, and how often
+  warms: [5, 9, 15], cools: 1.5,             // what the first touches take from a player, one after the other, before it takes all of that; so many seconds out of it and it begins with the first again
   far: 120, near: .7,                        // metres: the longest line; a receiver is hit that near its middle
 };
 const WAY = { east: [1, 0, 0], west: [-1, 0, 0], north: [0, 0, -1], south: [0, 0, 1], up: [0, 1, 0] };

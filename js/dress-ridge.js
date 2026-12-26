@@ -6,10 +6,12 @@ import { MADE, HANG, BODY, METAL, drum } from './gear.js';
 import { factoryDress } from './dress-factory.js';
 import { quayDress } from './dress-quay.js';
 import { zoneAt } from './core/site.js';
-import { RIDGE } from './core/ridge.js';
+import { RIDGE, RIDGE_WORKS as W } from './core/ridge.js';
 import { INK, ROCK, SALT, shade, crag, turn, rivets } from './ridge-shapes.js';
 import { rooms } from './dress-ridge-rooms.js';
 
+/* figures out of seven bars, as on a clock: left, bottom, right, top in metres of the plate */
+const BAR = { t: [-.12, .61, .12, .67], m: [-.12, .43, .12, .49], b: [-.12, .25, .12, .31], tl: [-.12, .46, -.06, .67], tr: [.06, .46, .12, .67], bl: [-.12, .25, -.06, .46], br: [.06, .25, .12, .46] }, BARS = { 1: ['tr', 'br'], 2: ['t', 'tr', 'm', 'bl', 'b'], 4: ['tl', 'm', 'tr', 'br'], 5: ['t', 'tl', 'm', 'br', 'b'], 6: ['t', 'tl', 'm', 'bl', 'br', 'b'], 7: ['t', 'tr', 'br'] };
 const TOP = 6.8, STONE = 5, POLISH = 9, SHEET = 11, WOOD = 15, RIB = 16, E = 21, TILE = 23, BRICK = 25, PAINT = 27, NOTE = 28, SLAB = 29;   // materials of glsl.js
 const K = INK, some = (b, k, list) => list[Math.floor(luck(b, k) * list.length) % list.length];
 
@@ -107,7 +109,9 @@ const OWN = {
     turn(o, x, z, [[0, w / 2 * 1.2, K.iron], [.1, w / 2 * 1.2, K.iron], [.16, w * .4, c], [h - .4, w * .4, c], [h - .12, w * .62, c], [h, w * .62, c]], 14); for (const q of [z0, z1 - .1]) box(o, x - w / 2, .1, q, x + w / 2, h - .12, q + .1, c, PAINT); belt(o, b, 1.3, 1.42, band, PAINT, .012);
   },
   /* the feet of the mirrors that turn: a drum on a square of brass, a ring one takes hold of. The glass is drawn by ridge-look.js */
-  mirror(o, b) { const { x0, x1, z0, z1, y1: h } = b, x = (x0 + x1) / 2, z = (z0 + z1) / 2, r = (x1 - x0) / 2; box(o, x0, 0, z0, x1, .1, z1, K.iron, PAINT); turn(o, x, z, [[.1, r, K.gold], [.16, r, K.black], [.26, r * .74, K.black], [h - .22, r * .74, K.black], [h - .16, r, K.gold], [h - .06, r, K.gold], [h, r * .8, K.iron], [h, 0, K.iron]], 20); for (let i = 0; i < 12; i++) { const a = i / 12 * 6.28319; box(o, x + Math.cos(a) * r * .76 - .025, .3, z + Math.sin(a) * r * .76 - .025, x + Math.cos(a) * r * .76 + .025, h - .24, z + Math.sin(a) * r * .76 + .025, K.gold, PAINT); } },
+  mirror(o, b) { const { x0, x1, z0, z1, y1: h } = b, x = (x0 + x1) / 2, z = (z0 + z1) / 2, r = (x1 - x0) / 2; box(o, x0, 0, z0, x1, .1, z1, K.iron, PAINT); turn(o, x, z, [[.1, r, K.gold], [.16, r, K.black], [.26, r * .74, K.black], [h - .22, r * .74, K.black], [h - .16, r, K.gold], [h - .06, r, K.gold], [h, r * .8, K.iron], [h, 0, K.iron]], 20); for (let i = 0; i < 12; i++) { const a = i / 12 * 6.28319; box(o, x + Math.cos(a) * r * .76 - .025, .3, z + Math.sin(a) * r * .76 - .025, x + Math.cos(a) * r * .76 + .025, h - .24, z + Math.sin(a) * r * .76 + .025, K.gold, PAINT); }
+    /* its number on all four sides, white on enamel, big enough to read from the door */
+    const n = W.mirrors.find(q => Math.abs(q.x - x) < .1 && Math.abs(q.v + z) < .1 && q.y < 1)?.id.slice(1); if (n) for (const [ux, uz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const P = (u, y0, w, y1, d, col) => { const a = [x + ux * (r + d) + uz * u, z + uz * (r + d) - ux * u], c = [x + ux * r * .7 + uz * w, z + uz * r * .7 - ux * w]; box(o, Math.min(a[0], c[0]), y0, Math.min(a[1], c[1]), Math.max(a[0], c[0]), y1, Math.max(a[1], c[1]), col, PAINT); }; P(-.2, .2, .2, .72, .01, K.cobalt); for (const k of BARS[n]) { const [a, b, c, d] = BAR[k]; P(a, b, c, d, .025, K.white); } } },
   frame(o, b) {   // carries a mirror over the shaft, or holds a dead one
     const [l, w] = size(b), h = b.y1, put = along(o, b); put(0, l, 0, .14, 0, w, K.iron); for (const a of [0, l - .1]) for (const p of [0, w - .1]) put(a, a + .1, .14, h, p, p + .1, K.cobalt); put(.1, l - .1, h - .1, h, 0, w, K.cobalt); const n = Math.max(1, Math.round(l / 1.6)); for (let i = 0; i < n; i++) { const a = .12 + (l - .24) * i / n + .03, e = .12 + (l - .24) * (i + 1) / n - .03; put(a, e, .3, h - .16, w / 2 - .06, w / 2 + .06, hex('#8b9caa'), POLISH); for (const y of [.24, h - .2]) put(a, e, y, y + .06, w / 2 - .08, w / 2 + .08, K.steel); put(e, e + .05, .14, h - .1, w / 2 - .06, w / 2 + .06, K.cobalt); }
     for (const a of [.04, l - .05]) { const P = (y, p) => ends(b) ? [b.x0 + a, y, b.z0 + p] : [b.x0 + p, y, b.z0 + a]; pipe(o, P(.2, .05), P(h - .15, w - .05), .02, K.steel, PAINT, 5); pipe(o, P(.2, w - .05), P(h - .15, .05), .02, K.steel, PAINT, 5); }

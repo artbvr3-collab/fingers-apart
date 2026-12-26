@@ -82,6 +82,11 @@ export class Site extends Fight {
   }
   /* metres to walk from the player to a point, Infinity without a way */
   walk(p, from = this.eng.player.p) { const f = this.nav.field(p.x, p.z, p.y), c = this.nav.cell(from.x, from.z, from.y); return c < 0 || f[c] < 0 ? Infinity : f[c] * CELL; }
+  /* the arrow to a place; when no way is open to it now, straight there */
+  wayTo(name, to) {
+    const { nav, eng: { player: { p } } } = this, rise = Math.abs(to.y - p.y) > 1.5 ? Math.sign(to.y - p.y) : 0, far = this.walk(to); if (!Number.isFinite(far)) { this.way = { name, to, x: to.x, z: to.z, far: Math.hypot(to.x - p.x, to.y - p.y, to.z - p.z), rise }; return; }
+    const f = nav.field(to.x, to.z, to.y); let q = p; for (let i = 0; i < 4; i++) q = nav.ahead(f, q.x, q.z, q.y) || q; this.way = { name, to, x: q.x, z: q.z, far, rise };
+  }
   /* { name, to, x, z: a point some steps ahead on the way, far, rise } or null */
   lead() {
     const { eng, level, nav } = this, { p } = eng.player; let to = null, name = '';
