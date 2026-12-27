@@ -12,6 +12,13 @@ test('the machine 41: it says so before it jumps, hurts only then, and outlasts 
   const q = alone(), f = new Cutter({ id: 41, at: [6, 70, 0], room, awake: true }), { e, m, run } = q; step(q, 11); e.foes = [f]; put(q, 6, 73.5); let wounds = 0, wind = 0, was = ''; const { sting } = m; m.sting = (...a) => { wounds++; assert.equal(f.state, 'lunge'); sting.apply(m, a); };
   for (let t = 0; t < 25; t += DT) { run(1e-9); immortal(q); if (f.state === 'lunge' && was !== 'lunge') assert.ok(was === 'wind' && wind >= CUT.wind - .05, `${was} ${wind} s`); wind = f.state === 'wind' ? wind + DT : 0; was = f.state; } assert.ok(wounds > 2, `${wounds}`); f.enter('jam'); f.took = 0; const hp = f.hp; f.struck({ n: 1000, by: m.own }); assert.ok(hp - f.hp <= CUT.hp * CUT.share + .01);
 });
+test('a shot at the plate of a machine is told as armour, one from behind is a plain hit', () => {
+  for (const [yaw, plate] of [[0, true], [Math.PI, false]]) {   // it looks at him, or away from him
+    const q = alone(), { e, m, run } = q, shots = []; step(q, 11); const f = new Cutter({ id: 41, at: [6, 70, 0], room, awake: false }); e.foes = [f]; put(q, 6, 65); e.face(0); run(.3); f.yaw = Math.PI + yaw; f.enter('rest'); f.t = -9; run(DT); const hp = f.hp;
+    f.gun = f.dudFor(m.own) ? -1 : undefined; const { emit } = e; e.emit = (name, o) => { if (name === 'shot') shots.push(o); return emit.call(e, name, o); }; e.enemy = f; e.on = true; const { first, launch } = e; e.first = () => f; e.launch = () => false; e.shoot(); Object.assign(e, { first, launch });
+    assert.equal(shots.length, 1); assert.deepEqual([shots[0].hit, shots[0].dud, shots[0].plate], [true, plate, plate]); assert.equal(f.hp < hp, !plate);
+  }
+});
 test('the light burns whoever stands in it, on both pages, and not whoever rolls below it', () => {
   const { a, b, run } = two({ lost: 0 }); a.m.deed('foes', 'off'); run(.3); for (const q of [a, b]) { const P = q.e.player; put(q, -30, 24.2); immortal(q); run(WORKS.every * 2 + .1); assert.ok(170 - P.hp - P.shield >= WORKS.hurt, 'it does not burn'); put(q, -28.6, 29.6); q.e.face(Math.PI); immortal(q); let n = 0;
     for (let t = 0; t < 3 && -P.p.z > 21.6; t += DT) { const go = { ...still, ly: -1, held: { sprint: true }, pressed: [] }; if (n || -P.p.z < 26.2) { n++; if (n === 1 || n === 7) go.pressed = ['slide']; } run(1e-9, q === a ? go : still, q === b ? go : still); } assert.ok(-P.p.z < 23, `only to ${(-P.p.z).toFixed(1)}, ${P.state}`); assert.equal(P.hp + P.shield, 170, 'burned on the way below'); }
